@@ -7,6 +7,12 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Fixes
+
+- Send outbox attachments together with their event or transaction so parent filtering also drops its attachments. Grouped attachments now respect the configured per-attachment `maxAttachmentSize` limit. ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
+
 ## 8.69.0
 
 ### Behavioral Changes
