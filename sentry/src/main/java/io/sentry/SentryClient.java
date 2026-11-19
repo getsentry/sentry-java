@@ -240,6 +240,11 @@ public final class SentryClient implements ISentryClient {
         try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
           shouldCaptureReplay = beforeErrorSampling.execute(event, hint);
         } catch (Throwable e) {
+          // A user callback, so we can't know what it throws. A LinkageError from it is treated
+          // like any other exception. As the spec asks, the replay is not captured for this error.
+          if (!(e instanceof LinkageError)) {
+            ExceptionUtils.rethrowIfFatal(e);
+          }
           options
               .getLogger()
               .log(
@@ -1006,6 +1011,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         beforeEnvelopeCallback.execute(envelope, hint);
       } catch (Throwable e) {
+        // A callback set by an integration or a hybrid SDK, so we can't know what it throws. A
+        // LinkageError from it is treated like any other exception. The envelope is still sent.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(SentryLevel.ERROR, "The BeforeEnvelope callback threw an exception.", e);
@@ -1773,6 +1783,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         event = beforeSend.execute(event, hint);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the event is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(
@@ -1802,6 +1817,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         transaction = beforeSendTransaction.execute(transaction, hint);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the transaction is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(
@@ -1862,6 +1882,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         event = beforeSendFeedback.execute(event, hint);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the feedback is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(
@@ -1889,6 +1914,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         event = beforeSendReplay.execute(event, hint);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the replay segment is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(
@@ -1917,6 +1947,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         event = beforeSendLog.execute(event);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the log is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(
@@ -1942,6 +1977,11 @@ public final class SentryClient implements ISentryClient {
       try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
         event = beforeSendMetric.execute(event, hint);
       } catch (Throwable e) {
+        // A user callback, so we can't know what it throws. A LinkageError from it is treated like
+        // any other exception. As the spec asks, the metric is dropped.
+        if (!(e instanceof LinkageError)) {
+          ExceptionUtils.rethrowIfFatal(e);
+        }
         options
             .getLogger()
             .log(

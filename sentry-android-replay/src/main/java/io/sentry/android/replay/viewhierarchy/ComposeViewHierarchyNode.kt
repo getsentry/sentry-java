@@ -30,8 +30,8 @@ import io.sentry.android.replay.util.toRect
 import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.GenericViewHierarchyNode
 import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.ImageViewHierarchyNode
 import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.TextViewHierarchyNode
-import io.sentry.vendor.androidx.compose.boundsInWindow
 import io.sentry.util.ExceptionUtils
+import io.sentry.vendor.androidx.compose.boundsInWindow
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
 
