@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal.backstack.kotlinx
 
+import io.sentry.util.ExceptionUtils
 import java.lang.reflect.InvocationTargetException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializerOrNull
@@ -9,24 +10,32 @@ import kotlinx.serialization.serializerOrNull
  * Extends [serializerOrNull] to support private `@Serializable` objects. Also supports built-in
  * types and unannotated enums.
  *
- * May execute serializer code and throw. What that code throws through reflection, including fatal
- * errors such as [OutOfMemoryError], arrives wrapped in an [InvocationTargetException].
+ * May execute serializer code and throw. Unwraps fatal causes such as [OutOfMemoryError] from
+ * [InvocationTargetException] so that fatal-error checks can recognize them. Keeps [LinkageError]
+ * causes wrapped because they affect only this type.
  */
 @Suppress("SwallowedException")
 internal fun reflectiveSerializerOrNull(type: Class<*>): KSerializer<*>? =
   try {
-    serializerOrNull(type)
-  } catch (_: IllegalAccessException) {
-    // kotlinx.serialization reads a serializable object's INSTANCE field without making it
-    // accessible, which will fail for private objects.
-    privateObjectSerializerOrNull(type)
+    try {
+      serializerOrNull(type)
+    } catch (_: IllegalAccessException) {
+      // kotlinx.serialization reads a serializable object's INSTANCE field without making it
+      // accessible, which will fail for private objects.
+      privateObjectSerializerOrNull(type)
+    }
+  } catch (e: InvocationTargetException) {
+    val cause = e.cause
+    if (cause != null && cause !is LinkageError) {
+      ExceptionUtils.rethrowIfFatal(cause)
+    }
+    throw e
   }
 
 /**
  * Uses reflection to look up the serializer of a private `@Serializable object` through the members
  * the serialization compiler plugin generates for it. (kotlinx.serialization's consumer R8 rules
- * keep both members.) kotlinx.serialization's own object lookup reads the same two members, so this
- * fallback can break only if that lookup breaks too.
+ * keep both members.)
  *
  * Propagates any exception thrown by the reflective lookup.
  */
