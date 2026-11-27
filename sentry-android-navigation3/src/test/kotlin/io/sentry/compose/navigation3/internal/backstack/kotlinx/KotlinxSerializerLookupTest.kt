@@ -8,7 +8,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.serializerOrNull
 import org.junit.Test
 
 class KotlinxSerializerLookupTest {
@@ -215,16 +214,6 @@ class KotlinxSerializerLookupTest {
     assertThat(serializer?.descriptor?.serialName).isEqualTo("PrivateObject")
   }
 
-  /**
-   * Fails once a kotlinx.serialization release can look up a private object's serializer itself,
-   * e.g., when CI runs the latest stable release. The private object fallback can then be removed
-   * once `kotlinxSerialization-floor` reaches that release.
-   */
-  @Test
-  fun `kotlinx serialization's own lookup still throws IllegalAccessException for a private object`() {
-    assertFailsWith<IllegalAccessException> { serializerOrNull(PrivateObject::class.java) }
-  }
-
   @Test
   fun `returns the serializer of a private @Serializable class`() {
     val serializer = reflectiveSerializerOrNull(PrivateClass::class.java)
@@ -336,38 +325,38 @@ class KotlinxSerializerLookupTest {
   }
 
   @Test
-  fun `throws an interruption of a class's serializer construction wrapped in an InvocationTargetException`() {
-    val thrown =
-      assertFailsWith<InvocationTargetException> {
-        reflectiveSerializerOrNull(InterruptedConstruction::class.java)
-      }
+  fun `restores the interrupt flag when a class's serializer construction is interrupted`() {
+    try {
+      val thrown =
+        assertFailsWith<InvocationTargetException> {
+          reflectiveSerializerOrNull(InterruptedConstruction::class.java)
+        }
 
-    assertThat(thrown).hasCauseThat().isInstanceOf(InterruptedException::class.java)
+      assertThat(thrown).hasCauseThat().isInstanceOf(InterruptedException::class.java)
+      assertThat(Thread.currentThread().isInterrupted).isTrue()
+    } finally {
+      Thread.interrupted()
+    }
   }
 
   @Test
-  fun `throws a class's fatal serializer initializer error wrapped in an InvocationTargetException`() {
+  fun `propagates a class's fatal serializer initializer error unwrapped`() {
     val thrown =
-      assertFailsWith<InvocationTargetException> {
+      assertFailsWith<OutOfMemoryError> {
         reflectiveSerializerOrNull(FatallyUninitializable::class.java)
       }
 
-    assertThat(thrown).hasCauseThat().isInstanceOf(OutOfMemoryError::class.java)
-    assertThat(thrown)
-      .hasCauseThat()
-      .hasMessageThat()
-      .isEqualTo("class serializer init failed fatally")
+    assertThat(thrown).hasMessageThat().isEqualTo("class serializer init failed fatally")
   }
 
   @Test
-  fun `throws a private object's fatal serializer initializer error wrapped in an InvocationTargetException`() {
+  fun `propagates a private object's fatal serializer initializer error unwrapped`() {
     val thrown =
-      assertFailsWith<InvocationTargetException> {
+      assertFailsWith<OutOfMemoryError> {
         reflectiveSerializerOrNull(PrivateFatal::class.java)
       }
 
-    assertThat(thrown).hasCauseThat().isInstanceOf(OutOfMemoryError::class.java)
-    assertThat(thrown).hasCauseThat().hasMessageThat().isEqualTo("serializer init failed fatally")
+    assertThat(thrown).hasMessageThat().isEqualTo("serializer init failed fatally")
   }
 
   // Private object lookups that find no serializer

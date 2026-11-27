@@ -6,7 +6,8 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Maps a back stack entry to a displayable name and optional diagnostic arguments.
  *
- * See [SerialName] for an out-of-the-box mapper, or else provide your own.
+ * See [SerialName] for an out-of-the-box mapper, or else provide your own. (Custom implementations
+ * can optionally fall back to `SerialName` for any entries that don't have to be special-cased.)
  *
  * **Privacy / PII**
  *
@@ -30,13 +31,12 @@ import org.jetbrains.annotations.ApiStatus
  * **Names fall back to "/unknown"**
  *
  * If [map] throws, returns `null`, or returns a blank [name][SentryBackStackEntry.name], Sentry
- * records the destination as "/unknown". (The sole exception is if [map] throws a fatal error, as
- * fatal errors like [OutOfMemoryError] or [LinkageError] are propagated rather than being caught.)
+ * records the destination as "/unknown". Doing so signals that name extraction needs to be fixed
+ * while avoiding misleading gaps in nav state.
  *
- * An "/unknown" entry signals that name extraction needs to be fixed while avoiding misleading gaps
- * in nav state. For instance, if a user navigates from /home -> /detail -> /settings, but the
- * mapper for /detail throws, the back stack record will be /home -> /unknown -> /settings rather
- * than /home -> /settings.
+ * For instance, if a user navigates from /home -> /detail -> /settings, but the mapper for /detail
+ * throws, the back stack record will be /home -> /unknown -> /settings rather than /home ->
+ * /settings.
  *
  * Each "/unknown" entry records why it has no name under `unknown_entry_reason` (e.g.,
  * `"mapping_failed"` if [map] threw).
@@ -78,32 +78,6 @@ import org.jetbrains.annotations.ApiStatus
  *
  * In that case, it records why under `dropped_by_sentry` in the entry's arguments (e.g.,
  * `"max_argument_count_exceeded"`).
- *
- * **Delegating to built-in mappers**
- *
- * Custom `BackStackEntryMapper`s may delegate to built-in mappers for entries the host app doesn't
- * need to special-case:
- * ```kotlin
- * val mapper = BackStackEntryMapper<Any> { entry ->
- *   when (entry) {
- *     // Special-case any entries with sensitive info.
- *     is Cart -> SentryBackStackEntry(
- *       name = Cart.serializer().descriptor.serialName,
- *       arguments = mapOf("cartId" to entry.cartId),
- *     )
- *
- *     // Consider falling back to a built-in mapper for the rest.
- *     else -> BackStackEntryMapper.SerialName.map(entry)
- *   }
- * }
- * ```
- *
- * Note: If a custom mapper calls a built-in mapper that returns `null`, and then the custom mapper
- * returns `null` itself, the built-in mapper's `unknown_entry_reason` will be recorded.
- *
- * Be sure to invoke built-in mappers on the same thread that calls the custom mapper's [map]
- * method, or else the original `unknown_entry_reason` may be lost and recorded as `"unmapped"`
- * instead.
  */
 @ApiStatus.Experimental
 public fun interface BackStackEntryMapper<in T : Any> {
