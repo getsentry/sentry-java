@@ -1,8 +1,7 @@
-package io.sentry.compose.navigation3.internal.common
+package io.sentry.compose.navigation3.internal.contract
 
 import com.google.common.truth.Truth.assertThat
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter.Collected
-import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter.Collected
 import kotlin.concurrent.thread
 import kotlin.test.assertFailsWith
 import org.junit.Test

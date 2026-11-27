@@ -3,13 +3,16 @@ package io.sentry.compose.navigation3.internal.backstack.kotlinx
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.SentryLevel
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.INCOMPATIBLE_KOTLINX_ADVICE
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.LOOK_UP_FAILED
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.MIN_KOTLINX_SERIALIZATION_VERSION
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.PROBE_SERIALIZER_NOT_FOUND
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.PROBE_THREW
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.SERIALIZER_NOT_FOUND
-import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.MIN_KOTLINX_SERIALIZATION_VERSION
 import org.junit.Test
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
@@ -44,18 +47,34 @@ class KotlinxMapperDiagnosticsTest {
     assertThat(message.firstValue).contains("Use a custom BackStackEntryMapper")
   }
 
-  // compatibilityCheckFailed()
+  // inconclusiveProbe()
 
   @Test
-  fun `compatibilityCheckFailed() - logs the error at debug level`() {
-    val error = IllegalStateException("lookup failed")
+  fun `inconclusiveProbe() - logs the error at debug level with the reason that the probe threw`() {
+    val error = IllegalStateException("probe failed")
 
-    diagnostics.compatibilityCheckFailed(error)
+    diagnostics.inconclusiveProbe(error)
 
     val message = argumentCaptor<String>()
-    verify(logger).log(eq(SentryLevel.DEBUG), eq(error), message.capture())
+    verify(logger).log(eq(SentryLevel.DEBUG), eq(error), message.capture(), eq(PROBE_THREW))
     assertThat(message.firstValue)
-      .startsWith("Nav3 couldn't verify kotlinx.serialization compatibility")
+      .startsWith("Nav3 couldn't verify kotlinx.serialization support for name lookups")
+  }
+
+  @Test
+  fun `inconclusiveProbe() - logs at debug level that no probe serializer was found when there's no error`() {
+    diagnostics.inconclusiveProbe(null)
+
+    val message = argumentCaptor<String>()
+    verify(logger)
+      .log(
+        eq(SentryLevel.DEBUG),
+        isNull<Throwable>(),
+        message.capture(),
+        eq(PROBE_SERIALIZER_NOT_FOUND),
+      )
+    assertThat(message.firstValue)
+      .startsWith("Nav3 couldn't verify kotlinx.serialization support for name lookups")
   }
 
   // unresolved()
