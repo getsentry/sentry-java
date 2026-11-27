@@ -20,3 +20,24 @@ internal abstract class NamingOnlySerializer<T> : KSerializer<T> {
 
   override fun deserialize(decoder: Decoder): T = throw UnsupportedOperationException()
 }
+
+/**
+ * A compatibility probe that finds kotlinx.serialization compatible by default. Set [linkageError]
+ * to report an incompatible version, or [inconclusive] to report an inconclusive result.
+ */
+internal class FakeCompatibilityProbe(
+  private val linkageError: LinkageError? = null,
+  private val inconclusive: Inconclusive? = null,
+) : CompatibilityProbe {
+
+  override fun invoke(onInconclusive: (Throwable?) -> Unit): LinkageError? {
+    linkageError?.let {
+      return it
+    }
+    inconclusive?.let { onInconclusive(it.error) }
+    return null
+  }
+
+  /** Why the probe is inconclusive: [error], or `null` if a probe serializer wasn't found. */
+  class Inconclusive(val error: Throwable?)
+}
