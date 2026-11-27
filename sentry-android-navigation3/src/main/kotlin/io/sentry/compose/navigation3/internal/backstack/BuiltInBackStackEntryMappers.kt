@@ -8,10 +8,10 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.INCOMPATIBLE_KOTLINX_ADVICE
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
@@ -51,6 +51,8 @@ internal object BuiltInBackStackEntryMappers {
       logger()
         .log(
           WARNING,
+          // Note: The compiler inlines INCOMPATIBLE_KOTLINX_ADVICE, and its use here doesn't access
+          // any kotlinx.serialization code.
           "Nav3 built-in mapper creation failed. Using $UNKNOWN_ENTRY_NAME for all entries. See " +
             "the attached error. $INCOMPATIBLE_KOTLINX_ADVICE",
           e,
