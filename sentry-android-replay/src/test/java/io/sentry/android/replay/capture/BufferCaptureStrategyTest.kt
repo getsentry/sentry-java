@@ -270,7 +270,7 @@ class BufferCaptureStrategyTest {
     val strategy = fixture.getSut()
     strategy.start()
 
-    strategy.captureReplay(true) {}
+    strategy.captureReplay(true) { _, _ -> }
 
     val converted = strategy.convert()
     assertTrue(converted is BufferCaptureStrategy)
@@ -283,7 +283,7 @@ class BufferCaptureStrategyTest {
     val strategy = fixture.getSut()
     strategy.start()
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     val converted = strategy.convert()
     assertTrue(converted is BufferCaptureStrategy)
@@ -385,7 +385,7 @@ class BufferCaptureStrategyTest {
     strategy.onConfigurationChanged(fixture.recorderConfig)
     strategy.pause()
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     // neither the current nor the buffered segment should be sent while rate-limited
     verify(fixture.scopes, never()).captureReplay(any(), any())
@@ -400,7 +400,7 @@ class BufferCaptureStrategyTest {
     strategy.onConfigurationChanged(fixture.recorderConfig)
     strategy.pause()
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     val discarded = fixture.discardedEvents()
     assertEquals(1, discarded.size)
@@ -414,25 +414,25 @@ class BufferCaptureStrategyTest {
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     assertTrue(fixture.discardedEvents().none { it.category == DataCategory.Replay.category })
   }
 
   @Test
   fun `captureReplay captures buffered segments`() {
-    var called = false
+    var sentSegmentId = -1
     val strategy = fixture.getSut()
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
     strategy.pause()
 
-    strategy.captureReplay(false) { called = true }
+    strategy.captureReplay(false) { segmentId, _ -> sentSegmentId = segmentId }
 
     // buffered + current = 2
     verify(fixture.scopes, times(2)).captureReplay(any(), any())
-    assertTrue(called)
+    assertEquals(1, sentSegmentId)
   }
 
   @Test
@@ -444,11 +444,45 @@ class BufferCaptureStrategyTest {
     val oldTimestamp = strategy.segmentTimestamp
     whenever(fixture.replayCache.firstFrameTimestamp()).thenReturn(oldTimestamp!!.time)
 
-    strategy.captureReplay(false) { newTimestamp ->
-      assertEquals(oldTimestamp!!.time + VIDEO_DURATION, newTimestamp.time)
+    strategy.captureReplay(false) { segmentId, newTimestamp ->
+      assertEquals(0, segmentId)
+      assertEquals(oldTimestamp.time + VIDEO_DURATION, newTimestamp.time)
     }
 
     verify(fixture.scopes).captureReplay(any(), any())
+  }
+
+  @Test
+  fun `captureReplay calls onSegmentSent with last buffered segment id when current segment fails`() {
+    var sentSegmentId = -1
+    var sentTimestamp: java.util.Date? = null
+    val strategy = fixture.getSut()
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    strategy.pause()
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenReturn(null)
+
+    strategy.captureReplay(false) { segmentId, timestamp ->
+      sentSegmentId = segmentId
+      sentTimestamp = timestamp
+    }
+
+    verify(fixture.scopes, times(1)).captureReplay(any(), any())
+    assertEquals(0, sentSegmentId)
+    assertTrue(sentTimestamp != null)
   }
 
   @Test

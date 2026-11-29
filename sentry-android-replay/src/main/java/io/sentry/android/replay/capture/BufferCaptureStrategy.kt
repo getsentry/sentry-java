@@ -91,7 +91,7 @@ constructor(
     super.stop()
   }
 
-  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Date) -> Unit) {
+  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Int, Date) -> Unit) {
     if (isTerminating) {
       this.isTerminating.set(true)
       // avoid capturing replay, because the video will be malformed
@@ -115,19 +115,20 @@ constructor(
     }
 
     createCurrentSegment("capture_replay") { segment ->
-      bufferedSegments.capture()
+      val lastBufferedSegment = bufferedSegments.capture()
 
       if (segment is ReplaySegment.Created) {
         segment.capture(scopes)
-        // we only want to increment segment_id in the case of success, but currentSegment
-        // might be irrelevant since we changed strategies, so in the callback we increment
-        // it on the new strategy already
-        onSegmentSent(segment.replay.timestamp)
+        // pass the sent segment id so the converted strategy advances from what was actually sent
+        // rather than a snapshot taken before queued buffer tasks updated currentSegment
+        onSegmentSent(segment.replay.segmentId, segment.replay.timestamp)
+      } else if (lastBufferedSegment != null) {
+        onSegmentSent(lastBufferedSegment.replay.segmentId, lastBufferedSegment.replay.timestamp)
       }
     }
   }
 
-  override fun flush(onSegmentSent: (Date) -> Unit) = captureReplay(false, onSegmentSent)
+  override fun flush(onSegmentSent: (Int, Date) -> Unit) = captureReplay(false, onSegmentSent)
 
   override fun onScreenshotRecorded(
     bitmap: Bitmap?,
@@ -184,10 +185,13 @@ constructor(
         ticker,
         replayExecutor,
         persistingExecutor,
+        replayCacheProvider,
       )
     captureStrategy.recorderConfig = recorderConfig
+    // Start at 0; captureReplay's onSegmentSent sets the exact next ID from the last sent segment
+    // on replayExecutor before any session segment runs, and 0 is right if nothing ends up sent.
     captureStrategy.start(
-      segmentId = currentSegment,
+      segmentId = 0,
       replayId = currentReplayId,
       replayType = BUFFER,
     )
@@ -218,16 +222,19 @@ constructor(
     }
   }
 
-  private fun MutableList<ReplaySegment.Created>.capture() {
+  private fun MutableList<ReplaySegment.Created>.capture(): ReplaySegment.Created? {
+    var lastCaptured: ReplaySegment.Created? = null
     var bufferedSegment = removeFirstOrNull()
     while (bufferedSegment != null) {
       bufferedSegment.capture(scopes)
+      lastCaptured = bufferedSegment
       bufferedSegment = removeFirstOrNull()
       // a short delay between processing envelopes to avoid bursting our server and hitting
       // another rate limit https://develop.sentry.dev/sdk/features/#additional-capabilities
       // InterruptedException will be handled by the outer try-catch
       Thread.sleep(ENVELOPE_PROCESSING_DELAY)
     }
+    return lastCaptured
   }
 
   private fun MutableList<ReplaySegment.Created>.rotate(bufferLimit: Long) {

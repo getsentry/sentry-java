@@ -308,7 +308,7 @@ class SessionCaptureStrategyTest {
     val strategy = fixture.getSut()
     strategy.start()
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     verify(fixture.scopes, never()).captureReplay(any(), any())
   }
@@ -319,7 +319,7 @@ class SessionCaptureStrategyTest {
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
 
     verify(fixture.scopes)
       .captureReplay(argThat { event -> event is SentryReplayEvent && event.segmentId == 0 }, any())
@@ -352,7 +352,7 @@ class SessionCaptureStrategyTest {
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
     strategy.onScreenshotRecorded(mock<Bitmap>()) {}
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     tasks.forEach(Runnable::run)
 
     assertThat(segmentIds).containsExactly(0, 1).inOrder()
@@ -377,7 +377,7 @@ class SessionCaptureStrategyTest {
     val segmentStart = strategy.segmentTimestamp!!.time
     val requestedAt = now
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     now += fixture.options.sessionReplay.sessionSegmentDuration
     tasks.forEach(Runnable::run)
 
@@ -465,7 +465,7 @@ class SessionCaptureStrategyTest {
     val strategy = fixture.getSut(dateProvider = { now })
     strategy.start()
 
-    strategy.captureReplay(true) {}
+    strategy.captureReplay(true) { _, _ -> }
     strategy.onScreenshotRecorded(mock<Bitmap>()) {}
 
     verify(fixture.scopes, never()).captureReplay(any(), any())

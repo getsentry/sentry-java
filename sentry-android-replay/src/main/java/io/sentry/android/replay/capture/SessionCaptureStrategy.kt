@@ -86,7 +86,7 @@ constructor(
     super.stop()
   }
 
-  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Date) -> Unit) {
+  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Int, Date) -> Unit) {
     if (options.sessionReplay.isDebug) {
       options.logger.log(
         DEBUG,
@@ -96,7 +96,7 @@ constructor(
     this.isTerminating.set(isTerminating)
   }
 
-  override fun flush(onSegmentSent: (Date) -> Unit) {
+  override fun flush(onSegmentSent: (Int, Date) -> Unit) {
     createCurrentSegment("flush") { segment ->
       if (segment is ReplaySegment.Created) {
         segment.capture(scopes)

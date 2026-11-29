@@ -61,7 +61,7 @@ constructor(
   private val ticker: MonotonicTicker,
   protected val replayExecutor: ScheduledExecutorService,
   protected val persistingExecutor: ScheduledExecutorService,
-  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  protected val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
 ) : CaptureStrategy {
   internal companion object {
     private const val TAG = "CaptureStrategy"
