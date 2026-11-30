@@ -1,7 +1,7 @@
 name: Nav3 Built-in Back Stack Mappers R8 Check
 
-# Verifies behavior of BackStackEntryMapper.SerialName from sentry-android-navigation3 in
-# R8-minified builds on an emulator. Runs tests in:
+# Verifies behavior of BackStackEntryMapper.SerialName and SerialNameAndProperties from
+# sentry-android-navigation3 in R8-minified builds on an emulator. Runs tests in:
 #
 #  - R8 full mode against the compile floor of kotlinx-serialization-core and its latest stable
 #    release; and
@@ -34,7 +34,7 @@ on:
       - 'gradle/dependency-matrix.versions.toml'
       - 'buildSrc/**'
       - 'build-logic/**'
-      # Utilities the mapper uses to handle exceptions.
+      # Utilities the mappers use to handle exceptions and filter sensitive arguments.
       - 'sentry/src/main/java/io/sentry/util/**'
   pull_request:
     paths: *nav3-r8-paths

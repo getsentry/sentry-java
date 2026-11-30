@@ -329,8 +329,8 @@ internal class KotlinxBackStackEntryMapper(
  * Only decides what's logged, and how often. Whether a type is looked up or encoded again is up to
  * the mapper.
  *
- * The R8 check matches the start of [compatibilityCheckFailed]'s message, so rewording it requires
- * updating `CompatibilityLogChecks.kt`
+ * The R8 check matches the start of [compatibilityCheckFailed]'s and [incompatibleEncoder]'s
+ * messages, so rewording them requires updating `CompatibilityLogChecks.kt`
  * (`sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check`).
  */
 internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
