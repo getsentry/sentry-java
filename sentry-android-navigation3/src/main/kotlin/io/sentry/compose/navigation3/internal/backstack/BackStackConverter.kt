@@ -6,6 +6,7 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.common.ArgumentBudget
+import io.sentry.compose.navigation3.internal.common.ArgumentSource
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.HostArgumentSource
 import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
@@ -153,8 +154,10 @@ internal class BackStackConverter<T : Any>(
    * Sanitizes the arguments the [entryMapper] returns for back stack entries and returns them in a
    * [serializable form][SanitizedArguments.values].
    *
-   * Each entry's arguments are written by a [HostArgumentSource] into a [TreeArgumentSink], which
-   * bounds depth and total value count, and rejects cyclic structures.
+   * Each entry's arguments are written into a [TreeArgumentSink], which bounds depth and total
+   * value count, and rejects cyclic structures. Arguments that are an [ArgumentSource] write
+   * themselves (e.g., those of `SerialNameAndProperties`); any other map is written by a
+   * [HostArgumentSource].
    *
    * One instance is shared across every entry in a single [convert] call, so the value and
    * character budgets span the whole update.
@@ -185,7 +188,9 @@ internal class BackStackConverter<T : Any>(
         return SanitizedArguments(emptyMap(), reason)
       }
 
-      val source = HostArgumentSource(raw) { warningState.logUnsupportedValueWarning(it, logger) }
+      val source =
+        raw as? ArgumentSource
+          ?: HostArgumentSource(raw) { warningState.logUnsupportedValueWarning(it, logger) }
       val sink = TreeArgumentSink(budget)
 
       // A constraint violation the sink recorded takes precedence over whatever the source threw,
@@ -193,6 +198,8 @@ internal class BackStackConverter<T : Any>(
       // entries keep their arguments.
       return try {
         source.writeTo(sink)
+        // Record only the copy the sink built. A mapper's arguments may keep their back stack entry
+        // in memory (e.g., KotlinxArgumentSource, which encodes lazily).
         SanitizedArguments(sink.argumentsOrThrow())
       } catch (drop: DropArgumentsException) {
         drop(sink.failure ?: drop)
@@ -211,7 +218,7 @@ internal class BackStackConverter<T : Any>(
       if (drop.reason.exhaustsUpdateBudget) {
         dropReason = drop.reason
       }
-      logger.log(WARNING, drop.warning)
+      drop.warning?.let { logger.log(WARNING, it) }
       return SanitizedArguments(emptyMap(), drop.reason)
     }
   }
