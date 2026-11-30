@@ -367,13 +367,18 @@ private fun Nav3SampleApp(
     LaunchedEffect(Unit) {
       selectScenario(Nav3Scenario.PERFORMANCE)
       awaitNav3PerformanceFrames()
-      performanceLaunch.preset?.let { preset ->
-        prepareNav3PerformancePreset(
-          preset = preset,
-          state = performanceState,
-          backStack = backStack,
-          onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
-        )
+      val preset = performanceLaunch.preset
+      if (
+        preset != null &&
+          !prepareNav3PerformancePreset(
+            preset = preset,
+            state = performanceState,
+            backStack = backStack,
+            onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
+          )
+      ) {
+        // Leaving Performance cancels the preset. Don't start the run on another scenario.
+        return@LaunchedEffect
       }
       performanceLaunch.integrationMode?.let { mode ->
         performanceState.updateIntegrationMode(mode)

@@ -87,12 +87,13 @@ internal fun Nav3PerformanceRoute(
   )
 }
 
+/** Returns false if the preset was cancelled before it finished warming up. */
 internal suspend fun prepareNav3PerformancePreset(
   preset: Nav3PerformancePreset,
   state: Nav3PerformanceState,
   backStack: SnapshotStateList<Nav3Route>,
   onMaxCapturedBackStackEntriesChange: (Int) -> Unit,
-) {
+): Boolean {
   state.startPerformanceRun("Preparing ${preset.label}")
   try {
     state.stackDepth = preset.stackDepth
@@ -110,11 +111,12 @@ internal suspend fun prepareNav3PerformancePreset(
         backStack = backStack,
       )
     ) {
-      return
+      return false
     }
     state.resetCounters()
     state.suppressNextDestinationChange()
     state.cancelPerformanceRun(status = "Ready: ${preset.label}")
+    return true
   } catch (e: CancellationException) {
     state.cancelPerformanceRun()
     throw e
