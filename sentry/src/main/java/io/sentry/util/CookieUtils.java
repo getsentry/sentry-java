@@ -47,15 +47,18 @@ public final class CookieUtils {
       return null;
     }
 
-    final @NotNull List<String> filteredHeaders = new ArrayList<>();
+    @Nullable List<String> filteredHeaders = null;
     for (final String header : headers) {
       final @Nullable String filteredHeader =
           filterCookies(header, behavior, additionalSensitiveCookieNames);
       if (filteredHeader != null) {
+        if (filteredHeaders == null) {
+          filteredHeaders = new ArrayList<>();
+        }
         filteredHeaders.add(filteredHeader);
       }
     }
-    return filteredHeaders.isEmpty() ? null : filteredHeaders;
+    return filteredHeaders;
   }
 
   public static @Nullable String filterCookies(
