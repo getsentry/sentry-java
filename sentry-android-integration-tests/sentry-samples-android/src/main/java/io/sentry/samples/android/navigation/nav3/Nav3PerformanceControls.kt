@@ -800,7 +800,11 @@ internal fun Nav3PerformancePanel(
           enabled = !state.performanceRunActive,
           options =
             Nav3PerformanceIntegrationMode.entries.map { mode ->
-              mode.label to { state.updateIntegrationMode(mode) }
+              mode.label to
+                {
+                  state.updateIntegrationMode(mode)
+                  state.resetCounters()
+                }
             },
         )
         PerfStepper(
@@ -909,7 +913,11 @@ internal fun Nav3PerformancePanel(
           enabled = !state.performanceRunActive,
           options =
             Nav3PerformanceExtractorMode.entries.map { mode ->
-              mode.label to { state.extractorMode = mode }
+              mode.label to
+                {
+                  state.extractorMode = mode
+                  state.resetCounters()
+                }
             },
         )
         PerfModeRow(
@@ -918,7 +926,11 @@ internal fun Nav3PerformancePanel(
           enabled = !state.performanceRunActive,
           options =
             Nav3PerformanceArgumentMode.entries.map { mode ->
-              mode.label to { state.argumentMode = mode }
+              mode.label to
+                {
+                  state.argumentMode = mode
+                  state.resetCounters()
+                }
             },
         )
       }
