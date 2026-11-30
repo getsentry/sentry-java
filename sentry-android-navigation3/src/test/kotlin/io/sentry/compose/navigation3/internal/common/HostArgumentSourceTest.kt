@@ -587,5 +587,7 @@ class HostArgumentSourceTest {
       events += Reject(reason)
       throw DropArgumentsException(reason, warning)
     }
+
+    override fun checkComplete() = Unit
   }
 }

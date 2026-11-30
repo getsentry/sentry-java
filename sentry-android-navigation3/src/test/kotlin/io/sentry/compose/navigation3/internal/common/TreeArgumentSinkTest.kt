@@ -182,6 +182,39 @@ class TreeArgumentSinkTest {
     assertFailsWith<ArgumentProtocolException> { sink.scalar(1) }
   }
 
+  // Incomplete writes
+
+  @Test
+  fun `key() - throws ArgumentProtocolException in a list`() {
+    sink.key("list")
+    sink.beginList()
+
+    assertFailsWith<ArgumentProtocolException> { sink.key("id") }
+  }
+
+  @Test
+  fun `key() - throws ArgumentProtocolException when the previous key has no value`() {
+    sink.key("first")
+
+    assertFailsWith<ArgumentProtocolException> { sink.key("second") }
+  }
+
+  @Test
+  fun `argumentsOrThrow() - throws ArgumentProtocolException while a map or list is open`() {
+    sink.key("list")
+    sink.beginList()
+    sink.scalar(1)
+
+    assertFailsWith<ArgumentProtocolException> { sink.argumentsOrThrow() }
+  }
+
+  @Test
+  fun `argumentsOrThrow() - throws ArgumentProtocolException when the last key has no value`() {
+    sink.key("id")
+
+    assertFailsWith<ArgumentProtocolException> { sink.argumentsOrThrow() }
+  }
+
   // Computed scalars
 
   @Test
@@ -412,6 +445,7 @@ class TreeArgumentSinkTest {
     openLists(MAX_ARGUMENT_DEPTH - 1)
 
     sink.scalar("leaf")
+    repeat(MAX_ARGUMENT_DEPTH - 1) { sink.end() }
 
     assertThat(sink.argumentsOrThrow())
       .isEqualTo(mapOf("nested" to nestedInLists(MAX_ARGUMENT_DEPTH - 1, "leaf")))
@@ -434,6 +468,7 @@ class TreeArgumentSinkTest {
 
     sink.beginMap()
     sink.end()
+    repeat(MAX_ARGUMENT_DEPTH - 1) { sink.end() }
 
     assertThat(sink.argumentsOrThrow())
       .isEqualTo(mapOf("nested" to nestedInLists(MAX_ARGUMENT_DEPTH - 1, emptyMap<String, Any?>())))
@@ -458,6 +493,7 @@ class TreeArgumentSinkTest {
     openLists(MAX_ARGUMENT_DEPTH - 1)
 
     sink.scalar("leaf")
+    repeat(MAX_ARGUMENT_DEPTH - 1) { sink.end() }
 
     assertThat(sink.argumentsOrThrow()["nested"])
       .isEqualTo(nestedInLists(MAX_ARGUMENT_DEPTH - 1, "leaf"))
