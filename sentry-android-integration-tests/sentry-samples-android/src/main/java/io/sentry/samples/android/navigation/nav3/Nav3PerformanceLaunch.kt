@@ -7,10 +7,11 @@ import android.content.Intent
  * `adb shell am start` instead of through the UI.
  *
  * Each extra takes an enum constant's name, case-insensitively. All are optional; [preset] is
- * applied first, then [integrationMode], then [run] starts. For example:
+ * applied first, then [mapperMode] and [integrationMode], then [run] starts. For example:
  * ```
  * adb shell am start -n io.sentry.samples.android.debug/io.sentry.samples.android.navigation.nav3.Nav3Activity \
- *   --es nav3_perf_preset capture_100_of_100 --es nav3_perf_run ab_comparison
+ *   --es nav3_perf_preset capture_100_of_100 --es nav3_perf_mapper_mode serial_name \
+ *   --es nav3_perf_run ab_comparison
  * ```
  *
  * The results are logged under the `NavPerformance` tag, between `NAV_PERF_DIAGNOSTICS_START` and
@@ -18,6 +19,7 @@ import android.content.Intent
  */
 internal data class Nav3PerformanceLaunch(
   val preset: Nav3PerformancePreset?,
+  val mapperMode: Nav3PerformanceMapperMode?,
   val integrationMode: Nav3PerformanceIntegrationMode?,
   val run: Nav3PerformanceRun?,
 )
@@ -27,10 +29,11 @@ internal fun Intent.nav3PerformanceLaunch(): Nav3PerformanceLaunch? {
   val launch =
     Nav3PerformanceLaunch(
       preset = enumExtra(EXTRA_PERFORMANCE_PRESET),
+      mapperMode = enumExtra(EXTRA_PERFORMANCE_MAPPER_MODE),
       integrationMode = enumExtra(EXTRA_PERFORMANCE_INTEGRATION_MODE),
       run = enumExtra(EXTRA_PERFORMANCE_RUN),
     )
-  return if (launch == Nav3PerformanceLaunch(null, null, null)) null else launch
+  return if (launch == Nav3PerformanceLaunch(null, null, null, null)) null else launch
 }
 
 // Fails on an unknown value, since a script that silently ran a different configuration would
@@ -45,5 +48,6 @@ private inline fun <reified T : Enum<T>> Intent.enumExtra(name: String): T? {
 }
 
 private const val EXTRA_PERFORMANCE_PRESET = "nav3_perf_preset"
+private const val EXTRA_PERFORMANCE_MAPPER_MODE = "nav3_perf_mapper_mode"
 private const val EXTRA_PERFORMANCE_INTEGRATION_MODE = "nav3_perf_integration_mode"
 private const val EXTRA_PERFORMANCE_RUN = "nav3_perf_run"
