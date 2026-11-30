@@ -293,6 +293,15 @@ private fun Nav3SampleApp(
       controller = customTransactionController,
     )
 
+    // Compose runs effects in composition order, so this and the effect after SentryNavEffect
+    // bracket the SDK's synchronous back stack work, mapper calls included.
+    if (isPerformanceScenario) {
+      DisposableEffect(sentryBackStack.toList(), sentryNavOptions) {
+        performanceState.beginSentryNavEffectTiming()
+        onDispose {}
+      }
+    }
+
     SentryNavEffect(
       backStack = sentryBackStack,
       backStackEntryMapper = backStackEntryMapper,
@@ -366,7 +375,9 @@ private fun Nav3SampleApp(
           onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
         )
       }
-      performanceLaunch.integrationMode?.let { mode -> performanceState.updateIntegrationMode(mode) }
+      performanceLaunch.integrationMode?.let { mode ->
+        performanceState.updateIntegrationMode(mode)
+      }
       performanceLaunch.run?.let { run ->
         awaitNav3PerformanceFrames()
         runNav3Performance(run = run, state = performanceState, backStack = backStack)

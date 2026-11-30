@@ -280,4 +280,4 @@ internal suspend fun awaitNav3PerformanceFrames() {
 }
 
 private const val PERFORMANCE_WARM_UP_ITERATIONS = 5
-private const val PERFORMANCE_MEASURED_ITERATIONS = 20
+internal const val PERFORMANCE_MEASURED_ITERATIONS = 100

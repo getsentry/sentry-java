@@ -40,7 +40,7 @@ private inline fun <reified T : Enum<T>> Intent.enumExtra(name: String): T? {
   return enumValues<T>().firstOrNull { it.name.equals(value, ignoreCase = true) }
     ?: throw IllegalArgumentException(
       "Unknown $name '$value'. Expected one of: " +
-        enumValues<T>().joinToString { it.name.lowercase() }
+        enumValues<T>().joinToString { it.name.lowercase() },
     )
 }
 

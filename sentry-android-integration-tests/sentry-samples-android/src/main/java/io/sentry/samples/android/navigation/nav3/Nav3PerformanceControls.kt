@@ -99,6 +99,10 @@ internal class Nav3PerformanceState(
 
   private val mutationToCompositionDurations = Nav3PerformanceDurations()
   private val mutationToFirstDrawDurations = Nav3PerformanceDurations()
+  private val sentryNavEffectDurations = Nav3PerformanceDurations()
+  private var sentryNavEffectStartedAtNanos: Long? = null
+  private var liveHeapBeforeRunBytes: Long? = null
+  private var liveHeapAfterRunBytes: Long? = null
   private var pendingOperation: PendingNav3PerformanceOperation? = null
   private var pendingAbPhase: PendingNav3PerformanceTrace? = null
   private var pendingMeasuredPhase: PendingNav3PerformanceTrace? = null
@@ -125,6 +129,10 @@ internal class Nav3PerformanceState(
     pendingProcessedNavigationWork = false
     mutationToCompositionDurations.clear()
     mutationToFirstDrawDurations.clear()
+    sentryNavEffectDurations.clear()
+    sentryNavEffectStartedAtNanos = null
+    liveHeapBeforeRunBytes = null
+    liveHeapAfterRunBytes = null
     comparisonResult = null
     displayRevision++
   }
@@ -238,10 +246,17 @@ internal class Nav3PerformanceState(
     pendingOperation = null
   }
 
+  fun beginSentryNavEffectTiming() {
+    sentryNavEffectStartedAtNanos = System.nanoTime()
+  }
+
   fun recordSentryNavEffect(
     processedCall: Boolean,
     resolvedEntryCount: Int,
   ) {
+    val startedAtNanos = sentryNavEffectStartedAtNanos
+    sentryNavEffectStartedAtNanos = null
+    val durationNanos = startedAtNanos?.let { System.nanoTime() - it }
     if (discardNextSentryNavEffectMeasurement) {
       discardNextSentryNavEffectMeasurement = false
       pendingProcessedNavigationWork = false
@@ -256,6 +271,7 @@ internal class Nav3PerformanceState(
     if (shouldCountAsProcessed) {
       sentryNavEffectProcessedCalls++
       capturedEntriesResolved += resolvedEntryCount
+      durationNanos?.let { sentryNavEffectDurations.add(it) }
     }
     pendingProcessedNavigationWork = false
   }
@@ -276,6 +292,7 @@ internal class Nav3PerformanceState(
     finishMeasuredPhase()
     resetCounters()
     collectMeasurements = true
+    liveHeapBeforeRunBytes = measureLiveHeapBytes()
     val cookie = ++nextTraceCookie
     pendingMeasuredPhase = PendingNav3PerformanceTrace(MEASURED_SECTION, cookie)
     beginAsyncTraceSection(MEASURED_SECTION, cookie)
@@ -315,7 +332,9 @@ internal class Nav3PerformanceState(
   }
 
   fun performanceSummary(label: String): String =
-    "$label: first draw ${mutationToFirstDrawDurations.compactSummary()}"
+    "$label: first draw ${mutationToFirstDrawDurations.compactSummary()}, " +
+      "SentryNavEffect ${sentryNavEffectDurations.compactSummary()}, " +
+      "live heap ${formatBytes(liveHeapBeforeRunBytes)} -> ${formatBytes(liveHeapAfterRunBytes)}"
 
   fun diagnosticsSummary(currentRoute: String, backStack: String): String = buildString {
     appendLine("status=$performanceStatus")
@@ -331,10 +350,13 @@ internal class Nav3PerformanceState(
     appendLine("arguments_extractor_calls=$argumentsExtractorCalls")
     appendLine("name_extractor_avg=${nameExtractorAverageMicros()}")
     appendLine("arguments_extractor_avg=${argumentsExtractorAverageMicros()}")
+    appendLine("sentry_nav_effect=${sentryNavEffectDurations.summary()}")
     appendLine("mutation_to_composition=${mutationToCompositionSummary()}")
     appendLine("mutation_to_first_draw=${mutationToFirstDrawSummary()}")
     appendLine("first_draws_over_8_3_ms=${firstDrawsOver8Millis()}")
     appendLine("first_draws_over_16_7_ms=${firstDrawsOver16Millis()}")
+    appendLine("live_heap_before_run=${formatBytes(liveHeapBeforeRunBytes)}")
+    appendLine("live_heap_after_run=${formatBytes(liveHeapAfterRunBytes)}")
     comparisonResult?.let { append("ab_result=$it") }
   }
 
@@ -385,7 +407,10 @@ internal class Nav3PerformanceState(
   }
 
   private fun finishMeasuredPhase() {
-    pendingMeasuredPhase?.let { phase -> endAsyncTraceSection(phase.sectionName, phase.cookie) }
+    pendingMeasuredPhase?.let { phase ->
+      endAsyncTraceSection(phase.sectionName, phase.cookie)
+      liveHeapAfterRunBytes = measureLiveHeapBytes()
+    }
     pendingMeasuredPhase = null
   }
 
@@ -490,7 +515,11 @@ internal class Nav3PerformanceDurations {
     }
 
   fun compactSummary(): String =
-    if (values.isEmpty()) "disabled" else "p50=${formatNanos(percentile(50))}"
+    if (values.isEmpty()) {
+      "no samples"
+    } else {
+      "p50=${formatNanos(percentile(50))}, p90=${formatNanos(percentile(90))}"
+    }
 
   fun minus(other: Nav3PerformanceDurations): Nav3PerformanceDurations =
     Nav3PerformanceDurations().also { result ->
@@ -528,9 +557,9 @@ internal enum class Nav3PerformanceIntegrationMode(
 }
 
 internal enum class Nav3PerformanceRun(val label: String) {
-  UNRELATED_RECOMPOSITIONS("Run 20 recompositions"),
-  TOP_REPLACEMENTS("Run 20 top replacements"),
-  LOWER_ENTRY_MUTATIONS("Run 20 lower mutations"),
+  UNRELATED_RECOMPOSITIONS("Run $PERFORMANCE_MEASURED_ITERATIONS recompositions"),
+  TOP_REPLACEMENTS("Run $PERFORMANCE_MEASURED_ITERATIONS top replacements"),
+  LOWER_ENTRY_MUTATIONS("Run $PERFORMANCE_MEASURED_ITERATIONS lower mutations"),
   AB_COMPARISON("Run A/B comparison"),
 }
 
@@ -1243,14 +1272,24 @@ private fun Nav3PerformanceState.argumentsExtractorAverageMicros(): String =
   averageMicros(argumentsExtractorNanos, argumentsExtractorCalls)
 
 private fun averageMicros(totalNanos: Long, count: Int): String =
-  if (count == 0) "0 us" else "${totalNanos / count / 1_000} us"
+  if (count == 0) "n/a" else formatNanos(totalNanos / count)
 
 private fun formatNanos(durationNanos: Long): String =
   if (durationNanos < 1_000_000L) {
-    "${durationNanos / 1_000} us"
+    String.format(Locale.US, "%.1f us", durationNanos / 1_000.0)
   } else {
     String.format(Locale.US, "%.2f ms", durationNanos / 1_000_000.0)
   }
+
+// Collects first, so the result is live objects rather than garbage that happens to be uncollected.
+private fun measureLiveHeapBytes(): Long {
+  val runtime = Runtime.getRuntime()
+  runtime.gc()
+  return runtime.totalMemory() - runtime.freeMemory()
+}
+
+private fun formatBytes(bytes: Long?): String =
+  if (bytes == null) "n/a" else String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 
 private fun beginAsyncTraceSection(sectionName: String, cookie: Int) {
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
