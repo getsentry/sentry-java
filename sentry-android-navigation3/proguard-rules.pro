@@ -8,15 +8,6 @@
 
 ##---------------Begin: proguard configuration for kotlinx.serialization  ----------
 
-# The kotlinx.serialization compatibility probe looks up this SDK-owned fixture's serializer via reflection, as the built-in mappers look
-# up those of apps' back stack entries. kotlinx.serialization's R8 rules before 1.8.0 keep an object's serializer() only while its INSTANCE
-# field is kept, and R8 full mode removes INSTANCE here, as the SDK only refers to the object's class. The probe would then be inconclusive
-# for object lookups.
--keepclassmembers class io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxCompatibilityProbe$ProbeObject {
-    public static ** INSTANCE;
-    kotlinx.serialization.KSerializer serializer(...);
-}
-
 # Serial names survive R8 minification because Kotlin's serialization compiler plugin fixes them at compile time. Our built-in mapper
 # fallback for private `@Serializable` objects relies on members preserved by kotlinx.serialization's own consumer rules.
 

@@ -10,10 +10,10 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
+import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
-import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter
 import java.io.StringWriter
 import kotlin.test.assertFailsWith
 import org.junit.Test

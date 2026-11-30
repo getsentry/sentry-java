@@ -5,9 +5,10 @@ import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
+import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
-import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter
 import io.sentry.util.ExceptionUtils
 import java.lang.reflect.GenericSignatureFormatError
 import java.lang.reflect.InvocationTargetException
@@ -23,9 +24,7 @@ internal class KotlinxBackStackEntryMapper(
    * Returns the serializer of a back stack entry's `@Serializable` class, or `null` if there's none
    * (e.g. for a generic class). Only called for classes marked `@Serializable`.
    *
-   * May throw, as the lookup can run the app's serializer code for the first time. Must rethrow a
-   * fatal error unwrapped if reflection wrapped it in an [InvocationTargetException], as
-   * [reflectiveSerializerOrNull] does, since the mapper treats every wrapped error as non-fatal.
+   * May throw, as the lookup can run the app's serializer code for the first time.
    */
   private val lookUpSerializer: (Class<*>) -> KSerializer<*>? = ::reflectiveSerializerOrNull,
   /**
@@ -34,9 +33,8 @@ internal class KotlinxBackStackEntryMapper(
    * May throw, as reading the class's annotations can fail.
    */
   private val isAnnotatedSerializable: (Class<*>) -> Boolean = serializableAnnotationCheck(),
-  probe: CompatibilityProbe = { onInconclusive ->
-    KotlinxCompatibilityProbe.nameLookupLinkageError(onInconclusive = onInconclusive)
-  },
+  /** Throws a [LinkageError] if the app's kotlinx.serialization version is incompatible. */
+  checkCompatibility: () -> Unit = { checkKotlinxCompatibility() },
   logger: () -> ILogger,
 ) : BackStackEntryMapper<Any> {
 
@@ -47,9 +45,18 @@ internal class KotlinxBackStackEntryMapper(
   private val diagnostics = KotlinxMapperDiagnostics(logger)
 
   init {
-    // Throws if the host app uses an incompatible kotlinx-serialization-core version. Causes
-    // creation to fail and every back stack entry to be recorded as "/unknown".
-    probe { error -> diagnostics.inconclusiveProbe(error) }?.let { throw it }
+    // A LinkageError fails creation, so every back stack entry is recorded as "/unknown" with
+    // kotlinx_serialization_version.
+    try {
+      checkCompatibility()
+    } catch (e: IllegalArgumentException) {
+      // kotlinx.serialization reports lookup failures as SerializationException, an
+      // IllegalArgumentException. Neither it nor an IllegalStateException means the version is
+      // incompatible, so we name entries and handle any failure per type.
+      diagnostics.compatibilityCheckFailed(e)
+    } catch (e: IllegalStateException) {
+      diagnostics.compatibilityCheckFailed(e)
+    }
   }
 
   override fun map(backStackEntry: Any): SentryBackStackEntry? {
@@ -68,10 +75,20 @@ internal class KotlinxBackStackEntryMapper(
     return SentryBackStackEntry(cached.name)
   }
 
-  private fun cachedType(type: Class<*>): CachedType =
-    // getOrPut may look up a type more than once if threads race on its first entry. That can cause
-    // a failed lookup to be logged more than once, but only one result will ever be cached.
-    types.getOrPut(type) { lookUp(type) }
+  private fun cachedType(type: Class<*>): CachedType {
+    types[type]?.let {
+      return it
+    }
+
+    // Threads that race on a type's first entry may each look it up and log a failure, but only
+    // one result is ever cached.
+    val result = lookUp(type)
+    // A lookup that failed on an interrupted thread may succeed later, so we don't cache it.
+    if (result is CachedType.Unresolved && Thread.currentThread().isInterrupted) {
+      return result
+    }
+    return types.putIfAbsent(type, result) ?: result
+  }
 
   /**
    * Looks up [type]'s serializer and serial name. Logs if the serializer isn't available or the
@@ -95,8 +112,14 @@ internal class KotlinxBackStackEntryMapper(
         CachedType.Resolved(serializer.descriptor.serialName)
       }
     } catch (e: InvocationTargetException) {
-      // The type's serializer() threw, e.g., a custom serializer's ExceptionInInitializerError.
-      unresolved(type, e.cause ?: e)
+      // The type's serializer() or descriptor threw through reflection, e.g., a custom serializer's
+      // ExceptionInInitializerError. A wrapped LinkageError fails only this type, so it isn't
+      // rethrown as fatal.
+      val cause = e.cause
+      if (cause != null && cause !is LinkageError) {
+        ExceptionUtils.rethrowIfFatal(cause)
+      }
+      unresolved(type, cause ?: e)
     } catch (e: LinkageError) {
       // Construction checks the library itself, so this likely comes from the type's serializer,
       // e.g., one compiled against another kotlinx.serialization version. It fails only this type.
@@ -215,8 +238,8 @@ internal class KotlinxBackStackEntryMapper(
  *
  * Only decides what's logged. Whether a type is looked up again is up to the mapper.
  *
- * The R8 check reads each unnamed type's reason from these messages, so rewording one requires
- * updating the fragments in its `UnknownEntryReasonLogs.kt`
+ * The R8 check matches the start of [compatibilityCheckFailed]'s message, so rewording it requires
+ * updating `CompatibilityLogChecks.kt`
  * (`sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check`).
  */
 internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
@@ -244,18 +267,17 @@ internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
   }
 
   /**
-   * Logs that the probe couldn't verify support for name lookups, due to [error] or a missing probe
-   * serializer if the error is `null`. The mapper handles subsequent failures per type.
+   * Logs that the compatibility check threw [error], which doesn't mean kotlinx.serialization is
+   * incompatible. The mapper handles subsequent failures per type.
    */
-  fun inconclusiveProbe(error: Throwable?) {
-    // DEBUG b/c an inconclusive probe doesn't affect what's recorded.
+  fun compatibilityCheckFailed(error: RuntimeException) {
+    // DEBUG b/c a failed check doesn't affect what's recorded.
     logger()
       .log(
         DEBUG,
         error,
-        "Nav3 couldn't verify kotlinx.serialization support for name lookups because %s. " +
+        "Nav3 couldn't verify kotlinx.serialization compatibility (see the attached error). " +
           "Handling failures per entry type.",
-        if (error != null) PROBE_THREW else PROBE_SERIALIZER_NOT_FOUND,
       )
   }
 
@@ -271,7 +293,8 @@ internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
     val advice =
       // An ExceptionInInitializerError only means the app's own initializer threw an exception.
       if (error is LinkageError && error !is ExceptionInInitializerError) {
-        // The probe can miss an incompatible version, which then fails every type one at a time.
+        // E.g., an app serializer compiled against a newer kotlinx.serialization than the app
+        // ships.
         "See the attached error. If all types fail, kotlinx.serialization may be incompatible. " +
           INCOMPATIBLE_KOTLINX_ADVICE
       } else if (error != null) {
@@ -291,27 +314,8 @@ internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
 
   companion object {
 
-    /**
-     * The oldest kotlinx.serialization version [KotlinxBackStackEntryMapper] supports.
-     *
-     * Must match `kotlinxSerialization-floor` in `gradle/dependency-matrix.versions.toml`.
-     */
-    const val MIN_KOTLINX_SERIALIZATION_VERSION: String = "1.7.3"
-
-    const val INCOMPATIBLE_KOTLINX_ADVICE: String =
-      "Requires kotlinx.serialization $MIN_KOTLINX_SERIALIZATION_VERSION or later. " +
-        "Upgrade kotlinx.serialization or the Sentry SDK. If both are current, report this at " +
-        "https://github.com/getsentry/sentry-java/issues/new/choose. Use a custom " +
-        "BackStackEntryMapper as a workaround."
-
     /** Why a type can't be named, if reading its annotations, serializer, or descriptor threw. */
     const val LOOK_UP_FAILED: String = "reading its annotations, serializer, or descriptor failed"
-
-    /** Why the compatibility probe was inconclusive, if it threw. */
-    const val PROBE_THREW: String = "the compatibility probe threw (see the attached error)"
-
-    /** Why the compatibility probe was inconclusive, if a probe type's serializer wasn't found. */
-    const val PROBE_SERIALIZER_NOT_FOUND: String = "a probe serializer wasn't found"
 
     /** Why a type can't be named, if its serializer lookup found none without throwing. */
     const val SERIALIZER_NOT_FOUND: String =

@@ -42,7 +42,7 @@ Recommended rules for raising the floor:
 - Raise it in a reviewed change of its own, with a CHANGELOG entry and a corresponding update to the
   [Sentry Nav3 docs](https://docs.sentry.io/platforms/android/integrations/navigation/#navigation-3).
 
-- Update `MIN_KOTLINX_SERIALIZATION_VERSION` in `KotlinxBackStackEntryMapper.kt` to match. A unit test will fail if the two differ.
+- Update `MIN_KOTLINX_SERIALIZATION_VERSION` in `internal/common/KotlinxSerializationSupport.kt` to match. A unit test will fail if the two differ.
 
 ## Minification
 

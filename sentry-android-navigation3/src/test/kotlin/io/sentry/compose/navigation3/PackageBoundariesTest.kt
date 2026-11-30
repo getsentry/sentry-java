@@ -102,6 +102,29 @@ class PackageBoundariesTest {
     assertThat(violations).isEmpty()
   }
 
+  @Test
+  fun `the common package imports only the contract package from other Sentry navigation3 packages`() {
+    val commonSources = sources.filter { it.packageName.isIn(COMMON) }
+
+    val violations = commonSources.importsMatching {
+      it.isIn(ROOT) && !it.isIn(COMMON) && !it.isIn(CONTRACT)
+    }
+
+    assertThat(commonSources).isNotEmpty()
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
+  fun `the common package has no imports from Android or AndroidX`() {
+    // The kotlinx package, which may not import them, depends on the common package.
+    val commonSources = sources.filter { it.packageName.isIn(COMMON) }
+
+    val violations = commonSources.importsMatching { it.isIn("android") || it.isIn("androidx") }
+
+    assertThat(commonSources).isNotEmpty()
+    assertThat(violations).isEmpty()
+  }
+
   // Check that the import reader finds the declarations the rules inspect.
 
   @Test
@@ -168,6 +191,7 @@ class PackageBoundariesTest {
     const val KOTLINX = "$BACKSTACK.kotlinx"
     const val LIFECYCLE = "$ROOT.internal.lifecycle"
     const val CONTRACT = "$ROOT.internal.contract"
+    const val COMMON = "$ROOT.internal.common"
     const val MAPPER_FACTORY_PATH =
       "$SOURCE_ROOT/io/sentry/compose/navigation3/internal/backstack/BuiltInBackStackEntryMappers.kt"
 
