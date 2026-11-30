@@ -10,7 +10,6 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.protocol.Request;
 import io.sentry.util.CookieUtils;
-import io.sentry.util.HttpUtils;
 import io.sentry.util.StringUtils;
 import io.sentry.util.UrlUtils;
 import java.net.URL;
@@ -95,8 +94,7 @@ public final class OpenTelemetryAttributesExtractor {
         }
       }
     });
-    return HttpUtils.filterHeaders(
-        headers, options.getDataCollectionResolver().getHttpRequestHeaders());
+    return headers;
   }
 
   public @Nullable String extractUrl(
