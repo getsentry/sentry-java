@@ -76,12 +76,13 @@ public class SentryBackStackEntry(
  * **Names fall back to "/unknown"**
  *
  * If [map] throws, returns `null`, or returns a blank [name][SentryBackStackEntry.name], Sentry
- * records the destination as "/unknown". Doing so signals that name extraction needs to be fixed
- * while avoiding misleading gaps in nav state.
+ * records the destination as "/unknown". (The sole exception is if [map] throws a fatal error, as
+ * fatal errors like [OutOfMemoryError] or [LinkageError] are propagated rather than being caught.)
  *
- * For instance, if a user navigates from `/home -> /detail -> /settings`, but the mapper for
- * `/detail` throws, the back stack record will be `/home -> /unknown -> /settings` rather than
- * `/home -> /settings`.
+ * An "/unknown" entry signals that name extraction needs to be fixed while avoiding misleading gaps
+ * in nav state. For instance, if a user navigates from /home -> /detail -> /settings, but the
+ * mapper for /detail throws, the back stack record will be /home -> /unknown -> /settings rather
+ * than /home -> /settings.
  *
  * Each "/unknown" entry records why it has no name under `unknown_entry_reason` (e.g.,
  * `"mapping_failed"` if [map] threw).
