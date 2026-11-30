@@ -578,15 +578,26 @@ internal enum class Nav3PerformanceArgumentMode(val label: String) {
   LARGE("Large"),
 }
 
-/**
- * Selects the performance scenario's mapper.
- *
- * [CUSTOM] provides synthetic arguments and separate extractor timings. [SERIAL_NAME] uses the
- * built-in mapper, which extracts names only; each of its calls is timed as name extraction.
- */
+/** Selects the performance scenario's mapper. */
 internal enum class Nav3PerformanceMapperMode(val label: String) {
+
+  /** Provides synthetic arguments and separate extractor timings. */
   CUSTOM("Custom"),
+
+  /**
+   * Uses the built-in mapper, which extracts names only.
+   *
+   * Each of its calls is timed as a name extraction.
+   */
   SERIAL_NAME("SerialName"),
+
+  /**
+   * Uses the built-in mapper that also records each route's properties.
+   *
+   * It records the route's real properties rather than the synthetic arguments that the "Argument
+   * shape" control selects, so that control is disabled in this mode.
+   */
+  SERIAL_NAME_AND_PROPERTIES("SerialNameAndProperties"),
 }
 
 internal enum class Nav3PerformanceIntegrationMode(
