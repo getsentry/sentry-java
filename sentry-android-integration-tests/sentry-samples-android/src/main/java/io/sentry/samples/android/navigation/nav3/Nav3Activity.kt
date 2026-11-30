@@ -401,6 +401,7 @@ private fun Nav3SampleApp(
         // Leaving Performance cancels the preset. Don't start the run on another scenario.
         return@LaunchedEffect
       }
+      performanceLaunch.mapperMode?.let { mode -> performanceState.updateMapperMode(mode) }
       performanceLaunch.integrationMode?.let { mode ->
         performanceState.updateIntegrationMode(mode)
       }
