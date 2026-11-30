@@ -7,8 +7,8 @@ import io.sentry.android.core.SentryAndroid
 import java.util.Collections
 
 /**
- * Records the messages the SDK logs, so the check can tell whether the mapper's compatibility probe
- * ran conclusively under R8.
+ * Records the messages the SDK logs, so the check can tell whether the mapper's compatibility check
+ * passed under R8.
  */
 class RecordingLogger : ILogger {
 
@@ -36,7 +36,7 @@ class RecordingLogger : ILogger {
   private fun format(message: String, args: Array<out Any?>): String =
     if (args.isEmpty()) message else String.format(message, *args)
 
-  /** Appends [throwable] and its causes, so a failed check shows why the probe failed. */
+  /** Appends [throwable] and its causes, so a failed check shows why the SDK's check failed. */
   private fun withError(message: String, throwable: Throwable?): String =
     if (throwable == null) message
     else message + generateSequence(throwable) { it.cause }.take(5).joinToString { " | $it" }
@@ -56,15 +56,15 @@ fun initSentry(context: Context, logger: ILogger, recorder: BackStackRecorder) {
 }
 
 /**
- * Checks that the compatibility probe completed conclusively under R8.
+ * Checks that the mapper's compatibility check passed under R8.
  *
- * Names alone aren't enough: an inconclusive probe can produce correct names through per-type
- * fallback while failing to detect an incompatible kotlinx.serialization version.
+ * Names alone aren't enough: if the check fails without a LinkageError, the mapper still names
+ * entries, but it would no longer detect an incompatible kotlinx.serialization version.
  *
  * Inspects [logger]'s messages after mapping every [Expectation]. The [NotSerializable] warning
- * confirms logging works; probe detection relies on fixed message prefixes.
+ * confirms logging works; detecting a failed check relies on fixed message prefixes.
  */
-fun probeLogChecks(logger: RecordingLogger): List<Check> {
+fun compatibilityLogChecks(logger: RecordingLogger): List<Check> {
   val messages = logger.messages.toList()
   return listOf(
     Check(
@@ -72,7 +72,7 @@ fun probeLogChecks(logger: RecordingLogger): List<Check> {
       messages.any { NotSerializable::class.java.name in it },
     ),
   ) +
-    PROBE_MESSAGE_PREFIXES.map { prefix ->
+    COMPATIBILITY_MESSAGE_PREFIXES.map { prefix ->
       val logged = messages.firstOrNull { it.startsWith(prefix) }
       Check(
         "nothing logged \"$prefix…\"" + if (logged != null) " (logged: $logged)" else "",
@@ -82,13 +82,13 @@ fun probeLogChecks(logger: RecordingLogger): List<Check> {
 }
 
 /**
- * The prefixes of the messages the mapper logs when its compatibility probe is inconclusive or
- * fails, or a built-in mapper can't be created.
+ * The prefixes of the messages the mapper logs when its compatibility check fails, or a built-in
+ * mapper can't be created.
  *
  * See `KotlinxMapperDiagnostics` and `BuiltInBackStackEntryMappers` in sentry-android-navigation3.
  */
-private val PROBE_MESSAGE_PREFIXES =
+private val COMPATIBILITY_MESSAGE_PREFIXES =
   listOf(
-    "Nav3 couldn't verify kotlinx.serialization support",
+    "Nav3 couldn't verify kotlinx.serialization compatibility",
     "Nav3 built-in mapper creation failed",
   )

@@ -3,7 +3,7 @@
 Checks that `BackStackEntryMapper.SerialName` works after R8 obfuscation:
 
 - The names and `unknown_entry_reason`s that `SentryNavEffect` records in the `Navigation` context match expectations.
-- The compatibility probe succeeds conclusively.
+- The mapper's kotlinx.serialization compatibility check passes.
 - R8 actually obfuscates a representative class.
 
 The app uses kotlinx.serialization's consumer rules and its own `proguard-rules.pro`; the SDK supplies no keep rules for app serialization
@@ -24,7 +24,7 @@ CI also runs the module's unit tests against latestStable.
 
 ## Handle a failing update
 
-Dependabot updates `kotlinxSerialization-latestStable` after a three-day cooldown.
+Dependabot updates `kotlinxSerialization-latestStable`.
 
 **Compilation failure:** if the release requires newer Kotlin, leave the PR open, file a linked Kotlin upgrade issue, and merge after the
 upgrade and passing checks. Closing the PR tells Dependabot to ignore that version. The release remains untested here; apps with newer
