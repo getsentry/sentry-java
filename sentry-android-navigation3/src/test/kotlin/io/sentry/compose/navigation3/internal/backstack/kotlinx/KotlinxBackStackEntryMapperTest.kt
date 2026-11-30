@@ -4,12 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.internal.backstack.kotlinx.FakeCompatibilityProbe.Inconclusive
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.LOOK_UP_FAILED
-import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.PROBE_THREW
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.SERIALIZER_NOT_FOUND
+import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
-import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter
 import java.lang.annotation.AnnotationFormatError
 import java.lang.reflect.InvocationTargetException
 import kotlin.test.assertFailsWith
@@ -63,60 +61,81 @@ class KotlinxBackStackEntryMapperTest {
   // Construction
 
   @Test
-  fun `logs nothing when created and the compatibility probe finds kotlinx serialization compatible`() {
+  fun `logs nothing when created and the compatibility check passes`() {
     val logger = mock<ILogger>()
 
-    KotlinxBackStackEntryMapper(probe = FakeCompatibilityProbe(), logger = { logger })
+    KotlinxBackStackEntryMapper(logger = { logger })
 
     verifyNoInteractions(logger)
   }
 
   @Test
-  fun `fails creation with the LinkageError the compatibility probe returns`() {
+  fun `fails creation with the LinkageError the compatibility check throws`() {
     val error = NoSuchMethodError("serializerOrNull")
-    val probe = FakeCompatibilityProbe(linkageError = error)
 
     val thrown =
       assertFailsWith<NoSuchMethodError> {
-        KotlinxBackStackEntryMapper(probe = probe, logger = { mock() })
+        KotlinxBackStackEntryMapper(checkCompatibility = { throw error }, logger = { mock() })
       }
 
     assertThat(thrown).isSameInstanceAs(error)
   }
 
   @Test
-  fun `logs nothing when the compatibility probe returns a LinkageError`() {
+  fun `logs nothing when the compatibility check throws a LinkageError`() {
     // BuiltInBackStackEntryMappers logs the error it catches, so the mapper doesn't log it too.
     val logger = mock<ILogger>()
-    val probe = FakeCompatibilityProbe(linkageError = NoSuchMethodError())
 
     assertFailsWith<NoSuchMethodError> {
-      KotlinxBackStackEntryMapper(probe = probe, logger = { logger })
+      KotlinxBackStackEntryMapper(
+        checkCompatibility = { throw NoSuchMethodError() },
+        logger = { logger },
+      )
     }
 
     verifyNoInteractions(logger)
   }
 
   @Test
-  fun `logs the compatibility probe's error at debug level when the probe is inconclusive`() {
-    val error = IllegalStateException("probe failed")
+  fun `logs an IllegalArgumentException the compatibility check throws at debug level`() {
+    val error = IllegalArgumentException("lookup failed")
     val logger = mock<ILogger>()
-    val probe = FakeCompatibilityProbe(inconclusive = Inconclusive(error))
 
-    KotlinxBackStackEntryMapper(probe = probe, logger = { logger })
+    KotlinxBackStackEntryMapper(checkCompatibility = { throw error }, logger = { logger })
 
-    verify(logger).log(eq(SentryLevel.DEBUG), eq(error), any<String>(), eq(PROBE_THREW))
+    verify(logger).log(eq(SentryLevel.DEBUG), eq(error), any<String>())
   }
 
   @Test
-  fun `names entries when the compatibility probe is inconclusive`() {
-    val probe = FakeCompatibilityProbe(inconclusive = Inconclusive(IllegalStateException()))
-    val fixture = Fixture.create(probe = probe)
+  fun `logs an IllegalStateException the compatibility check throws at debug level`() {
+    val error = IllegalStateException("lookup failed")
+    val logger = mock<ILogger>()
+
+    KotlinxBackStackEntryMapper(checkCompatibility = { throw error }, logger = { logger })
+
+    verify(logger).log(eq(SentryLevel.DEBUG), eq(error), any<String>())
+  }
+
+  @Test
+  fun `names entries when the compatibility check throws an IllegalStateException`() {
+    val fixture = Fixture.create(checkLinkage = { throw IllegalStateException() })
     val mapper = fixture.mapper
 
     val mapped = mapper.map(Detail("1"))
 
     assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
+  }
+
+  @Test
+  fun `fails creation with another exception the compatibility check throws`() {
+    val error = UnsupportedOperationException()
+
+    val thrown =
+      assertFailsWith<UnsupportedOperationException> {
+        KotlinxBackStackEntryMapper(checkCompatibility = { throw error }, logger = { mock() })
+      }
+
+    assertThat(thrown).isSameInstanceAs(error)
   }
 
   // Naming
@@ -335,8 +354,8 @@ class KotlinxBackStackEntryMapperTest {
   }
 
   @Test
-  fun `returns null and logs the cause when the serializer lookup throws a wrapped fatal error`() {
-    val cause = OutOfMemoryError("serializer() failed fatally")
+  fun `returns null and logs the cause when the serializer lookup throws a wrapped LinkageError`() {
+    val cause = NoSuchMethodError("serializer() failed to link")
     val fixture = Fixture.create(lookUpSerializer = { throw InvocationTargetException(cause) })
     val mapper = fixture.mapper
 
@@ -344,6 +363,49 @@ class KotlinxBackStackEntryMapperTest {
 
     assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, cause)
+  }
+
+  @Test
+  fun `propagates a wrapped fatal error the serializer lookup throws, unwrapped`() {
+    val cause = OutOfMemoryError("serializer() failed fatally")
+    val fixture = Fixture.create(lookUpSerializer = { throw InvocationTargetException(cause) })
+    val mapper = fixture.mapper
+
+    val thrown = assertFailsWith<OutOfMemoryError> { mapper.map(Detail("1")) }
+
+    assertThat(thrown).isSameInstanceAs(cause)
+  }
+
+  @Test
+  fun `propagates a wrapped fatal error the serializer's descriptor throws, unwrapped`() {
+    val cause = OutOfMemoryError("descriptor failed fatally")
+    val serializer =
+      object : NamingOnlySerializer<Detail>() {
+        override val descriptor: SerialDescriptor
+          get() = throw InvocationTargetException(cause)
+      }
+    val fixture = Fixture.create(lookUpSerializer = { serializer })
+    val mapper = fixture.mapper
+
+    val thrown = assertFailsWith<OutOfMemoryError> { mapper.map(Detail("1")) }
+
+    assertThat(thrown).isSameInstanceAs(cause)
+  }
+
+  @Test
+  fun `restores the interrupt flag when the serializer lookup throws a wrapped InterruptedException`() {
+    val fixture =
+      Fixture.create(lookUpSerializer = { throw InvocationTargetException(InterruptedException()) })
+    val mapper = fixture.mapper
+
+    try {
+      val mapped = mapper.map(Detail("1"))
+
+      assertThat(mapped).isNull()
+      assertThat(Thread.currentThread().isInterrupted).isTrue()
+    } finally {
+      Thread.interrupted()
+    }
   }
 
   @Test
@@ -490,6 +552,57 @@ class KotlinxBackStackEntryMapperTest {
       )
     val mapper = fixture.mapper
     assertFailsWith<OutOfMemoryError> { mapper.map(Detail("1")) }
+
+    val mapped = mapper.map(Detail("2"))
+
+    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
+  }
+
+  @Test
+  fun `looks up a type's serializer again after the serializer lookup is interrupted`() {
+    var hasThrown = false
+    val fixture =
+      Fixture.create(
+        lookUpSerializer = {
+          if (!hasThrown) {
+            hasThrown = true
+            throw InvocationTargetException(InterruptedException())
+          }
+          Detail.serializer()
+        },
+      )
+    val mapper = fixture.mapper
+    try {
+      assertThat(mapper.map(Detail("1"))).isNull()
+    } finally {
+      Thread.interrupted()
+    }
+
+    val mapped = mapper.map(Detail("2"))
+
+    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
+    assertThat(fixture.lookedUpTypes).containsExactly(Detail::class.java, Detail::class.java)
+  }
+
+  @Test
+  fun `checks a type's annotation again after the annotation check is interrupted`() {
+    var hasThrown = false
+    val fixture =
+      Fixture.create(
+        isAnnotatedSerializable = {
+          if (!hasThrown) {
+            hasThrown = true
+            throw InterruptedException()
+          }
+          true
+        },
+      )
+    val mapper = fixture.mapper
+    try {
+      assertThat(mapper.map(Detail("1"))).isNull()
+    } finally {
+      Thread.interrupted()
+    }
 
     val mapped = mapper.map(Detail("2"))
 
@@ -733,7 +846,7 @@ class KotlinxBackStackEntryMapperTest {
   private constructor(
     lookUpSerializer: (Class<*>) -> KSerializer<*>?,
     isAnnotatedSerializable: ((Class<*>) -> Boolean)?,
-    probe: CompatibilityProbe,
+    checkLinkage: () -> Unit,
   ) {
     val logger = mock<ILogger>()
     val lookedUpTypes = mutableListOf<Class<*>>()
@@ -746,9 +859,18 @@ class KotlinxBackStackEntryMapperTest {
       }
       mapper =
         if (isAnnotatedSerializable == null) {
-          KotlinxBackStackEntryMapper(recordingLookUp, probe = probe, logger = { logger })
+          KotlinxBackStackEntryMapper(
+            recordingLookUp,
+            checkCompatibility = checkLinkage,
+            logger = { logger },
+          )
         } else {
-          KotlinxBackStackEntryMapper(recordingLookUp, isAnnotatedSerializable, probe, { logger })
+          KotlinxBackStackEntryMapper(
+            recordingLookUp,
+            isAnnotatedSerializable,
+            checkLinkage,
+            { logger },
+          )
         }
     }
 
@@ -756,8 +878,8 @@ class KotlinxBackStackEntryMapperTest {
       fun create(
         lookUpSerializer: (Class<*>) -> KSerializer<*>? = { SERIALIZERS[it] },
         isAnnotatedSerializable: ((Class<*>) -> Boolean)? = null,
-        probe: CompatibilityProbe = FakeCompatibilityProbe(),
-      ) = Fixture(lookUpSerializer, isAnnotatedSerializable, probe)
+        checkLinkage: () -> Unit = {},
+      ) = Fixture(lookUpSerializer, isAnnotatedSerializable, checkLinkage)
     }
   }
 }
