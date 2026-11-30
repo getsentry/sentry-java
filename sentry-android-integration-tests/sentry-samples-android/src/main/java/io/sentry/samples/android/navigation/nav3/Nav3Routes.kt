@@ -11,6 +11,8 @@ import io.sentry.samples.android.navigation.common.RouteNames
 import io.sentry.samples.android.navigation.common.RouteSpec
 import io.sentry.samples.android.navigation.common.RouteSpecs
 import io.sentry.samples.android.navigation.common.displayRoute
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -236,9 +238,12 @@ internal fun SnapshotStateList<Nav3Route>.replacePerformanceTop(generation: Int)
 }
 
 /**
- * The sample's serializable back stack keys. Each `@SerialName` supplies its Sentry route name,
- * using the Nav2 sample's [RouteNames] for shared routes. Only constructor properties are
- * serialized.
+ * The sample's serializable back stack keys, which `BackStackEntryMapper.SerialNameAndProperties`
+ * maps: a route's `@SerialName` supplies its Sentry name, and each property's `@SerialName` its
+ * argument name.
+ *
+ * Both use the Nav2 sample's [RouteNames] and [NavArgs], so the two samples send the same data.
+ * Only constructor properties are serialized.
  *
  * [routeName] and [arguments] mirror the sample's mapper output so screens, tags, and transaction
  * checks can read them without invoking the mapper. Mapping stays in `SentryNavEffect`, keeping
@@ -252,8 +257,8 @@ internal sealed interface Nav3Route {
   val routeName: String
 
   /**
-   * The route's arguments as the sample's mapper records them: each property under the Nav2
-   * sample's [NavArgs] name, with a `null` campaign left out, as in the Nav2 sample.
+   * The route's arguments as `SerialNameAndProperties` records them: each property under its
+   * `@SerialName`, the Nav2 sample's [NavArgs] name, with a `null` campaign left out.
    */
   val arguments: Map<String, Any?>
     get() = emptyMap()
@@ -335,11 +340,15 @@ internal sealed interface Nav3Route {
       get() = RouteNames.PRODUCT_LIST
   }
 
+  @OptIn(ExperimentalSerializationApi::class)
   @Serializable
   @SerialName(RouteNames.PRODUCT_DETAIL)
   data class ProductDetail(
-    val productId: String,
-    val source: String,
+    @SerialName(NavArgs.PRODUCT_ID) val productId: String,
+    @SerialName(NavArgs.SOURCE) val source: String,
+    // Omitted from the arguments when null, like the Nav2 sample.
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName(NavArgs.CAMPAIGN)
     val campaign: String? = null,
   ) : Nav3Route {
     override val routeName: String
@@ -358,7 +367,7 @@ internal sealed interface Nav3Route {
 
   @Serializable
   @SerialName(RouteNames.CHECKOUT)
-  data class Checkout(val productId: String) : Nav3Route {
+  data class Checkout(@SerialName(NavArgs.PRODUCT_ID) val productId: String) : Nav3Route {
     override val routeName: String
       get() = RouteNames.CHECKOUT
 
@@ -371,7 +380,7 @@ internal sealed interface Nav3Route {
 
   @Serializable
   @SerialName(RouteNames.CONFIRMATION)
-  data class Confirmation(val orderId: String) : Nav3Route {
+  data class Confirmation(@SerialName(NavArgs.ORDER_ID) val orderId: String) : Nav3Route {
     override val routeName: String
       get() = RouteNames.CONFIRMATION
 
@@ -384,7 +393,7 @@ internal sealed interface Nav3Route {
 
   @Serializable
   @SerialName(RouteNames.PROMO_DIALOG)
-  data class PromoDialog(val promoId: String) : Nav3Route {
+  data class PromoDialog(@SerialName(NavArgs.PROMO_ID) val promoId: String) : Nav3Route {
     override val routeName: String
       get() = RouteNames.PROMO_DIALOG
 
@@ -397,7 +406,7 @@ internal sealed interface Nav3Route {
 
   @Serializable
   @SerialName(RouteNames.SHARE_SHEET)
-  data class ShareSheet(val productId: String) : Nav3Route {
+  data class ShareSheet(@SerialName(NavArgs.PRODUCT_ID) val productId: String) : Nav3Route {
     override val routeName: String
       get() = RouteNames.SHARE_SHEET
 

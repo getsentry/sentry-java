@@ -307,7 +307,7 @@ internal fun MultiRootNavDisplay(
   // Keep this before the NavDisplay below: TracedNav3Route's resume tagging relies on it.
   SentryNavEffect(
     backStack = backStack,
-    backStackEntryMapper = BackStackEntryMapper.SerialName,
+    backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
     options = options,
   )
   val onBack: () -> Unit = {
