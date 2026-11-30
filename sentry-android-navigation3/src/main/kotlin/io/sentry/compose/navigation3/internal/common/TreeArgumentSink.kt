@@ -37,6 +37,12 @@ internal class TreeArgumentSink(
   override fun beginList() = guarded { begin(ArrayList<Any?>()) }
 
   override fun key(name: String, describeDuplicate: () -> String) = guarded {
+    if (containers.last() !is Map<*, *>) {
+      throw ArgumentProtocolException("A key was written outside a map.")
+    }
+    if (pendingKey != null) {
+      throw ArgumentProtocolException("A key was written without a value.")
+    }
     budget.spendText(name)
     if ((containers.last() as? Map<*, *>)?.containsKey(name) == true) {
       throw DropArgumentsException(ArgumentDropReason.DUPLICATE_KEY, describeDuplicate())
@@ -69,7 +75,17 @@ internal class TreeArgumentSink(
    */
   fun argumentsOrThrow(): Map<String, Any?> {
     failure?.let { throw it }
+    checkComplete()
     return root
+  }
+
+  override fun checkComplete() {
+    if (containers.size > 1) {
+      throw ArgumentProtocolException("A map or list was left open.")
+    }
+    if (pendingKey != null) {
+      throw ArgumentProtocolException("A key was written without a value.")
+    }
   }
 
   private fun begin(container: Any) {

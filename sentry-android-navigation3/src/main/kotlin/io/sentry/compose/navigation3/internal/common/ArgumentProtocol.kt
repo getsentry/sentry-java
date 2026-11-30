@@ -118,6 +118,13 @@ internal interface ArgumentSink {
    * If a constraint was already violated, throws its `DropArgumentsException` instead.
    */
   fun reject(reason: ArgumentDropReason, warning: String): Nothing
+
+  /**
+   * Throws [ArgumentProtocolException] if a map or list is still open or a key has no value, so
+   * that a source that stops part-way doesn't record a partial tree as complete. Call after the
+   * last write.
+   */
+  fun checkComplete()
 }
 
 /**
