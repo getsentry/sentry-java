@@ -11,7 +11,9 @@ import kotlin.test.Test
  * Leaks of the unchanged grammar: a corpus case (`sql/analyzer-cases.json`) leaks when one of its
  * declared secrets appears whole in the text, summary or stored procedure. Every leaking case must
  * be listed in `sql/known-leaks.txt`, so a sync that adds a leak fails here. A listed case that no
- * longer leaks only prints a note: an upstream fix must not fail the build.
+ * longer leaks fails too, so the list only shrinks: once removed, a fixed leak that returns fails
+ * as a new leak. The grammar is pinned, so this fails only on the sync or change that fixes the
+ * leak.
  *
  * Cases are analyzed without a length limit: a cut can hide a leak that production limits (32 KiB
  * for JDBC, 8 KiB for Android SQLite) would not. Every case must also give a text: `null` text
@@ -20,7 +22,7 @@ import kotlin.test.Test
 class SqlQueryAnalyzerKnownLeakTest {
 
   @Test
-  fun `only listed cases leak a declared secret`() {
+  fun `exactly the listed cases leak a declared secret`() {
     val known = readKnownLeaks()
     val failed = mutableListOf<String>()
     val leaking = mutableSetOf<String>()
@@ -31,18 +33,14 @@ class SqlQueryAnalyzerKnownLeakTest {
       if (values.any { value -> case.secrets.any { value.contains(it) } }) leaking += case.id
     }
 
-    val fixed = known - leaking
-    if (fixed.isNotEmpty()) {
-      println(
-        "${fixed.size} listed case(s) no longer leak; remove them from $KNOWN_LEAKS:\n" +
-          fixed.sorted().joinToString("\n"),
-      )
-    }
     assertWithMessage("cases without text, so the analyzer failed internally")
       .that(failed)
       .isEmpty()
     assertWithMessage("cases that leak but are not listed in %s", KNOWN_LEAKS)
       .that((leaking - known).sorted())
+      .isEmpty()
+    assertWithMessage("listed cases that no longer leak; remove them from %s", KNOWN_LEAKS)
+      .that((known - leaking).sorted())
       .isEmpty()
   }
 
