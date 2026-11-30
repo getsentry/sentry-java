@@ -151,9 +151,8 @@ internal class ScreenshotRecorder(
   }
 }
 
-public data class ScreenshotRecorderConfig
 @HybridSdkApi
-constructor(
+public data class ScreenshotRecorderConfig(
   val recordingWidth: Int,
   val recordingHeight: Int,
   val scaleFactorX: Float,

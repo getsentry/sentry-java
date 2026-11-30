@@ -915,6 +915,7 @@ public final class Breadcrumb implements JsonUnknown, JsonSerializable, Comparab
     writer.endObject();
   }
 
+  @HybridSdkApi
   public static final class Deserializer implements JsonDeserializer<Breadcrumb> {
     @SuppressWarnings("unchecked")
     @Override

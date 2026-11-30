@@ -475,6 +475,7 @@ public interface IScopes {
    *
    * @return scope
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   @NotNull
   IScope getScope();

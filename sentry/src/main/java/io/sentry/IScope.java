@@ -368,6 +368,7 @@ public interface IScope {
    * @param sessionCallback the IWithSession callback
    * @return a clone of the Session after executing the callback and mutating the session
    */
+  @HybridSdkApi
   @Nullable
   Session withSession(final @NotNull Scope.IWithSession sessionCallback);
 
