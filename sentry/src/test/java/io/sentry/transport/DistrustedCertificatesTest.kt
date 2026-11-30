@@ -19,6 +19,7 @@ import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.spec.ECPrivateKeySpec
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocketFactory
 import kotlin.test.Test
@@ -97,7 +98,9 @@ class DistrustedCertificatesTest {
       false,
     )
 
-    assertFailsWith<SSLPeerUnverifiedException> { send(trusting(emSignRoot)) }
+    // JDKs whose blocked.certs lists this CA reject the handshake before DistrustedCertificates
+    // runs.
+    assertFailsWith<SSLException> { send(trusting(emSignRoot)) }
 
     assertThat(server.requestCount).isEqualTo(0)
   }
@@ -107,7 +110,9 @@ class DistrustedCertificatesTest {
     // Like Android, which completes the chain from intermediates it cached on earlier connections.
     server.useHttps(serverCertificates(leafIssuedBy(distrustedCa)), false)
 
-    assertFailsWith<SSLPeerUnverifiedException> { send(trusting(distrustedCa.certificate)) }
+    // JDKs whose blocked.certs lists this CA reject the handshake before DistrustedCertificates
+    // runs.
+    assertFailsWith<SSLException> { send(trusting(distrustedCa.certificate)) }
 
     assertThat(server.requestCount).isEqualTo(0)
   }
