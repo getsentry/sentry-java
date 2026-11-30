@@ -159,7 +159,7 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * debugging enabled, the first unnamed entry of each class also logs a warning.
      *
      * See the
-     * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-kotlinxserialization-mappers)
+     * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
      * for more details.
      */
     public val SerialName: BackStackEntryMapper<Any>
