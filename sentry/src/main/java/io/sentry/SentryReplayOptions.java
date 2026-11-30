@@ -241,6 +241,7 @@ public final class SentryReplayOptions extends SentryMaskingOptions {
 
   @ApiStatus.Experimental private @Nullable ReplayFrameObserver frameObserver;
 
+  @HybridSdkApi
   public SentryReplayOptions(final boolean empty, final @Nullable SdkVersion sdkVersion) {
     if (!empty) {
       // Add default mask classes directly without setting usingCustomMasking flag

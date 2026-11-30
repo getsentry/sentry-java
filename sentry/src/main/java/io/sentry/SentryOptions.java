@@ -1146,6 +1146,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the outbox path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getOutboxPath() {
     final String cacheDirPath = getCacheDirPath();
     if (cacheDirPath == null) {
@@ -2208,6 +2209,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the continuous profiler.
    */
+  @HybridSdkApi
   public @NotNull IContinuousProfiler getContinuousProfiler() {
     return continuousProfiler;
   }
@@ -3184,11 +3186,13 @@ public class SentryOptions implements RateLimiterConfig {
     return performanceCollectors;
   }
 
+  @HybridSdkApi
   @NotNull
   public IConnectionStatusProvider getConnectionStatusProvider() {
     return connectionStatusProvider;
   }
 
+  @HybridSdkApi
   public void setConnectionStatusProvider(
       final @NotNull IConnectionStatusProvider connectionStatusProvider) {
     this.connectionStatusProvider = connectionStatusProvider;
@@ -3307,6 +3311,7 @@ public class SentryOptions implements RateLimiterConfig {
     return experimental;
   }
 
+  @HybridSdkApi
   public @NotNull ReplayController getReplayController() {
     return replayController;
   }

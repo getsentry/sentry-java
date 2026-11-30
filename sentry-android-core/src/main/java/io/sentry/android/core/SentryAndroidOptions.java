@@ -529,6 +529,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the image loader
    */
+  @HybridSdkApi
   public @NotNull IDebugImagesLoader getDebugImagesLoader() {
     return debugImagesLoader;
   }

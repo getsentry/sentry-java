@@ -249,18 +249,21 @@ public final class ScopesAdapter implements IScopes {
     return NoOpScopesLifecycleToken.getInstance();
   }
 
+  @HybridSdkApi
   @Override
   @ApiStatus.Internal
   public @NotNull IScope getScope() {
     return Sentry.getCurrentScopes().getScope();
   }
 
+  @HybridSdkApi
   @Override
   @ApiStatus.Internal
   public @NotNull IScope getIsolationScope() {
     return Sentry.getCurrentScopes().getIsolationScope();
   }
 
+  @HybridSdkApi
   @Override
   @ApiStatus.Internal
   public @NotNull IScope getGlobalScope() {

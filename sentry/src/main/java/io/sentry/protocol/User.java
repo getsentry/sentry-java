@@ -347,6 +347,7 @@ public final class User implements JsonUnknown, JsonSerializable {
     writer.endObject();
   }
 
+  @HybridSdkApi
   public static final class Deserializer implements JsonDeserializer<User> {
     @SuppressWarnings("unchecked")
     @Override
