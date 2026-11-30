@@ -22,7 +22,7 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    // Before the mapper's first map() call, which runs its compatibility probe.
+    // Before the mapper's first map() call, which runs its compatibility check.
     val logger = RecordingLogger()
     val recorder = BackStackRecorder()
     initSentry(this, logger, recorder)
@@ -77,14 +77,14 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
     } else {
       expectations.zip(recorded).forEach { (expectation, entry) ->
         val unnamed = entry.name == UNKNOWN
+        val namedAsExpected =
+          expectation.expected != null &&
+            entry.name == "/${expectation.expected}" &&
+            entry.unknownEntryReason == null
         val unnamedAsExpected =
           unnamed && entry.unknownEntryReason in expectation.unknownEntryReasons
-        val passed =
-          if (expectation.expected == null) {
-            unnamedAsExpected
-          } else {
-            (entry.name == "/${expectation.expected}" && !entry.hasArguments) || unnamedAsExpected
-          }
+        // SerialName never returns arguments, so no entry it maps may have any.
+        val passed = !entry.hasArguments && (namedAsExpected || unnamedAsExpected)
         val fellBack = expectation.expected != null && unnamedAsExpected
 
         if (!passed) failures++
@@ -96,6 +96,8 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
             (if (entry.hasArguments) " (has arguments)" else "") +
             (if (unnamed) {
               " reason=${entry.unknownEntryReason} (expected ${expectation.unknownEntryReasons})"
+            } else if (entry.unknownEntryReason != null) {
+              " reason=${entry.unknownEntryReason} (expected none)"
             } else {
               ""
             }) +
@@ -103,7 +105,7 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
       }
     }
 
-    for (check in minificationChecks() + probeLogChecks(logger)) {
+    for (check in minificationChecks() + compatibilityLogChecks(logger)) {
       if (!check.passed) failures++
       lines += "${if (check.passed) "PASS" else "FAIL"} ${check.description}"
     }
