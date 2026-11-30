@@ -37,7 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.sentry.DataCategory
+import io.sentry.Sentry
+import io.sentry.SentryOptions
+import io.sentry.clientreport.DiscardReason
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
@@ -103,6 +108,9 @@ internal class Nav3PerformanceState(
   private var sentryNavEffectStartedAtNanos: Long? = null
   private var liveHeapBeforeRunBytes: Long? = null
   private var liveHeapAfterRunBytes: Long? = null
+  private var liveHeapAfterFlushBytes: Long? = null
+  private var queueOverflowDropsAtRunStart: Long? = null
+  private var queueOverflowDropsDuringRun: Long? = null
   private var pendingOperation: PendingNav3PerformanceOperation? = null
   private var pendingAbPhase: PendingNav3PerformanceTrace? = null
   private var pendingMeasuredPhase: PendingNav3PerformanceTrace? = null
@@ -133,6 +141,9 @@ internal class Nav3PerformanceState(
     sentryNavEffectStartedAtNanos = null
     liveHeapBeforeRunBytes = null
     liveHeapAfterRunBytes = null
+    liveHeapAfterFlushBytes = null
+    queueOverflowDropsAtRunStart = null
+    queueOverflowDropsDuringRun = null
     comparisonResult = null
     displayRevision++
   }
@@ -293,6 +304,8 @@ internal class Nav3PerformanceState(
     resetCounters()
     collectMeasurements = true
     liveHeapBeforeRunBytes = measureLiveHeapBytes()
+    Nav3QueueOverflowDrops.installIfNeeded(Sentry.getCurrentScopes().options)
+    queueOverflowDropsAtRunStart = Nav3QueueOverflowDrops.count
     val cookie = ++nextTraceCookie
     pendingMeasuredPhase = PendingNav3PerformanceTrace(MEASURED_SECTION, cookie)
     beginAsyncTraceSection(MEASURED_SECTION, cookie)
@@ -334,7 +347,9 @@ internal class Nav3PerformanceState(
   fun performanceSummary(label: String): String =
     "$label: first draw ${mutationToFirstDrawDurations.compactSummary()}, " +
       "SentryNavEffect ${sentryNavEffectDurations.compactSummary()}, " +
-      "live heap ${formatBytes(liveHeapBeforeRunBytes)} -> ${formatBytes(liveHeapAfterRunBytes)}"
+      "live heap ${formatBytes(liveHeapBeforeRunBytes)} -> ${formatBytes(liveHeapAfterRunBytes)} " +
+      "(${formatBytes(liveHeapAfterFlushBytes)} after flush), " +
+      "transactions dropped for queue overflow ${queueOverflowDropsDuringRun ?: "n/a"}"
 
   fun diagnosticsSummary(currentRoute: String, backStack: String): String = buildString {
     appendLine("status=$performanceStatus")
@@ -357,6 +372,8 @@ internal class Nav3PerformanceState(
     appendLine("first_draws_over_16_7_ms=${firstDrawsOver16Millis()}")
     appendLine("live_heap_before_run=${formatBytes(liveHeapBeforeRunBytes)}")
     appendLine("live_heap_after_run=${formatBytes(liveHeapAfterRunBytes)}")
+    appendLine("live_heap_after_flush=${formatBytes(liveHeapAfterFlushBytes)}")
+    appendLine("transactions_dropped_queue_overflow=${queueOverflowDropsDuringRun ?: "n/a"}")
     comparisonResult?.let { append("ab_result=$it") }
   }
 
@@ -410,8 +427,16 @@ internal class Nav3PerformanceState(
     pendingMeasuredPhase?.let { phase ->
       endAsyncTraceSection(phase.sectionName, phase.cookie)
       liveHeapAfterRunBytes = measureLiveHeapBytes()
+      queueOverflowDropsDuringRun = queueOverflowDropsAtRunStart?.let {
+        Nav3QueueOverflowDrops.count - it
+      }
     }
     pendingMeasuredPhase = null
+  }
+
+  /** Call after Sentry.flush, so the reading leaves out envelopes that were waiting to be sent. */
+  fun recordLiveHeapAfterFlush() {
+    liveHeapAfterFlushBytes = measureLiveHeapBytes()
   }
 
   fun mutationToCompositionSummary(): String = mutationToCompositionDurations.summary()
@@ -1298,6 +1323,38 @@ private fun measureLiveHeapBytes(): Long {
   val runtime = Runtime.getRuntime()
   runtime.gc()
   return runtime.totalMemory() - runtime.freeMemory()
+}
+
+/**
+ * Counts transactions the SDK drops because its send queue is full. Installed once and kept for the
+ * process, like SampleBeforeSendTransactionHook, because the SDK holds a single onDiscard callback.
+ */
+private object Nav3QueueOverflowDrops {
+  private val dropped = AtomicLong()
+  @Volatile private var installed = false
+
+  val count: Long
+    get() = dropped.get()
+
+  fun installIfNeeded(options: SentryOptions) {
+    if (installed) {
+      return
+    }
+    synchronized(this) {
+      if (installed) {
+        return
+      }
+      val previous = options.onDiscard
+      // The SDK can call this from the transport's thread as well as the main thread.
+      options.onDiscard = SentryOptions.OnDiscardCallback { reason, category, number ->
+        if (reason == DiscardReason.QUEUE_OVERFLOW && category == DataCategory.Transaction) {
+          dropped.addAndGet(number)
+        }
+        previous?.execute(reason, category, number)
+      }
+      installed = true
+    }
+  }
 }
 
 private fun formatBytes(bytes: Long?): String =

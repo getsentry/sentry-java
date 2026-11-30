@@ -12,7 +12,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Nav3PerformanceRoute(
@@ -163,6 +166,10 @@ internal suspend fun runNav3Performance(
     ) {
       return
     }
+    state.stopCollectingMeasurements()
+    if (!flushSentryAndMeasureHeap(state)) {
+      return
+    }
     state.finishPerformanceRun()
   } catch (e: CancellationException) {
     state.cancelPerformanceRun()
@@ -222,6 +229,10 @@ private suspend fun runNav3PerformanceAbComparison(
         return
       }
       state.stopCollectingMeasurements()
+      // Also gives the next side an empty send queue.
+      if (!flushSentryAndMeasureHeap(state)) {
+        return
+      }
       results += state.performanceSummary(mode.label)
     }
   } finally {
@@ -274,10 +285,22 @@ private fun performNav3PerformanceIteration(
   }
 }
 
+/** Sends what the run queued, then reads the heap again. Returns false if the run was cancelled. */
+private suspend fun flushSentryAndMeasureHeap(state: Nav3PerformanceState): Boolean {
+  state.updatePerformanceStatus("Sending queued events")
+  withContext(Dispatchers.IO) { Sentry.flush(PERFORMANCE_FLUSH_TIMEOUT_MILLIS) }
+  if (!state.performanceRunActive) {
+    return false
+  }
+  state.recordLiveHeapAfterFlush()
+  return true
+}
+
 internal suspend fun awaitNav3PerformanceFrames() {
   withFrameNanos {}
   withFrameNanos {}
 }
 
 private const val PERFORMANCE_WARM_UP_ITERATIONS = 5
+private const val PERFORMANCE_FLUSH_TIMEOUT_MILLIS = 15_000L
 internal const val PERFORMANCE_MEASURED_ITERATIONS = 100
