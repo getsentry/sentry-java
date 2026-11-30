@@ -35,6 +35,20 @@ internal object BuiltInBackStackEntryMappers {
     }
 
   /**
+   * Like [serialName], but also returns the properties of each back stack entry as Sentry
+   * arguments.
+   *
+   * Falls back to [UnavailableBackStackEntryMapper] if the kotlinx mapper can't be created.
+   *
+   * See [BackStackEntryMapper.SerialNameAndProperties] for more details.
+   */
+  val serialNameAndProperties: BackStackEntryMapper<Any> =
+    // Deferred for the same reason as serialName.
+    DeferredBackStackEntryMapper {
+      create(logger) { KotlinxBackStackEntryMapper(includeProperties = true, logger = logger) }
+    }
+
+  /**
    * Returns the mapper created by [newKotlinxMapper], or an [UnavailableBackStackEntryMapper] if
    * the mapper can't be linked or initialized.
    */

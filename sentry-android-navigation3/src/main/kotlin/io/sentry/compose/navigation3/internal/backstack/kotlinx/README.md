@@ -12,6 +12,10 @@ compile against. To protect against crashes, only classes in the `kotlinx` subpa
 outside is limited to a single entry point, viz., `BuiltInBackStackEntryMappers.create`. That entry point is where we catch any
 `LinkageError`s thrown if the host app uses an incompatible `kotlinx-serialization-core` version.
 
+Creating the `SerialNameAndProperties` mapper also checks that the properties encoder works with the app's version, by encoding a known
+value with built-in serializers and comparing the output with its known encoding. Any failure or mismatch, not only a `LinkageError`, keeps
+entry names but drops every entry's arguments with `encoding_failed`, as recording wrong arguments is worse than recording none.
+
 To keep our isolation policy intact:
 
 - put any new classes that reference kotlinx.serialization in the `.kotlinx` subpackage and name them using a `Kotlinx*` prefix;

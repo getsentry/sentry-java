@@ -5,21 +5,39 @@ import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxPropertiesEncoder.MAX_SERIALIZER_NESTING
+import io.sentry.compose.navigation3.internal.common.DropArguments
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
 import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
+import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
+import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_DEPTH
+import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_VALUES
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import io.sentry.util.ExceptionUtils
 import java.lang.reflect.GenericSignatureFormatError
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.MalformedParameterizedTypeException
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.StructureKind
 
-/** Implementation of [BackStackEntryMapper.SerialName]. */
+/**
+ * Implementation of [BackStackEntryMapper.SerialName] and
+ * [BackStackEntryMapper.SerialNameAndProperties].
+ */
 internal class KotlinxBackStackEntryMapper(
+  /**
+   * Whether this mapper returns each back stack entry's properties as arguments, as well as its
+   * name.
+   */
+  private val includeProperties: Boolean = false,
   /**
    * Returns the serializer of a back stack entry's `@Serializable` class, or `null` if there's none
    * (e.g. for a generic class). Only called for classes marked `@Serializable`.
@@ -35,11 +53,16 @@ internal class KotlinxBackStackEntryMapper(
   private val isAnnotatedSerializable: (Class<*>) -> Boolean = serializableAnnotationCheck(),
   /** Throws a [LinkageError] if the app's kotlinx.serialization version is incompatible. */
   checkCompatibility: () -> Unit = { checkKotlinxCompatibility() },
+  /**
+   * Returns why the properties encoder can't be used with the app's kotlinx.serialization version,
+   * or `null` if it can. Only called if [includeProperties] is `true`.
+   */
+  checkEncoderCompatibility: () -> Throwable? = { kotlinxEncoderIncompatibility() },
   logger: () -> ILogger,
 ) : BackStackEntryMapper<Any> {
 
   // Serializer lookups use reflection and mapping runs on every navigation, so we cache each
-  // class's name. Cache size is bounded by the number of back stack entry types.
+  // class's serializer and name. Cache size is bounded by the number of back stack entry types.
   private val types = ConcurrentHashMap<Class<*>, CachedType>()
 
   private val diagnostics = KotlinxMapperDiagnostics(logger)
@@ -59,6 +82,19 @@ internal class KotlinxBackStackEntryMapper(
     }
   }
 
+  /**
+   * `true` if the app's kotlinx.serialization version can't be used to encode properties. Entries
+   * with properties then record [ArgumentDropReason.ENCODING_FAILED] without being encoded. Names
+   * are unaffected.
+   */
+  private val isEncodingIncompatible: Boolean =
+    includeProperties &&
+      run {
+        val error = checkEncoderCompatibility() ?: return@run false
+        diagnostics.incompatibleEncoder(error)
+        true
+      }
+
   override fun map(backStackEntry: Any): SentryBackStackEntry? {
     // An enum constant with a body is an instance of an anonymous subclass, which isn't
     // @Serializable itself, so we look up the enum class instead.
@@ -72,7 +108,9 @@ internal class KotlinxBackStackEntryMapper(
         }
       }
 
-    return SentryBackStackEntry(cached.name)
+    val arguments = if (includeProperties) argumentsOf(type, cached, backStackEntry) else null
+
+    return SentryBackStackEntry(cached.name, arguments)
   }
 
   private fun cachedType(type: Class<*>): CachedType {
@@ -109,7 +147,10 @@ internal class KotlinxBackStackEntryMapper(
       if (serializer == null) {
         unresolved(type, error = null)
       } else {
-        CachedType.Resolved(serializer.descriptor.serialName)
+        val descriptor = serializer.descriptor
+        // Read before the shape, so a failure reading the shape doesn't cost the type its name.
+        val name = descriptor.serialName
+        CachedType.Resolved(name, serializer, includeProperties && hasProperties(descriptor))
       }
     } catch (e: InvocationTargetException) {
       // The type's serializer() or descriptor threw through reflection, e.g., a custom serializer's
@@ -206,11 +247,59 @@ internal class KotlinxBackStackEntryMapper(
     )
   }
 
+  /**
+   * Whether entries described by [descriptor] may have properties. A class or object without
+   * properties records no arguments, so its entries aren't encoded.
+   */
+  @OptIn(ExperimentalSerializationApi::class)
+  private fun hasProperties(descriptor: SerialDescriptor): Boolean =
+    try {
+      descriptor.elementsCount > 0 ||
+        (descriptor.kind != StructureKind.CLASS && descriptor.kind != StructureKind.OBJECT)
+    } catch (_: LinkageError) {
+      // As for the name, a LinkageError from the type's own descriptor only fails this type.
+      true
+    } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+      // Broad b/c a custom serializer's descriptor is host app code, which may throw anything. The
+      // entry keeps its name, and encoding, which reads the same descriptor, records why its
+      // arguments are dropped.
+      ExceptionUtils.rethrowIfFatal(t)
+      true
+    }
+
+  /**
+   * Returns lazily encoded arguments derived from [backStackEntry]'s properties, or `null` if its
+   * [type] has no properties.
+   */
+  private fun argumentsOf(
+    type: Class<*>,
+    cached: CachedType.Resolved,
+    backStackEntry: Any,
+  ): Map<String, Any?>? {
+    if (!cached.hasProperties) {
+      return null
+    }
+    if (isEncodingIncompatible) {
+      return KotlinxUnencodableArguments
+    }
+    @Suppress("UNCHECKED_CAST")
+    return KotlinxArgumentSource(backStackEntry, cached.serializer as KSerializer<Any>) { error ->
+      diagnostics.propertyFailure(type, error)
+    }
+  }
+
   /** What [lookUp] found for a back stack entry type, cached so each type is looked up once. */
   private sealed interface CachedType {
 
-    /** A type that can be named, and its [name]. */
-    class Resolved(val name: String) : CachedType
+    /**
+     * A type that can be named: its [name], its [serializer], and whether it [hasProperties] to
+     * encode. `hasProperties` is always `false` if the mapper doesn't include properties.
+     */
+    class Resolved(
+      val name: String,
+      val serializer: KSerializer<*>,
+      val hasProperties: Boolean,
+    ) : CachedType
 
     /**
      * A type that can't be named, e.g., because it isn't `@Serializable` or reading its serializer
@@ -234,15 +323,24 @@ internal class KotlinxBackStackEntryMapper(
 
 /**
  * The warnings [KotlinxBackStackEntryMapper] logs if it can't find the serializer for a back stack
- * entry or resolve the entry's name.
+ * entry, resolve the entry's name, or encode its properties.
  *
- * Only decides what's logged. Whether a type is looked up again is up to the mapper.
+ * Only decides what's logged, and how often. Whether a type is looked up or encoded again is up to
+ * the mapper.
  *
- * The R8 check matches the start of [compatibilityCheckFailed]'s message, so rewording it requires
- * updating `CompatibilityLogChecks.kt`
+ * The R8 check matches the start of [compatibilityCheckFailed]'s and [incompatibleEncoder]'s
+ * messages, so rewording them requires updating `CompatibilityLogChecks.kt`
  * (`sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check`).
  */
 internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
+
+  /**
+   * The kinds of property encoding failure already logged for each type. Failing types are still
+   * encoded again, as whether encoding fails can depend on the value, so this only keeps each
+   * warning from being logged more than once per type.
+   */
+  private val loggedPropertyFailures =
+    Collections.newSetFromMap(ConcurrentHashMap<Pair<Class<*>, PropertyFailure>, Boolean>())
 
   /** Logs that entries of [type] can't be named because the type isn't `@Serializable`. */
   fun notSerializable(type: Class<*>) {
@@ -279,6 +377,109 @@ internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
         "Nav3 couldn't verify kotlinx.serialization compatibility (see the attached error). " +
           "Handling failures per entry type.",
       )
+  }
+
+  /**
+   * Logs [error] indicating that the app's kotlinx.serialization version can't be used to encode
+   * properties. Entries are recorded by name without arguments.
+   */
+  fun incompatibleEncoder(error: Throwable) {
+    logger()
+      .log(
+        WARNING,
+        "Nav3 SerialNameAndProperties is incompatible with this app's kotlinx.serialization " +
+          "version. Recording names without arguments. $INCOMPATIBLE_KOTLINX_ADVICE",
+        error,
+      )
+  }
+
+  /**
+   * Logs why encoding the properties of an entry of [type] failed. Logged once per type and kind of
+   * failure, as whether encoding fails can depend on the entry's values (e.g., whether a contextual
+   * property is null, or which subtype a sealed property has).
+   *
+   * Serializer exceptions can contain route data in their messages or causes, so for those we log
+   * only the entry type and the failure category. A [LinkageError] is attached: it names the
+   * classes and members that couldn't be linked or initialized, not route data, as linking and
+   * class initialization don't see the entry being encoded.
+   */
+  fun propertyFailure(type: Class<*>, error: Throwable) {
+    when (error) {
+      is DropArguments ->
+        logOncePerType(type, PropertyFailure.OVER_LIMITS) {
+          log(
+            WARNING,
+            "Nav3 dropped arguments for type %s (%s). Limits are $MAX_ARGUMENT_DEPTH levels, " +
+              "$MAX_ARGUMENT_VALUES values, $MAX_ARGUMENT_CHARACTERS characters, and " +
+              "$MAX_SERIALIZER_NESTING nested serializer calls. Map keys must stringify to " +
+              "distinct strings. Use a custom BackStackEntryMapper to select fewer properties or " +
+              "flatten nested values.",
+            type.name,
+            error.reason.serializedValue,
+          )
+        }
+      is SerializationException ->
+        logOncePerType(type, PropertyFailure.UNENCODABLE) {
+          log(
+            WARNING,
+            "Nav3 couldn't encode properties for type %s. Recording names without arguments. " +
+              "Contextual and open polymorphic properties and structured map keys aren't " +
+              "supported. Use a custom BackStackEntryMapper to select supported properties or " +
+              "extract arguments directly.",
+            type.name,
+          )
+        }
+      is LinkageError ->
+        logOncePerType(type, PropertyFailure.UNLOADABLE) {
+          log(
+            WARNING,
+            error,
+            "Nav3 couldn't encode properties for type %s because a required class couldn't be " +
+              "linked, initialized, or found. Recording names without arguments. See the " +
+              "attached error. If all types fail, kotlinx.serialization may be incompatible. " +
+              INCOMPATIBLE_KOTLINX_ADVICE,
+            type.name,
+          )
+        }
+      else ->
+        logOncePerType(type, PropertyFailure.THROWING) {
+          log(
+            WARNING,
+            "Nav3 couldn't encode properties for type %s because a serializer threw. Recording " +
+              "names without arguments.",
+            type.name,
+          )
+        }
+    }
+  }
+
+  /** Runs [log] on the logger unless a [failure] of this kind was already logged for [type]. */
+  private inline fun logOncePerType(
+    type: Class<*>,
+    failure: PropertyFailure,
+    log: ILogger.() -> Unit,
+  ) {
+    if (loggedPropertyFailures.add(type to failure)) {
+      logger().log()
+    }
+  }
+
+  /** Why encoding an entry's properties failed, which determines the warning we log. */
+  private enum class PropertyFailure {
+    /** Encoding threw a [SerializationException], e.g., for a contextual property. */
+    UNENCODABLE,
+
+    /**
+     * The entry broke an argument limit, e.g., by having too many values, or has a map with two
+     * keys recorded as the same string.
+     */
+    OVER_LIMITS,
+
+    /** A serializer threw something other than a [SerializationException] or [LinkageError]. */
+    THROWING,
+
+    /** A class a serializer needs couldn't be linked, initialized, or found. */
+    UNLOADABLE,
   }
 
   /**

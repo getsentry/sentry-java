@@ -1,10 +1,10 @@
 # nav3-built-in-back-stack-mappers-r8-check
 
-Checks that `BackStackEntryMapper.SerialName` works after R8 obfuscation:
+Checks that `BackStackEntryMapper.SerialName` and `BackStackEntryMapper.SerialNameAndProperties` work after R8 obfuscation:
 
-- The names and `unknown_entry_reason`s that `SentryNavEffect` records in the `Navigation` context match expectations.
-- The mapper's kotlinx.serialization compatibility check passes.
-- R8 actually obfuscates a representative class.
+- The names, `unknown_entry_reason`s, and arguments that `SentryNavEffect` records in the `Navigation` context match expectations.
+- The mappers' kotlinx.serialization compatibility checks pass.
+- R8 actually obfuscates a representative class, and the fields of a class whose properties are recorded.
 
 The app uses kotlinx.serialization's consumer rules and its own `proguard-rules.pro`; the SDK supplies no keep rules for app serialization
 classes.
@@ -18,7 +18,8 @@ Boot an emulator or device, then run:
 ```
 
 Versions come from `gradle/dependency-matrix.versions.toml`. Both floor and latestStable run in R8 full mode; floor also runs in compat mode
-to cover older named-companion rules. Each APK must report `RESULT=PASS`.
+to cover older named-companion rules. Each APK is launched once per mapper (`--es mapper SerialName` or `SerialNameAndProperties`), and
+each launch must report `RESULT=PASS`.
 
 CI also runs the module's unit tests against latestStable.
 
@@ -31,6 +32,6 @@ upgrade and passing checks. Closing the PR tells Dependabot to ignore that versi
 compilers may still work.
 
 **Test failure:** investigate changes to serializer lookup, serial descriptors, or R8 rules. Fix incorrect names or unexpected `/unknown`
-results, then merge the fix with the update.
+results or arguments, then merge the fix with the update.
 
 Preserve support for the floor in either case; see "Version floor" in the `kotlinx` package README.

@@ -529,10 +529,13 @@ internal enum class Nav3PerformanceArgumentMode(val label: String) {
  *
  * [CUSTOM] provides synthetic arguments and separate extractor timings. [SERIAL_NAME] uses the
  * built-in mapper, which extracts names only; each of its calls is timed as name extraction.
+ * [SERIAL_NAME_AND_PROPERTIES] uses the built-in mapper that also records each route's properties;
+ * the arguments it records are the route's own, so the argument-shape control doesn't apply.
  */
 internal enum class Nav3PerformanceMapperMode(val label: String) {
   CUSTOM("Custom"),
   SERIAL_NAME("SerialName"),
+  SERIAL_NAME_AND_PROPERTIES("SerialNameAndProperties"),
 }
 
 internal enum class Nav3PerformanceIntegrationMode(
