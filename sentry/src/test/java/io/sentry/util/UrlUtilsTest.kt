@@ -52,14 +52,65 @@ class UrlUtilsTest {
   }
 
   @Test
-  fun `resolver aware helpers remove query values in off mode`() {
+  fun `resolver aware helpers filter fragment values by default`() {
+    val details =
+      UrlUtils.parse(
+        "https://example.com/callback#access_token=abc123&state=xyz",
+        SentryOptions().dataCollectionResolver,
+      )
+    val request = Request()
+    val span = mock<ISpan>()
+
+    details.applyToRequest(request)
+    details.applyToSpan(span)
+
+    assertThat(request.fragment).isEqualTo("access_token=[Filtered]&state=xyz")
+    verify(span).setData(SpanDataConvention.HTTP_FRAGMENT_KEY, "access_token=[Filtered]&state=xyz")
+  }
+
+  @Test
+  fun `resolver aware helpers filter fragment query after hash route`() {
+    val details =
+      UrlUtils.parse(
+        "https://example.com/#/callback?access_token=abc123&state=xyz",
+        SentryOptions().dataCollectionResolver,
+      )
+
+    assertThat(details.fragment).isEqualTo("/callback?access_token=[Filtered]&state=xyz")
+  }
+
+  @Test
+  fun `resolver aware helpers preserve fragment text that is not a key value pair`() {
+    val details =
+      UrlUtils.parse("https://example.com/#details", SentryOptions().dataCollectionResolver)
+
+    assertThat(details.fragment).isEqualTo("details")
+  }
+
+  @Test
+  fun `resolver aware helpers preserve fragment encoding`() {
+    val details =
+      UrlUtils.parse(
+        "https://example.com/#%61ccess_token=abc%20123&state=a%20b",
+        SentryOptions().dataCollectionResolver,
+      )
+
+    assertThat(details.fragment).isEqualTo("%61ccess_token=[Filtered]&state=a%20b")
+  }
+
+  @Test
+  fun `resolver aware helpers remove query and fragment values in off mode`() {
     val options =
       SentryOptions().also { it.dataCollection.urlQueryParams = KeyValueCollectionBehavior.off() }
-    val details = UrlUtils.parse("https://example.com?name=value", options.dataCollectionResolver)
+    val details =
+      UrlUtils.parse(
+        "https://example.com?name=value#access_token=abc123",
+        options.dataCollectionResolver,
+      )
     val request = Request()
     val breadcrumb =
       Breadcrumb.http(
-        "https://example.com?name=value",
+        "https://example.com?name=value#access_token=abc123",
         "GET",
         null,
         options.dataCollectionResolver,
@@ -68,7 +119,9 @@ class UrlUtilsTest {
     details.applyToRequest(request)
 
     assertThat(request.queryString).isNull()
+    assertThat(request.fragment).isNull()
     assertThat(breadcrumb.getData("http.query")).isNull()
+    assertThat(breadcrumb.getData("http.fragment")).isNull()
   }
 
   @Test

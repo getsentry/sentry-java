@@ -37,7 +37,11 @@ public final class UrlUtils {
       final @Nullable String rawQuery = uri.getRawQuery();
       final @Nullable String query =
           resolver == null ? rawQuery : filterQueryParams(rawQuery, resolver);
-      final @Nullable String fragment = uri.getRawFragment();
+      final @Nullable String rawFragment = uri.getRawFragment();
+      final @Nullable String fragment =
+          resolver == null
+              ? rawFragment
+              : HttpUtils.filterFragment(rawFragment, resolver.getUrlQueryParams());
 
       final @NotNull String filteredUrl = schemeAndSeparator + filterUserInfo(authority) + path;
 

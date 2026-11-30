@@ -50,16 +50,41 @@ public final class HttpUtils {
     if (query == null || behavior.getMode() == KeyValueCollectionBehavior.Mode.OFF) {
       return null;
     }
+    return filterKeyValuePairs(query, behavior, false);
+  }
 
-    final @NotNull StringBuilder filteredQuery = new StringBuilder();
-    final @NotNull String[] params = query.split("&", -1);
+  static @Nullable String filterFragment(
+      final @Nullable String fragment, final @NotNull KeyValueCollectionBehavior behavior) {
+    if (fragment == null || behavior.getMode() == KeyValueCollectionBehavior.Mode.OFF) {
+      return null;
+    }
+
+    final int querySeparator = fragment.indexOf('?');
+    if (querySeparator < 0) {
+      return filterKeyValuePairs(fragment, behavior, true);
+    }
+    return fragment.substring(0, querySeparator + 1)
+        + filterKeyValuePairs(fragment.substring(querySeparator + 1), behavior, true);
+  }
+
+  private static @NotNull String filterKeyValuePairs(
+      final @NotNull String value,
+      final @NotNull KeyValueCollectionBehavior behavior,
+      final boolean preserveSegmentsWithoutSeparator) {
+    final @NotNull StringBuilder filteredValue = new StringBuilder();
+    final @NotNull String[] params = value.split("&", -1);
     for (int i = 0; i < params.length; i++) {
       if (i > 0) {
-        filteredQuery.append('&');
+        filteredValue.append('&');
       }
 
       final @NotNull String param = params[i];
       final int separator = param.indexOf('=');
+      if (separator < 0 && preserveSegmentsWithoutSeparator) {
+        filteredValue.append(param);
+        continue;
+      }
+
       final @NotNull String name = separator < 0 ? param : param.substring(0, separator);
       final @NotNull String decodedName = decodeQueryParamName(name);
       final boolean sensitive = containsSensitiveDataKey(decodedName);
@@ -69,14 +94,14 @@ public final class HttpUtils {
               || (behavior.getMode() == KeyValueCollectionBehavior.Mode.DENY_LIST && matchesTerm)
               || (behavior.getMode() == KeyValueCollectionBehavior.Mode.ALLOW_LIST && !matchesTerm);
 
-      filteredQuery.append(name);
+      filteredValue.append(name);
       if (shouldFilter) {
-        filteredQuery.append('=').append(SENSITIVE_DATA_SUBSTITUTE);
+        filteredValue.append('=').append(SENSITIVE_DATA_SUBSTITUTE);
       } else if (separator >= 0) {
-        filteredQuery.append(param.substring(separator));
+        filteredValue.append(param.substring(separator));
       }
     }
-    return filteredQuery.toString();
+    return filteredValue.toString();
   }
 
   public static @NotNull Map<String, String> filterHeaders(
