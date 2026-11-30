@@ -29,7 +29,7 @@ Include a link to Sentry when applicable:
 - [ ] Review from the native team if needed.
 - [ ] No breaking change or entry added to the changelog.
 - [ ] No breaking change for hybrid SDKs or communicated to hybrid SDKs.
-- [ ] Public API changes reviewed by another Mobile SDK team member or implemented according to the [develop docs](https://develop.sentry.dev/) spec.
+- [ ] Public API changes (`<module>/api/<module>.api`) reviewed by another Mobile SDK team member or implemented according to the [develop docs](https://develop.sentry.dev/) spec.
 
 
 ## :crystal_ball: Next steps
