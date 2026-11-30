@@ -12,7 +12,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Nav3PerformanceRoute(
@@ -85,12 +88,13 @@ internal fun Nav3PerformanceRoute(
   )
 }
 
+/** Returns false if the preset was cancelled before it finished warming up. */
 internal suspend fun prepareNav3PerformancePreset(
   preset: Nav3PerformancePreset,
   state: Nav3PerformanceState,
   backStack: SnapshotStateList<Nav3Route>,
   onMaxCapturedBackStackEntriesChange: (Int) -> Unit,
-) {
+): Boolean {
   state.startPerformanceRun("Preparing ${preset.label}")
   try {
     state.stackDepth = preset.stackDepth
@@ -108,11 +112,12 @@ internal suspend fun prepareNav3PerformancePreset(
         backStack = backStack,
       )
     ) {
-      return
+      return false
     }
     state.resetCounters()
     state.suppressNextDestinationChange()
     state.cancelPerformanceRun(status = "Ready: ${preset.label}")
+    return true
   } catch (e: CancellationException) {
     state.cancelPerformanceRun()
     throw e
@@ -162,6 +167,10 @@ internal suspend fun runNav3Performance(
         backStack = backStack,
       )
     ) {
+      return
+    }
+    state.stopCollectingMeasurements()
+    if (!flushSentryAndMeasureHeap(state)) {
       return
     }
     state.finishPerformanceRun()
@@ -223,6 +232,10 @@ private suspend fun runNav3PerformanceAbComparison(
         return
       }
       state.stopCollectingMeasurements()
+      // Also gives the next side an empty send queue.
+      if (!flushSentryAndMeasureHeap(state)) {
+        return
+      }
       results += state.performanceSummary(mode.label)
     }
   } finally {
@@ -275,10 +288,22 @@ private fun performNav3PerformanceIteration(
   }
 }
 
+/** Sends what the run queued, then reads the heap again. Returns false if the run was cancelled. */
+private suspend fun flushSentryAndMeasureHeap(state: Nav3PerformanceState): Boolean {
+  state.updatePerformanceStatus("Sending queued events")
+  withContext(Dispatchers.IO) { Sentry.flush(PERFORMANCE_FLUSH_TIMEOUT_MILLIS) }
+  if (!state.performanceRunActive) {
+    return false
+  }
+  state.recordLiveHeapAfterFlush()
+  return true
+}
+
 internal suspend fun awaitNav3PerformanceFrames() {
   withFrameNanos {}
   withFrameNanos {}
 }
 
 private const val PERFORMANCE_WARM_UP_ITERATIONS = 5
-private const val PERFORMANCE_MEASURED_ITERATIONS = 20
+private const val PERFORMANCE_FLUSH_TIMEOUT_MILLIS = 15_000L
+internal const val PERFORMANCE_MEASURED_ITERATIONS = 100
