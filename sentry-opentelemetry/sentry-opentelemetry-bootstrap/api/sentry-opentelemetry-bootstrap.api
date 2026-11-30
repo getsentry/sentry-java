@@ -181,9 +181,3 @@ public final class io/sentry/opentelemetry/SentryWeakSpanStorage {
 	public fun storeSentrySpan (Lio/opentelemetry/api/trace/SpanContext;Lio/sentry/opentelemetry/IOtelSpanWrapper;)V
 }
 
-public final class io/sentry/vendor/opentelemetry/SentryOtelThreadLocalStorage : io/opentelemetry/context/ContextStorage {
-	public fun <init> ()V
-	public fun attach (Lio/opentelemetry/context/Context;)Lio/opentelemetry/context/Scope;
-	public fun current ()Lio/opentelemetry/context/Context;
-}
-

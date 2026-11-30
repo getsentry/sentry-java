@@ -172,7 +172,7 @@ limitations under the License.
 
 ### Scope
 
-The Sentry Java SDK includes an adapted version of Square's Seismic shake detection algorithm. The rolling sample window approach and `SampleQueue`/`SamplePool` data structures in `io.sentry.vendor.seismic.SentryShakeDetector` are based on Seismic's `ShakeDetector`.
+The Sentry Java SDK includes an adapted version of Square's Seismic shake detection algorithm. The rolling sample window approach and `SampleQueue`/`SamplePool` data structures in `io.sentry.vendor.seismic.ShakeDetector` are based on Seismic's `ShakeDetector`.
 
 ```
 Copyright 2010 Square, Inc.

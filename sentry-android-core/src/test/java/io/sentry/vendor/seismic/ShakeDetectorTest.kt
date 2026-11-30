@@ -20,14 +20,14 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
-class SentryShakeDetectorTest {
+class ShakeDetectorTest {
 
   private class Fixture {
     val logger = mock<ILogger>()
     val context = mock<Context>()
     val sensorManager = mock<SensorManager>()
     val accelerometer = mock<Sensor>()
-    val listener = mock<SentryShakeDetector.Listener>()
+    val listener = mock<ShakeDetector.Listener>()
 
     init {
       whenever(context.getSystemService(Context.SENSOR_SERVICE)).thenReturn(sensorManager)
@@ -35,8 +35,8 @@ class SentryShakeDetectorTest {
         .thenReturn(accelerometer)
     }
 
-    fun getSut(): SentryShakeDetector {
-      return SentryShakeDetector(logger)
+    fun getSut(): ShakeDetector {
+      return ShakeDetector(logger)
     }
   }
 
@@ -171,7 +171,7 @@ class SentryShakeDetectorTest {
 
   @Test
   fun `sample queue triggers when 75 percent of samples are accelerating`() {
-    val queue = SentryShakeDetector.SampleQueue()
+    val queue = ShakeDetector.SampleQueue()
     val intervalNs = 20_000_000L
 
     // 15 accelerating + 5 not = 75% in a 0.4s window (> 0.25s minimum)
@@ -187,7 +187,7 @@ class SentryShakeDetectorTest {
 
   @Test
   fun `sample queue does not trigger below 75 percent`() {
-    val queue = SentryShakeDetector.SampleQueue()
+    val queue = ShakeDetector.SampleQueue()
     val intervalNs = 20_000_000L
 
     // 10 accelerating + 10 not = 50%
@@ -203,7 +203,7 @@ class SentryShakeDetectorTest {
 
   @Test
   fun `sample queue does not trigger below minimum window`() {
-    val queue = SentryShakeDetector.SampleQueue()
+    val queue = ShakeDetector.SampleQueue()
 
     // All accelerating but only 0.06s apart (below 0.25s minimum)
     for (i in 0 until 4) {

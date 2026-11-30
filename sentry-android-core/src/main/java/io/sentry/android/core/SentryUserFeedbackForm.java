@@ -33,7 +33,7 @@ import io.sentry.protocol.User;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.FileUtils;
 import io.sentry.util.LoadClass;
-import io.sentry.vendor.seismic.SentryShakeDetector;
+import io.sentry.vendor.seismic.ShakeDetector;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
@@ -49,7 +49,7 @@ public final class SentryUserFeedbackForm extends Dialog {
 
   private final @NotNull SentryFeedbackOptions resolvedFeedbackOptions;
 
-  private @Nullable SentryShakeDetector shakeDetector;
+  private @Nullable ShakeDetector shakeDetector;
   private @Nullable Application.ActivityLifecycleCallbacks shakeLifecycleCallbacks;
 
   private @Nullable SentryFeedbackScreenshotPicker screenshotPicker;
@@ -115,7 +115,7 @@ public final class SentryUserFeedbackForm extends Dialog {
       return;
     }
     final @NotNull SentryOptions options = Sentry.getCurrentScopes().getOptions();
-    shakeDetector = new SentryShakeDetector(options.getLogger());
+    shakeDetector = new ShakeDetector(options.getLogger());
     final @NotNull WeakReference<Activity> activityRef = new WeakReference<>(activity);
     shakeDetector.start(activity, shakeListener(activityRef));
     final @NotNull Application app = activity.getApplication();
@@ -137,7 +137,7 @@ public final class SentryUserFeedbackForm extends Dialog {
     }
   }
 
-  private @NotNull SentryShakeDetector.Listener shakeListener(
+  private @NotNull ShakeDetector.Listener shakeListener(
       final @NotNull WeakReference<Activity> activityRef) {
     return () -> {
       // If shake-to-report got enabled globally in the meantime, FeedbackShakeIntegration

@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * thread.
  */
 @ApiStatus.Internal
-public final class SentryShakeDetector implements SensorEventListener {
+public final class ShakeDetector implements SensorEventListener {
 
   static final int ACCELERATION_THRESHOLD = 13;
 
@@ -49,7 +49,7 @@ public final class SentryShakeDetector implements SensorEventListener {
     void onShake();
   }
 
-  public SentryShakeDetector(final @NotNull ILogger logger) {
+  public ShakeDetector(final @NotNull ILogger logger) {
     this.logger = logger;
   }
 
