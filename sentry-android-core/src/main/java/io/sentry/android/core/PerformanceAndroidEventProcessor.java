@@ -2,7 +2,9 @@ package io.sentry.android.core;
 
 import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_COLD;
 import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_SCREEN_DATA;
+import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_TYPE_COLD;
 import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_TYPE_DATA;
+import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_TYPE_WARM;
 import static io.sentry.android.core.ActivityLifecycleIntegration.APP_START_WARM;
 import static io.sentry.android.core.ActivityLifecycleIntegration.STANDALONE_APP_START_OP;
 import static io.sentry.android.core.ActivityLifecycleIntegration.UI_LOAD_OP;
@@ -83,10 +85,11 @@ final class PerformanceAndroidEventProcessor implements SentryEventProcessor {
       }
 
       final @NotNull AppStartMetrics appStartMetrics = AppStartMetrics.getInstance();
-      // The app start type can flip (e.g. the last activity being destroyed marks the next start
-      // as warm) while this runs on the timer thread that finished the transaction. Read it once so
-      // the measurement key, contexts.app and the span attributes below cannot disagree.
-      final @NotNull AppStartMetrics.AppStartType appStartType = appStartMetrics.getAppStartType();
+      // Prefer the start type recorded when the transaction/span was created: AppStartMetrics can
+      // already have flipped to WARM for the next launch if the launch activity was destroyed
+      // before this transaction finished.
+      final @NotNull AppStartMetrics.AppStartType appStartType =
+          resolveAppStartType(transaction, appStartMetrics);
       // the app start measurement is only sent once and only if the transaction has
       // the app.start span, which is automatically created by the SDK.
       if (hasAppStartSpan(transaction)) {
@@ -160,7 +163,9 @@ final class PerformanceAndroidEventProcessor implements SentryEventProcessor {
           transaction.getContexts().setApp(appContext);
         }
         final String appStartTypeName =
-            appStartType == AppStartMetrics.AppStartType.COLD ? "cold" : "warm";
+            appStartType == AppStartMetrics.AppStartType.COLD
+                ? APP_START_TYPE_COLD
+                : APP_START_TYPE_WARM;
         appContext.setStartType(appStartTypeName);
 
         if (isStandaloneAppStartTxn) {
@@ -276,6 +281,30 @@ final class PerformanceAndroidEventProcessor implements SentryEventProcessor {
       final double timestamp, final @NotNull SentrySpan target) {
     return timestamp >= target.getStartTimestamp()
         && (target.getTimestamp() == null || timestamp <= target.getTimestamp());
+  }
+
+  private @NotNull AppStartMetrics.AppStartType resolveAppStartType(
+      final @NotNull SentryTransaction txn, final @NotNull AppStartMetrics appStartMetrics) {
+    final @NotNull List<SentrySpan> spans = txn.getSpans();
+    for (final @NotNull SentrySpan span : spans) {
+      if (span.getOp().contentEquals(APP_START_COLD)) {
+        return AppStartMetrics.AppStartType.COLD;
+      } else if (span.getOp().contentEquals(APP_START_WARM)) {
+        return AppStartMetrics.AppStartType.WARM;
+      }
+    }
+
+    final @Nullable SpanContext traceContext = txn.getContexts().getTrace();
+    if (traceContext != null && STANDALONE_APP_START_OP.equals(traceContext.getOperation())) {
+      final @Nullable Object recordedType = traceContext.getData().get(APP_START_TYPE_DATA);
+      if (APP_START_TYPE_COLD.equals(recordedType)) {
+        return AppStartMetrics.AppStartType.COLD;
+      } else if (APP_START_TYPE_WARM.equals(recordedType)) {
+        return AppStartMetrics.AppStartType.WARM;
+      }
+    }
+
+    return appStartMetrics.getAppStartType();
   }
 
   private boolean hasAppStartSpan(final @NotNull SentryTransaction txn) {

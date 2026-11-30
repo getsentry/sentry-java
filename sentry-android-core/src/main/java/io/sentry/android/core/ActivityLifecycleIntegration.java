@@ -74,6 +74,8 @@ public final class ActivityLifecycleIntegration
   private static final String TRACE_ORIGIN = "auto.ui.activity";
   static final String APP_START_SCREEN_DATA = "app.vitals.start.screen";
   static final String APP_START_TYPE_DATA = "app.vitals.start.type";
+  static final String APP_START_TYPE_COLD = "cold";
+  static final String APP_START_TYPE_WARM = "warm";
   static final String APP_START_REASON_DATA = "app.vitals.start.reason";
   static final String APP_START_TRACE_ORIGIN = "auto.app.start";
 
@@ -298,6 +300,9 @@ public final class ActivityLifecycleIntegration
                       appStartSamplingDecision),
                   appStartTransactionOptions);
           appStartTransaction.setData(APP_START_SCREEN_DATA, activityName);
+          appStartTransaction.setData(
+              APP_START_TYPE_DATA,
+              Boolean.TRUE.equals(coldStart) ? APP_START_TYPE_COLD : APP_START_TYPE_WARM);
           final @Nullable String appStartReason = AppStartMetrics.getInstance().getAppStartReason();
           if (appStartReason != null) {
             appStartTransaction.setData(APP_START_REASON_DATA, appStartReason);
@@ -323,9 +328,12 @@ public final class ActivityLifecycleIntegration
         if (isExtensionActive && isAppStart) {
           // Only the launch activity sets the screen, so a later activity can't overwrite it. A
           // screen also keeps the processor from classifying the eager app.start as headless.
-          AppStartMetrics.getInstance()
-              .getAppStartExtension()
-              .setData(APP_START_SCREEN_DATA, activityName);
+          final @NotNull AppStartExtension extension =
+              AppStartMetrics.getInstance().getAppStartExtension();
+          extension.setData(APP_START_SCREEN_DATA, activityName);
+          extension.setData(
+              APP_START_TYPE_DATA,
+              Boolean.TRUE.equals(coldStart) ? APP_START_TYPE_COLD : APP_START_TYPE_WARM);
         }
 
         final @Nullable TransactionContext continuedContext =
@@ -1022,6 +1030,14 @@ public final class ActivityLifecycleIntegration
 
     final @NotNull AppStartExtension extension = metrics.getAppStartExtension();
     if (extension.isActive()) {
+      final @NotNull AppStartMetrics.AppStartType appStartType = metrics.getAppStartType();
+      if (appStartType != AppStartMetrics.AppStartType.UNKNOWN) {
+        extension.setData(
+            APP_START_TYPE_DATA,
+            appStartType == AppStartMetrics.AppStartType.COLD
+                ? APP_START_TYPE_COLD
+                : APP_START_TYPE_WARM);
+      }
       extension.finishTransaction(endTime);
       return;
     }
@@ -1072,6 +1088,14 @@ public final class ActivityLifecycleIntegration
             samplingDecision);
 
     final @NotNull ITransaction transaction = scopes.startTransaction(txnContext, txnOptions);
+    final @NotNull AppStartMetrics.AppStartType appStartType = metrics.getAppStartType();
+    if (appStartType != AppStartMetrics.AppStartType.UNKNOWN) {
+      transaction.setData(
+          APP_START_TYPE_DATA,
+          appStartType == AppStartMetrics.AppStartType.COLD
+              ? APP_START_TYPE_COLD
+              : APP_START_TYPE_WARM);
+    }
     final @Nullable String appStartReason = metrics.getAppStartReason();
     if (appStartReason != null) {
       transaction.setData(APP_START_REASON_DATA, appStartReason);

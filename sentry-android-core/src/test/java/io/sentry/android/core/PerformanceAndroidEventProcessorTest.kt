@@ -263,6 +263,62 @@ class PerformanceAndroidEventProcessorTest {
   }
 
   @Test
+  fun `cold app start span stays cold when AppStartMetrics flips to warm before processing`() {
+    val sut = fixture.getSut(enablePerformanceV2 = true)
+    AppStartMetrics.getInstance().apply {
+      appStartType = AppStartType.WARM
+      isAppLaunchedInForeground = true
+      classLoadedUptimeMs = 50
+      appStartTimeSpan.apply {
+        setStartedAt(1)
+        setStoppedAt(100)
+      }
+      applicationOnCreateTimeSpan.apply {
+        setStartedAt(10)
+        description = "com.example.App.onCreate"
+        setStoppedAt(42)
+      }
+    }
+
+    var tr = createUiLoadTransactionWithAppStartChildSpan(coldStart = true)
+    tr = sut.process(tr, Hint())
+
+    assertThat(tr.measurements).containsKey(MeasurementValue.KEY_APP_START_COLD)
+    assertThat(tr.measurements).doesNotContainKey(MeasurementValue.KEY_APP_START_WARM)
+    assertThat(tr.contexts.app!!.startType).isEqualTo("cold")
+    assertTrue(tr.spans.any { it.op == "application.load" })
+  }
+
+  @Test
+  fun `standalone cold app start stays cold when AppStartMetrics flips to warm before processing`() {
+    val sut = fixture.getSut(enablePerformanceV2 = true)
+    AppStartMetrics.getInstance().apply {
+      appStartType = AppStartType.WARM
+      isAppLaunchedInForeground = true
+      classLoadedUptimeMs = 50
+      appStartTimeSpan.apply {
+        setStartedAt(1)
+        setStoppedAt(100)
+      }
+      applicationOnCreateTimeSpan.apply {
+        setStartedAt(10)
+        description = "com.example.App.onCreate"
+        setStoppedAt(42)
+      }
+    }
+
+    var tr = createStandaloneAppStartTransaction(appStartScreen = "Activity")
+    tr.contexts.trace!!.setData(APP_START_TYPE_DATA, "cold")
+    tr = sut.process(tr, Hint())
+
+    assertThat(tr.measurements).containsKey(MeasurementValue.KEY_APP_START_COLD)
+    assertThat(tr.measurements).doesNotContainKey(MeasurementValue.KEY_APP_START_WARM)
+    assertThat(tr.contexts.app!!.startType).isEqualTo("cold")
+    assertThat(tr.contexts.trace!!.data[APP_START_TYPE_DATA]).isEqualTo("cold")
+    assertTrue(tr.spans.any { it.op == "application.load" })
+  }
+
+  @Test
   fun `standalone app start sets screen and type on user spans under the extended span`() {
     val sut = fixture.getSut()
     AppStartMetrics.getInstance().apply {
@@ -498,7 +554,7 @@ class PerformanceAndroidEventProcessorTest {
   fun `do not add app start metric twice`() {
     val sut = fixture.getSut()
 
-    var tr1 = createUiLoadTransactionWithAppStartChildSpan()
+    var tr1 = createUiLoadTransactionWithAppStartChildSpan(coldStart = false)
     setAppStart(fixture.options, false)
 
     tr1 = sut.process(tr1, Hint())

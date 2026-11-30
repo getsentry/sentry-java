@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.sentry.DateUtils
 import io.sentry.FullyDisplayedReporter
+import io.sentry.Hint
 import io.sentry.IScope
 import io.sentry.Scope
 import io.sentry.ScopeCallback
@@ -42,6 +43,7 @@ import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.android.core.performance.AppStartMetrics.AppStartType
 import io.sentry.protocol.MeasurementValue
 import io.sentry.protocol.SentryId
+import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.TransactionNameSource
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ManualTimerExecutorService
@@ -2650,6 +2652,40 @@ class ActivityLifecycleIntegrationTest {
         (ttidSpan as Span).measurements[MeasurementValue.KEY_TIME_TO_INITIAL_DISPLAY]!!.value,
       )
       .isEqualTo(TimeUnit.SECONDS.toMillis(29))
+  }
+
+  @Test
+  fun `standalone cold app start keeps cold type when activity is destroyed before finish`() {
+    val sut = fixture.getSut {
+      it.tracesSampleRate = 1.0
+      it.isEnableStandaloneAppStartTracing = true
+    }
+    setAppStartTime(SentryNanotimeDate(START_MILLIS, 0))
+    sut.register(fixture.scopes, fixture.options)
+
+    val activity = mock<Activity>()
+    AppStartMetrics.getInstance().onActivityCreated(activity, fixture.bundle)
+    sut.onActivityCreated(activity, fixture.bundle)
+
+    // AppStartMetrics callback runs before ActivityLifecycleIntegration on destroy
+    AppStartMetrics.getInstance().onActivityDestroyed(activity)
+    assertEquals(AppStartType.WARM, AppStartMetrics.getInstance().appStartType)
+
+    sut.onActivityDestroyed(activity)
+
+    val appStartTxn =
+      fixture.createdTransactions.single {
+        it.spanContext.operation == ActivityLifecycleIntegration.STANDALONE_APP_START_OP
+      }
+    assertEquals("cold", appStartTxn.getData(ActivityLifecycleIntegration.APP_START_TYPE_DATA))
+
+    val processor = PerformanceAndroidEventProcessor(fixture.options, mock())
+    val processed = processor.process(SentryTransaction(appStartTxn), Hint())
+    assertEquals("cold", processed.contexts.app?.startType)
+    assertEquals(
+      "cold",
+      processed.contexts.trace?.data?.get(ActivityLifecycleIntegration.APP_START_TYPE_DATA),
+    )
   }
 
   private fun createAndResumeActivity(sut: ActivityLifecycleIntegration, view: View): Activity {
