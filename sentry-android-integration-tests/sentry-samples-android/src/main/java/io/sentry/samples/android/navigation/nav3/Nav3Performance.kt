@@ -43,8 +43,9 @@ internal fun Nav3PerformanceRoute(
     title = "Performance",
     description =
       "Stress SentryNavEffect with deep stacks, unrelated recompositions, route extraction, and " +
-        "argument sanitization. Use Perfetto sections like SentryNavEffect.onBackStackChanged and " +
-        "the Nav3Stress markers to inspect hot paths.",
+        "argument sanitization. In Perfetto, Nav3Stress.nameExtraction and " +
+        "Nav3Stress.argumentsExtraction time the mapper, and Nav3Stress.navigationToFirstDraw " +
+        "times each navigation (API 29+).",
     currentRoute = "/${route.previewName}",
     backStack = nav3PerformanceBackStackPreview(backStack.map { entry -> "/${entry.previewName}" }),
     state = performanceState,
