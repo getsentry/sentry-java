@@ -122,6 +122,9 @@ transform() {
       string_utils_import "$file"
       jetbrains_nullable "$file"
       remove_auto_value "$file"
+      # Changes nothing; fails if upstream changes this call. AutoValue_SqlQuery is hand-written
+      # with this constructor order, so update it together with this line.
+      rewrite "$file" 's/(new AutoValue_SqlQuery\(\s*queryText, operationName, collectionName, storedProcedureName, truncatedQuerySummary\))/$1/'
       header "$file" "${paths[1]}" "$commit" \
         "package and StringUtils import moved to io.sentry.vendor.otel.sql; javax.annotation.Nullable replaced by org.jetbrains.annotations.Nullable; @ApiStatus.Internal added; @AutoValue removed (AutoValue_SqlQuery is hand-written)."
       ;;
