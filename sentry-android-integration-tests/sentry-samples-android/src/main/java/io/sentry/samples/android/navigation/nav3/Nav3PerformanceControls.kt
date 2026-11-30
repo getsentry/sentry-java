@@ -53,6 +53,8 @@ internal class Nav3PerformanceState(
   var extractorMode by mutableStateOf(Nav3PerformanceExtractorMode.NORMAL)
   var argumentMode by mutableStateOf(Nav3PerformanceArgumentMode.FLAT)
   var mapperMode by mutableStateOf(Nav3PerformanceMapperMode.CUSTOM)
+    private set
+
   var integrationMode by mutableStateOf(Nav3PerformanceIntegrationMode.FULL_STACK)
     private set
 
@@ -177,6 +179,14 @@ internal class Nav3PerformanceState(
 
   fun suppressNextDestinationChange() {
     suppressNextDestinationChange = true
+  }
+
+  /** Resets the counters on a change, as each mapper records different measurements. */
+  fun updateMapperMode(mode: Nav3PerformanceMapperMode) {
+    if (mapperMode != mode) {
+      mapperMode = mode
+      resetCounters()
+    }
   }
 
   fun updateIntegrationMode(mode: Nav3PerformanceIntegrationMode) {
@@ -896,7 +906,7 @@ internal fun Nav3PerformancePanel(
           enabled = !state.performanceRunActive,
           options =
             Nav3PerformanceMapperMode.entries.map { mode ->
-              mode.label to { state.mapperMode = mode }
+              mode.label to { state.updateMapperMode(mode) }
             },
         )
 

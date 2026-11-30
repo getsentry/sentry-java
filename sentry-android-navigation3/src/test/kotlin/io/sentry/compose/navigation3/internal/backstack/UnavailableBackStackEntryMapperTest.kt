@@ -3,8 +3,8 @@ package io.sentry.compose.navigation3.internal.backstack
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.SentryLevel
+import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
-import io.sentry.compose.navigation3.internal.contract.UnknownEntryReasonReporter
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
