@@ -351,7 +351,8 @@ private fun Nav3SampleApp(
   }
 
   val selectScenario: (Nav3Scenario) -> Unit = { scenario ->
-    if (scenario != Nav3Scenario.PERFORMANCE && performanceState.performanceRunActive) {
+    // Selecting a scenario resets its back stack and counters, so stop any run first.
+    if (performanceState.performanceRunActive) {
       performanceState.cancelPerformanceRun()
     }
     selectedScenario = scenario
