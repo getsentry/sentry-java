@@ -3,7 +3,7 @@
 // Licensed under the MIT License.
 // https://github.com/SalomonBrys/ANR-WatchDog/blob/1969075f75f5980e9000eaffbaa13b0daf282dcb/anr-watchdog/src/main/java/com/github/anrwatchdog/ANRError.java
 // The API unnecessary here was removed.
-package io.sentry.vendor.anrwatchdog;
+package io.sentry.android.core;
 
 import io.sentry.util.Objects;
 import org.jetbrains.annotations.ApiStatus;
@@ -31,8 +31,7 @@ public final class ApplicationNotResponding extends RuntimeException {
     this.thread = null;
   }
 
-  public ApplicationNotResponding(
-      final @Nullable String message, final @NotNull Thread thread) {
+  ApplicationNotResponding(final @Nullable String message, final @NotNull Thread thread) {
     super(message);
     this.thread = Objects.requireNonNull(thread, "Thread must be provided.");
     setStackTrace(this.thread.getStackTrace());

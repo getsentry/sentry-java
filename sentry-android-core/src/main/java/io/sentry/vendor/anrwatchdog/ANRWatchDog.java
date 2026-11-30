@@ -163,9 +163,7 @@ public final class ANRWatchDog extends Thread {
           final String message =
               "Application Not Responding for at least " + timeoutIntervalMillis + " ms.";
 
-          final ApplicationNotResponding error =
-              new ApplicationNotResponding(message, uiHandler.getThread());
-          anrListener.onAppNotResponding(error);
+          anrListener.onAppNotResponding(message, uiHandler.getThread());
         }
       }
     }
@@ -210,8 +208,9 @@ public final class ANRWatchDog extends Thread {
     /**
      * Called when an ANR is detected.
      *
-     * @param error The error describing the ANR.
+     * @param message The message describing the ANR.
+     * @param thread The unresponsive UI thread.
      */
-    void onAppNotResponding(@NotNull ApplicationNotResponding error);
+    void onAppNotResponding(@NotNull String message, @NotNull Thread thread);
   }
 }

@@ -33,7 +33,7 @@ class ANRWatchDogTest {
 
   @Test
   fun `when ANR is detected, callback is invoked with threads stacktrace`() {
-    var anr: ApplicationNotResponding? = null
+    var reportedThread: Thread? = null
     val handler = mock<MainLooperHandler>()
     val thread = mock<Thread>()
     val expectedState = Thread.State.BLOCKED
@@ -51,7 +51,7 @@ class ANRWatchDogTest {
         interval,
         1L,
         true,
-        { a -> anr = a },
+        { _, reported -> reportedThread = reported },
         mock(),
         handler,
         mock(),
@@ -68,11 +68,11 @@ class ANRWatchDogTest {
       do {
         ticker.advance(100, MILLISECONDS)
         Thread.sleep(100) // Let worker realize this is ANR
-      } while (anr == null && waitCount++ < 100)
+      } while (reportedThread == null && waitCount++ < 100)
 
-      assertNotNull(anr)
-      assertEquals(expectedState, anr.thread!!.state)
-      assertEquals(stacktrace.className, anr.stackTrace[0].className)
+      val actualThread = assertNotNull(reportedThread)
+      assertEquals(expectedState, actualThread.state)
+      assertEquals(stacktrace.className, actualThread.stackTrace[0].className)
     } finally {
       sut.interrupt()
       es.shutdown()
@@ -81,7 +81,7 @@ class ANRWatchDogTest {
 
   @Test
   fun `when ANR is not detected, callback is not invoked`() {
-    var anr: ApplicationNotResponding? = null
+    var reportedThread: Thread? = null
     val handler = mock<MainLooperHandler>()
     val thread = mock<Thread>()
     var invoked = false
@@ -98,7 +98,7 @@ class ANRWatchDogTest {
         interval,
         1L,
         true,
-        { a -> anr = a },
+        { _, reported -> reportedThread = reported },
         mock(),
         handler,
         mock(),
@@ -115,7 +115,7 @@ class ANRWatchDogTest {
       } while (!invoked && waitCount++ < 100)
 
       assertTrue(invoked)
-      assertNull(anr) // callback never ran
+      assertNull(reportedThread) // callback never ran
     } finally {
       sut.interrupt()
       es.shutdown()
@@ -124,7 +124,7 @@ class ANRWatchDogTest {
 
   @Test
   fun `when ANR is detected and ActivityManager has ANR process, callback is invoked`() {
-    var anr: ApplicationNotResponding? = null
+    var reportedThread: Thread? = null
     val handler = mock<MainLooperHandler>()
     val thread = mock<Thread>()
     val expectedState = Thread.State.BLOCKED
@@ -150,7 +150,7 @@ class ANRWatchDogTest {
         interval,
         1L,
         true,
-        { a -> anr = a },
+        { _, reported -> reportedThread = reported },
         mock(),
         handler,
         context,
@@ -167,11 +167,11 @@ class ANRWatchDogTest {
       do {
         ticker.advance(100, MILLISECONDS)
         Thread.sleep(100) // Let worker realize this is ANR
-      } while (anr == null && waitCount++ < 100)
+      } while (reportedThread == null && waitCount++ < 100)
 
-      assertNotNull(anr)
-      assertEquals(expectedState, anr.thread!!.state)
-      assertEquals(stacktrace.className, anr.stackTrace[0].className)
+      val actualThread = assertNotNull(reportedThread)
+      assertEquals(expectedState, actualThread.state)
+      assertEquals(stacktrace.className, actualThread.stackTrace[0].className)
     } finally {
       sut.interrupt()
       es.shutdown()
@@ -180,7 +180,7 @@ class ANRWatchDogTest {
 
   @Test
   fun `when ANR is detected and ActivityManager has no ANR process, callback is not invoked`() {
-    var anr: ApplicationNotResponding? = null
+    var reportedThread: Thread? = null
     val handler = mock<MainLooperHandler>()
     val thread = mock<Thread>()
     val expectedState = Thread.State.BLOCKED
@@ -206,7 +206,7 @@ class ANRWatchDogTest {
         interval,
         1L,
         true,
-        { a -> anr = a },
+        { _, reported -> reportedThread = reported },
         mock(),
         handler,
         context,
@@ -223,8 +223,8 @@ class ANRWatchDogTest {
       do {
         ticker.advance(100, MILLISECONDS)
         Thread.sleep(100L) // Let worker realize this is ANR
-      } while (anr == null && waitCount++ < 100)
-      assertNull(anr) // callback never ran
+      } while (reportedThread == null && waitCount++ < 100)
+      assertNull(reportedThread) // callback never ran
     } finally {
       sut.interrupt()
       es.shutdown()
@@ -233,7 +233,7 @@ class ANRWatchDogTest {
 
   @Test
   fun `measures the ANR threshold on the ticker, not on wall time`() {
-    var anr: ApplicationNotResponding? = null
+    var reportedThread: Thread? = null
     val handler = mock<MainLooperHandler>()
     val latch = CountDownLatch(1)
     whenever(handler.post(any())).then { latch.countDown() }
@@ -246,7 +246,7 @@ class ANRWatchDogTest {
         10L,
         1L,
         true,
-        { a -> anr = a },
+        { _, reported -> reportedThread = reported },
         mock(),
         handler,
         mock(),
@@ -259,7 +259,7 @@ class ANRWatchDogTest {
       assertTrue(latch.await(10L, TimeUnit.SECONDS)) // wait until the watchdog is polling
       Thread.sleep(200) // hundreds of polls of wall time while the ticker stands still
 
-      assertNull(anr)
+      assertNull(reportedThread)
     } finally {
       sut.interrupt()
       es.shutdown()

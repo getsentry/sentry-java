@@ -914,7 +914,7 @@ class ApplicationExitInfoEventProcessorTest {
     assertEquals("AppExitInfo", exception.mechanism!!.type)
     assertEquals("ANR", exception.value)
     assertEquals("ApplicationNotResponding", exception.type)
-    assertEquals("io.sentry.vendor.anrwatchdog", exception.module)
+    assertEquals("io.sentry.android.core", exception.module)
     assertEquals(true, exception.stacktrace!!.snapshot)
     val frame = exception.stacktrace!!.frames!!.first()
     assertEquals(777, frame.lineno)
@@ -932,7 +932,7 @@ class ApplicationExitInfoEventProcessorTest {
     assertEquals("AppExitInfo", exception.mechanism!!.type)
     assertEquals("ANR", exception.value)
     assertEquals("ApplicationNotResponding", exception.type)
-    assertEquals("io.sentry.vendor.anrwatchdog", exception.module)
+    assertEquals("io.sentry.android.core", exception.module)
     assertNull(exception.stacktrace)
   }
 

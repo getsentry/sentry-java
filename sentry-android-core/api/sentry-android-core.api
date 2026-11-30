@@ -234,6 +234,11 @@ public final class io/sentry/android/core/ApplicationExitInfoEventProcessor : io
 	public fun process (Lio/sentry/protocol/SentryTransaction;Lio/sentry/Hint;)Lio/sentry/protocol/SentryTransaction;
 }
 
+public final class io/sentry/android/core/ApplicationNotResponding : java/lang/RuntimeException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun getThread ()Ljava/lang/Thread;
+}
+
 public final class io/sentry/android/core/BuildConfig {
 	public static final field BUILD_TYPE Ljava/lang/String;
 	public static final field DEBUG Z
