@@ -2019,18 +2019,19 @@ class ReplayIntegrationTest {
     replay.register(fixture.scopes, fixture.options)
     replay.start()
 
-    val red = byteArrayOf(-1, 0, 0, -1)
-    val blue = byteArrayOf(0, 0, -1, -1)
-    replay.onFrame(red + blue, 2, 1)
-    replay.onFrame(blue + red, 1, 2)
+    // Red and blue equal in both colours: Robolectric's native bitmaps use the host's byte order.
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    replay.onFrame(green + white, 2, 1)
+    replay.onFrame(white + green, 1, 2)
 
     verify(fixture.replayCache, times(2))
       .addFrame(any<Bitmap>(), eq(1720693523997), eq("MainActivity"))
     assertThat(frames.map { it.width to it.height }).containsExactly(2 to 1, 1 to 2).inOrder()
-    assertThat(frames[0].getPixel(0, 0)).isEqualTo(Color.RED)
-    assertThat(frames[0].getPixel(1, 0)).isEqualTo(Color.BLUE)
-    assertThat(frames[1].getPixel(0, 0)).isEqualTo(Color.BLUE)
-    assertThat(frames[1].getPixel(0, 1)).isEqualTo(Color.RED)
+    assertThat(frames[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(frames[0].getPixel(1, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 1)).isEqualTo(Color.GREEN)
   }
 
   @Test
