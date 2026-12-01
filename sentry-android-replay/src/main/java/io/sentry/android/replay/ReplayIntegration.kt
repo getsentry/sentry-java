@@ -94,6 +94,8 @@ public class ReplayIntegration(
     // read after the replay stopped, so the startup cleanup of previous replays must keep them.
     // Shared across instances, because a second SDK init registers a new ReplayIntegration.
     val replayIdsOfThisProcess = CopyOnWriteArraySet<String>()
+
+    const val RGBA_BYTES_PER_PIXEL = 4
   }
 
   // needed for the Java's call site
@@ -514,7 +516,11 @@ public class ReplayIntegration(
       return
     }
     val captureStrategy = current.captureStrategy ?: return
-    if (width <= 0 || height <= 0 || pixels.size.toLong() != width.toLong() * height * 4) {
+    if (
+      width <= 0 ||
+        height <= 0 ||
+        pixels.size.toLong() != width.toLong() * height * RGBA_BYTES_PER_PIXEL
+    ) {
       options.logger.log(
         ERROR,
         "Session replay dropped a frame of %d bytes, which doesn't hold %dx%d RGBA pixels",
