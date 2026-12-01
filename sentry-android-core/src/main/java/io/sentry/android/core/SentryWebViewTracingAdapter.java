@@ -14,6 +14,11 @@ import org.jetbrains.annotations.Nullable;
  * Target of the Sentry Android Gradle Plugin's WebView instrumentation, which replaces {@code
  * WebView.loadUrl} calls with calls to this class. Refreshes the trace propagated to the page, then
  * calls the original {@code loadUrl}. It never changes how the load itself behaves.
+ *
+ * <p>The plugin calls these methods by class name, method name and signature, so don't rename, move
+ * or change them: apps built with an existing plugin version would fail to find them. Add new
+ * overloads instead. No keep rule is needed: the plugin rewrites the calls before R8 runs, so R8
+ * renames them together with this class, like {@link SentryLogcatAdapter}.
  */
 @ApiStatus.Internal
 public final class SentryWebViewTracingAdapter {
