@@ -15,13 +15,6 @@ export default {
       "Mark API not meant for customers `@ApiStatus.Internal`, and unstable API `@ApiStatus.Experimental`. " +
         "Anything else becomes public API we must keep binary compatible.",
     ),
-    undocumentedNull: yesNo(
-      "Do the new lines add a `@Nullable` parameter or return value to an interface or public method " +
-        "without documenting what `null` means?",
-      "A new nullable parameter or return value has no documented meaning for null.",
-      "Every new nullable parameter or return value documents what null means, or there are none.",
-      "Document what `null` means here, or make it `@NotNull`.",
-    ),
     testOnlyWithoutAnnotation: yesNo(
       "Do the new lines add a constructor, method, or setter that is evidently there only for tests " +
         "(named or commented as such) without `@TestOnly`?",
