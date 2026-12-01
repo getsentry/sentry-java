@@ -546,6 +546,7 @@ public class ReplayIntegration(
         reused
       } else {
         reused?.recycle()
+        pixelsFrame = null
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
           it.setHasAlpha(false)
           pixelsFrame = it
