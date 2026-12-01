@@ -95,7 +95,7 @@ public class ReplayIntegration(
     // Shared across instances, because a second SDK init registers a new ReplayIntegration.
     val replayIdsOfThisProcess = CopyOnWriteArraySet<String>()
 
-    const val RGBA_BYTES_PER_PIXEL = 4
+    private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
   // needed for the Java's call site
