@@ -8,4 +8,7 @@ export const TEST_SOURCES = [
   // Also matches flavor source sets such as `androidTestReplay`.
   "**/src/androidTest*/**/*.java",
   "**/src/androidTest*/**/*.kt",
+  // Spring and servlet modules run tests against a real server in these source sets.
+  "**/src/integrationTest*/**/*.java",
+  "**/src/integrationTest*/**/*.kt",
 ];

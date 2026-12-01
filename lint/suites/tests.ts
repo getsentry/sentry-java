@@ -32,13 +32,14 @@ export default {
     // A bounded poll is the only option for state nothing signals, such as a thread parking.
     flakyWait: yesNo(
       "Do the new lines wait by sleeping a fixed time and assuming the work is done by then, by looping " +
-        "with no deadline, or by assuming thread ordering, or poll for a condition that a `Future`, latch, idling resource, fake clock, or the " +
-        "executor's own completion could signal instead?",
+        "with no deadline, or by assuming thread ordering, or poll for a condition that a `Future`, " +
+        "latch, idling resource, fake clock, or the executor's own completion could signal instead?",
       "The test sleeps a fixed time, waits without a bound, or polls where a deterministic signal exists.",
       "The new lines wait on a deterministic signal, poll with a deadline for state nothing signals, or " +
         "don't wait.",
-      "Wait on a deterministic signal: a `Future`, a `CountDownLatch`, an idling resource, a fake clock, or " +
-        "the executor's own completion. Poll only for state nothing signals, and bound the poll with a deadline.",
+      "Wait on a deterministic signal: a `Future`, a `CountDownLatch`, an idling resource, a fake " +
+        "clock, or the executor's own completion. Poll only for state nothing signals, and bound the " +
+        "poll with a deadline.",
     ),
   },
 } satisfies Suite;
