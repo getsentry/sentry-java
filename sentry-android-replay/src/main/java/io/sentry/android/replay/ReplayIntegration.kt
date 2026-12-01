@@ -500,7 +500,7 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     state.get().captureStrategy?.onScreenshotRecorded(bitmap) { frameTimeStamp ->
-      addBitmapFrame(bitmap, frameTimeStamp, screen)
+      addBitmapFrame(this, bitmap, frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
   }
@@ -534,7 +534,7 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     captureStrategy.onScreenshotRecorded { frameTimeStamp ->
-      addBitmapFrame(pixelsFrameOf(pixels, width, height), frameTimeStamp, screen)
+      addBitmapFrame(this, pixelsFrameOf(pixels, width, height), frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
   }
@@ -556,7 +556,12 @@ public class ReplayIntegration(
     return bitmap
   }
 
-  private fun ReplayCache.addBitmapFrame(bitmap: Bitmap, frameTimeStamp: Long, screen: String?) {
+  private fun addBitmapFrame(
+    cache: ReplayCache,
+    bitmap: Bitmap,
+    frameTimeStamp: Long,
+    screen: String?,
+  ) {
     val observer = options.sessionReplay.frameObserver
     if (observer != null) {
       val copy = bitmap.copy(bitmap.config!!, false)
@@ -571,7 +576,7 @@ public class ReplayIntegration(
         }
       }
     }
-    addFrame(bitmap, frameTimeStamp, screen)
+    cache.addFrame(bitmap, frameTimeStamp, screen)
   }
 
   override fun onScreenshotRecorded(screenshot: File, frameTimestamp: Long) {
