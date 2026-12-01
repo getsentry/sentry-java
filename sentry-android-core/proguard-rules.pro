@@ -36,6 +36,12 @@
 # keep the name of the class the presence check looks up, so it still finds it in minified apps
 -keepnames class androidx.webkit.ScriptHandler
 
+# The Sentry Android Gradle Plugin's WebView instrumentation rewrites WebView.loadUrl calls to these
+# methods by name, so keep their names
+-keepnames class io.sentry.android.core.SentryWebViewTracingAdapter {
+    public static void loadUrl(...);
+}
+
 # To ensure that stack traces is unambiguous
 # https://developer.android.com/studio/build/shrink-code#decode-stack-trace
 -keepattributes LineNumberTable,SourceFile
