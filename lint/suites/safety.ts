@@ -11,9 +11,12 @@ export default {
     unjustifiedBroadCatch: yesNo(
       "Do the new lines add a catch of `Throwable`, `Exception`, `RuntimeException`, or `Error` (in " +
         "Java, or Kotlin `catch (e: Exception)` and `runCatching`) that does not both call " +
-        "`ExceptionUtils.rethrowIfFatal` first and carry a comment saying why the catch must be broad?",
+        "`ExceptionUtils.rethrowIfFatal` first and carry a comment saying why the catch must be broad? A " +
+        "catch whose comment says it must also catch `LinkageError` (such as `NoSuchMethodError` from an " +
+        "old optional dependency) does not need `rethrowIfFatal`, which would rethrow exactly that.",
       "A new broad catch is missing the `rethrowIfFatal` call, the comment explaining why it is broad, or both.",
-      "No new broad catch, or every new broad catch rethrows fatal errors and explains why it is broad.",
+      "No new broad catch, or every new broad catch rethrows fatal errors and explains why it is broad, or " +
+        "its comment says it must also catch `LinkageError`.",
       "Catch the narrowest type the guarded code can throw. A broad catch is only for boundaries such as " +
         "public API entry points, calls into another process, or the body of a task submitted to an " +
         "executor; it must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why it is " +
