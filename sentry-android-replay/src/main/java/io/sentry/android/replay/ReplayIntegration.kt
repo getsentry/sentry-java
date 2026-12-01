@@ -160,7 +160,9 @@ public class ReplayIntegration(
    * Sets the factory of the [Recorder] that captures frames in place of the replay's own one, which
    * draws the app's views. It takes effect when this integration registers, so it must be set
    * before, e.g. in the options configuration callback of `SentryAndroid.init`. The recorder hands
-   * its frames to [onFrame].
+   * its frames to [onFrame]. Nothing reports the frame size for it, so once the replay is recording
+   * the Hybrid SDK must call [onConfigurationChanged] with its frame size, and every frame must
+   * match the config's `recordingWidth` x `recordingHeight`: until then no segment is sent.
    */
   @ApiStatus.Internal
   public fun setRecorderFactory(factory: ReplayRecorderFactory?) {
