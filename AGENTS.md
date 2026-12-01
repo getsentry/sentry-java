@@ -26,6 +26,10 @@ Rules can be combined — a tracing scope issue may need both `scopes` and `open
 There is no rule for Android profiling yet; read the `sentry-android-core` profiling code
 directly and fetch related rules such as `options`, `offline`, or `api` as needed.
 
+## Code Review
+
+When reviewing a pull request, follow [`REVIEWS.md`](REVIEWS.md).
+
 ## Project Overview
 
 This is the Sentry Java/Android SDK - a comprehensive error monitoring and performance tracking SDK for Java and Android applications. The repository contains multiple modules for different integrations and platforms.
@@ -227,7 +231,10 @@ Two more rules that catch most of the rest:
 - **Read mutable shared state once per operation.** Re-reading the same field for several
   decisions in one pass lets it change mid-pass, so the results disagree with each other.
 
-Prefer `AutoClosableReentrantLock` over `synchronized`, matching the rest of the codebase.
+**Which lock to use depends on the module.** In JVM and shared modules, including `sentry` core,
+use `AutoClosableReentrantLock`: `synchronized` pins virtual threads on JDK 21–23. In Android-only
+modules (`sentry-android-*`), use `synchronized`, since Android has no virtual threads. Don't rewrite
+existing locks only to switch between the two.
 
 ### Measuring Time
 
