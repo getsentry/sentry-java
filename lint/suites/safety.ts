@@ -15,8 +15,9 @@ export default {
       "A new broad catch is missing the `rethrowIfFatal` call, the comment explaining why it is broad, or both.",
       "No new broad catch, or every new broad catch rethrows fatal errors and explains why it is broad.",
       "Catch the narrowest type the guarded code can throw. A broad catch is only for boundaries such as " +
-        "public API entry points or calls into another process; it must call " +
-        "`ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why it is broad and what happens on failure.",
+        "public API entry points, calls into another process, or the body of a task submitted to an " +
+        "executor; it must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why it is " +
+        "broad and what happens on failure.",
     ),
     swallowedException: yesNo(
       "Do the new lines add a catch block that neither rethrows, logs through the SDK logger " +
@@ -25,6 +26,17 @@ export default {
       "Every new catch block rethrows, logs through the SDK logger, or handles the failure with an explanation.",
       "Don't swallow the exception silently. Log it with `options.getLogger().log(...)` so the failure can " +
         "be diagnosed, and say what the customer sees when it fires.",
+    ),
+    lostExecutorException: yesNo(
+      "Do the new lines submit or schedule a task (`execute`, `submit`, `schedule*`) on an executor where " +
+        "an exception thrown by the task would be lost, because the task doesn't catch and log it and " +
+        "nobody reads the returned `Future`?",
+      "A task's exception would be lost: the task doesn't catch it, and nobody reads the returned `Future`.",
+      "The new lines submit no task, or the task catches and logs its exceptions, or the `Future` is read.",
+      "The executor keeps the exception in a `Future` nobody reads, so the failure vanishes and can leave " +
+        "state broken. Catch inside the task and log through `options.getLogger()`. The task body is a " +
+        "boundary, so the catch must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why " +
+        "it is broad.",
     ),
     interruptedException: yesNo(
       "Do the new lines handle `InterruptedException` inside a broad catch, or catch it without calling " +
