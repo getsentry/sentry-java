@@ -19,6 +19,7 @@
 ### Internal
 
 - Add a `WebView.loadUrl` adapter for automatic WebView trace propagation in the Sentry Android Gradle Plugin ([#6592](https://github.com/getsentry/sentry-java/pull/6592))
+- Session Replay: Add hooks for hybrid SDKs, such as Unity, to record replays with their own recorder and hand in frames as raw pixels ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
 
 ### Dependencies
 
