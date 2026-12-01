@@ -10,7 +10,6 @@ import android.graphics.drawable.Drawable
 
 internal class DebugOverlayDrawable : Drawable() {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val padding = 6f
   private val tmpRect = Rect()
   private var masks: List<Rect> = emptyList()
 
