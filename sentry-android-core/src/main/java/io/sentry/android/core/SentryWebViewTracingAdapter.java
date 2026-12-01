@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The plugin calls these methods by class name, method name and signature, so don't rename, move
  * or change them: apps built with an existing plugin version would fail to find them. Add new
- * overloads instead. The consumer ProGuard rules keep their names.
+ * overloads instead.
  */
 @ApiStatus.Internal
 public final class SentryWebViewTracingAdapter {
