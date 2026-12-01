@@ -65,20 +65,22 @@ the Android main thread during app startup.
 
 ### Test coverage of new behavior
 
-- Each new branch or handled failure type in changed logic needs a test, including limit and
-  rejection paths such as oversized input being dropped.
-- A `fix` PR needs a regression test that would fail without the fix. If the diff does not make
+Report a missing test only in these cases:
+
+- New customer-facing behavior (a component, an integration, an option) ships with no test that
+  exercises it at all. An untested branch in otherwise tested code is not a finding.
+- A `fix` PR has no regression test that would fail without the fix. If the diff does not make
   that clear, ask the author to confirm.
 - A feature added to sibling integration modules (versions of the same library, `javax` and
-  `jakarta` variants) needs equivalent tests in each.
-- Auto-configuration guarded by a class or property condition needs a test for the "class missing,
-  feature enabled" case.
+  `jakarta` variants) is tested in some of them and not the others.
+- New auto-configuration adds its own class or property condition and has no test for the "class
+  missing, feature enabled" case. A condition inherited from an enclosing configuration does not
+  count.
 - A new field on an `io.sentry.protocol` class needs serialization, deserialization, and a
   round-trip test. A new protocol context class needs a copy-constructor test like the existing
   ones.
 
-Only report a gap for customer-facing behavior. Internal refactors that keep behavior the same do
-not need new tests.
+Internal refactors that keep behavior the same do not need new tests.
 
 ### Public API surface
 
