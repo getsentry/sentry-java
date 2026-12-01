@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public interface HangDataCollector<T> {
 
+  // TODO ADAM: Is the idea here that we'd add a reactive or Future-returning method if the collector needed to perform I/O to fetch the data?
   /**
    * One value, or null for no value. Must be fast, no IO.
    *
