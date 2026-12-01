@@ -14,8 +14,11 @@ Other reviewers already cover the rest. Do not report:
 - Generic correctness bugs. The `code-review` skill covers those.
 - Security issues. The `security-review` skill covers those.
 - License headers and `THIRD_PARTY_NOTICES.md`. The `check-code-attribution` skill covers those.
-- Formatting and import order (Spotless), the contents of generated `.api` files, PR title format,
-  or missing changelog entries (Danger).
+- Anything a tool decides without judgment: formatting and import order (Spotless), unused imports
+  and code, banned calls or imports (detekt, Error Prone, Android Lint), compile errors, the contents
+  of generated `.api` files, PR title format, or missing changelog entries (Danger).
+- Rules the `decision-model-linter` checks from one file's changed lines, such as broad catches,
+  PII gating, and test assertions. See `lint/suites/`.
 - Anything the diff did not introduce or make worse. Existing code that breaks a rule is not
   precedent, but it is not this PR's finding either.
 
