@@ -5,6 +5,7 @@ export const MAIN_SOURCES = [...MAIN_JAVA, ...MAIN_KOTLIN];
 export const TEST_SOURCES = [
   "**/src/test/**/*.java",
   "**/src/test/**/*.kt",
-  "**/src/androidTest/**/*.java",
-  "**/src/androidTest/**/*.kt",
+  // Also matches flavor source sets such as `androidTestReplay`.
+  "**/src/androidTest*/**/*.java",
+  "**/src/androidTest*/**/*.kt",
 ];
