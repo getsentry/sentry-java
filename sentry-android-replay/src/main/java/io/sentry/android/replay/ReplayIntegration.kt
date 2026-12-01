@@ -125,7 +125,7 @@ public class ReplayIntegration(
   private var recorder: Recorder? = null
   @Volatile private var recorderFactory: ReplayRecorderFactory? = null
   // Only the replay executor, where the capture strategies store frames, touches it.
-  private var pixelsFrame: Bitmap? = null
+  private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
   private val random = ThreadLocal<Random>()
   internal val rootViewsSpy by lazy { RootViewsSpy.install() }
@@ -534,26 +534,28 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     captureStrategy.onScreenshotRecorded { frameTimeStamp ->
-      addBitmapFrame(this, pixelsFrameOf(pixels, width, height), frameTimeStamp, screen)
+      addBitmapFrame(this, fillFrameBitmap(pixels, width, height), frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
   }
 
-  private fun pixelsFrameOf(pixels: ByteArray, width: Int, height: Int): Bitmap {
-    val reused = pixelsFrame
+  /** Copies [pixels] into [frameBitmap], which is reused while the frame size stays the same. */
+  private fun fillFrameBitmap(pixels: ByteArray, width: Int, height: Int): Bitmap {
     val bitmap =
-      if (reused != null && reused.width == width && reused.height == height) {
-        reused
-      } else {
-        reused?.recycle()
-        pixelsFrame = null
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-          it.setHasAlpha(false)
-          pixelsFrame = it
-        }
-      }
+      frameBitmap?.takeIf { it.width == width && it.height == height }
+        ?: newFrameBitmap(width, height)
     bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
     return bitmap
+  }
+
+  private fun newFrameBitmap(width: Int, height: Int): Bitmap {
+    frameBitmap?.recycle()
+    // A failed allocation must not leave the recycled bitmap for a later frame of the old size.
+    frameBitmap = null
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+      it.setHasAlpha(false)
+      frameBitmap = it
+    }
   }
 
   private fun addBitmapFrame(
