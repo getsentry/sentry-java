@@ -250,7 +250,7 @@ constructor(
     propertyName: String,
     crossinline onChange: (propertyName: String?, oldValue: T?, newValue: T?) -> Unit =
       { _, _, newValue ->
-        cache?.persistSegmentValues(propertyName, newValue.toString())
+        cache?.persistSegmentValues(propertyName, newValue?.toString())
       },
   ): ReadWriteProperty<Any?, T?> =
     object : ReadWriteProperty<Any?, T?> {
