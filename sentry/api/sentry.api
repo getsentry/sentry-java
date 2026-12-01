@@ -2938,6 +2938,7 @@ public final class io/sentry/Sentry {
 	public static fun getTraceparent ()Lio/sentry/SentryTraceHeader;
 	public static fun init ()V
 	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;)V
+	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;Lio/sentry/internal/SentryRuntime$Builder;Z)V
 	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;Z)V
 	public static fun init (Lio/sentry/Sentry$OptionsConfiguration;)V
 	public static fun init (Lio/sentry/Sentry$OptionsConfiguration;Z)V
@@ -5446,6 +5447,17 @@ public final class io/sentry/instrumentation/file/SentryFileWriter : java/io/Out
 	public fun <init> (Ljava/lang/String;Z)V
 }
 
+public abstract interface class io/sentry/internal/InternalIntegration : io/sentry/Integration {
+	public abstract fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/SentryRuntime;)V
+}
+
+public final class io/sentry/internal/LegacyOptionsBridge {
+	public static fun buildRuntime (Lio/sentry/internal/SentryRuntime$Builder;Lio/sentry/SentryOptions;)Lio/sentry/internal/SentryRuntime;
+	public static fun executorOf (Lio/sentry/SentryOptions;)Lio/sentry/ISentryExecutorService;
+	public static fun executorOrNew (Lio/sentry/SentryOptions;)Lio/sentry/ISentryExecutorService;
+	public static fun runtimeOf (Lio/sentry/SentryOptions;)Lio/sentry/internal/SentryRuntime;
+}
+
 public final class io/sentry/internal/ManifestVersionReader {
 	public static fun getInstance ()Lio/sentry/internal/ManifestVersionReader;
 	public fun readManifestFiles ()V
@@ -5456,6 +5468,25 @@ public final class io/sentry/internal/ManifestVersionReader$VersionInfoHolder {
 	public fun <init> ()V
 	public fun getSdkName ()Ljava/lang/String;
 	public fun getSdkVersion ()Ljava/lang/String;
+}
+
+public final class io/sentry/internal/SentryRuntime {
+	public static fun builder ()Lio/sentry/internal/SentryRuntime$Builder;
+	public static fun getCurrent ()Lio/sentry/internal/SentryRuntime;
+	public fun getEnvelopeDiskCache ()Lio/sentry/cache/IEnvelopeCache;
+	public fun getExecutorService ()Lio/sentry/ISentryExecutorService;
+	public fun getSerializer ()Lio/sentry/ISerializer;
+	public static fun setCurrent (Lio/sentry/internal/SentryRuntime;)V
+}
+
+public final class io/sentry/internal/SentryRuntime$Builder {
+	public fun build (Lio/sentry/SentryOptions;)Lio/sentry/internal/SentryRuntime;
+	public fun buildForTest ()Lio/sentry/internal/SentryRuntime;
+	public fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/SentryRuntime$Builder;
+	public fun executorService (Lio/sentry/ISentryExecutorService;)Lio/sentry/internal/SentryRuntime$Builder;
+	public fun hasExecutorService ()Z
+	public fun lazySerializer (Lio/sentry/util/LazyEvaluator$Evaluator;)Lio/sentry/internal/SentryRuntime$Builder;
+	public fun serializer (Lio/sentry/ISerializer;)Lio/sentry/internal/SentryRuntime$Builder;
 }
 
 public abstract interface class io/sentry/internal/debugmeta/IDebugMetaLoader {

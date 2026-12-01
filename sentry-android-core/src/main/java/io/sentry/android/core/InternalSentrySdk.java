@@ -16,6 +16,7 @@ import io.sentry.ObjectWriter;
 import io.sentry.PropagationContext;
 import io.sentry.ScopeType;
 import io.sentry.ScopesAdapter;
+import io.sentry.Sentry;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryEvent;
@@ -26,6 +27,7 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.internal.SentryRuntime;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -49,6 +51,27 @@ import org.jetbrains.annotations.Nullable;
 /** Sentry SDK internal API methods meant for being used by the Sentry Hybrid SDKs. */
 @ApiStatus.Internal
 public final class InternalSentrySdk {
+
+  /** Configures both the options and the SDK's own collaborators. */
+  public interface OptionsAndRuntimeConfiguration {
+    void configure(@NotNull SentryAndroidOptions options, @NotNull SentryRuntime.Builder runtime);
+  }
+
+  /**
+   * Like {@link SentryAndroid#init(Context, ILogger, Sentry.OptionsConfiguration)}, but also lets
+   * the hybrid SDK set the SDK's own collaborators.
+   */
+  public static void init(
+      final @NotNull Context context,
+      final @NotNull ILogger logger,
+      final @NotNull OptionsAndRuntimeConfiguration configuration) {
+    SentryAndroid.init(context, logger, configuration);
+  }
+
+  /** The SDK's own collaborators, or {@code null} before init and after close. */
+  public static @Nullable SentryRuntime getRuntime() {
+    return SentryRuntime.getCurrent();
+  }
 
   /**
    * Returns a copy of the current scopes's topmost scope, or null in case the scopes is disabled.

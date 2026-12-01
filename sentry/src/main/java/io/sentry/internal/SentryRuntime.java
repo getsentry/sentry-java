@@ -1,0 +1,134 @@
+package io.sentry.internal;
+
+import io.sentry.ISentryExecutorService;
+import io.sentry.ISerializer;
+import io.sentry.JsonSerializer;
+import io.sentry.SentryExecutorService;
+import io.sentry.SentryOptions;
+import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
+import io.sentry.transport.NoOpEnvelopeCache;
+import io.sentry.util.LazyEvaluator;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
+
+/**
+ * The SDK's own collaborators, built once per {@code Sentry.init}. Customers configure {@link
+ * SentryOptions}; the SDK owns this.
+ *
+ * <p>Components take the collaborators they use as constructor parameters instead of this whole
+ * object. Only the places that wire components together read from it.
+ */
+@ApiStatus.Internal
+public final class SentryRuntime {
+
+  private static volatile @Nullable SentryRuntime current;
+
+  private final @Nullable ISerializer serializer;
+  private final @Nullable ISentryExecutorService executorService;
+  private final @Nullable IEnvelopeCache envelopeDiskCache;
+
+  private SentryRuntime(final @NotNull Builder builder) {
+    this.serializer = builder.serializer;
+    this.executorService = builder.executorService;
+    this.envelopeDiskCache = builder.envelopeDiskCache;
+  }
+
+  public static @NotNull Builder builder() {
+    return new Builder();
+  }
+
+  /**
+   * The runtime of the current {@code Sentry.init}, for hybrid SDKs that call in from outside and
+   * have no other way to reach it. SDK code gets its collaborators passed in instead.
+   */
+  public static @Nullable SentryRuntime getCurrent() {
+    return current;
+  }
+
+  public static void setCurrent(final @Nullable SentryRuntime runtime) {
+    current = runtime;
+  }
+
+  public @NotNull ISerializer getSerializer() {
+    return require(serializer, "serializer");
+  }
+
+  public @NotNull ISentryExecutorService getExecutorService() {
+    return require(executorService, "executorService");
+  }
+
+  public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
+    return require(envelopeDiskCache, "envelopeDiskCache");
+  }
+
+  private static <T> @NotNull T require(final @Nullable T value, final @NotNull String name) {
+    if (value == null) {
+      // Only a runtime from buildForTest() has unset collaborators.
+      throw new IllegalStateException(name + " was not set on this test's SentryRuntime");
+    }
+    return value;
+  }
+
+  public static final class Builder {
+    private @Nullable ISerializer serializer;
+    private @Nullable ISentryExecutorService executorService;
+    private @Nullable IEnvelopeCache envelopeDiskCache;
+
+    private Builder() {}
+
+    public @NotNull Builder serializer(final @NotNull ISerializer serializer) {
+      this.serializer = serializer;
+      return this;
+    }
+
+    /** Defers creating the serializer, which is expensive, until something first uses it. */
+    public @NotNull Builder lazySerializer(
+        final @NotNull LazyEvaluator.Evaluator<ISerializer> serializer) {
+      this.serializer = new LazySerializer(serializer);
+      return this;
+    }
+
+    public @NotNull Builder executorService(final @NotNull ISentryExecutorService executorService) {
+      this.executorService = executorService;
+      return this;
+    }
+
+    public @NotNull Builder envelopeDiskCache(final @NotNull IEnvelopeCache envelopeDiskCache) {
+      this.envelopeDiskCache = envelopeDiskCache;
+      return this;
+    }
+
+    public boolean hasExecutorService() {
+      return executorService != null;
+    }
+
+    /** Creates the default for every collaborator that wasn't set. */
+    public @NotNull SentryRuntime build(final @NotNull SentryOptions options) {
+      if (serializer == null) {
+        lazySerializer(() -> new JsonSerializer(options));
+      }
+      if (executorService == null) {
+        executorService = new SentryExecutorService(options);
+      }
+      if (envelopeDiskCache == null) {
+        envelopeDiskCache =
+            options.getCacheDirPath() != null
+                ? EnvelopeCache.create(options)
+                : NoOpEnvelopeCache.getInstance();
+      }
+      return new SentryRuntime(this);
+    }
+
+    /**
+     * Leaves unset collaborators unset, so a test that reads one it didn't set fails instead of
+     * silently getting a default.
+     */
+    @TestOnly
+    public @NotNull SentryRuntime buildForTest() {
+      return new SentryRuntime(this);
+    }
+  }
+}
