@@ -16,8 +16,9 @@ export default {
   rules: {
     hollowAssertion: yesNo(
       "Does a new or changed test have assertions that would still pass if the behavior its name " +
-        "describes did not happen, for example asserting only that nothing was thrown, or asserting on a " +
-        "payload without checking the newly added data?",
+        "describes did not happen, for example asserting only that nothing was thrown, asserting on a " +
+        "payload without checking the newly added data, or setting up a fake clock, ticker, or scheduler " +
+        "and never advancing it, so time-dependent behavior is never exercised?",
       "A test's assertions don't prove what its name claims.",
       "Every new or changed test asserts the behavior it names.",
       "Assert the behavior the test names. A test that passes without that behavior protects nothing.",
