@@ -155,6 +155,12 @@ internal class NavLeaseCoordinator(
     }
     root.hasHadActiveContributor = true
 
+    if (previous == null) {
+      // The nav root had no active contributor, so its contributors held their breadcrumbs rather
+      // than dropping them. Only the elected one records what it held.
+      root.contributors.forEach { it.publisher.onElectionDecided(isElected = it === next) }
+    }
+
     // Separate configureScope() callbacks so that the scopes handle a failure of each on its own: a
     // failed demotion mustn't keep the new contributor from publishing.
     try {
@@ -688,6 +694,9 @@ internal class NavLeaseCoordinator(
     override val isShadowed: Boolean
       get() = root.active !== this
 
+    override val isAwaitingReelection: Boolean
+      get() = !isDetached && root.active == null
+
     override fun onBackStackUpdate() {
       if (isDetached) {
         return
@@ -762,6 +771,12 @@ internal interface NavLeaseRegistration {
   val isShadowed: Boolean
 
   /**
+   * Whether no contributor speaks for the nav root because the active one left and the reelection
+   * of its successor hasn't run yet. The contributor is also [shadowed][isShadowed] meanwhile.
+   */
+  val isAwaitingReelection: Boolean
+
+  /**
    * Gives the nav root a chance to acquire the lease before its first back-stack update, if the
    * contributor speaks for it.
    */
@@ -802,4 +817,12 @@ internal interface INavContributorPublisher : INavStatePublisher {
    * [publishTo] starts a new one, and removes the published nav data from [scope].
    */
   fun demoteFrom(scope: IScope)
+
+  /**
+   * Called when a nav root that had no active contributor elects one, with whether this contributor
+   * was [elected][isElected]. Breadcrumbs held while
+   * [awaiting reelection][NavLeaseRegistration.isAwaitingReelection] should be recorded if it was,
+   * and discarded otherwise.
+   */
+  fun onElectionDecided(isElected: Boolean)
 }

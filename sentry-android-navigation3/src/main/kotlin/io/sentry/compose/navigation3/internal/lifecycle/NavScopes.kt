@@ -47,7 +47,9 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * `NavScopes` instances of the same nav root are its ranked contributors (see
  * [NavLeaseCoordinator]). A shadowed instance, i.e., one that doesn't speak for its nav root,
- * stages its nav state like an instance without the lease and drops its breadcrumbs.
+ * stages its nav state like an instance without the lease and drops its breadcrumbs. While a
+ * reelection is pending after the active contributor left, instances hold their breadcrumbs
+ * instead, and only the elected one records them.
  *
  * **Usage**
  *
@@ -86,6 +88,12 @@ internal class NavScopes(
   private val stagedNavData = StagedNavData()
 
   private val navStatePublisher = NavStatePublisher()
+
+  /**
+   * Breadcrumbs added while [awaiting reelection][NavLeaseRegistration.isAwaitingReelection],
+   * recorded if this instance is elected and discarded otherwise.
+   */
+  private val heldBreadcrumbs = mutableListOf<Pair<Breadcrumb, Hint>>()
 
   /**
    * Joins this [NavScopes] instance to the effect's nav root, described by [rootInfo], as a
@@ -132,12 +140,22 @@ internal class NavScopes(
     delegate.configureScope { scope -> callback(NavScope(scope)) }
   }
 
-  /** Adds [breadcrumb] unless this instance is shadowed, in which case it's dropped. */
+  /**
+   * Adds [breadcrumb] unless this instance is shadowed, in which case it's dropped.
+   *
+   * While no contributor speaks for the nav root because a reelection is pending, the breadcrumb is
+   * held instead, and recorded only if this instance is elected. Deciding at election rather than
+   * when the breadcrumb is added keeps a contributor that leaves in the same frame (e.g., an effect
+   * in a subcomposition that's being removed) from recording a visit to a disappearing display,
+   * without losing a navigation the elected contributor applied in that frame.
+   */
   override fun addBreadcrumb(breadcrumb: Breadcrumb, hint: Hint) {
-    if (registration?.isShadowed == true) {
-      return
+    val registration = registration
+    when {
+      registration?.isAwaitingReelection == true -> heldBreadcrumbs += breadcrumb to hint
+      registration?.isShadowed == true -> Unit
+      else -> delegate.addBreadcrumb(breadcrumb, hint)
     }
-    delegate.addBreadcrumb(breadcrumb, hint)
   }
 
   /**
@@ -146,6 +164,7 @@ internal class NavScopes(
    */
   fun dispose() {
     registration?.dispose()
+    heldBreadcrumbs.clear()
     stagedNavTransaction.forget()
     attachedLifecycle = null
     registration = null
@@ -178,10 +197,18 @@ internal class NavScopes(
       stagedNavData.clearPublishedStateFrom(scope)
     }
 
+    override fun onElectionDecided(isElected: Boolean) {
+      if (isElected) {
+        heldBreadcrumbs.forEach { (breadcrumb, hint) -> delegate.addBreadcrumb(breadcrumb, hint) }
+      }
+      heldBreadcrumbs.clear()
+    }
+
     override fun onUnregistered(scope: IScope?) {
       // Unregistering on destroy detaches this instance, as dispose() does.
       attachedLifecycle = null
       registration = null
+      heldBreadcrumbs.clear()
 
       if (scope != null) {
         stagedNavTransaction.finish(scope)

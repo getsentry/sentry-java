@@ -1784,6 +1784,80 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
+  fun `a contributor awaits reelection only between the active contributor leaving and the reelection`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    val awaitingWhileManualActive = auto.isAwaitingReelection
+
+    manual.dispose()
+    val awaitingAfterManualLeft = auto.isAwaitingReelection
+    fixture.scheduler.runPending()
+
+    assertThat(awaitingWhileManualActive).isFalse()
+    assertThat(awaitingAfterManualLeft).isTrue()
+    assertThat(auto.isAwaitingReelection).isFalse()
+  }
+
+  @Test
+  fun `a posted reelection tells each remaining contributor whether it was elected`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("first", owner, kind = ContributorKind.AUTO)
+    fixture.register("second", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    fixture.elections.clear()
+
+    manual.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(fixture.elections).containsExactly("first" to true, "second" to false)
+  }
+
+  @Test
+  fun `a contributor joining before a posted reelection runs is elected over the waiting contributors`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    manual.dispose()
+    fixture.elections.clear()
+
+    fixture.register("replacement", owner)
+    fixture.scheduler.runPending()
+
+    assertThat(fixture.elections).containsExactly("auto" to false, "replacement" to true)
+  }
+
+  @Test
+  fun `replacing the active contributor while it's still present decides no election`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    fixture.elections.clear()
+
+    fixture.register("manual", owner)
+
+    assertThat(fixture.elections).isEmpty()
+  }
+
+  @Test
+  fun `a destroyed nav root decides no election for its contributors`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    manual.dispose()
+    fixture.elections.clear()
+
+    owner.lifecycle.currentState = DESTROYED
+    fixture.scheduler.runPending()
+
+    assertThat(fixture.elections).isEmpty()
+  }
+
+  @Test
   fun `disposing a shadowed contributor doesn't touch the published nav state`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
@@ -2088,6 +2162,9 @@ class NavLeaseCoordinatorTest {
     /** Names of the nav states asked to retry publishing their nav transactions, in order. */
     val retried = mutableListOf<String>()
 
+    /** Names of the nav states told an election was decided, with whether they were elected. */
+    val elections = mutableListOf<Pair<String, Boolean>>()
+
     /** Names of the nav states notified of unregistration, with the scope they were given. */
     val unregistered = mutableListOf<Pair<String, IScope?>>()
 
@@ -2100,7 +2177,8 @@ class NavLeaseCoordinatorTest {
     /**
      * Publisher named [name] that, by default, records its publication in [published], its
      * transaction publication retries in [retried], its unpublishing in [unpublished], its demotion
-     * in [demoted], and its unregistration in [unregistered].
+     * in [demoted], the elections decided for it in [elections], and its unregistration in
+     * [unregistered].
      */
     fun publisher(
       name: String,
@@ -2109,6 +2187,7 @@ class NavLeaseCoordinatorTest {
       onUnpublishFrom: (IScope) -> Unit = { unpublished += name },
       onUnregistered: (IScope?) -> Unit = { unregistered += name to it },
       onDemoteFrom: (IScope) -> Unit = { demoted += name },
+      onElectionDecided: (Boolean) -> Unit = { elections += name to it },
     ): INavContributorPublisher =
       FakeNavStatePublisher(
         onPublishTo,
@@ -2116,6 +2195,7 @@ class NavLeaseCoordinatorTest {
         onUnpublishFrom,
         onUnregistered,
         onDemoteFrom,
+        onElectionDecided,
       )
 
     /** The application of [hostActivity] and [coveringActivity]. */
@@ -2230,6 +2310,7 @@ class NavLeaseCoordinatorTest {
     private val onUnpublishFrom: (IScope) -> Unit,
     private val onUnregistered: (IScope?) -> Unit,
     private val onDemoteFrom: (IScope) -> Unit,
+    private val onElectionDecided: (Boolean) -> Unit,
   ) : INavContributorPublisher {
     override fun publishTo(scope: IScope) = onPublishTo(scope)
 
@@ -2240,6 +2321,8 @@ class NavLeaseCoordinatorTest {
     override fun onUnregistered(scope: IScope?) = onUnregistered.invoke(scope)
 
     override fun demoteFrom(scope: IScope) = onDemoteFrom(scope)
+
+    override fun onElectionDecided(isElected: Boolean) = onElectionDecided.invoke(isElected)
   }
 
   /** Queues posted reelections until [runPending] runs them, as a main-thread Handler would. */

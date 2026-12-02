@@ -186,6 +186,63 @@ class NavScopesTest {
   }
 
   @Test
+  fun `addBreadcrumb() - holds a breadcrumb added while awaiting reelection and records it once elected`() {
+    val fixture = Fixture.create(defersReelections = true)
+    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val auto = fixture.navScopes()
+    auto.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val manual = fixture.navScopes()
+    manual.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
+    manual.dispose()
+    val heldBreadcrumb = Breadcrumb("held")
+
+    auto.addBreadcrumb(heldBreadcrumb, Hint())
+    verify(fixture.scopes, never()).addBreadcrumb(eq(heldBreadcrumb), any<Hint>())
+    fixture.runPendingReelections()
+
+    verify(fixture.scopes).addBreadcrumb(eq(heldBreadcrumb), any<Hint>())
+  }
+
+  @Test
+  fun `addBreadcrumb() - discards a breadcrumb held while awaiting reelection when another contributor is elected`() {
+    val fixture = Fixture.create(defersReelections = true)
+    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val first = fixture.navScopes()
+    first.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val second = fixture.navScopes()
+    second.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val manual = fixture.navScopes()
+    manual.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
+    manual.dispose()
+    val heldBreadcrumb = Breadcrumb("held")
+
+    second.addBreadcrumb(heldBreadcrumb, Hint())
+    fixture.runPendingReelections()
+
+    verify(fixture.scopes, never()).addBreadcrumb(eq(heldBreadcrumb), any<Hint>())
+  }
+
+  @Test
+  fun `dispose() - discards breadcrumbs held while awaiting reelection`() {
+    val fixture = Fixture.create(defersReelections = true)
+    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val survivor = fixture.navScopes()
+    survivor.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val leaving = fixture.navScopes()
+    leaving.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val manual = fixture.navScopes()
+    manual.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
+    manual.dispose()
+    val heldBreadcrumb = Breadcrumb("held")
+    leaving.addBreadcrumb(heldBreadcrumb, Hint())
+
+    leaving.dispose()
+    fixture.runPendingReelections()
+
+    verify(fixture.scopes, never()).addBreadcrumb(eq(heldBreadcrumb), any<Hint>())
+  }
+
+  @Test
   fun `a contributor shadowed while its nav root is covered finishes its nav transaction`() {
     val fixture = Fixture.create()
     val coveredLifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
@@ -935,10 +992,15 @@ class NavScopesTest {
       }
   }
 
-  private class Fixture private constructor() {
+  private class Fixture private constructor(defersReelections: Boolean) {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val coordinator = NavLeaseCoordinator()
+
+    /** Reelections posted by [coordinator], run by [runPendingReelections] when deferred. */
+    private val pendingReelections = ArrayDeque<Runnable>()
+    val coordinator = NavLeaseCoordinator { action ->
+      if (defersReelections) pendingReelections.addLast(action) else action.run()
+    }
     val logger = mock<ILogger>()
     val scopes =
       mock<IScopes>().also { scopes ->
@@ -989,6 +1051,13 @@ class NavScopesTest {
 
     fun navScopes(): NavScopes = NavScopes(scopes, coordinator)
 
+    /** Runs the reelections posted since the last call, as the main thread would. */
+    fun runPendingReelections() {
+      while (pendingReelections.isNotEmpty()) {
+        pendingReelections.removeFirst().run()
+      }
+    }
+
     fun lifecycle(state: Lifecycle.State = Lifecycle.State.CREATED): LifecycleRegistry =
       TestLifecycleOwner(state).also(lifecycleOwners::add).lifecycle
 
@@ -1037,8 +1106,11 @@ class NavScopesTest {
       /**
        * [declinesTransactions] can also be changed later, e.g., once a transaction was deferred.
        */
-      fun create(declinesTransactions: Boolean = false): Fixture =
-        Fixture().also { it.declinesTransactions = declinesTransactions }
+      fun create(
+        declinesTransactions: Boolean = false,
+        defersReelections: Boolean = false,
+      ): Fixture =
+        Fixture(defersReelections).also { it.declinesTransactions = declinesTransactions }
     }
   }
 }
