@@ -3,6 +3,7 @@ package io.sentry.android.core.hang;
 import io.sentry.ILogger;
 import io.sentry.SentryLevel;
 import io.sentry.time.AnchoredClock;
+import io.sentry.time.Deadline;
 import io.sentry.time.Timestamp;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,9 +26,9 @@ final class HangRecorder {
   private final @NotNull ILogger logger;
   private final @NotNull AnchoredClock clock;
   private final long startTimeMs;
+  private final @NotNull Deadline samplingDeadline;
   private final @NotNull HangRecord.Builder record;
   private boolean persist;
-  private int samplingTicks;
 
   private HangRecorder(
       final @NotNull List<HangCollectorSetup<?>> collectors,
@@ -36,12 +37,14 @@ final class HangRecorder {
       final @NotNull AnchoredClock clock,
       final long startTimeMs,
       final long startTimestampMs,
+      final @NotNull Deadline samplingDeadline,
       final boolean persist) {
     this.collectors = collectors;
     this.listeners = listeners;
     this.logger = logger;
     this.clock = clock;
     this.startTimeMs = startTimeMs;
+    this.samplingDeadline = samplingDeadline;
     this.record = new HangRecord.Builder().setStartTimestampMs(startTimestampMs);
     this.persist = persist;
   }
@@ -52,6 +55,7 @@ final class HangRecorder {
    * @param clock the clock of the sample times, anchored one time for this hang
    * @param startTimeMs the start of the hang, as a monotonic time in milliseconds
    * @param startTimestampMs the start of the hang, as Unix time in milliseconds
+   * @param samplingDeadline when the sampling of this hang stops; the hang itself can last longer
    * @return the recorder of this hang, which samples nothing if no listener asks for a record
    */
   static @NotNull HangRecorder start(
@@ -60,6 +64,7 @@ final class HangRecorder {
       final @NotNull AnchoredClock clock,
       final long startTimeMs,
       final long startTimestampMs,
+      final @NotNull Deadline samplingDeadline,
       final @NotNull ILogger logger) {
     boolean persist = false;
     final @NotNull List<HangRecordingListener> listeners = new ArrayList<>();
@@ -74,7 +79,14 @@ final class HangRecorder {
     }
     final @NotNull HangRecorder recorder =
         new HangRecorder(
-            collectors, listeners, logger, clock, startTimeMs, startTimestampMs, persist);
+            collectors,
+            listeners,
+            logger,
+            clock,
+            startTimeMs,
+            startTimestampMs,
+            samplingDeadline,
+            persist);
     if (persist) {
       recorder.clearStores();
     }
@@ -86,22 +98,16 @@ final class HangRecorder {
     return !listeners.isEmpty();
   }
 
-  /** The start of the hang, as a monotonic time in milliseconds. */
-  long getStartTimeMs() {
-    return startTimeMs;
-  }
-
   /**
-   * Samples each collector one time, at most {@code maxSamples} times for this hang. A store error
-   * stops the persistence of this hang.
+   * Samples each collector one time, until the sampling deadline has passed. A store error stops
+   * the persistence of this hang.
    */
-  void sample(final int maxSamples) {
-    // Stop sampling at the cap instead of rotating out samples: the early ones show how the hang
-    // began.
-    if (!isRecording() || samplingTicks >= maxSamples) {
+  void sample() {
+    // Stop sampling at the deadline instead of rotating out samples: the early ones show how the
+    // hang began.
+    if (!isRecording() || samplingDeadline.hasPassed()) {
       return;
     }
-    samplingTicks++;
     final @NotNull Timestamp now = clock.now();
     for (final @NotNull HangCollectorSetup<?> setup : collectors) {
       try {

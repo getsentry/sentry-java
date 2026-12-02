@@ -22,9 +22,11 @@ import org.jetbrains.annotations.Nullable;
 public final class AnrProfileManager implements AutoCloseable {
 
   /**
-   * One sample per {@link HangManager#DEFAULT_POLLING_INTERVAL_MS} tick for {@link
-   * HangManager#DEFAULT_MAX_RECORDING_TIME_MS}. The hang manager stops sampling a hang at this
-   * size, because a full file drops its oldest entry.
+   * Enough for all samples of one hang. A hang is sampled for at most {@link
+   * HangManager#DEFAULT_MAX_RECORDING_TIME_MS} from its start, its first sample comes after more
+   * than {@link HangManager#DEFAULT_SUSPICIOUS_THRESHOLD_MS}, and the ticks are at least {@link
+   * HangManager#DEFAULT_POLLING_INTERVAL_MS} apart, so a hang has at most 117 samples. The hang
+   * manager does not stop at this count; a full file drops its oldest entry.
    */
   public static final int MAX_NUM_STACKTRACES = 120;
 
