@@ -2,6 +2,7 @@ package io.sentry.compose.navigation3
 
 import android.app.Application
 import android.content.ComponentName
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,18 +10,22 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.sentry.Breadcrumb
 import io.sentry.DataCollection
 import io.sentry.Hint
+import io.sentry.ILogger
 import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ISentryClient
@@ -31,10 +36,12 @@ import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.ScopeType
 import io.sentry.Scopes
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -44,6 +51,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestWatcher
@@ -51,7 +59,10 @@ import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
@@ -80,6 +91,12 @@ class SentryNavEffectTest {
     }
 
   @get:Rule(order = 2) val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+  @Before
+  fun resetLogOnceFlags() {
+    loggedManualWithoutViewTreeOwner.set(false)
+    loggedAutoWithoutViewTreeOwner.set(false)
+  }
 
   private data class HomeRoute(val id: String = "home")
 
@@ -976,6 +993,88 @@ class SentryNavEffectTest {
     }
   }
 
+  @Test
+  fun `a manual effect without a View tree lifecycle owner falls back to LocalLifecycleOwner and logs once`() {
+    val fixture = NavTestFixture()
+    val logger = fixture.captureDebugLogs()
+    val owner = NavTestLifecycle(Lifecycle.State.RESUMED)
+    val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
+    val options = SentryNavOptions()
+    val showSecond = mutableStateOf(false)
+    composeRule.setContent {
+      WithoutViewTreeLifecycleOwner(owner) {
+        SentryNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.coordinator)
+        if (showSecond.value) {
+          SentryNavEffect(listOf("Other"), mapper, options, fixture.scopes, fixture.coordinator)
+        }
+      }
+    }
+    composeRule.runOnIdle {
+      assertThat(fixture.scope.transaction?.name).isEqualTo("/Home")
+      assertThat(fixture.scope.screen).isEqualTo("/Home")
+      showSecond.value = true
+    }
+    composeRule.runOnIdle {
+      // Both effects joined the fallback owner's nav root, where the first one composed records.
+      assertThat(fixture.scope.screen).isEqualTo("/Home")
+      assertThat(fixture.scope.breadcrumbs.map { it.data["to"] }).containsExactly("/Home")
+    }
+
+    verify(logger, times(1))
+      .log(
+        eq(SentryLevel.DEBUG),
+        eq(
+          "SentryNavEffect found no View tree LifecycleOwner and uses LocalLifecycleOwner instead.",
+        ),
+      )
+  }
+
+  @Test
+  fun `an auto effect without a View tree lifecycle owner never joins and logs once`() {
+    val fixture = NavTestFixture()
+    val logger = fixture.captureDebugLogs()
+    val owner = NavTestLifecycle(Lifecycle.State.RESUMED)
+    val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
+    val options = SentryNavOptions()
+    val backStack = mutableStateListOf("Home")
+    composeRule.setContent {
+      WithoutViewTreeLifecycleOwner(owner) {
+        SentryNavEffect(
+          backStack,
+          mapper,
+          options,
+          fixture.scopes,
+          fixture.coordinator,
+          ContributorKind.AUTO,
+        )
+        SentryNavEffect(
+          listOf("Other"),
+          mapper,
+          options,
+          fixture.scopes,
+          fixture.coordinator,
+          ContributorKind.AUTO,
+        )
+      }
+    }
+    composeRule.runOnIdle { backStack += "Profile" }
+    composeRule.runOnIdle {
+      assertThat(fixture.scope.transaction).isNull()
+      assertThat(fixture.scope.screen).isNull()
+      assertThat(fixture.scope.breadcrumbs).isEmpty()
+      assertThat(fixture.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
+    }
+
+    verify(logger, times(1))
+      .log(
+        eq(SentryLevel.DEBUG),
+        eq(
+          "Navigation 3 auto-instrumentation is inactive for a NavDisplay without a View tree " +
+            "LifecycleOwner.",
+        ),
+      )
+  }
+
   /**
    * Provides [owner] to [content] without a host Activity. Useful for tests whose owners stand in
    * for Activities. Otherwise, the compose rule's Activity, which stays resumed, would be treated
@@ -984,9 +1083,29 @@ class SentryNavEffectTest {
    */
   @Composable
   private fun WithoutHostActivity(owner: LifecycleOwner, content: @Composable () -> Unit) {
+    val applicationContext = LocalContext.current.applicationContext
+    val view =
+      remember(owner) { View(applicationContext).apply { setViewTreeLifecycleOwner(owner) } }
     CompositionLocalProvider(
       LocalLifecycleOwner provides owner,
-      LocalContext provides LocalContext.current.applicationContext,
+      LocalContext provides applicationContext,
+      LocalView provides view,
+      content = content,
+    )
+  }
+
+  /** Like [WithoutHostActivity], but [content]'s View has no View tree lifecycle owner. */
+  @Composable
+  private fun WithoutViewTreeLifecycleOwner(
+    owner: LifecycleOwner,
+    content: @Composable () -> Unit,
+  ) {
+    val applicationContext = LocalContext.current.applicationContext
+    val view = remember { View(applicationContext) }
+    CompositionLocalProvider(
+      LocalLifecycleOwner provides owner,
+      LocalContext provides applicationContext,
+      LocalView provides view,
       content = content,
     )
   }
@@ -1060,6 +1179,13 @@ private class NavTestFixture {
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
   val coordinator = NavLeaseCoordinator()
+
+  /** Enables debug logging and returns the logger that receives it. */
+  fun captureDebugLogs(): ILogger =
+    mock<ILogger>().also {
+      options.isDebug = true
+      options.setLogger(it)
+    }
 
   init {
     val client = mock<ISentryClient>()

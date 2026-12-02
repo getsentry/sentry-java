@@ -14,15 +14,21 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.IScope
 import io.sentry.IScopes
+import io.sentry.ISentryClient
+import io.sentry.ITransaction
 import io.sentry.Scope
 import io.sentry.ScopeCallback
+import io.sentry.ScopeType
+import io.sentry.Scopes
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -39,9 +45,10 @@ class NavLeaseCoordinatorTest {
     val owner = TestOwner(DESTROYED)
 
     val registration =
-      navLeaseCoordinator.register(
+      navLeaseCoordinator.join(
         fixture.scopes,
         NavRootInfo(owner.lifecycle, activity = null),
+        ContributorKind.MANUAL,
         fixture.publisher("owner"),
       )
 
@@ -53,7 +60,7 @@ class NavLeaseCoordinatorTest {
   fun `separate registrations for the same lifecycle don't share the nav lease`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
-    val first = fixture.acquireLease("first", owner)
+    val first = fixture.acquireLease("first", owner, kind = ContributorKind.AUTO)
 
     val second = fixture.acquireLease("second", owner)
 
@@ -1500,6 +1507,417 @@ class NavLeaseCoordinatorTest {
 
   // endregion
 
+  // region contributors of the same nav root
+
+  @Test
+  fun `a manual contributor that joins after an auto contributor takes over its nav root`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+
+    val manual = fixture.register("manual", owner)
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(manual.isShadowed).isFalse()
+    assertThat(auto.hasLease).isFalse()
+    assertThat(auto.isShadowed).isTrue()
+    assertThat(fixture.demoted).containsExactly("auto")
+    assertThat(fixture.published).containsExactly("auto", "manual").inOrder()
+  }
+
+  @Test
+  fun `an auto contributor that joins after a manual contributor is shadowed`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(auto.isShadowed).isTrue()
+    assertThat(fixture.demoted).isEmpty()
+    assertThat(fixture.published).containsExactly("manual")
+  }
+
+  @Test
+  fun `the first auto contributor of a nav root stays active when another auto contributor joins`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val first = fixture.acquireLease("first", owner, kind = ContributorKind.AUTO)
+
+    val second = fixture.acquireLease("second", owner, kind = ContributorKind.AUTO)
+
+    assertThat(first.hasLease).isTrue()
+    assertThat(second.isShadowed).isTrue()
+    assertThat(fixture.published).containsExactly("first")
+  }
+
+  @Test
+  fun `a manual contributor of another nav root doesn't shadow an auto contributor`() {
+    val fixture = Fixture.create()
+    val auto = fixture.acquireLease("auto", TestOwner(RESUMED), kind = ContributorKind.AUTO)
+
+    val manual = fixture.register("manual", TestOwner(RESUMED))
+
+    assertThat(auto.isShadowed).isFalse()
+    assertThat(auto.hasLease).isTrue()
+    assertThat(manual.isShadowed).isFalse()
+    assertThat(fixture.demoted).isEmpty()
+  }
+
+  @Test
+  fun `a shadowed contributor's back stack update doesn't take the lease for its nav root`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(CREATED)
+    val manual = fixture.register("manual", owner)
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+
+    auto.onBackStackUpdate()
+
+    assertThat(manual.hasLease).isFalse()
+    assertThat(auto.hasLease).isFalse()
+    assertThat(fixture.published).isEmpty()
+  }
+
+  @Test
+  fun `a second contributor joining a resumed root inherits its state without changing resume order or the lease`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("first", owner)
+    val resumedLater = fixture.acquireLease("resumedLater", TestOwner(RESUMED))
+    val holder = fixture.acquireLease("holder", TestOwner(RESUMED))
+
+    fixture.acquireLease("second", owner, kind = ContributorKind.AUTO)
+
+    assertThat(owner.lifecycle.observerCount).isEqualTo(1)
+    assertThat(holder.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("first", "resumedLater", "holder").inOrder()
+    assertThat(fixture.unpublished).containsExactly("first", "resumedLater").inOrder()
+    assertThat(fixture.demoted).isEmpty()
+    // Falls back to the nav root resumed most recently, which a later join didn't change.
+    holder.dispose()
+    assertThat(resumedLater.hasLease).isTrue()
+  }
+
+  @Test
+  fun `a contributor joining with a different host activity keeps the nav root's first one and logs it once`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(CREATED)
+    fixture.register("first", owner, host = fixture.hostActivity)
+
+    fixture.register("second", owner, host = fixture.coveringActivity)
+    fixture.register("third", owner, host = fixture.coveringActivity)
+
+    verify(fixture.logger, times(1))
+      .log(
+        SentryLevel.DEBUG,
+        "A Nav3 effect joined a nav root hosted by %s with a different Activity, %s; ignoring it.",
+        fixture.hostActivity.javaClass.name,
+        fixture.coveringActivity.javaClass.name,
+      )
+  }
+
+  @Test
+  fun `join() - logs a destroyed lifecycle at debug level`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(DESTROYED)
+
+    fixture.navLeaseCoordinator.join(
+      fixture.scopes,
+      NavRootInfo(owner.lifecycle, activity = null),
+      ContributorKind.AUTO,
+      fixture.publisher("owner"),
+    )
+
+    verify(fixture.logger)
+      .log(
+        SentryLevel.DEBUG,
+        "Not joining a Nav3 effect to a nav root whose lifecycle is destroyed.",
+      )
+  }
+
+  // endregion
+
+  // region leaving a nav root with several contributors
+
+  @Test
+  fun `when the active manual contributor leaves, the auto contributor takes over once the reelection runs`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    fixture.published.clear()
+
+    manual.dispose()
+
+    assertThat(fixture.unpublished).containsExactly("manual")
+    assertThat(fixture.unregistered).containsExactly("manual" to fixture.scope)
+    assertThat(auto.isShadowed).isTrue()
+    assertThat(auto.hasLease).isFalse()
+    assertThat(fixture.published).isEmpty()
+    assertThat(fixture.scheduler.pendingCount).isEqualTo(1)
+
+    fixture.scheduler.runPending()
+
+    assertThat(auto.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("auto")
+    verify(fixture.logger)
+      .log(
+        SentryLevel.DEBUG,
+        "Made the %s Nav3 effect the active one of a nav root hosted by %s.",
+        ContributorKind.AUTO,
+        null,
+      )
+  }
+
+  @Test
+  fun `disposing a shadowed contributor doesn't touch the published nav state`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    fixture.published.clear()
+
+    auto.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(fixture.published).isEmpty()
+    assertThat(fixture.unpublished).isEmpty()
+    assertThat(fixture.unregistered).containsExactly("auto" to fixture.scope)
+  }
+
+  @Test
+  fun `several contributors leaving post a single reelection`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val first = fixture.register("first", owner)
+    val second = fixture.register("second", owner)
+
+    second.dispose()
+    first.dispose()
+
+    assertThat(fixture.scheduler.pendingCount).isEqualTo(1)
+    fixture.scheduler.runPending()
+    assertThat(auto.hasLease).isTrue()
+  }
+
+  @Test
+  fun `a contributor joining before a posted reelection runs takes over, and the posted reelection does nothing`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    manual.dispose()
+    fixture.published.clear()
+    fixture.demoted.clear()
+
+    val replacement = fixture.register("replacement", owner)
+    fixture.scheduler.runPending()
+
+    assertThat(replacement.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("replacement")
+    assertThat(fixture.demoted).isEmpty()
+  }
+
+  @Test
+  fun `when the nav root gets the lease while no contributor is active, the posted reelection publishes`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+    manual.dispose()
+
+    other.dispose()
+
+    assertThat(auto.hasLease).isFalse()
+    assertThat(fixture.published).containsExactly("manual", "other").inOrder()
+
+    fixture.scheduler.runPending()
+
+    assertThat(auto.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("manual", "other", "auto").inOrder()
+  }
+
+  @Test
+  fun `contributors leaving together unregister their nav root without promoting one another`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+
+    manual.dispose()
+    auto.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(fixture.published).containsExactly("manual")
+    assertThat(fixture.unregistered)
+      .containsExactly("manual" to fixture.scope, "auto" to fixture.scope)
+    assertThat(owner.lifecycle.observerCount).isEqualTo(0)
+  }
+
+  @Test
+  fun `destroying a nav root unregisters it and notifies only its active contributor`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+
+    owner.lifecycle.currentState = DESTROYED
+    manual.dispose()
+    auto.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(fixture.published).containsExactly("manual")
+    assertThat(fixture.unpublished).containsExactly("manual")
+    assertThat(fixture.unregistered).containsExactly("manual" to fixture.scope)
+    assertThat(auto.hasLease).isFalse()
+  }
+
+  @Test
+  fun `a contributor joining a lifecycle whose earlier contributors all left registers a fresh nav root`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("first", owner).dispose()
+
+    val second = fixture.acquireLease("second", owner, kind = ContributorKind.AUTO)
+
+    assertThat(second.hasLease).isTrue()
+    assertThat(owner.lifecycle.observerCount).isEqualTo(1)
+  }
+
+  // endregion
+
+  // region the first back stack update of a nav root with several contributors
+
+  @Test
+  fun `when the auto effect leaves before a first update, the promoted manual effect's first update takes the lease from the other root`() {
+    val fixture = Fixture.create()
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+    val manual = fixture.register("manual", owner)
+    auto.onBackStackUpdate()
+    auto.dispose()
+    fixture.scheduler.runPending()
+    check(other.hasLease)
+
+    manual.onBackStackUpdate()
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("other", "manual").inOrder()
+  }
+
+  @Test
+  fun `when a manual effect joins a root that already handled its first update, it stages without taking the lease until the root resumes`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+
+    val manual = fixture.acquireLease("manual", owner)
+
+    assertThat(other.hasLease).isTrue()
+    assertThat(manual.hasLease).isFalse()
+    assertThat(fixture.published).containsExactly("auto", "other").inOrder()
+
+    owner.lifecycle.currentState = STARTED
+    owner.lifecycle.currentState = RESUMED
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("auto", "other", "manual").inOrder()
+  }
+
+  @Test
+  fun `a contributor promoted after a back stack update it had while shadowed takes the lease on promotion`() {
+    val fixture = Fixture.create()
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+    val owner = TestOwner(RESUMED)
+    val first = fixture.register("first", owner, kind = ContributorKind.AUTO)
+    val second = fixture.register("second", owner, kind = ContributorKind.AUTO)
+    first.dispose()
+
+    second.onBackStackUpdate()
+
+    assertThat(other.hasLease).isTrue()
+
+    fixture.scheduler.runPending()
+
+    assertThat(second.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("other", "second").inOrder()
+  }
+
+  // endregion
+
+  // region failures while handing over between contributors
+
+  @Test
+  fun `when finishing the demoted contributor's transaction throws on join, the promoted contributor still publishes`() {
+    val fixture = Fixture.create()
+    val scopes = fixture.realScopes()
+    val owner = TestOwner(RESUMED)
+    val manualTransaction = mock<ITransaction>()
+    val auto =
+      fixture.join(
+        scopes,
+        owner,
+        ContributorKind.AUTO,
+        fixture.publisher("auto", onDemoteFrom = { throw IllegalStateException("demote failed") }),
+      )
+    auto.onBackStackUpdate()
+
+    val manual =
+      fixture.join(
+        scopes,
+        owner,
+        ContributorKind.MANUAL,
+        fixture.publisher("manual", onPublishTo = { it.transaction = manualTransaction }),
+      )
+
+    assertThat(manual.hasLease).isTrue()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(manualTransaction)
+    verify(fixture.logger, times(1))
+      .log(eq(SentryLevel.ERROR), any<String>(), any<IllegalStateException>())
+  }
+
+  @Test
+  fun `when finishing the leaving contributor's transaction throws, the promoted contributor still publishes`() {
+    val fixture = Fixture.create()
+    val scopes = fixture.realScopes()
+    val owner = TestOwner(RESUMED)
+    val autoTransaction = mock<ITransaction>()
+    val auto =
+      fixture.join(
+        scopes,
+        owner,
+        ContributorKind.AUTO,
+        fixture.publisher("auto", onPublishTo = { it.transaction = autoTransaction }),
+      )
+    val manual =
+      fixture.join(
+        scopes,
+        owner,
+        ContributorKind.MANUAL,
+        fixture.publisher(
+          "manual",
+          onUnregistered = { throw IllegalStateException("finish failed") },
+        ),
+      )
+    manual.onBackStackUpdate()
+
+    manual.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(auto.hasLease).isTrue()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(autoTransaction)
+    verify(fixture.logger, times(1))
+      .log(eq(SentryLevel.ERROR), any<String>(), any<IllegalStateException>())
+  }
+
+  // endregion
+
   /**
    * A [LifecycleOwner] whose lifecycle starts in [initialState] and can be moved through states by
    * setting [LifecycleRegistry.currentState], which dispatches the events in between.
@@ -1514,7 +1932,9 @@ class NavLeaseCoordinatorTest {
   }
 
   private class Fixture private constructor() {
-    val navLeaseCoordinator = NavLeaseCoordinator()
+    val scheduler = QueueingScheduler()
+
+    val navLeaseCoordinator = NavLeaseCoordinator(scheduler)
 
     val logger = mock<ILogger>()
 
@@ -1549,6 +1969,9 @@ class NavLeaseCoordinatorTest {
     /** Names of the nav states unpublished, in the order they were unpublished. */
     val unpublished = mutableListOf<String>()
 
+    /** Names of the nav states demoted, in the order they were demoted. */
+    val demoted = mutableListOf<String>()
+
     /** Names of the nav states asked to retry publishing their nav transactions, in order. */
     val retried = mutableListOf<String>()
 
@@ -1563,8 +1986,8 @@ class NavLeaseCoordinatorTest {
 
     /**
      * Publisher named [name] that, by default, records its publication in [published], its
-     * transaction publication retries in [retried], its unpublishing in [unpublished], and its
-     * unregistration in [unregistered].
+     * transaction publication retries in [retried], its unpublishing in [unpublished], its demotion
+     * in [demoted], and its unregistration in [unregistered].
      */
     fun publisher(
       name: String,
@@ -1572,12 +1995,14 @@ class NavLeaseCoordinatorTest {
       onRetryTransactionPublication: (IScope) -> Unit = { retried += name },
       onUnpublishFrom: (IScope) -> Unit = { unpublished += name },
       onUnregistered: (IScope?) -> Unit = { unregistered += name to it },
-    ): INavStatePublisher =
+      onDemoteFrom: (IScope) -> Unit = { demoted += name },
+    ): INavContributorPublisher =
       FakeNavStatePublisher(
         onPublishTo,
         onRetryTransactionPublication,
         onUnpublishFrom,
         onUnregistered,
+        onDemoteFrom,
       )
 
     /** The application of [hostActivity] and [coveringActivity]. */
@@ -1617,30 +2042,59 @@ class NavLeaseCoordinatorTest {
       }
 
     /**
-     * Registers a candidate with the publisher named [name] for a nav root whose lifecycle is
-     * [owner]'s and whose Activity is [host].
+     * Joins a contributor of [kind] with the publisher named [name] to a nav root whose lifecycle
+     * is [owner]'s and whose Activity is [host].
      */
     fun register(
       name: String,
       owner: TestOwner,
-      publisher: INavStatePublisher = publisher(name),
+      publisher: INavContributorPublisher = publisher(name),
       host: Activity? = null,
+      kind: ContributorKind = ContributorKind.MANUAL,
     ): NavLeaseRegistration {
       owners += owner
       val rootInfo = NavRootInfo(owner.lifecycle, activity = host)
-      return checkNotNull(navLeaseCoordinator.register(scopes, rootInfo, publisher))
+      return checkNotNull(navLeaseCoordinator.join(scopes, rootInfo, kind, publisher))
     }
 
     /**
-     * Registers a candidate for [owner]'s lifecycle, hosted by [host], and applies its first back
-     * stack update, which acquires the nav lease if the owner's lifecycle permits it.
+     * Joins a contributor of [kind] to [owner]'s lifecycle, hosted by [host], and applies its first
+     * back stack update, which acquires the nav lease if the owner's lifecycle permits it.
      */
     fun acquireLease(
       name: String,
       owner: TestOwner,
-      publisher: INavStatePublisher = publisher(name),
+      publisher: INavContributorPublisher = publisher(name),
       host: Activity? = null,
-    ): NavLeaseRegistration = register(name, owner, publisher, host).also { it.onBackStackUpdate() }
+      kind: ContributorKind = ContributorKind.MANUAL,
+    ): NavLeaseRegistration =
+      register(name, owner, publisher, host, kind).also { it.onBackStackUpdate() }
+
+    /**
+     * Real scopes around [scope], which, unlike [scopes], catch and log a `configureScope`
+     * callback's exceptions.
+     */
+    fun realScopes(): IScopes {
+      options.dsn = "http://key@localhost/1"
+      options.defaultScopeType = ScopeType.CURRENT
+      return Scopes(scope, Scope(options), Scope(options), "nav lease test").also {
+        val client = mock<ISentryClient>()
+        whenever(client.isEnabled).thenReturn(true)
+        it.bindClient(client)
+      }
+    }
+
+    /** Joins [publisher] as a contributor of [kind] to [owner]'s lifecycle through [scopes]. */
+    fun join(
+      scopes: IScopes,
+      owner: TestOwner,
+      kind: ContributorKind,
+      publisher: INavContributorPublisher,
+    ): NavLeaseRegistration {
+      owners += owner
+      val rootInfo = NavRootInfo(owner.lifecycle, activity = null)
+      return checkNotNull(navLeaseCoordinator.join(scopes, rootInfo, kind, publisher))
+    }
 
     /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is disabled. */
     fun withoutScope(block: () -> Unit) {
@@ -1662,7 +2116,8 @@ class NavLeaseCoordinatorTest {
     private val onRetryTransactionPublication: (IScope) -> Unit,
     private val onUnpublishFrom: (IScope) -> Unit,
     private val onUnregistered: (IScope?) -> Unit,
-  ) : INavStatePublisher {
+    private val onDemoteFrom: (IScope) -> Unit,
+  ) : INavContributorPublisher {
     override fun publishTo(scope: IScope) = onPublishTo(scope)
 
     override fun retryTransactionPublication(scope: IScope) = onRetryTransactionPublication(scope)
@@ -1670,5 +2125,25 @@ class NavLeaseCoordinatorTest {
     override fun unpublishFrom(scope: IScope) = onUnpublishFrom(scope)
 
     override fun onUnregistered(scope: IScope?) = onUnregistered.invoke(scope)
+
+    override fun demoteFrom(scope: IScope) = onDemoteFrom(scope)
+  }
+
+  /** Queues posted reelections until [runPending] runs them, as a main-thread Handler would. */
+  private class QueueingScheduler : NavReelectScheduler {
+    private val pending = ArrayDeque<Runnable>()
+
+    val pendingCount: Int
+      get() = pending.size
+
+    override fun post(action: Runnable) {
+      pending.addLast(action)
+    }
+
+    fun runPending() {
+      while (pending.isNotEmpty()) {
+        pending.removeFirst().run()
+      }
+    }
   }
 }

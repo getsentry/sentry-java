@@ -12,5 +12,35 @@ Because Nav3 back stacks can have arbitrary key types, host apps need to provide
 keys and the data Sentry should display for each (see `BackStackEntryMapper` and the built-in `SerialName` and `SerialNameAndProperties`
 mappers).
 
+## Auto-instrumentation (experimental)
+
+With the [Sentry Android Gradle Plugin](https://docs.sentry.io/platforms/android/configuration/gradle/), you can record the same data
+without calling `SentryNavEffect`:
+
+```kotlin
+sentry {
+  tracingInstrumentation {
+    navigation3 { enabled = true }
+  }
+}
+```
+
+The plugin modifies `NavDisplay` inside `androidx.navigation3:navigation3-ui` so that every `NavDisplay(backStack = ...)` observes its back
+stack and names entries with `BackStackEntryMapper.SerialName`. Arguments aren't recorded. `NavDisplay(entries = ...)` and
+`NavDisplay(sceneState = ...)` aren't covered; call `SentryNavEffect` for those, passing it the back stack the entries are built from.
+
+If an Activity or Fragment has more than one `NavDisplay`, only one of them records:
+
+- a `SentryNavEffect` you call yourself takes priority over every auto-instrumented `NavDisplay` in the same Activity or Fragment,
+  including the one it observes;
+- otherwise, the outermost auto-instrumented `NavDisplay` records. If it leaves the screen, the next one takes over and starts a new
+  transaction for its current screen.
+
+To record an inner `NavDisplay`'s back stack instead, hoist the back stack and call one `SentryNavEffect` on it, outside any `NavDisplay`.
+
+Call your own `SentryNavEffect` before its `NavDisplay`, in the same composable or an enclosing one. If it's called after the `NavDisplay`,
+inside one of its entries, or inside a subcomposition the `NavDisplay` isn't in (e.g., `BoxWithConstraints` or a lazy list item), the first
+screen gets two transactions and two breadcrumbs.
+
 See the [Navigation for Android docs](https://docs.sentry.io/platforms/android/integrations/navigation/) for additional details, including
 configuration, supported setups, and limitations.

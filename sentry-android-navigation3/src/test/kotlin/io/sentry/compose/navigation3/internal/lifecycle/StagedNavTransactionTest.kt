@@ -844,6 +844,48 @@ class StagedNavTransactionTest {
   }
 
   @Test
+  fun `finishTransaction() - finishes the nav transaction and starts a new one from the kept request`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    val first = fixture.start()
+    stagedNavTransaction.finishTransaction(fixture.scope)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    verify(first).finish(SpanStatus.OK)
+    val second = fixture.startedTransactions.last()
+    assertThat(fixture.startedTransactions).hasSize(2)
+    assertThat(second).isNotSameInstanceAs(first)
+    assertThat(second.name).isEqualTo("/Profile")
+    assertThat(fixture.scope.transaction).isSameInstanceAs(second)
+  }
+
+  @Test
+  fun `finishTransaction() - starts a staged nav transaction from the kept request`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request)
+    stagedNavTransaction.finishTransaction(fixture.scope)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Profile"))
+  }
+
+  @Test
+  fun `finish() - starts no new nav transaction from the forgotten request`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    val first = fixture.start()
+    stagedNavTransaction.finish(fixture.scope)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startedTransactions).containsExactly(first)
+    assertThat(fixture.scope.transaction).isNull()
+  }
+
+  @Test
   fun `forget() - forgets the started nav transaction without finishing or unbinding it`() {
     val fixture = Fixture.create()
     val stagedNavTransaction = fixture.stagedNavTransaction

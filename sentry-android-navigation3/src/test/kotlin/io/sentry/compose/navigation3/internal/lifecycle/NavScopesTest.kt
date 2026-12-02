@@ -39,7 +39,7 @@ class NavScopesTest {
   fun `attach() - lets the first back stack update acquire the nav lease`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(), activity = null))
+    navScopes.attach(NavRootInfo(fixture.lifecycle(), activity = null), ContributorKind.MANUAL)
 
     navScopes.applyFirstBackStackUpdate()
 
@@ -51,9 +51,9 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val lifecycle = fixture.lifecycle()
-    navScopes.attach(NavRootInfo(lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
 
-    navScopes.attach(NavRootInfo(lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
 
     assertThat(lifecycle.observerCount).isEqualTo(1)
   }
@@ -64,9 +64,9 @@ class NavScopesTest {
     val navScopes = fixture.navScopes()
     val first = TestLifecycleOwner()
     val second = TestLifecycleOwner()
-    navScopes.attach(NavRootInfo(first.lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(first.lifecycle, activity = null), ContributorKind.MANUAL)
 
-    navScopes.attach(NavRootInfo(second.lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(second.lifecycle, activity = null), ContributorKind.MANUAL)
 
     assertThat(first.lifecycle.observerCount).isEqualTo(1)
     assertThat(second.lifecycle.observerCount).isEqualTo(0)
@@ -78,7 +78,7 @@ class NavScopesTest {
     val navScopes = fixture.navScopes()
     val lifecycle = fixture.lifecycle(Lifecycle.State.DESTROYED)
 
-    navScopes.attach(NavRootInfo(lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
 
     assertThat(fixture.hasLease(navScopes)).isFalse()
@@ -89,12 +89,12 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val first = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(NavRootInfo(first, activity = null))
+    navScopes.attach(NavRootInfo(first, activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
     first.currentState = Lifecycle.State.DESTROYED
     val second = fixture.lifecycle(Lifecycle.State.RESUMED)
 
-    navScopes.attach(NavRootInfo(second, activity = null))
+    navScopes.attach(NavRootInfo(second, activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
 
     assertThat(second.observerCount).isEqualTo(1)
@@ -116,7 +116,7 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(NavRootInfo(lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     val started = fixture.startedTransaction("/Home")
@@ -132,7 +132,7 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(NavRootInfo(lifecycle, activity = null))
+    navScopes.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     val started = fixture.startedTransaction("/Home")
@@ -147,10 +147,16 @@ class NavScopesTest {
   fun `addBreadcrumb() - records breadcrumbs immediately without the nav lease`() {
     val fixture = Fixture.create()
     val leaseholder = fixture.navScopes()
-    leaseholder.attach(NavRootInfo(TestLifecycleOwner().lifecycle, activity = null))
+    leaseholder.attach(
+      NavRootInfo(TestLifecycleOwner().lifecycle, activity = null),
+      ContributorKind.MANUAL,
+    )
     leaseholder.applyFirstBackStackUpdate()
     val other = fixture.navScopes()
-    other.attach(NavRootInfo(TestLifecycleOwner().lifecycle, activity = null))
+    other.attach(
+      NavRootInfo(TestLifecycleOwner().lifecycle, activity = null),
+      ContributorKind.MANUAL,
+    )
     val breadcrumb = Breadcrumb()
     val hint = Hint()
 
@@ -158,6 +164,49 @@ class NavScopesTest {
 
     assertThat(fixture.hasLease(other)).isFalse()
     verify(fixture.scopes).addBreadcrumb(breadcrumb, hint)
+  }
+
+  @Test
+  fun `addBreadcrumb() - drops breadcrumbs while shadowed and records them again once promoted`() {
+    val fixture = Fixture.create()
+    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val auto = fixture.navScopes()
+    auto.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    val manual = fixture.navScopes()
+    manual.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
+    val shadowedBreadcrumb = Breadcrumb("shadowed")
+    val promotedBreadcrumb = Breadcrumb("promoted")
+
+    auto.addBreadcrumb(shadowedBreadcrumb, Hint())
+    manual.dispose()
+    auto.addBreadcrumb(promotedBreadcrumb, Hint())
+
+    verify(fixture.scopes, never()).addBreadcrumb(eq(shadowedBreadcrumb), any<Hint>())
+    verify(fixture.scopes).addBreadcrumb(eq(promotedBreadcrumb), any<Hint>())
+  }
+
+  @Test
+  fun `demotion finishes the nav transaction and keeps its request for the next promotion`() {
+    val fixture = Fixture.create()
+    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val auto = fixture.navScopes()
+    auto.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.AUTO)
+    auto.applyFirstBackStackUpdate()
+    auto.startNavTransaction("/Home")
+    val demoted = fixture.startedTransaction("/Home")
+    val manual = fixture.navScopes()
+
+    manual.attach(NavRootInfo(lifecycle, activity = null), ContributorKind.MANUAL)
+
+    verify(demoted).finish(SpanStatus.OK)
+    assertThat(fixture.scope.transaction).isNull()
+
+    manual.dispose()
+
+    val promoted = fixture.startedTransactions.last()
+    assertThat(fixture.startedTransactions).hasSize(2)
+    assertThat(promoted.name).isEqualTo("/Home")
+    assertThat(fixture.scope.transaction).isSameInstanceAs(promoted)
   }
 
   @Test
@@ -200,7 +249,10 @@ class NavScopesTest {
   fun `dispose() - doesn't finish the nav transaction without a scope`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     val started = fixture.startedTransaction("/Home")
@@ -218,7 +270,10 @@ class NavScopesTest {
     navScopes.startNavTransaction("/Home")
 
     navScopes.dispose()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
 
     assertThat(fixture.hasLease(navScopes)).isTrue()
@@ -229,7 +284,10 @@ class NavScopesTest {
   fun `startNavTransaction() - starts and binds a nav transaction with the nav lease`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
 
     navScopes.startNavTransaction("/Home")
@@ -242,7 +300,10 @@ class NavScopesTest {
   fun `startNavTransaction() - binds no transaction when the delegate declines with the nav lease`() {
     val fixture = Fixture.create(declinesTransactions = true)
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
 
     navScopes.startNavTransaction("/Home")
@@ -254,7 +315,10 @@ class NavScopesTest {
   fun `startNavTransaction() - logs the route when another transaction blocks the start`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     fixture.scope.transaction = hostTransaction()
 
@@ -294,7 +358,7 @@ class NavScopesTest {
   fun `startNavTransaction() - starts no nav transaction after dispose`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(), activity = null))
+    navScopes.attach(NavRootInfo(fixture.lifecycle(), activity = null), ContributorKind.MANUAL)
     navScopes.applyFirstBackStackUpdate()
     navScopes.dispose()
 
@@ -307,7 +371,10 @@ class NavScopesTest {
   fun `finishNavTransaction() - finishes the started nav transaction`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     val started = fixture.startedTransaction("/Home")
@@ -321,7 +388,10 @@ class NavScopesTest {
   fun `finishNavTransaction() - finishes the started nav transaction only once`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     val started = fixture.startedTransaction("/Home")
@@ -336,7 +406,10 @@ class NavScopesTest {
   fun `finishNavTransaction() - does nothing without a nav transaction`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     val hostTransaction = hostTransaction()
     fixture.scope.transaction = hostTransaction
@@ -351,7 +424,10 @@ class NavScopesTest {
   fun `a nav transaction starts and is bound after the previous one is finished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    navScopes.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     navScopes.applyFirstBackStackUpdate()
     navScopes.startNavTransaction("/Home")
     navScopes.finishNavTransaction()
@@ -468,7 +544,10 @@ class NavScopesTest {
     check(fixture.startedTransactions.isEmpty())
     fixture.scope.clearTransaction()
     val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    nextIncoming.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     nextIncoming.applyFirstBackStackUpdate()
 
     nextIncoming.dispose()
@@ -567,11 +646,14 @@ class NavScopesTest {
   fun `a preloaded owner's deferred transaction starts when the owner resumes`() {
     val fixture = Fixture.create()
     val current = fixture.navScopes()
-    current.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    current.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     current.applyFirstBackStackUpdate()
     val preloaded = fixture.navScopes()
     val preloadedLifecycle = fixture.lifecycle(Lifecycle.State.STARTED)
-    preloaded.attach(NavRootInfo(preloadedLifecycle, activity = null))
+    preloaded.attach(NavRootInfo(preloadedLifecycle, activity = null), ContributorKind.MANUAL)
     preloaded.applyFirstBackStackUpdate()
     preloaded.startNavTransaction("/PageB")
     check(!fixture.hasLease(preloaded))
@@ -589,7 +671,10 @@ class NavScopesTest {
     fixture.incoming.dispose()
     val started = fixture.startedTransaction("/Result")
     val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    nextIncoming.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     nextIncoming.applyFirstBackStackUpdate()
     check(fixture.scope.transaction == null)
 
@@ -606,7 +691,10 @@ class NavScopesTest {
     covered.startNavTransaction("/Result")
     fixture.incoming.dispose()
     val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    nextIncoming.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     nextIncoming.applyFirstBackStackUpdate()
 
     nextIncoming.dispose()
@@ -728,7 +816,10 @@ class NavScopesTest {
     check(fixture.startedTransactions.isEmpty())
     observerThrows = false
     val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null))
+    nextIncoming.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
     nextIncoming.applyFirstBackStackUpdate()
     check(!fixture.hasLease(covered))
 
@@ -862,13 +953,19 @@ class NavScopesTest {
      */
     fun coveredNavScopes(startedRoute: String? = null): NavScopes {
       val covered = navScopes()
-      covered.attach(NavRootInfo(lifecycle(Lifecycle.State.RESUMED), activity = null))
+      covered.attach(
+        NavRootInfo(lifecycle(Lifecycle.State.RESUMED), activity = null),
+        ContributorKind.MANUAL,
+      )
       covered.onBackStackUpdate()
       if (startedRoute != null) {
         covered.configureScope { it.startNavTransaction(navTransactionRequest(startedRoute)) }
       }
       incoming = navScopes()
-      incoming.attach(NavRootInfo(lifecycle(Lifecycle.State.RESUMED), activity = null))
+      incoming.attach(
+        NavRootInfo(lifecycle(Lifecycle.State.RESUMED), activity = null),
+        ContributorKind.MANUAL,
+      )
       incoming.onBackStackUpdate()
       check(!hasLease(covered))
       return covered

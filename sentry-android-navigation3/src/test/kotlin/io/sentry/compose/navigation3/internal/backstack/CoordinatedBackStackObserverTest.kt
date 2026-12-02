@@ -20,7 +20,8 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.INavStatePublisher
+import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
+import io.sentry.compose.navigation3.internal.lifecycle.INavContributorPublisher
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.protocol.TransactionNameSource
@@ -479,9 +480,10 @@ class CoordinatedBackStackObserverTest {
       val otherLifecycle = resumedLifecycle()
       val other =
         checkNotNull(
-          coordinator.register(
+          coordinator.join(
             scopes,
             NavRootInfo(otherLifecycle, activity = null),
+            ContributorKind.MANUAL,
             NoOpNavStatePublisher,
           ),
         )
@@ -503,6 +505,7 @@ class CoordinatedBackStackObserverTest {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
           coordinator = coordinator,
+          kind = ContributorKind.MANUAL,
         )
         .apply { attach(NavRootInfo(lifecycle, activity = null)) }
 
@@ -522,12 +525,14 @@ class CoordinatedBackStackObserverTest {
   }
 
   /** Nav state publisher for a competing nav root that has nothing to publish. */
-  private object NoOpNavStatePublisher : INavStatePublisher {
+  private object NoOpNavStatePublisher : INavContributorPublisher {
     override fun publishTo(scope: IScope) = Unit
 
     override fun retryTransactionPublication(scope: IScope) = Unit
 
     override fun unpublishFrom(scope: IScope) = Unit
+
+    override fun demoteFrom(scope: IScope) = Unit
 
     override fun onUnregistered(scope: IScope?) = Unit
   }

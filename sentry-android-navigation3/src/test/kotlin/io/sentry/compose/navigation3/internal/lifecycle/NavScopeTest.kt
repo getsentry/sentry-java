@@ -444,6 +444,7 @@ class NavScopeTest {
       NavScopes(scopes, coordinator).also {
         it.attach(
           NavRootInfo(TestLifecycleOwner().also(lifecycleOwners::add).lifecycle, activity = null),
+          ContributorKind.MANUAL,
         )
       }
 
