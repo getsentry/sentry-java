@@ -6,6 +6,7 @@ import io.sentry.SentryOptions;
 import io.sentry.android.core.AppState;
 import io.sentry.android.core.AppStateProvider;
 import io.sentry.time.AnchoredClock;
+import io.sentry.time.Deadline;
 import io.sentry.time.EpochClock;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -16,7 +17,6 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
@@ -27,11 +27,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Starts a {@link HangRecorder} when a {@link HangSignal} reports {@link
- * HangSignal.State#SUSPICIOUS}, lets it sample the {@link HangDataCollector}s on each tick, and
- * gives its {@link HangRecord} to the subscribers that asked for it when the hang ends: when the
- * signal reports {@link HangSignal.State#IDLE} or the app goes to the background. A hang that never
- * ends, for example because the process is killed, gives no record.
+ * Checks its {@link HangSignal} on each tick, starts a {@link HangRecorder} when the signal reports
+ * {@link HangSignal.Change.Type#SUSPICIOUS}, lets it sample the {@link HangDataCollector}s in the
+ * same and the later ticks, and gives its {@link HangRecord} to the subscribers that asked for it
+ * when the hang ends: when the signal reports {@link HangSignal.Change.Type#IDLE} or the app goes
+ * to the background. A hang that never ends, for example because the process is killed, gives no
+ * record. A {@link HangSignal.Change.Type#CANCELED} hang gives no record either.
  *
  * <p>Only the first {@code maxRecordingTimeMs} of a hang are sampled. The hang stays open after
  * that, and its record has the full duration.
@@ -44,14 +45,14 @@ import org.jetbrains.annotations.Nullable;
  * <p>Runs on its own thread, {@code SentryHangManager}, which starts at the first subscription and
  * stops at the last {@link #unsubscribe(HangRecordingListener)}. The manager is then closed, and
  * later calls do nothing. All calls from other threads are moved to that thread, so the recording
- * state needs no lock. The manager calls its signals, its collectors, its stores and the tick
- * listeners only on that thread.
+ * state needs no lock. The manager calls its signal, its collectors and its stores only on that
+ * thread.
  *
  * <p>Needs a monotonic ticker that does not advance during device sleep, so a device suspend does
  * not read as a hang.
  */
 @ApiStatus.Internal
-public final class HangManager implements Metronome, AppState.AppStateListener {
+public final class HangManager implements AppState.AppStateListener {
 
   public static final long DEFAULT_POLLING_INTERVAL_MS = 66;
 
@@ -69,12 +70,6 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     ScheduledExecutorService create();
   }
 
-  /** Creates the signals of a manager, with the manager as their metronome. */
-  public interface SignalFactory {
-    @NotNull
-    List<HangSignal> create(@NotNull Metronome metronome);
-  }
-
   public static final @NotNull ExecutorFactory DEFAULT_EXECUTOR_FACTORY =
       () ->
           Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -89,40 +84,20 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
   private final @NotNull EpochClock epochClock;
   private final long pollingIntervalMs;
   private final long maxRecordingTimeMs;
-  private final int maxSamples;
   private final @NotNull ExecutorFactory executorFactory;
-  private final @NotNull List<HangSignal> signals;
+  private final @NotNull HangSignal signal;
   private final @NotNull List<HangCollectorSetup<?>> collectors;
-  private final @NotNull List<TickListener> tickListeners = new CopyOnWriteArrayList<>();
 
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
 
   private volatile @Nullable ScheduledExecutorService executor;
-  private volatile @Nullable Thread executorThread;
 
   private volatile boolean closed;
 
   private final @NotNull Set<HangRecordingListener> subscriptions = new LinkedHashSet<>();
-  private boolean signalsStarted;
+  private boolean signalStarted;
   private @Nullable Future<?> tickFuture;
   private @Nullable HangRecorder activeRecorder;
-
-  private final @NotNull HangSignalListener signalListener =
-      new HangSignalListener() {
-        @Override
-        public void onSignalChanged(
-            final @NotNull HangSignal signal,
-            final @NotNull HangSignal.State state,
-            final long durationMs) {
-          final long sinceMs = nowMs() - durationMs;
-          postOnManagerThread(() -> handleSignalChanged(state, sinceMs));
-        }
-
-        @Override
-        public void onSignalCanceled(final @NotNull HangSignal signal) {
-          postOnManagerThread(HangManager.this::handleSignalCanceled);
-        }
-      };
 
   /**
    * Creates a manager that starts no thread before the first {@link
@@ -135,9 +110,8 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
       final @NotNull EpochClock epochClock,
       final long pollingIntervalMs,
       final long maxRecordingTimeMs,
-      final int maxSamples,
       final @NotNull ExecutorFactory executorFactory,
-      final @NotNull SignalFactory signalFactory,
+      final @NotNull HangSignal signal,
       final @NotNull List<HangCollectorSetup<?>> collectors) {
     this.options = options;
     this.appStateProvider = appStateProvider;
@@ -145,14 +119,13 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     this.epochClock = epochClock;
     this.pollingIntervalMs = pollingIntervalMs;
     this.maxRecordingTimeMs = maxRecordingTimeMs;
-    this.maxSamples = maxSamples;
     this.executorFactory = executorFactory;
-    this.signals = Collections.unmodifiableList(new ArrayList<>(signalFactory.create(this)));
+    this.signal = signal;
     this.collectors = Collections.unmodifiableList(new ArrayList<>(collectors));
   }
 
   /**
-   * Starts the manager thread at the first call, and the signals when the app is in the foreground.
+   * Starts the manager thread at the first call, and the signal when the app is in the foreground.
    * The manager calls {@link HangRecordingListener#onHangStarted()} on the manager thread and
    * {@link HangRecordingListener#onHangRecorded(HangRecord)} on the SDK executor, see {@link
    * SentryOptions#getExecutorService()}. A listener gets the record of a hang only if it asked for
@@ -170,8 +143,8 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
   }
 
   /**
-   * The last unsubscribe closes the manager: it stops the signals and the tick, drops an open hang
-   * record without delivering it, closes the signals and the stores, and stops the manager thread.
+   * The last unsubscribe closes the manager: it stops the signal and the tick, drops an open hang
+   * record without delivering it, closes the signal and the stores, and stops the manager thread.
    * Later calls do nothing. Otherwise the listener still gets the record of an open hang that it
    * asked for.
    */
@@ -185,28 +158,14 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
         false);
   }
 
-  /**
-   * The manager calls the listener on the manager thread, on each tick before the collectors
-   * sample.
-   */
-  @Override
-  public void addTickListener(final @NotNull TickListener listener) {
-    tickListeners.add(listener);
-  }
-
-  @Override
-  public void removeTickListener(final @NotNull TickListener listener) {
-    tickListeners.remove(listener);
-  }
-
   @Override
   public void onForeground() {
-    postOnManagerThread(this::startSignals, false);
+    postOnManagerThread(this::startSignal, false);
   }
 
   @Override
   public void onBackground() {
-    postOnManagerThread(() -> stopSignals(true), false);
+    postOnManagerThread(() -> stopSignal(true), false);
   }
 
   private void postOnManagerThread(final @NotNull Runnable task, final boolean startManagerThread) {
@@ -221,24 +180,21 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
         }
         current = executorFactory.create();
         executor = current;
-        // Runs before any other task of this single-thread executor.
-        current.execute(() -> executorThread = Thread.currentThread());
       }
       current.execute(() -> {
         // A task queued before the last unsubscribe ran must not open the manager again.
-        if (!closed) {
+        if (closed) {
+          return;
+        }
+        try {
           task.run();
+        } catch (Throwable t) {
+          // ScheduledThreadPoolExecutor keeps a task's exception in its future, so nobody would
+          // see it. Only this task is lost, the next tasks still run.
+          ExceptionUtils.rethrowIfFatal(t);
+          options.getLogger().log(SentryLevel.ERROR, "HangManager task failed", t);
         }
       });
-    }
-  }
-
-  @SuppressWarnings("ReferenceEquality")
-  private void postOnManagerThread(final @NotNull Runnable task) {
-    if (Thread.currentThread() == executorThread) {
-      task.run();
-    } else {
-      postOnManagerThread(task, false);
     }
   }
 
@@ -251,9 +207,9 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     try {
       try {
         appStateProvider.removeAppStateListener(this);
-        stopSignals(false);
+        stopSignal(false);
       } finally {
-        closeSignalsAndStores();
+        closeSignalAndStores();
       }
     } finally {
       if (self != null) {
@@ -262,11 +218,9 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     }
   }
 
-  private void closeSignalsAndStores() {
+  private void closeSignalAndStores() {
     try {
-      for (final @NotNull HangSignal signal : signals) {
-        signal.close();
-      }
+      signal.close();
     } finally {
       for (final @NotNull HangCollectorSetup<?> setup : collectors) {
         final @Nullable HangSampleStore<?> store = setup.store;
@@ -281,34 +235,31 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     }
   }
 
-  private void startSignals() {
+  private void startSignal() {
     final @Nullable ScheduledExecutorService self = executor;
-    if (self == null || subscriptions.isEmpty() || signalsStarted) {
+    if (self == null || subscriptions.isEmpty() || signalStarted) {
       return;
     }
-    signalsStarted = true;
-    // Scheduled first, so a signal that fails to start does not stop the tick for the others.
+    // Started first, so a signal that fails to start is not checked and is started again at the
+    // next foreground.
+    signal.start(nowMs());
+    signalStarted = true;
     tickFuture =
         self.scheduleWithFixedDelay(this::tick, 0, pollingIntervalMs, TimeUnit.MILLISECONDS);
-    for (final @NotNull HangSignal signal : signals) {
-      signal.start(signalListener);
-    }
   }
 
-  private void stopSignals(final boolean endIntervalWithRecord) {
-    if (!signalsStarted) {
+  private void stopSignal(final boolean endIntervalWithRecord) {
+    if (!signalStarted) {
       return;
     }
-    signalsStarted = false;
+    signalStarted = false;
     final @Nullable Future<?> future = tickFuture;
     if (future != null) {
       future.cancel(false);
       tickFuture = null;
     }
     try {
-      for (final @NotNull HangSignal signal : signals) {
-        signal.stop();
-      }
+      signal.stop();
     } finally {
       if (endIntervalWithRecord) {
         endRecord(nowMs());
@@ -321,12 +272,13 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
   private void tick() {
     try {
       final long nowMs = nowMs();
-      for (final @NotNull TickListener listener : tickListeners) {
-        listener.onMetronomeTick(nowMs);
+      final @Nullable HangSignal.Change change = signal.check(nowMs);
+      if (change != null) {
+        handleSignalChange(change, nowMs);
       }
       final @Nullable HangRecorder recorder = activeRecorder;
-      if (recorder != null && nowMs - recorder.getStartTimeMs() < maxRecordingTimeMs) {
-        recorder.sample(maxSamples);
+      if (recorder != null) {
+        recorder.sample();
       }
     } catch (Throwable t) {
       // scheduleWithFixedDelay stops all later ticks after an exception.
@@ -335,33 +287,39 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     }
   }
 
-  private void handleSignalChanged(final @NotNull HangSignal.State state, final long sinceMs) {
-    if (!signalsStarted) {
-      return;
-    }
-    if (state == HangSignal.State.SUSPICIOUS) {
-      if (activeRecorder != null) {
-        return;
-      }
-      // One wall-clock reading for each hang, so a clock change during the hang does not move its
-      // samples.
-      final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
-      final long nowTimestampMs = TimeUnit.NANOSECONDS.toMillis(clock.startTime().epochNanos());
-      activeRecorder =
-          HangRecorder.start(
-              subscriptions,
-              collectors,
-              clock,
-              sinceMs,
-              nowTimestampMs - (nowMs() - sinceMs),
-              options.getLogger());
-    } else {
-      endRecord(sinceMs);
+  private void handleSignalChange(final @NotNull HangSignal.Change change, final long nowMs) {
+    switch (change.getType()) {
+      case SUSPICIOUS:
+        if (activeRecorder == null) {
+          startRecord(change.getSinceMs(), nowMs);
+        }
+        break;
+      case IDLE:
+        endRecord(change.getSinceMs());
+        break;
+      case CANCELED:
+        cancelRecord();
+        break;
     }
   }
 
-  private void handleSignalCanceled() {
-    cancelRecord();
+  private void startRecord(final long sinceMs, final long nowMs) {
+    // One wall-clock reading for each hang, so a clock change during the hang does not move its
+    // samples.
+    final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
+    final long nowTimestampMs = TimeUnit.NANOSECONDS.toMillis(clock.startTime().epochNanos());
+    final long hangDurationMs = nowMs - sinceMs;
+    final @NotNull Deadline samplingDeadline =
+        Deadline.after(ticker, maxRecordingTimeMs - hangDurationMs, TimeUnit.MILLISECONDS);
+    activeRecorder =
+        HangRecorder.start(
+            subscriptions,
+            collectors,
+            clock,
+            sinceMs,
+            nowTimestampMs - hangDurationMs,
+            samplingDeadline,
+            options.getLogger());
   }
 
   private void cancelRecord() {
@@ -399,8 +357,7 @@ public final class HangManager implements Metronome, AppState.AppStateListener {
     }
   }
 
-  @Override
-  public long nowMs() {
+  private long nowMs() {
     return TimeUnit.NANOSECONDS.toMillis(ticker.tickNanos());
   }
 }
