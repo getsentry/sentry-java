@@ -52,7 +52,7 @@ import org.jetbrains.annotations.Nullable;
  * not read as a hang.
  */
 @ApiStatus.Internal
-public final class HangManager implements AppState.AppStateListener {
+public final class HangManager {
 
   public static final long DEFAULT_POLLING_INTERVAL_MS = 66;
 
@@ -97,6 +97,19 @@ public final class HangManager implements AppState.AppStateListener {
   private @Nullable Future<?> tickFuture;
   private @Nullable HangRecorder activeRecorder;
 
+  private final @NotNull AppState.AppStateListener appStateListener =
+      new AppState.AppStateListener() {
+        @Override
+        public void onForeground() {
+          postOnManagerThread(HangManager.this::startSignal, false);
+        }
+
+        @Override
+        public void onBackground() {
+          postOnManagerThread(() -> stopSignal(true), false);
+        }
+      };
+
   /**
    * Creates a manager that starts no thread before the first {@link
    * #subscribe(HangRecordingListener)}.
@@ -134,7 +147,7 @@ public final class HangManager implements AppState.AppStateListener {
     postOnManagerThread(
         () -> {
           if (subscriptions.add(listener) && subscriptions.size() == 1) {
-            appStateProvider.addAppStateListener(this);
+            appStateProvider.addAppStateListener(appStateListener);
           }
         },
         true);
@@ -154,16 +167,6 @@ public final class HangManager implements AppState.AppStateListener {
           }
         },
         false);
-  }
-
-  @Override
-  public void onForeground() {
-    postOnManagerThread(this::startSignal, false);
-  }
-
-  @Override
-  public void onBackground() {
-    postOnManagerThread(() -> stopSignal(true), false);
   }
 
   private void postOnManagerThread(final @NotNull Runnable task, final boolean startManagerThread) {
@@ -204,7 +207,7 @@ public final class HangManager implements AppState.AppStateListener {
     }
     try {
       try {
-        appStateProvider.removeAppStateListener(this);
+        appStateProvider.removeAppStateListener(appStateListener);
         stopSignal(false);
       } finally {
         closeSignalAndStores();
