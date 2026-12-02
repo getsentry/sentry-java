@@ -121,6 +121,12 @@ class HangManagerTest {
 
   private fun openHangInTick(durationMs: Long) = reportSuspicious(durationMs)
 
+  private fun assertTaskFailuresLogged(count: Int) {
+    verify(logger, times(count))
+      .log(eq(SentryLevel.ERROR), eq("HangManager task failed"), any<Throwable>())
+    assertThat(executor.taskFailures).isEmpty()
+  }
+
   private fun tickEvery66Ms(count: Int) {
     repeat(count) {
       advance(DEFAULT_POLLING_INTERVAL_MS)
@@ -805,7 +811,7 @@ class HangManagerTest {
     startInForeground()
     executor.runTick()
 
-    assertThat(executor.taskFailures).hasSize(1)
+    assertTaskFailuresLogged(1)
     assertThat(executor.activePeriodicTasks).isEmpty()
     assertThat(signal.checksMs).isEmpty()
 
@@ -816,6 +822,21 @@ class HangManagerTest {
     assertThat(signal.startCount).isEqualTo(2)
     assertThat(signal.isStarted).isTrue()
     assertThat(executor.activePeriodicTasks).hasSize(1)
+  }
+
+  @Test
+  fun `a task that throws is logged and the next task still runs`() {
+    signal.throwOnStart = true
+    manager.subscribe(listener)
+    executor.runPending()
+
+    appStateProvider.foreground()
+    manager.unsubscribe(listener)
+    executor.runPending()
+
+    assertTaskFailuresLogged(1)
+    assertThat(signal.closeCount).isEqualTo(1)
+    assertThat(executor.isShutdown).isTrue()
   }
 
   @Test
@@ -987,7 +1008,7 @@ class HangManagerTest {
     assertThat(executors).hasSize(1)
     assertThat(signal.isStarted).isFalse()
     assertThat(appStateProvider.listeners).isEmpty()
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
   }
 
   @Test
@@ -1002,7 +1023,7 @@ class HangManagerTest {
     assertThat(appStateProvider.listeners).isEmpty()
     assertThat(signal.isStarted).isFalse()
     assertThat(signal.closeCount).isEqualTo(1)
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
   }
 
   @Test
@@ -1017,7 +1038,7 @@ class HangManagerTest {
     appStateProvider.foreground()
     executor.runPending()
 
-    assertThat(executor.taskFailures).hasSize(1)
+    assertTaskFailuresLogged(1)
     assertThat(executor.activePeriodicTasks).hasSize(1)
     assertThat(records).hasSize(1)
   }
@@ -1061,7 +1082,7 @@ class HangManagerTest {
     executor.runPending()
 
     assertThat(store.calls).containsExactly("close")
-    assertThat(executor.taskFailures).hasSize(1)
+    assertTaskFailuresLogged(1)
     assertThat(executor.isShutdown).isTrue()
   }
 
@@ -1083,7 +1104,7 @@ class HangManagerTest {
     assertThat(signal.checksMs).isEmpty()
     assertThat(listener.started).isEqualTo(0)
     assertThat(executors).hasSize(1)
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
     assertThat(signal.isStarted).isFalse()
     assertThat(store.calls).containsExactly("close")
   }

@@ -181,8 +181,16 @@ public final class HangManager implements AppState.AppStateListener {
       }
       current.execute(() -> {
         // A task queued before the last unsubscribe ran must not open the manager again.
-        if (!closed) {
+        if (closed) {
+          return;
+        }
+        try {
           task.run();
+        } catch (Throwable t) {
+          // ScheduledThreadPoolExecutor keeps a task's exception in its future, so nobody would
+          // see it. Only this task is lost, the next tasks still run.
+          ExceptionUtils.rethrowIfFatal(t);
+          options.getLogger().log(SentryLevel.ERROR, "HangManager task failed", t);
         }
       });
     }
