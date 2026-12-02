@@ -22,6 +22,9 @@
 
 ### Dependencies
 
+- Bump Native SDK from v0.17.6 to v0.17.7 ([#6752](https://github.com/getsentry/sentry-java/pull/6752))
+  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0177)
+  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.7)
 - Bump OpenTelemetry ([#6691](https://github.com/getsentry/sentry-java/pull/6691))
   - `opentelemetry` to `1.68.0` (was `1.67.0`)
   - `opentelemetry-alpha` to `1.68.0-alpha` (was `1.67.0-alpha`)
