@@ -835,27 +835,20 @@ public abstract interface class io/sentry/android/core/hang/HangDataCollector {
 	public abstract fun sample (Lio/sentry/time/Timestamp;)Ljava/lang/Object;
 }
 
-public final class io/sentry/android/core/hang/HangManager : io/sentry/android/core/AppState$AppStateListener, io/sentry/android/core/hang/Metronome {
+public final class io/sentry/android/core/hang/HangManager : io/sentry/android/core/AppState$AppStateListener {
 	public static final field DEFAULT_EXECUTOR_FACTORY Lio/sentry/android/core/hang/HangManager$ExecutorFactory;
 	public static final field DEFAULT_MAX_RECORDING_TIME_MS J
 	public static final field DEFAULT_POLLING_INTERVAL_MS J
 	public static final field DEFAULT_SUSPICIOUS_THRESHOLD_MS J
-	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/android/core/AppStateProvider;Lio/sentry/time/MonotonicTicker;Lio/sentry/time/EpochClock;JJILio/sentry/android/core/hang/HangManager$ExecutorFactory;Lio/sentry/android/core/hang/HangManager$SignalFactory;Ljava/util/List;)V
-	public fun addTickListener (Lio/sentry/android/core/hang/Metronome$TickListener;)V
-	public fun nowMs ()J
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/android/core/AppStateProvider;Lio/sentry/time/MonotonicTicker;Lio/sentry/time/EpochClock;JJLio/sentry/android/core/hang/HangManager$ExecutorFactory;Lio/sentry/android/core/hang/HangSignal;Ljava/util/List;)V
 	public fun onBackground ()V
 	public fun onForeground ()V
-	public fun removeTickListener (Lio/sentry/android/core/hang/Metronome$TickListener;)V
 	public fun subscribe (Lio/sentry/android/core/hang/HangRecordingListener;)V
 	public fun unsubscribe (Lio/sentry/android/core/hang/HangRecordingListener;)V
 }
 
 public abstract interface class io/sentry/android/core/hang/HangManager$ExecutorFactory {
 	public abstract fun create ()Ljava/util/concurrent/ScheduledExecutorService;
-}
-
-public abstract interface class io/sentry/android/core/hang/HangManager$SignalFactory {
-	public abstract fun create (Lio/sentry/android/core/hang/Metronome;)Ljava/util/List;
 }
 
 public final class io/sentry/android/core/hang/HangRecord {
@@ -893,38 +886,33 @@ public abstract interface class io/sentry/android/core/hang/HangSampleStore : ja
 }
 
 public abstract interface class io/sentry/android/core/hang/HangSignal {
+	public abstract fun check (J)Lio/sentry/android/core/hang/HangSignal$Change;
 	public abstract fun close ()V
-	public abstract fun start (Lio/sentry/android/core/hang/HangSignalListener;)V
+	public abstract fun start (J)V
 	public abstract fun stop ()V
 }
 
-public final class io/sentry/android/core/hang/HangSignal$State : java/lang/Enum {
-	public static final field IDLE Lio/sentry/android/core/hang/HangSignal$State;
-	public static final field SUSPICIOUS Lio/sentry/android/core/hang/HangSignal$State;
-	public static fun valueOf (Ljava/lang/String;)Lio/sentry/android/core/hang/HangSignal$State;
-	public static fun values ()[Lio/sentry/android/core/hang/HangSignal$State;
+public final class io/sentry/android/core/hang/HangSignal$Change {
+	public static fun canceled ()Lio/sentry/android/core/hang/HangSignal$Change;
+	public fun getSinceMs ()J
+	public fun getType ()Lio/sentry/android/core/hang/HangSignal$Change$Type;
+	public static fun idle (J)Lio/sentry/android/core/hang/HangSignal$Change;
+	public static fun suspicious (J)Lio/sentry/android/core/hang/HangSignal$Change;
 }
 
-public abstract interface class io/sentry/android/core/hang/HangSignalListener {
-	public abstract fun onSignalCanceled (Lio/sentry/android/core/hang/HangSignal;)V
-	public abstract fun onSignalChanged (Lio/sentry/android/core/hang/HangSignal;Lio/sentry/android/core/hang/HangSignal$State;J)V
+public final class io/sentry/android/core/hang/HangSignal$Change$Type : java/lang/Enum {
+	public static final field CANCELED Lio/sentry/android/core/hang/HangSignal$Change$Type;
+	public static final field IDLE Lio/sentry/android/core/hang/HangSignal$Change$Type;
+	public static final field SUSPICIOUS Lio/sentry/android/core/hang/HangSignal$Change$Type;
+	public static fun valueOf (Ljava/lang/String;)Lio/sentry/android/core/hang/HangSignal$Change$Type;
+	public static fun values ()[Lio/sentry/android/core/hang/HangSignal$Change$Type;
 }
 
-public abstract interface class io/sentry/android/core/hang/Metronome {
-	public abstract fun addTickListener (Lio/sentry/android/core/hang/Metronome$TickListener;)V
-	public abstract fun nowMs ()J
-	public abstract fun removeTickListener (Lio/sentry/android/core/hang/Metronome$TickListener;)V
-}
-
-public abstract interface class io/sentry/android/core/hang/Metronome$TickListener {
-	public abstract fun onMetronomeTick (J)V
-}
-
-public final class io/sentry/android/core/hang/ThreadHangSignal : io/sentry/android/core/hang/HangSignal, io/sentry/android/core/hang/Metronome$TickListener {
-	public fun <init> (Lio/sentry/android/core/hang/Metronome;Lio/sentry/IDebugManager;Lio/sentry/android/core/hang/ThreadPoster;J)V
+public final class io/sentry/android/core/hang/ThreadHangSignal : io/sentry/android/core/hang/HangSignal {
+	public fun <init> (Lio/sentry/time/MonotonicTicker;Lio/sentry/IDebugManager;Lio/sentry/android/core/hang/ThreadPoster;J)V
+	public fun check (J)Lio/sentry/android/core/hang/HangSignal$Change;
 	public fun close ()V
-	public fun onMetronomeTick (J)V
-	public fun start (Lio/sentry/android/core/hang/HangSignalListener;)V
+	public fun start (J)V
 	public fun stop ()V
 }
 

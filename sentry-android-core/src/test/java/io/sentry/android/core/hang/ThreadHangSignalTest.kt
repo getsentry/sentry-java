@@ -2,6 +2,9 @@ package io.sentry.android.core.hang
 
 import com.google.common.truth.Truth.assertThat
 import io.sentry.IDebugManager
+import io.sentry.android.core.hang.HangSignal.Change.Type.CANCELED
+import io.sentry.android.core.hang.HangSignal.Change.Type.IDLE
+import io.sentry.android.core.hang.HangSignal.Change.Type.SUSPICIOUS
 import io.sentry.time.TestMonotonicTicker
 import java.util.concurrent.TimeUnit.HOURS
 import java.util.concurrent.TimeUnit.MILLISECONDS
@@ -10,22 +13,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 class ThreadHangSignalTest {
-
-  private class FakeMetronome(private val ticker: TestMonotonicTicker) : Metronome {
-    val listeners = mutableListOf<Metronome.TickListener>()
-
-    override fun nowMs(): Long = NANOSECONDS.toMillis(ticker.tickNanos())
-
-    override fun addTickListener(listener: Metronome.TickListener) {
-      listeners.add(listener)
-    }
-
-    override fun removeTickListener(listener: Metronome.TickListener) {
-      listeners.remove(listener)
-    }
-
-    fun tick(nowMs: Long) = listeners.toList().forEach { it.onMetronomeTick(nowMs) }
-  }
 
   private class FakePoster : ThreadPoster {
     val calls = mutableListOf<String>()
@@ -49,25 +36,13 @@ class ThreadHangSignalTest {
     }
   }
 
-  private inner class RecordingListener : HangSignalListener {
-    val changes = mutableListOf<Pair<HangSignal.State, Long>>()
-    var canceled = 0
-
-    override fun onSignalChanged(signal: HangSignal, state: HangSignal.State, durationMs: Long) {
-      changes.add(state to nowMs - durationMs)
-    }
-
-    override fun onSignalCanceled(signal: HangSignal) {
-      canceled++
-    }
-  }
-
   private lateinit var ticker: TestMonotonicTicker
-  private lateinit var metronome: FakeMetronome
   private lateinit var poster: FakePoster
-  private lateinit var listener: RecordingListener
   private var debuggerConnected = false
   private lateinit var signal: ThreadHangSignal
+
+  /** The type and the since time of each change that a check returned. */
+  private val changes = mutableListOf<Pair<HangSignal.Change.Type, Long>>()
 
   private val nowMs: Long
     get() = NANOSECONDS.toMillis(ticker.tickNanos())
@@ -75,39 +50,32 @@ class ThreadHangSignalTest {
   @BeforeTest
   fun setUp() {
     ticker = TestMonotonicTicker(HOURS.toNanos(30))
-    metronome = FakeMetronome(ticker)
     poster = FakePoster()
-    listener = RecordingListener()
     signal = createSignal(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
-    signal.start(listener)
+    signal.start(nowMs)
   }
 
   private fun createSignal(suspiciousThresholdMs: Long) =
-    ThreadHangSignal(
-      metronome,
-      IDebugManager { debuggerConnected },
-      poster,
-      suspiciousThresholdMs,
-    )
+    ThreadHangSignal(ticker, IDebugManager { debuggerConnected }, poster, suspiciousThresholdMs)
 
   private fun advance(ms: Long) {
     ticker.advance(ms, MILLISECONDS)
   }
 
-  private fun advanceAndTick(ms: Long) {
+  private fun advanceAndCheck(ms: Long) {
     advance(ms)
-    metronome.tick(nowMs)
+    signal.check(nowMs)?.let { changes.add(it.type to it.sinceMs) }
   }
 
   @Test
-  fun `delay above 300ms sends suspicious with the duration since the last probe run`() {
+  fun `delay above 300ms returns suspicious since the last probe run`() {
     val start = nowMs
-    advanceAndTick(66)
+    advanceAndCheck(66)
     poster.runProbe()
     val probeRun = nowMs
-    advanceAndTick(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS + 1)
+    advanceAndCheck(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS + 1)
 
-    assertThat(listener.changes).containsExactly(HangSignal.State.SUSPICIOUS to probeRun)
+    assertThat(changes).containsExactly(SUSPICIOUS to probeRun)
     assertThat(probeRun).isEqualTo(start + 66)
   }
 
@@ -115,123 +83,130 @@ class ThreadHangSignalTest {
   fun `a thread blocked from the start is detected also with a negative clock`() {
     signal.stop()
     ticker = TestMonotonicTicker(-HOURS.toNanos(30))
-    metronome = FakeMetronome(ticker)
     signal = createSignal(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
     val start = nowMs
-    signal.start(listener)
+    signal.start(start)
 
-    advanceAndTick(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS + 1)
+    advanceAndCheck(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS + 1)
 
-    assertThat(listener.changes).containsExactly(HangSignal.State.SUSPICIOUS to start)
+    assertThat(changes).containsExactly(SUSPICIOUS to start)
   }
 
   @Test
   fun `suspicious threshold comes from the constructor`() {
     signal.stop()
     signal = createSignal(1_000)
-    signal.start(listener)
+    signal.start(nowMs)
 
-    advanceAndTick(1_000)
-    assertThat(listener.changes).isEmpty()
+    advanceAndCheck(1_000)
+    assertThat(changes).isEmpty()
 
-    advanceAndTick(1)
-    assertThat(listener.changes.map { it.first }).containsExactly(HangSignal.State.SUSPICIOUS)
+    advanceAndCheck(1)
+    assertThat(changes.map { it.first }).containsExactly(SUSPICIOUS)
   }
 
   @Test
-  fun `probe run after suspicious sends idle with the duration since the probe run`() {
-    advanceAndTick(400)
+  fun `probe run after suspicious returns idle since the probe run`() {
+    advanceAndCheck(400)
     advance(500)
     poster.runProbe()
     val probeRun = nowMs
-    advanceAndTick(66)
+    advanceAndCheck(66)
 
-    assertThat(listener.changes.map { it.first })
-      .containsExactly(HangSignal.State.SUSPICIOUS, HangSignal.State.IDLE)
-      .inOrder()
-    assertThat(listener.changes.last().second).isEqualTo(probeRun)
+    assertThat(changes.map { it.first }).containsExactly(SUSPICIOUS, IDLE).inOrder()
+    assertThat(changes.last().second).isEqualTo(probeRun)
   }
 
   @Test
-  fun `suspicious is not sent again until idle`() {
-    advanceAndTick(400)
-    advanceAndTick(66)
-    advanceAndTick(66)
+  fun `suspicious is not returned again until idle`() {
+    advanceAndCheck(400)
+    advanceAndCheck(66)
+    advanceAndCheck(66)
 
-    assertThat(listener.changes).hasSize(1)
+    assertThat(changes).hasSize(1)
   }
 
   @Test
-  fun `delay below 300ms sends nothing`() {
-    advanceAndTick(66)
+  fun `delay below 300ms returns nothing`() {
+    advanceAndCheck(66)
     poster.runProbe()
-    advanceAndTick(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
+    advanceAndCheck(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
 
-    assertThat(listener.changes).isEmpty()
-    assertThat(listener.canceled).isEqualTo(0)
+    assertThat(changes).isEmpty()
   }
 
   @Test
   fun `start resets probe time after a long stop`() {
     signal.stop()
-    ticker.advance(10_000, MILLISECONDS)
-    signal.start(listener)
-    advanceAndTick(66)
+    advance(10_000)
+    signal.start(nowMs)
+    advanceAndCheck(66)
 
-    assertThat(listener.changes).isEmpty()
+    assertThat(changes).isEmpty()
   }
 
   @Test
-  fun `stop removes the tick listener`() {
+  fun `a restart after a stop while suspicious does not return idle`() {
+    advanceAndCheck(400)
+    signal.stop()
+    signal.start(nowMs)
+
+    poster.runProbe()
+    advanceAndCheck(66)
+
+    assertThat(changes.map { it.first }).containsExactly(SUSPICIOUS)
+  }
+
+  @Test
+  fun `stop removes the pending probe`() {
+    advanceAndCheck(66)
+
     signal.stop()
 
-    assertThat(metronome.listeners).isEmpty()
+    assertThat(poster.pending).isNull()
   }
 
   @Test
-  fun `close removes the tick listener and the pending probe`() {
-    advanceAndTick(66)
+  fun `close removes the pending probe`() {
+    advanceAndCheck(66)
 
     signal.close()
 
-    assertThat(metronome.listeners).isEmpty()
     assertThat(poster.pending).isNull()
   }
 
   @Test
   fun `debugger connected while suspicious cancels`() {
-    advanceAndTick(400)
+    advanceAndCheck(400)
     debuggerConnected = true
-    advanceAndTick(66)
+    advanceAndCheck(66)
 
-    assertThat(listener.changes.map { it.first }).containsExactly(HangSignal.State.SUSPICIOUS)
-    assertThat(listener.canceled).isEqualTo(1)
+    assertThat(changes.map { it.first }).containsExactly(SUSPICIOUS, CANCELED).inOrder()
   }
 
   @Test
-  fun `debugger connected sends no state`() {
+  fun `debugger connected returns nothing`() {
     debuggerConnected = true
-    advanceAndTick(5_000)
-    advanceAndTick(5_000)
+    advanceAndCheck(5_000)
+    advanceAndCheck(5_000)
 
-    assertThat(listener.changes).isEmpty()
-    assertThat(listener.canceled).isEqualTo(0)
+    assertThat(changes).isEmpty()
   }
 
   @Test
   fun `time at a breakpoint does not count after the debugger detaches`() {
     debuggerConnected = true
-    advanceAndTick(5_000)
+    advanceAndCheck(5_000)
     debuggerConnected = false
-    advanceAndTick(66)
+    advanceAndCheck(66)
 
-    assertThat(listener.changes).isEmpty()
+    assertThat(changes).isEmpty()
   }
 
   @Test
-  fun `each tick removes the pending probe before posting`() {
-    advanceAndTick(66)
-    advanceAndTick(66)
+  fun `each check removes the pending probe before posting`() {
+    advanceAndCheck(66)
+    advanceAndCheck(66)
 
     assertThat(poster.calls).containsExactly("remove", "post", "remove", "post").inOrder()
   }
