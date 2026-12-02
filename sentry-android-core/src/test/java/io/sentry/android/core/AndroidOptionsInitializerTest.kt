@@ -23,7 +23,6 @@ import io.sentry.NoOpTransactionProfiler
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroidOptions.AndroidUserFeedbackFormHandler
-import io.sentry.android.core.anr.AnrProfileManager
 import io.sentry.android.core.anr.AnrProfileStore
 import io.sentry.android.core.anr.AnrStackTrace
 import io.sentry.android.core.cache.AndroidEnvelopeCache
@@ -714,8 +713,6 @@ class AndroidOptionsInitializerTest {
       .isEqualTo(HangManager.DEFAULT_POLLING_INTERVAL_MS)
     assertThat(manager.getProperty<Long>("maxRecordingTimeMs"))
       .isEqualTo(HangManager.DEFAULT_MAX_RECORDING_TIME_MS)
-    assertThat(manager.getProperty<Int>("maxSamples"))
-      .isEqualTo(AnrProfileManager.MAX_NUM_STACKTRACES)
     assertThat(manager.getProperty<Any>("executorFactory"))
       .isSameInstanceAs(HangManager.DEFAULT_EXECUTOR_FACTORY)
   }
@@ -724,14 +721,11 @@ class AndroidOptionsInitializerTest {
   fun `HangManager signal is a ThreadHangSignal with the AndroidDebugManager`() {
     fixture.initSut()
 
-    val signal =
-      fixture.sentryOptions.hangManager!!.getProperty<List<HangSignal>>("signals").single()
+    val signal = fixture.sentryOptions.hangManager!!.getProperty<HangSignal>("signal")
     assertThat(signal).isInstanceOf(ThreadHangSignal::class.java)
     assertThat(signal.getProperty<Any>("debugManager"))
       .isSameInstanceAs(fixture.sentryOptions.debugManager)
     assertThat(fixture.sentryOptions.debugManager).isInstanceOf(AndroidDebugManager::class.java)
-    assertThat(signal.getProperty<Any>("metronome"))
-      .isSameInstanceAs(fixture.sentryOptions.hangManager)
     assertThat(signal.getProperty<Long>("suspiciousThresholdMs"))
       .isEqualTo(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
   }
@@ -743,8 +737,7 @@ class AndroidOptionsInitializerTest {
 
     fixture.initSut()
 
-    val signal =
-      fixture.sentryOptions.hangManager!!.getProperty<List<HangSignal>>("signals").single()
+    val signal = fixture.sentryOptions.hangManager!!.getProperty<HangSignal>("signal")
     assertThat(signal.getProperty<Any>("debugManager")).isSameInstanceAs(debugManager)
   }
 
