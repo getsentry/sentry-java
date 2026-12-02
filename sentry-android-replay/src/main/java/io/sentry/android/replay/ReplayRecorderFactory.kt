@@ -21,8 +21,8 @@ public interface ReplayFrameReceiver {
   /**
    * Takes one frame. The receiver owns [pixels] from then on: the caller must not change the array
    * after the call. The frame must be [ScreenshotRecorderConfig.recordingWidth] x
-   * [ScreenshotRecorderConfig.recordingHeight] of the config last passed to
-   * [ReplayIntegration.onConfigurationChanged], or it is cropped or padded in the video.
+   * [ScreenshotRecorderConfig.recordingHeight] of the config the recorder got last in
+   * [Recorder.onConfigurationChanged], or it is cropped or padded in the video.
    *
    * @param pixels [width] * [height] * 4 bytes, in RGBA order, top row first. Alpha is ignored.
    * @param width the frame's width in pixels

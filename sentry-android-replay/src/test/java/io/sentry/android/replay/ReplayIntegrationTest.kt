@@ -1,5 +1,6 @@
 package io.sentry.android.replay
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat.JPEG
@@ -87,6 +88,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric.buildActivity
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -1993,6 +1995,31 @@ class ReplayIntegrationTest {
 
     assertThat(receiver).isSameInstanceAs(replay)
     verify(recorder).start()
+  }
+
+  @Test
+  fun `sizes the recorder of the recorder factory from the app's window on each start`() {
+    val recorder = mock<Recorder>()
+    val replay =
+      fixture.getSut(context, replayCaptureStrategyProvider = { mock<CaptureStrategy>() })
+    replay.setRecorderFactory { recorder }
+    replay.register(fixture.scopes, fixture.options)
+    val root = buildActivity(Activity::class.java).setup().get().window.decorView
+    val config =
+      ScreenshotRecorderConfig.fromSize(
+        context,
+        fixture.options.sessionReplay,
+        root.width,
+        root.height,
+      )
+
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+    replay.stop()
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+
+    verify(recorder, times(2)).onConfigurationChanged(config)
   }
 
   @Test

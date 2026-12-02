@@ -124,6 +124,8 @@ public class ReplayIntegration(
   private var scopes: IScopes? = null
   private var recorder: Recorder? = null
   @Volatile private var recorderFactory: ReplayRecorderFactory? = null
+  // Sizes a recorder that doesn't watch the root views itself, unlike the replay's own one.
+  private var windowSizeTracker: WindowSizeTracker? = null
   // Only the replay executor, where the capture strategies store frames, touches it.
   private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
@@ -162,9 +164,8 @@ public class ReplayIntegration(
    * Sets the factory of the [Recorder] that captures frames in place of the replay's own one, which
    * draws the app's views. It takes effect when this integration registers, so it must be set
    * before, e.g. in the options configuration callback of `SentryAndroid.init`. The recorder hands
-   * its frames to [onFrame]. Nothing reports the frame size for it, so once the replay is recording
-   * the Hybrid SDK must call [onConfigurationChanged] with its frame size, and every frame must
-   * match the config's `recordingWidth` x `recordingHeight`: until then no segment is sent.
+   * its frames to [onFrame], in the size [Recorder.onConfigurationChanged] gives it, which the
+   * replay works out from the app's window as it does for its own recorder.
    */
   @ApiStatus.Internal
   public fun setRecorderFactory(factory: ReplayRecorderFactory?) {
@@ -184,6 +185,8 @@ public class ReplayIntegration(
       recorderProvider?.invoke()
         ?: recorderFactory?.create(this)
         ?: WindowRecorder(options, this, this, mainLooperHandler, replayExecutor)
+    windowSizeTracker =
+      if (recorder is OnRootViewsChangedListener) null else WindowSizeTracker(options, this)
     gestureRecorder = gestureRecorderProvider?.invoke() ?: GestureRecorder(options, this)
     isEnabled.set(true)
 
@@ -500,7 +503,7 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     state.get().captureStrategy?.onScreenshotRecorded(bitmap) { frameTimeStamp ->
-      addBitmapFrame(this, bitmap, frameTimeStamp, screen)
+      storeFrame(this, bitmap, frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
   }
@@ -534,7 +537,7 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     captureStrategy.onScreenshotRecorded { frameTimeStamp ->
-      addBitmapFrame(this, fillFrameBitmap(pixels, width, height), frameTimeStamp, screen)
+      storeFrame(this, fillFrameBitmap(pixels, width, height), frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
   }
@@ -558,7 +561,7 @@ public class ReplayIntegration(
     }
   }
 
-  private fun addBitmapFrame(
+  private fun storeFrame(
     cache: ReplayCache,
     bitmap: Bitmap,
     frameTimeStamp: Long,
@@ -733,12 +736,17 @@ public class ReplayIntegration(
     if (recorder is OnRootViewsChangedListener) {
       rootViewsSpy.listeners += (recorder as OnRootViewsChangedListener)
     }
+    windowSizeTracker?.let { rootViewsSpy.listeners += it }
     rootViewsSpy.listeners += gestureRecorder
   }
 
   private fun unregisterRootViewListeners() {
     if (recorder is OnRootViewsChangedListener) {
       rootViewsSpy.listeners -= (recorder as OnRootViewsChangedListener)
+    }
+    windowSizeTracker?.let {
+      rootViewsSpy.listeners -= it
+      it.reset()
     }
     rootViewsSpy.listeners -= gestureRecorder
   }
