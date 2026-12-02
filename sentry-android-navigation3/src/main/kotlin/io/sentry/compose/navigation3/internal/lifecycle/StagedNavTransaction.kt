@@ -32,7 +32,8 @@ internal const val UI_LOAD_RETRY_WINDOW_SECONDS: Long = 10
  *
  * A [staged][stage] request starts a transaction when it's next [published][publishTo], which
  * happens right away if the caller holds the nav lease. An [unpublished][unpublishFrom] transaction
- * keeps running and can be rebound. [finish] forgets both the transaction and its request.
+ * keeps running and can be rebound. [finish] forgets both the transaction and its request;
+ * [finishTransaction] keeps the request, so the next publication starts a new transaction.
  *
  * If a transaction ends on its own, cannot start, or is discarded, its request remains available to
  * start a new transaction when the nav root returns.
@@ -168,6 +169,14 @@ internal class StagedNavTransaction(
    */
   fun finish(scope: IScope) {
     request = null
+    finishTransaction(scope)
+  }
+
+  /**
+   * Finishes and unbinds the transaction from [scope] like [finish], but keeps the request: the
+   * next [publishTo] starts a new transaction from it, with a new sampling decision.
+   */
+  fun finishTransaction(scope: IScope) {
     blockedPublication = null
     val transaction = transaction ?: return
     // Forget the transaction before unbinding it: unbinding notifies the host app's scope

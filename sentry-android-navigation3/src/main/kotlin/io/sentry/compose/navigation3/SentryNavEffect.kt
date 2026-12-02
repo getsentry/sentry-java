@@ -5,18 +5,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.IScopes
 import io.sentry.ScopesAdapter
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
+import java.util.concurrent.atomic.AtomicBoolean
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -97,9 +102,22 @@ public fun <T : Any> SentryNavEffect(
     options = options,
     scopes = ScopesAdapter.getInstance(),
     coordinator = defaultNavLeaseCoordinator,
+    kind = ContributorKind.MANUAL,
   )
 }
 
+/**
+ * Implements [SentryNavEffect] for both the host app's calls and auto-instrumentation.
+ *
+ * The effect's nav root is the View tree's [LifecycleOwner], so that effects in one Activity or
+ * Fragment join the same nav root whatever `LocalLifecycleOwner` is provided above them. Without a
+ * View tree owner, a [ContributorKind.MANUAL] effect falls back to `LocalLifecycleOwner`, and a
+ * [ContributorKind.AUTO] effect records nothing.
+ *
+ * @param kind how this effect came to observe [backStack], which ranks it among the other effects
+ *   of its nav root.
+ */
+@Suppress("LongParameterList")
 @Composable
 internal fun <T : Any> SentryNavEffect(
   backStack: List<T>,
@@ -107,19 +125,21 @@ internal fun <T : Any> SentryNavEffect(
   options: SentryNavOptions,
   scopes: IScopes,
   coordinator: NavLeaseCoordinator,
+  kind: ContributorKind = ContributorKind.MANUAL,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
-  val lifecycleOwner = LocalLifecycleOwner.current
-  val lifecycle = lifecycleOwner.lifecycle
+  val navRoot = navRootOwner(kind, scopes) ?: return
+  val lifecycle = navRoot.lifecycle
   val context = LocalContext.current
 
   val observer =
-    remember(scopes, options, lifecycle, coordinator) {
+    remember(scopes, options, lifecycle, coordinator, kind) {
       CoordinatedBackStackObserver(
         scopes = scopes,
         options = options,
         entryMapper = ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value },
         coordinator = coordinator,
+        kind = kind,
       )
     }
 
@@ -129,7 +149,7 @@ internal fun <T : Any> SentryNavEffect(
   // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
   // needlessly finish the nav transaction.
   DisposableEffect(observer) {
-    observer.attach(NavRootInfo(lifecycle, context.findActivity(), lifecycleOwner.debugName))
+    observer.attach(NavRootInfo(lifecycle, context.findActivity()))
     onDispose { observer.dispose() }
   }
 
@@ -146,3 +166,46 @@ internal fun <T : Any> SentryNavEffect(
     onDispose {}
   }
 }
+
+/**
+ * Returns the [LifecycleOwner] of the nav root this effect belongs to, or `null` if a [kind] effect
+ * records nothing here.
+ */
+@Composable
+private fun navRootOwner(kind: ContributorKind, scopes: IScopes): LifecycleOwner? {
+  val view = LocalView.current
+  val viewTreeOwner = remember(view) { view.findViewTreeLifecycleOwner() }
+  if (viewTreeOwner != null) {
+    return viewTreeOwner
+  }
+  return when (kind) {
+    ContributorKind.MANUAL -> {
+      logOnce(
+        loggedManualWithoutViewTreeOwner,
+        scopes,
+        "SentryNavEffect found no View tree LifecycleOwner and uses LocalLifecycleOwner instead.",
+      )
+      LocalLifecycleOwner.current
+    }
+    ContributorKind.AUTO -> {
+      logOnce(
+        loggedAutoWithoutViewTreeOwner,
+        scopes,
+        "Navigation 3 auto-instrumentation is inactive for a NavDisplay without a View tree " +
+          "LifecycleOwner.",
+      )
+      null
+    }
+  }
+}
+
+private fun logOnce(logged: AtomicBoolean, scopes: IScopes, message: String) {
+  if (logged.compareAndSet(false, true)) {
+    scopes.options.logger.log(SentryLevel.DEBUG, message)
+  }
+}
+
+// Internal so tests can reset them.
+internal val loggedManualWithoutViewTreeOwner = AtomicBoolean(false)
+
+internal val loggedAutoWithoutViewTreeOwner = AtomicBoolean(false)

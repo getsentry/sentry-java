@@ -43,6 +43,12 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * staged transaction and data to the shared `IScope` (subject to any publishing conditions, e.g.,
  * staged transactions are dropped if another transaction is already bound to the shared `IScope`).
  *
+ * **Only the active contributor of a nav root writes breadcrumbs**
+ *
+ * `NavScopes` instances of the same nav root are its ranked contributors (see
+ * [NavLeaseCoordinator]). A shadowed instance, i.e., one that doesn't speak for its nav root,
+ * stages its nav state like an instance without the lease and drops its breadcrumbs.
+ *
  * **Usage**
  *
  * 1. Create a `NavScopes` instance per `SentryNavEffect`.
@@ -50,7 +56,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * 2. Pass the same [NavLeaseCoordinator] instance to all `NavScopes` whose effects must be
  *    coordinated (i.e., that target the same `IScope`).
  *
- * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
+ * 3. Call [attach] with the effect's [nav root][NavRootInfo] and [ContributorKind] before the first
+ *    back stack update.
  *
  * 4. Call [onBackStackUpdate] before applying each back stack update.
  *
@@ -81,13 +88,13 @@ internal class NavScopes(
   private val navStatePublisher = NavStatePublisher()
 
   /**
-   * Registers this [NavScopes] instance with the lifecycle of the effect's nav root, described by
-   * [rootInfo].
+   * Joins this [NavScopes] instance to the effect's nav root, described by [rootInfo], as a
+   * contributor of [kind].
    *
    * No-ops if the caller tries to attach more than once or if the nav root has already been
    * destroyed.
    */
-  fun attach(rootInfo: NavRootInfo) {
+  fun attach(rootInfo: NavRootInfo, kind: ContributorKind) {
     val currentLifecycle = attachedLifecycle
     val incomingLifecycle = rootInfo.lifecycle
 
@@ -108,7 +115,7 @@ internal class NavScopes(
     }
 
     attachedLifecycle = incomingLifecycle
-    registration = coordinator.register(delegate, rootInfo, navStatePublisher)
+    registration = coordinator.join(delegate, rootInfo, kind, navStatePublisher)
   }
 
   /**
@@ -125,7 +132,11 @@ internal class NavScopes(
     delegate.configureScope { scope -> callback(NavScope(scope)) }
   }
 
+  /** Adds [breadcrumb] unless this instance is shadowed, in which case it's dropped. */
   override fun addBreadcrumb(breadcrumb: Breadcrumb, hint: Hint) {
+    if (registration?.isShadowed == true) {
+      return
+    }
     delegate.addBreadcrumb(breadcrumb, hint)
   }
 
@@ -144,7 +155,7 @@ internal class NavScopes(
    * Publishes this instance's [stagedNavTransaction] and [stagedNavData] to the shared [IScope]
    * while it holds the nav lease, as directed by the [coordinator].
    */
-  private inner class NavStatePublisher : INavStatePublisher {
+  private inner class NavStatePublisher : INavContributorPublisher {
 
     override fun publishTo(scope: IScope) {
       // Publishing the data first ensures a staged transaction is sampled against the rotated
@@ -159,6 +170,11 @@ internal class NavScopes(
 
     override fun unpublishFrom(scope: IScope) {
       stagedNavTransaction.unpublishFrom(scope)
+      stagedNavData.clearPublishedStateFrom(scope)
+    }
+
+    override fun demoteFrom(scope: IScope) {
+      stagedNavTransaction.finishTransaction(scope)
       stagedNavData.clearPublishedStateFrom(scope)
     }
 

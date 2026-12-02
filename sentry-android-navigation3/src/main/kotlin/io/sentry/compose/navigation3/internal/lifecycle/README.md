@@ -25,7 +25,8 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
    not alongside one in the Activity hosting them); and
 4. the user can interact with only one of those Activities or Fragments at a time.
 
-> † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
+> † Meant to ensure that an effect falling back to its `LocalLifecycleOwner` (see
+[Two levels](#two-levels-nav-roots-and-their-contributors)) gets an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
 provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
 overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) gain and lose the nav lease `NavLeaseCoordinator`
 manages as navigation animates, rather than as its Activity or Fragment comes and goes.
@@ -35,6 +36,49 @@ manages as navigation animates, rather than as its Activity or Fragment comes an
 `NavLeaseCoordinator` implements the lease policy that supports the scenarios from the Navigation for Android docs. The policy assumes that,
 at any moment, the user is interacting with at most one nav root in the host app, and that the nav root being interacted with is the one
 that was most recently resumed. (See the `NavRootInfo` KDoc for a definition of "nav root".)
+
+### Two levels: nav roots and their contributors
+
+The lease has two levels:
+
+1. **Nav roots are the lease candidates.** There's one candidate (`RootCandidate`) per nav root, keyed by the identity of its `Lifecycle`.
+   A `SentryNavEffect` takes that `Lifecycle` from its View tree's `LifecycleOwner` (`findViewTreeLifecycleOwner`), so the effects of one
+   Activity or Fragment join the same nav root whatever `LocalLifecycleOwner` is provided above them. Without a View tree owner, a `MANUAL`
+   effect falls back to its `LocalLifecycleOwner`, and an `AUTO` effect never joins. The candidate owns the nav root's single lifecycle
+   observer, and the rest of this section's policy applies to it. The nav root's `NavRootInfo` is the one its first contributor joined with.
+2. **The effects of a nav root are its ranked contributors.** Each `NavScopes` instance joins its nav root (`NavLeaseCoordinator.join`) as
+   a `MANUAL` (the host app's own `SentryNavEffect`) or `AUTO` (Sentry Android Gradle Plugin auto-instrumentation) contributor. `MANUAL`
+   outranks `AUTO`, then the earliest join wins. The best-ranked contributor is the active one, which speaks for its nav root: it publishes
+   the nav root's nav state while the nav root holds the lease. The others are shadowed: they keep staging their nav state, as a nav root
+   without the lease does, and drop their breadcrumbs.
+
+A contributor joining a nav root that's already a candidate inherits its state as it is: its resume order, lease, and whether its first
+back stack update was handled.
+
+**First update.** The nav root, not each contributor, gets the one chance to take the lease on its first back stack update (see
+[below](#lease-handoff-policy)). Only the active contributor's updates count, so a shadowed contributor never spends the chance. A
+contributor promoted after an update it had while shadowed uses the chance on promotion if the nav root hasn't used it yet. A contributor
+promoted after the chance was spent publishes when its nav root next gets the lease, e.g., when it resumes.
+
+**Reelection.** A joining contributor that outranks the active one takes over at once, so it publishes before its destination's own
+effects run. When a contributor leaves, its nav transaction is finished and its published nav state removed at once, but the next active
+contributor is chosen later, in a reelection posted to the main thread (`NavReelectScheduler`). That way, contributors leaving the
+composition together (e.g., an effect and another in its subcomposition) never promote one another, and the nav root unregisters when its
+last contributor leaves. While a reelection is pending, the nav root has no active contributor and publishes nothing.
+
+**Demotion.** When a nav root whose state is published changes its active contributor, the demoted contributor's nav transaction is
+finished and its nav data unpublished, but it keeps the transaction's request. If it's promoted again, it starts a new nav transaction for
+its current destination, with a new sampling decision.
+
+**Destruction.** When a nav root is destroyed, it unregisters first, which finishes the active contributor's nav transaction, and then its
+contributors are detached. Contributors leaving later, and pending reelections, do nothing.
+
+Known consequences:
+
+- A `MANUAL` contributor joining after an `AUTO` one (e.g., a `SentryNavEffect` placed after or inside its `NavDisplay`, or in a
+  subcomposition) records the first screen twice: two nav transactions and two breadcrumbs.
+- Of nested auto-instrumented `NavDisplay`s, only the outer one's back stack is recorded.
+- Of several `SentryNavEffect`s in one Activity or Fragment, the first one composed records.
 
 ### A fundamental tradeoff
 

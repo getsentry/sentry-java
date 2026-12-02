@@ -23,6 +23,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
+import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
@@ -128,7 +129,7 @@ class BackStackObserverTest {
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
       return NavScopes(scopes, NavLeaseCoordinator()).apply {
-        attach(NavRootInfo(owner.lifecycle, activity = null))
+        attach(NavRootInfo(owner.lifecycle, activity = null), ContributorKind.MANUAL)
         // The sole resumed owner's first update acquires the lease, which it then keeps.
         onBackStackUpdate()
       }

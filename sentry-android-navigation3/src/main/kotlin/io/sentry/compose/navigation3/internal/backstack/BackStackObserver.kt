@@ -24,6 +24,7 @@ import io.sentry.compose.navigation3.internal.contract.BREADCRUMB_TO_KEY
 import io.sentry.compose.navigation3.internal.contract.BREADCRUMB_TO_UNKNOWN_ENTRY_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
+import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.INavScope
 import io.sentry.compose.navigation3.internal.lifecycle.INavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
@@ -418,13 +419,14 @@ internal class CoordinatedBackStackObserver<T : Any>(
   options: SentryNavOptions,
   entryMapper: ForwardingBackStackEntryMapper<T>,
   coordinator: NavLeaseCoordinator,
+  private val kind: ContributorKind,
 ) {
 
   private val navScopes = NavScopes(scopes, coordinator)
   private val observer = BackStackObserver(navScopes, options, entryMapper)
 
   fun attach(rootInfo: NavRootInfo) {
-    navScopes.attach(rootInfo)
+    navScopes.attach(rootInfo, kind)
   }
 
   fun onBackStackChanged(backStack: List<T>) {
