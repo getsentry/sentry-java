@@ -22,4 +22,17 @@ class MainHandlerNavReelectSchedulerTest {
 
     assertThat(ranOnMainLooper).isTrue()
   }
+
+  @Test
+  fun `post() - returns before the action runs`() {
+    val scheduler = MainHandlerNavReelectScheduler()
+    var ran = false
+
+    scheduler.post { ran = true }
+    val ranBeforeIdle = ran
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertThat(ranBeforeIdle).isFalse()
+    assertThat(ran).isTrue()
+  }
 }
