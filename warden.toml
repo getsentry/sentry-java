@@ -108,7 +108,7 @@ type = "local"
 # Rules that a model can check from one file belong in decision-model-linter instead.
 [[skills]]
 name = "java-sdk-review"
-paths = ["**/src/main/**"]
+paths = ["**/src/main/**", "**/src/androidMain/**"]
 ignorePaths = [
   # Samples and test helpers ship no SDK API.
   "sentry-samples/**",

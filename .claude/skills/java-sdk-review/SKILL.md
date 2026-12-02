@@ -47,7 +47,15 @@ the Android main thread during app startup.
   it.
 - Submitting to an executor from code that may already run on that executor's thread. It can
   deadlock or reorder work.
-- Shutting down or awaiting an executor, calling into user code, or doing I/O while holding a lock.
+- Holding a lock across any call that can re-enter the SDK: finishing a span or transaction,
+  capturing an event, logging through `options.getLogger()`, any `ISpan` or `IScopes` call, or a
+  user callback or listener. Event processors take their own locks and call back into SDK
+  components, so the locks are taken in opposite orders and deadlock. On Android that is usually an
+  ANR. Read what is needed under the lock and make the call after releasing it.
+- Moving such a call out of a lock can break an operation that was atomic only because the lock
+  spanned it. The fix is a second lock that serializes the callers and that the re-entrant path
+  never takes, not widening the original lock again.
+- Shutting down or awaiting an executor, or doing I/O, while holding a lock.
 - State guarded by a lock must be written and serialized under that same lock everywhere.
 - Two locks that another path takes in the opposite order.
 - New disk I/O, network calls, or lock waits reachable from the Android main thread or from an init
