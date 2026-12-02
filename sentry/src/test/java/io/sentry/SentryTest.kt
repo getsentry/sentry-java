@@ -1309,6 +1309,21 @@ class SentryTest {
   fun `init deletes app start profiling config`() {
     val path = getTempPath()
     File(path).mkdirs()
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
+    appStartProfilingConfigFile.createNewFile()
+    assertTrue(appStartProfilingConfigFile.exists())
+    initForTest {
+      it.dsn = dsn
+      it.executorService = ImmediateExecutorService()
+      it.cacheDirPath = path
+    }
+    assertFalse(appStartProfilingConfigFile.exists())
+  }
+
+  @Test
+  fun `init deletes pre-v9 app start profiling config`() {
+    val path = getTempPath()
+    File(path).mkdirs()
     val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
@@ -1324,7 +1339,7 @@ class SentryTest {
   fun `init creates app start profiling config if isEnableAppStartProfiling and performance is enabled`() {
     val path = getTempPath()
     File(path).mkdirs()
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
     initForTest {
@@ -1342,7 +1357,7 @@ class SentryTest {
   fun `init creates app start profiling config if isStartProfilerOnAppStart, even with performance disabled`() {
     val path = getTempPath()
     File(path).mkdirs()
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
     initForTest {
@@ -1370,7 +1385,7 @@ class SentryTest {
       it.profilesSampleRate = null
       it.executorService = ImmediateExecutorService()
     }
-    assertTrue(File(path, "app_start_profiling_config").exists())
+    assertTrue(File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME).exists())
   }
 
   @Test
@@ -1387,7 +1402,7 @@ class SentryTest {
       it.executorService = ImmediateExecutorService()
       options = it
     }
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     assertTrue(appStartProfilingConfigFile.exists())
     val appStartOption =
       JsonSerializer(options)
@@ -1401,6 +1416,7 @@ class SentryTest {
     assertTrue(appStartOption.isProfilingEnabled)
     assertTrue(appStartOption.isEnableAppStartProfiling)
     assertTrue(appStartOption.isStartProfilerOnAppStart)
+    assertFalse(appStartOption.isEnableLegacyProfiling)
   }
 
   @Test

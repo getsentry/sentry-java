@@ -913,14 +913,14 @@ class SentryOptionsTest {
   }
 
   @Test
-  fun `when options are initialized, enableLegacyProfiling is set to true by default`() {
-    assertTrue(SentryOptions().isEnableLegacyProfiling)
+  fun `when options are initialized, enableLegacyProfiling is set to false by default`() {
+    assertFalse(SentryOptions().isEnableLegacyProfiling)
   }
 
   @Test
   fun `when setEnableLegacyProfiling is called, value is set`() {
-    val options = SentryOptions().apply { isEnableLegacyProfiling = false }
-    assertFalse(options.isEnableLegacyProfiling)
+    val options = SentryOptions().apply { isEnableLegacyProfiling = true }
+    assertTrue(options.isEnableLegacyProfiling)
   }
 
   @Test

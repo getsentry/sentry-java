@@ -409,18 +409,26 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
-  fun `init should set Android continuous profiler`() {
+  fun `init below API 35 uses no-op profiler by default`() {
     fixture.initSut()
 
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertEquals(fixture.sentryOptions.transactionProfiler, NoOpTransactionProfiler.getInstance())
-    assertTrue(fixture.sentryOptions.continuousProfiler is AndroidContinuousProfiler)
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
   }
 
   @Config(sdk = [35])
   @Test
   fun `init on API 35+ always sets PerfettoContinuousProfiler`() {
     fixture.initSut()
+    assertTrue(fixture.sentryOptions.continuousProfiler is PerfettoContinuousProfiler)
+  }
+
+  @Config(sdk = [35])
+  @Test
+  fun `init on API 35+ uses Perfetto when transaction profiling is configured by default`() {
+    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
     assertTrue(fixture.sentryOptions.continuousProfiler is PerfettoContinuousProfiler)
   }
 
@@ -465,40 +473,50 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
-  fun `init with profilesSampleRate should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampleRate 0 should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampleRate = 0.0 })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampler should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampleRate and enableLegacyProfiling false noops both profilers`() {
+  fun `init with profilesSampleRate and legacy profiling enabled sets transaction profiler`() {
     fixture.initSut(
       configureOptions = {
         profilesSampleRate = 1.0
-        isEnableLegacyProfiling = false
+        isEnableLegacyProfiling = true
       },
     )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampleRate 0 and legacy profiling enabled sets transaction profiler`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 0.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampler and legacy profiling enabled sets transaction profiler`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampleRate noops both profilers by default`() {
+    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
 
     assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
     assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
@@ -540,7 +558,12 @@ class AndroidOptionsInitializerTest {
   fun `init reuses transaction profiler of appStartMetrics, if exists`() {
     val appStartProfiler = mock<ITransactionProfiler>()
     AppStartMetrics.getInstance().appStartProfiler = appStartProfiler
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
 
     assertEquals(appStartProfiler, fixture.sentryOptions.transactionProfiler)
     assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
@@ -595,7 +618,12 @@ class AndroidOptionsInitializerTest {
   fun `init with transaction profiling closes continuous profiler of appStartMetrics`() {
     val appStartContinuousProfiler = mock<IContinuousProfiler>()
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
 
     assertNotNull(fixture.sentryOptions.transactionProfiler)
     assertNotEquals(
@@ -616,7 +644,7 @@ class AndroidOptionsInitializerTest {
   fun `init with continuous profiling closes transaction profiler of appStartMetrics`() {
     val appStartProfiler = mock<ITransactionProfiler>()
     AppStartMetrics.getInstance().appStartProfiler = appStartProfiler
-    fixture.initSut()
+    fixture.initSut(configureOptions = { isEnableLegacyProfiling = true })
 
     assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
     assertNotNull(fixture.sentryOptions.continuousProfiler)

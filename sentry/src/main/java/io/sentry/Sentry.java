@@ -72,9 +72,12 @@ public final class Sentry {
   /** whether to use a single (global) Scopes as opposed to one per thread. */
   private static volatile boolean globalHubMode = GLOBAL_HUB_DEFAULT_MODE;
 
+  private static final @NotNull String PRE_V9_APP_START_PROFILING_CONFIG_FILE_NAME =
+      "app_start_profiling_config";
+
   @ApiStatus.Internal
   public static final @NotNull String APP_START_PROFILING_CONFIG_FILE_NAME =
-      "app_start_profiling_config";
+      "app_start_profiling_config_v2";
 
   @SuppressWarnings("CharsetObjectCanBeUsed")
   private static final Charset UTF_8 = Charset.forName("UTF-8");
@@ -449,7 +452,10 @@ public final class Sentry {
           final @NotNull File appStartProfilingConfigFile =
               new File(cacheDir, APP_START_PROFILING_CONFIG_FILE_NAME);
           try {
-            // We always delete the config file for app start profiling
+            // We always delete the config file for app start profiling. Pre-v9 files enabled the
+            // legacy profiler by default, so they must not be used after that default changed.
+            FileUtils.deleteRecursively(
+                new File(cacheDir, PRE_V9_APP_START_PROFILING_CONFIG_FILE_NAME));
             FileUtils.deleteRecursively(appStartProfilingConfigFile);
             if (!options.isEnableAppStartProfiling() && !options.isStartProfilerOnAppStart()) {
               return;
