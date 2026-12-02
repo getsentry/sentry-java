@@ -193,14 +193,8 @@ For example:
 ```
 
 Start every entry with the product or integration it affects, so readers can find the changes
-relevant to them, such as `Session Replay`, `Tracing`, `Profiling`, `User Feedback`, `Nav3`,
-`Timber` or `Spring Boot`. Reuse a prefix that existing entries already use instead of inventing a
-variant. The prefix names a product, not the type of change: the subsection already says whether it
-is a fix or a feature, so don't use prefixes like `Fix:` or `Ref:`. When no specific product fits,
-use:
-
-- `Android` for a change that only affects the Android platform
-- `Core` for a change to the core workings of the SDK
+relevant to them. Pick the prefix from the lists in the Changelog section of `CONTRIBUTING.md`, which
+also says when to fall back to `Android`, `Backend` or `Core`.
 
 Use the number of the PR created in Step 5. Match the style of existing entries — sentence case, ending with the PR link, no trailing period.
 
