@@ -23,3 +23,7 @@ source = "path:.agents/skills/btrace-perfetto"
 [[skills]]
 name = "check-code-attribution"
 source = "path:.agents/skills/check-code-attribution"
+
+[[skills]]
+name = "java-sdk-review"
+source = "path:.agents/skills/java-sdk-review"
