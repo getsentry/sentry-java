@@ -3,6 +3,13 @@
 Package contains code for coordinating multiple `SentryNavEffect`s and their access to a shared `IScope`, so that overlapping effects (e.g.,
 during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav transactions.
 
+Before effects compete for the nav lease, `NavEffectGate` decides which auto-instrumented effects may observe their back stack. It groups
+effects by Activity or Fragment, keyed by the View tree's `LifecycleOwner`. The host app's own effects are never suppressed; they only
+register their presence. While one is present, every auto-instrumented effect in the same Activity or Fragment is dormant. Otherwise, the
+first auto-instrumented effect registered there records. That keeps the lease policy's assumption of one effect per Activity or Fragment
+true when auto-instrumentation instruments nested `NavDisplay`s or a `NavDisplay` the host app also observes. See the `NavEffectGate` KDoc
+for details.
+
 This package is meant to encapsulate knowledge about the possibility of multiple `SentryNavEffect`s and the shared mutable state issues it
 raises. Addressing those concerns is complicated. Confining them here makes them easier to reason about and easier to swap for alternative
 logic should we someday need to.
@@ -29,6 +36,12 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
 overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) gain and lose the nav lease `NavLeaseCoordinator`
 manages as navigation animates, rather than as its Activity or Fragment comes and goes.
+
+Auto-instrumented effects (see `SentryNavAutoInstrumentation`) run inside `NavDisplay`, including nested ones, so they can't follow rule 2.
+Instead, they register with the lifecycle of the Activity or Fragment that hosts the composition (the View tree's `LifecycleOwner`), which
+is what a correctly placed manual effect sees as its `LocalLifecycleOwner`. `NavEffectGate` groups effects by the same owner. In each
+Activity or Fragment, an auto-instrumented effect records only if no manual effect is present and no other auto-instrumented effect
+registered before it. Manual effects are never suppressed, so rule 3 still holds as long as the host app follows it for its own effects.
 
 ## Lease policy
 

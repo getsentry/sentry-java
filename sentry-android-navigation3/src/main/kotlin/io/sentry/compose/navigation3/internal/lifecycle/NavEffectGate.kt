@@ -1,0 +1,173 @@
+package io.sentry.compose.navigation3.internal.lifecycle
+
+import io.sentry.ILogger
+import io.sentry.ScopesAdapter
+import io.sentry.SentryLevel
+
+/**
+ * Decides which auto-instrumented `SentryNavEffect`s may observe their back stack, before any of
+ * them compete for the nav lease in [NavLeaseCoordinator].
+ *
+ * `NavLeaseCoordinator` arbitrates between nav roots (Activities and Fragments) as they come and
+ * go. It assumes each nav root has at most one effect. Auto-instrumentation breaks that assumption:
+ * it gives every `NavDisplay(backStack = ...)` an effect, including nested `NavDisplay`s and ones
+ * whose app also calls `SentryNavEffect` itself. This gate keeps the auto-instrumented effects in a
+ * nav root from recording alongside each other or alongside the app's own effects, so the
+ * coordinator keeps receiving the setups it was designed for.
+ *
+ * The gate groups effects by nav root. Within a nav root:
+ * - Manual effects always record. They only register their presence, with [registerManual].
+ * - While any manual effect is present, every auto-instrumented effect is dormant.
+ * - Otherwise, the first auto-instrumented effect registered with [registerAuto] is active, and the
+ *   others are dormant.
+ *
+ * An active auto-instrumented effect may observe its back stack, and a dormant one may not. Effects
+ * in different nav roots don't affect each other.
+ *
+ * Whenever an effect registers or leaves, the gate applies this rule at once. It deactivates the
+ * auto-instrumented effects that lost first, then activates the new winners in registration order,
+ * so a dormant effect takes over as soon as the effect ahead of it leaves. Applying the rule at
+ * once lets an effect start recording before the destination's own effects run in the same frame,
+ * so they see its nav transaction.
+ *
+ * **Thread safety**
+ *
+ * This class is ***not*** thread-safe. Confine its use to the main thread, where compositions apply
+ * their effects.
+ */
+internal class NavEffectGate(
+  private val logger: () -> ILogger = { ScopesAdapter.getInstance().options.logger },
+) {
+
+  /** Registered effects, in registration order. */
+  private val members = mutableListOf<Member>()
+
+  /**
+   * Registers the presence of a manual effect in [root], which keeps every auto-instrumented effect
+   * in [root] dormant until the returned registration is disposed. The manual effect itself is
+   * never deactivated.
+   *
+   * The manual effect must register before the auto-instrumented effect in its nav root. A manual
+   * effect called before its `NavDisplay`, in the same composition or an enclosing one, does. If it
+   * registers later, its first screen is recorded twice:
+   * 1. The auto-instrumented effect activates and starts a transaction for the first screen.
+   * 2. The manual effect registers, and the auto-instrumented effect goes dormant, which finishes
+   *    that transaction.
+   * 3. The manual effect starts a second transaction for the same screen.
+   *
+   * The result is two transactions and two breadcrumbs for one screen.
+   *
+   * [root] is the View tree's `LifecycleOwner`, compared by identity.
+   */
+  fun registerManual(root: Any): NavEffectGateRegistration {
+    val member = Member(root, listener = null)
+    members += member
+    log(
+      "Manual SentryNavEffect registered; auto-instrumented effects in its nav root stay dormant " +
+        "(%d effects registered).",
+    )
+    update()
+    return member
+  }
+
+  /**
+   * Registers an auto-instrumented effect in [root], and activates or deactivates registered
+   * auto-instrumented effects as the gate's rule requires. [listener] is told when the effect
+   * becomes active or dormant, possibly before this method returns.
+   *
+   * The first auto-instrumented effect registered in a nav root wins. Parents compose before
+   * children, so that's usually the outermost `NavDisplay`. Recording the innermost or most recent
+   * `NavDisplay` instead would need a two-level nav lease that can switch effects without finishing
+   * their transactions, not a change to this ordering.
+   *
+   * [root] is the View tree's `LifecycleOwner`, compared by identity.
+   */
+  fun registerAuto(root: Any, listener: NavEffectGateListener): NavEffectGateRegistration {
+    val member = Member(root, listener)
+    members += member
+    update()
+    return member
+  }
+
+  private fun update() {
+    val winners = winners()
+    for (member in members.toList()) {
+      val listener = member.listener ?: continue
+      if (member.isActive && member !in winners) {
+        member.isActive = false
+        log(
+          "Auto-instrumented SentryNavEffect is now dormant because a manual SentryNavEffect is " +
+            "present in its nav root (%d effects registered).",
+        )
+        listener.onDeactivated()
+      }
+    }
+    for (member in members.toList()) {
+      val listener = member.listener ?: continue
+      if (!member.isActive && member in winners && member in members) {
+        member.isActive = true
+        log("Auto-instrumented SentryNavEffect is now active (%d effects registered).")
+        listener.onActivated()
+      }
+    }
+  }
+
+  private fun winners(): Set<Member> =
+    members
+      .filter { member ->
+        member.isAuto &&
+          members.none { it.isManual && it.root === member.root } &&
+          members.first { it.isAuto && it.root === member.root } === member
+      }
+      .toSet()
+
+  private fun log(message: String) {
+    logger().log(SentryLevel.DEBUG, message, members.size)
+  }
+
+  /** A registered effect. Manual effects have no [listener], since they're never deactivated. */
+  private inner class Member(val root: Any, val listener: NavEffectGateListener?) :
+    NavEffectGateRegistration {
+
+    val isManual: Boolean
+      get() = listener == null
+
+    val isAuto: Boolean
+      get() = listener != null
+
+    var isActive: Boolean = false
+
+    override fun dispose() {
+      if (!members.remove(this)) {
+        return
+      }
+      if (isManual) {
+        log("Manual SentryNavEffect unregistered (%d effects registered).")
+      } else if (isActive) {
+        isActive = false
+        listener?.onDeactivated()
+      }
+      update()
+    }
+  }
+}
+
+/** Receives a [NavEffectGate]'s decisions about one auto-instrumented effect. */
+internal interface NavEffectGateListener {
+
+  /** The effect may now observe its back stack. */
+  fun onActivated()
+
+  /** The effect must stop observing its back stack and release anything it published. */
+  fun onDeactivated()
+}
+
+/** An effect's registration with a [NavEffectGate], until it's [disposed][dispose]. */
+internal interface NavEffectGateRegistration {
+
+  /**
+   * Unregisters the effect, deactivating it first if it's an active auto-instrumented effect, and
+   * lets the next eligible auto-instrumented effect take over. Does nothing once disposed.
+   */
+  fun dispose()
+}

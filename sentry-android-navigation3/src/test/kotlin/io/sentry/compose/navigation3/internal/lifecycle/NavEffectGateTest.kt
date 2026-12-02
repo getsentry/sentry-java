@@ -1,0 +1,274 @@
+package io.sentry.compose.navigation3.internal.lifecycle
+
+import com.google.common.truth.Truth.assertThat
+import io.sentry.ILogger
+import io.sentry.SentryLevel
+import org.junit.Test
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+
+class NavEffectGateTest {
+
+  private val navRoot = Any()
+  private val otherNavRoot = Any()
+
+  // region registerAuto()
+
+  @Test
+  fun `registerAuto() - activates the first auto effect in a nav root`() {
+    val fixture = Fixture.create()
+
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    assertThat(auto.isActive).isTrue()
+    assertThat(fixture.events).containsExactly("auto activated")
+  }
+
+  @Test
+  fun `the first auto effect in a nav root wins`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+
+    val inner = fixture.registerAuto("inner", navRoot)
+
+    assertThat(outer.isActive).isTrue()
+    assertThat(inner.isActive).isFalse()
+    assertThat(fixture.events).containsExactly("outer activated")
+  }
+
+  @Test
+  fun `auto effects in different nav roots are all active`() {
+    val fixture = Fixture.create()
+    val first = fixture.registerAuto("first", navRoot)
+
+    val second = fixture.registerAuto("second", otherNavRoot)
+
+    assertThat(first.isActive).isTrue()
+    assertThat(second.isActive).isTrue()
+  }
+
+  @Test
+  fun `nav roots are compared by identity`() {
+    val fixture = Fixture.create()
+    val first = fixture.registerAuto("first", listOf("root"))
+    fixture.registerManual(listOf("root"))
+
+    val second = fixture.registerAuto("second", listOf("root"))
+
+    assertThat(first.isActive).isTrue()
+    assertThat(second.isActive).isTrue()
+  }
+
+  @Test
+  fun `winners are activated in registration order`() {
+    val fixture = Fixture.create()
+
+    fixture.registerAuto("first", navRoot)
+    fixture.registerAuto("second", otherNavRoot)
+
+    assertThat(fixture.events).containsExactly("first activated", "second activated").inOrder()
+  }
+
+  // endregion
+
+  // region registerManual()
+
+  @Test
+  fun `a manual effect keeps a later auto effect in its nav root dormant`() {
+    val fixture = Fixture.create()
+    fixture.registerManual(navRoot)
+
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    assertThat(auto.isActive).isFalse()
+    assertThat(fixture.events).isEmpty()
+  }
+
+  @Test
+  fun `a manual effect deactivates an active auto effect in its nav root`() {
+    val fixture = Fixture.create()
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    fixture.registerManual(navRoot)
+
+    assertThat(auto.isActive).isFalse()
+    assertThat(fixture.events).containsExactly("auto activated", "auto deactivated").inOrder()
+  }
+
+  @Test
+  fun `a manual effect suppresses only auto effects in its own nav root`() {
+    val fixture = Fixture.create()
+    val other = fixture.registerAuto("other", otherNavRoot)
+    fixture.registerManual(navRoot)
+
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    assertThat(auto.isActive).isFalse()
+    assertThat(other.isActive).isTrue()
+    assertThat(fixture.events).containsExactly("other activated")
+  }
+
+  // endregion
+
+  // region dispose()
+
+  @Test
+  fun `disposing the active auto effect hands over to the next auto effect in its nav root`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+    val inner = fixture.registerAuto("inner", navRoot)
+
+    outer.registration.dispose()
+
+    assertThat(outer.isActive).isFalse()
+    assertThat(inner.isActive).isTrue()
+  }
+
+  @Test
+  fun `disposing the active auto effect deactivates it before activating the next one`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+    fixture.registerAuto("inner", navRoot)
+    fixture.events.clear()
+
+    outer.registration.dispose()
+
+    assertThat(fixture.events).containsExactly("outer deactivated", "inner activated").inOrder()
+  }
+
+  @Test
+  fun `disposing a dormant auto effect doesn't notify it or change the active effect`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+    val inner = fixture.registerAuto("inner", navRoot)
+    fixture.events.clear()
+
+    inner.registration.dispose()
+
+    assertThat(outer.isActive).isTrue()
+    assertThat(fixture.events).isEmpty()
+  }
+
+  @Test
+  fun `an auto effect reactivates when the last manual effect in its nav root leaves`() {
+    val fixture = Fixture.create()
+    val first = fixture.registerManual(navRoot)
+    val second = fixture.registerManual(navRoot)
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    first.dispose()
+    val activeWithOneManual = auto.isActive
+    second.dispose()
+
+    assertThat(activeWithOneManual).isFalse()
+    assertThat(auto.isActive).isTrue()
+    assertThat(fixture.events).containsExactly("auto activated")
+  }
+
+  @Test
+  fun `dispose() - does nothing once disposed`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+    val inner = fixture.registerAuto("inner", navRoot)
+    val manual = fixture.registerManual(otherNavRoot)
+    val other = fixture.registerAuto("other", otherNavRoot)
+    outer.registration.dispose()
+    manual.dispose()
+    fixture.events.clear()
+
+    outer.registration.dispose()
+    manual.dispose()
+
+    assertThat(inner.isActive).isTrue()
+    assertThat(other.isActive).isTrue()
+    assertThat(fixture.events).isEmpty()
+  }
+
+  // endregion
+
+  // region logging
+
+  @Test
+  fun `logs manual registrations and auto effect transitions at debug level`() {
+    val fixture = Fixture.create()
+    val auto = fixture.registerAuto("auto", navRoot)
+    val manual = fixture.registerManual(navRoot)
+    manual.dispose()
+    auto.registration.dispose()
+
+    inOrder(fixture.logger) {
+      verify(fixture.logger)
+        .log(
+          SentryLevel.DEBUG,
+          "Auto-instrumented SentryNavEffect is now active (%d effects registered).",
+          1,
+        )
+      verify(fixture.logger)
+        .log(
+          SentryLevel.DEBUG,
+          "Manual SentryNavEffect registered; auto-instrumented effects in its nav root stay " +
+            "dormant (%d effects registered).",
+          2,
+        )
+      verify(fixture.logger)
+        .log(
+          SentryLevel.DEBUG,
+          "Auto-instrumented SentryNavEffect is now dormant because a manual SentryNavEffect is " +
+            "present in its nav root (%d effects registered).",
+          2,
+        )
+      verify(fixture.logger)
+        .log(SentryLevel.DEBUG, "Manual SentryNavEffect unregistered (%d effects registered).", 1)
+      verify(fixture.logger)
+        .log(
+          SentryLevel.DEBUG,
+          "Auto-instrumented SentryNavEffect is now active (%d effects registered).",
+          1,
+        )
+      verifyNoMoreInteractions()
+    }
+  }
+
+  // endregion
+
+  private class Fixture private constructor() {
+
+    val logger = mock<ILogger>()
+
+    val gate = NavEffectGate { logger }
+
+    /** Activations and deactivations of all registered auto effects, in the order they happened. */
+    val events = mutableListOf<String>()
+
+    fun registerAuto(name: String, navRoot: Any): AutoEffect {
+      val effect = AutoEffect(name, events)
+      effect.registration = gate.registerAuto(navRoot, effect)
+      return effect
+    }
+
+    fun registerManual(navRoot: Any): NavEffectGateRegistration = gate.registerManual(navRoot)
+
+    companion object {
+      fun create(): Fixture = Fixture()
+    }
+  }
+
+  private class AutoEffect(private val name: String, private val events: MutableList<String>) :
+    NavEffectGateListener {
+
+    lateinit var registration: NavEffectGateRegistration
+
+    var isActive: Boolean = false
+      private set
+
+    override fun onActivated() {
+      isActive = true
+      events += "$name activated"
+    }
+
+    override fun onDeactivated() {
+      isActive = false
+      events += "$name deactivated"
+    }
+  }
+}
