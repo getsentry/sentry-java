@@ -119,7 +119,6 @@ Products, for changes to a feature that can span several modules:
 | `Feature Flags` | `addFeatureFlag` and the feature flag buffer |
 | `NDK` | `sentry-android-ndk` and `sentry-android-ndk-outproc` |
 | `Distribution` | `sentry-android-distribution` |
-| `Spotlight` | `sentry-spotlight` |
 
 Integrations, for changes to one integration module:
 
@@ -128,7 +127,7 @@ Integrations, for changes to one integration module:
 | `Timber` | `sentry-android-timber` |
 | `Fragment` | `sentry-android-fragment` |
 | `Navigation` | `sentry-android-navigation` |
-| `Nav3` | `sentry-android-navigation3` |
+| `Jetpack Navigation 3` | `sentry-android-navigation3` |
 | `SQLite` | `sentry-android-sqlite` |
 | `Compose` | `sentry-compose` |
 | `Apollo` | `sentry-apollo`, `sentry-apollo-3`, `sentry-apollo-4`, `sentry-apollo-5` |
