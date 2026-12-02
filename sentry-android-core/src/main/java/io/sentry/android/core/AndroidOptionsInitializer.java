@@ -32,7 +32,6 @@ import io.sentry.SendFireAndForgetEnvelopeSender;
 import io.sentry.SendFireAndForgetOutboxSender;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOpenTelemetryMode;
-import io.sentry.android.core.anr.AnrProfileManager;
 import io.sentry.android.core.anr.AnrProfileRotationHelper;
 import io.sentry.android.core.anr.AnrProfileStore;
 import io.sentry.android.core.anr.AnrProfilingIntegration;
@@ -552,15 +551,12 @@ final class AndroidOptionsInitializer {
             epochClock,
             HangManager.DEFAULT_POLLING_INTERVAL_MS,
             HangManager.DEFAULT_MAX_RECORDING_TIME_MS,
-            AnrProfileManager.MAX_NUM_STACKTRACES,
             HangManager.DEFAULT_EXECUTOR_FACTORY,
-            metronome ->
-                Collections.singletonList(
-                    new ThreadHangSignal(
-                        metronome,
-                        debugManager,
-                        mainThreadPoster,
-                        HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)),
+            new ThreadHangSignal(
+                ticker,
+                debugManager,
+                mainThreadPoster,
+                HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS),
             Collections.singletonList(
                 new HangCollectorSetup<>(
                     new ThreadSampleCollector(mainLooper.getThread()),
