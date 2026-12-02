@@ -4788,53 +4788,6 @@ public final class io/sentry/cache/PersistingScopeObserver : io/sentry/ScopeObse
 	public static fun store (Lio/sentry/SentryOptions;Ljava/lang/Object;Ljava/lang/String;)V
 }
 
-public abstract class io/sentry/cache/tape/ObjectQueue : java/io/Closeable, java/lang/Iterable {
-	public fun <init> ()V
-	public abstract fun add (Ljava/lang/Object;)V
-	public fun asList ()Ljava/util/List;
-	public fun clear ()V
-	public static fun create (Lio/sentry/cache/tape/QueueFile;Lio/sentry/cache/tape/ObjectQueue$Converter;)Lio/sentry/cache/tape/ObjectQueue;
-	public static fun createEmpty ()Lio/sentry/cache/tape/ObjectQueue;
-	public abstract fun file ()Lio/sentry/cache/tape/QueueFile;
-	public fun isEmpty ()Z
-	public abstract fun peek ()Ljava/lang/Object;
-	public fun peek (I)Ljava/util/List;
-	public fun remove ()V
-	public abstract fun remove (I)V
-	public abstract fun size ()I
-	public fun sync ()V
-}
-
-public abstract interface class io/sentry/cache/tape/ObjectQueue$Converter {
-	public abstract fun from ([B)Ljava/lang/Object;
-	public abstract fun toStream (Ljava/lang/Object;Ljava/io/OutputStream;)V
-}
-
-public final class io/sentry/cache/tape/QueueFile : java/io/Closeable, java/lang/Iterable {
-	public fun add ([B)V
-	public fun add ([BII)V
-	public fun clear ()V
-	public fun close ()V
-	public fun file ()Ljava/io/File;
-	public fun isAtFullCapacity ()Z
-	public fun isEmpty ()Z
-	public fun iterator ()Ljava/util/Iterator;
-	public fun peek ()[B
-	public fun remove ()V
-	public fun remove (I)V
-	public fun size ()I
-	public fun sync ()V
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/sentry/cache/tape/QueueFile$Builder {
-	public fun <init> (Ljava/io/File;)V
-	public fun build ()Lio/sentry/cache/tape/QueueFile;
-	public fun size (I)Lio/sentry/cache/tape/QueueFile$Builder;
-	public fun synchronousWrites (Z)Lio/sentry/cache/tape/QueueFile$Builder;
-	public fun zero (Z)Lio/sentry/cache/tape/QueueFile$Builder;
-}
-
 public final class io/sentry/clientreport/ClientReport : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
 	public fun <init> (Ljava/util/Date;Ljava/util/List;)V
 	public fun getDiscardedEvents ()Ljava/util/List;
@@ -7539,16 +7492,6 @@ public abstract interface class io/sentry/transport/RateLimiterConfig {
 	public abstract fun getTimerExecutorService ()Lio/sentry/ISentryExecutorService;
 }
 
-public final class io/sentry/transport/ReusableCountLatch {
-	public fun <init> ()V
-	public fun <init> (I)V
-	public fun decrement ()V
-	public fun getCount ()I
-	public fun increment ()V
-	public fun waitTillZero ()V
-	public fun waitTillZero (JLjava/util/concurrent/TimeUnit;)Z
-}
-
 public final class io/sentry/transport/StdoutTransport : io/sentry/transport/ITransport {
 	public fun <init> (Lio/sentry/ISerializer;)V
 	public fun close ()V
@@ -7867,26 +7810,6 @@ public final class io/sentry/util/PropagationTargetsUtils {
 	public static fun contain (Ljava/util/List;Ljava/net/URI;)Z
 }
 
-public final class io/sentry/util/Random : java/io/Serializable {
-	public fun <init> ()V
-	public fun <init> (JJ)V
-	public fun nextBoolean ()Z
-	public fun nextBoolean (D)Z
-	public fun nextByte ()B
-	public fun nextBytes ([B)V
-	public fun nextChar ()C
-	public fun nextDouble ()D
-	public fun nextDouble (ZZ)D
-	public fun nextFloat ()F
-	public fun nextFloat (ZZ)F
-	public fun nextInt ()I
-	public fun nextInt (I)I
-	public fun nextLong ()J
-	public fun nextLong (J)J
-	public fun nextShort ()S
-	public fun setSeed (JJ)V
-}
-
 public final class io/sentry/util/SampleRateUtils {
 	public fun <init> ()V
 	public static fun backfilledSampleRand (Lio/sentry/TracesSamplingDecision;)Lio/sentry/TracesSamplingDecision;
@@ -7910,7 +7833,7 @@ public final class io/sentry/util/SentryCallbackReentrancyGuard {
 
 public final class io/sentry/util/SentryRandom {
 	public fun <init> ()V
-	public static fun current ()Lio/sentry/util/Random;
+	public static fun current ()Lio/sentry/vendor/pcg/Random;
 }
 
 public final class io/sentry/util/SpanUtils {
@@ -7955,20 +7878,6 @@ public final class io/sentry/util/TracingUtils$TracingHeaders {
 	public fun getBaggageHeader ()Lio/sentry/BaggageHeader;
 	public fun getSentryTraceHeader ()Lio/sentry/SentryTraceHeader;
 	public fun getW3cTraceparentHeader ()Lio/sentry/W3CTraceparentHeader;
-}
-
-public final class io/sentry/util/UUIDGenerator {
-	public fun <init> ()V
-	public static fun randomHalfLengthUUID ()J
-	public static fun randomUUID ()Ljava/util/UUID;
-}
-
-public final class io/sentry/util/UUIDStringUtils {
-	public fun <init> ()V
-	public static fun toSentryIdString (JJ)Ljava/lang/String;
-	public static fun toSentryIdString (Ljava/util/UUID;)Ljava/lang/String;
-	public static fun toSentrySpanIdString (J)Ljava/lang/String;
-	public static fun toSentrySpanIdString (Ljava/util/UUID;)Ljava/lang/String;
 }
 
 public final class io/sentry/util/UrlUtils {
@@ -8078,106 +7987,5 @@ public final class io/sentry/util/thread/ThreadChecker : io/sentry/util/thread/I
 	public fun isMainThread (J)Z
 	public fun isMainThread (Lio/sentry/protocol/SentryThread;)Z
 	public fun isMainThread (Ljava/lang/Thread;)Z
-}
-
-public class io/sentry/vendor/Base64 {
-	public static final field CRLF I
-	public static final field DEFAULT I
-	public static final field NO_CLOSE I
-	public static final field NO_PADDING I
-	public static final field NO_WRAP I
-	public static final field URL_SAFE I
-	public static fun decode (Ljava/lang/String;I)[B
-	public static fun decode ([BI)[B
-	public static fun decode ([BIII)[B
-	public static fun encode ([BI)[B
-	public static fun encode ([BIII)[B
-	public static fun encodeToString ([BI)Ljava/lang/String;
-	public static fun encodeToString ([BIII)Ljava/lang/String;
-}
-
-public final class io/sentry/vendor/SentryIso8601Utils {
-	public static fun formatTimestamp (J)Ljava/lang/String;
-	public static fun parseTimestamp (Ljava/lang/String;)J
-}
-
-public class io/sentry/vendor/gson/internal/bind/util/ISO8601Utils {
-	public static final field TIMEZONE_UTC Ljava/util/TimeZone;
-	public fun <init> ()V
-	public static fun format (Ljava/util/Date;)Ljava/lang/String;
-	public static fun format (Ljava/util/Date;Z)Ljava/lang/String;
-	public static fun format (Ljava/util/Date;ZLjava/util/TimeZone;)Ljava/lang/String;
-	public static fun parse (Ljava/lang/String;Ljava/text/ParsePosition;)Ljava/util/Date;
-}
-
-public class io/sentry/vendor/gson/stream/JsonReader : java/io/Closeable {
-	public fun <init> (Ljava/io/Reader;)V
-	public fun beginArray ()V
-	public fun beginObject ()V
-	public fun close ()V
-	public fun endArray ()V
-	public fun endObject ()V
-	public fun getPath ()Ljava/lang/String;
-	public fun hasNext ()Z
-	public final fun isLenient ()Z
-	public fun nextBoolean ()Z
-	public fun nextDouble ()D
-	public fun nextInt ()I
-	public fun nextLong ()J
-	public fun nextName ()Ljava/lang/String;
-	public fun nextNull ()V
-	public fun nextString ()Ljava/lang/String;
-	public fun peek ()Lio/sentry/vendor/gson/stream/JsonToken;
-	public final fun setLenient (Z)V
-	public fun skipValue ()V
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/sentry/vendor/gson/stream/JsonToken : java/lang/Enum {
-	public static final field BEGIN_ARRAY Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field BEGIN_OBJECT Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field BOOLEAN Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field END_ARRAY Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field END_DOCUMENT Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field END_OBJECT Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field NAME Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field NULL Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field NUMBER Lio/sentry/vendor/gson/stream/JsonToken;
-	public static final field STRING Lio/sentry/vendor/gson/stream/JsonToken;
-	public static fun valueOf (Ljava/lang/String;)Lio/sentry/vendor/gson/stream/JsonToken;
-	public static fun values ()[Lio/sentry/vendor/gson/stream/JsonToken;
-}
-
-public class io/sentry/vendor/gson/stream/JsonWriter : java/io/Closeable, java/io/Flushable {
-	public fun <init> (Ljava/io/Writer;)V
-	public fun beginArray ()Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun beginObject ()Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun close ()V
-	public fun endArray ()Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun endObject ()Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun flush ()V
-	public fun getIndent ()Ljava/lang/String;
-	public final fun getSerializeNulls ()Z
-	public final fun isHtmlSafe ()Z
-	public fun isLenient ()Z
-	public fun jsonValue (Ljava/lang/String;)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun name (Ljava/lang/String;)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun nullValue ()Lio/sentry/vendor/gson/stream/JsonWriter;
-	public final fun setHtmlSafe (Z)V
-	public final fun setIndent (Ljava/lang/String;)V
-	public final fun setLenient (Z)V
-	public final fun setSerializeNulls (Z)V
-	public fun value (D)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun value (J)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun value (Ljava/lang/Boolean;)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun value (Ljava/lang/Number;)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun value (Ljava/lang/String;)Lio/sentry/vendor/gson/stream/JsonWriter;
-	public fun value (Z)Lio/sentry/vendor/gson/stream/JsonWriter;
-}
-
-public final class io/sentry/vendor/gson/stream/MalformedJsonException : java/io/IOException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun <init> (Ljava/lang/Throwable;)V
 }
 

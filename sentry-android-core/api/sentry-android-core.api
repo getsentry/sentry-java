@@ -325,6 +325,13 @@ public final class io/sentry/android/core/InternalSentrySdk {
 	public static fun updateSessionForDroppedEventNonTerminating (Z)V
 }
 
+public final class io/sentry/android/core/MainLooperHandler {
+	public fun <init> ()V
+	public fun <init> (Landroid/os/Looper;)V
+	public fun getThread ()Ljava/lang/Thread;
+	public fun post (Ljava/lang/Runnable;)V
+}
+
 public final class io/sentry/android/core/MemoryLimiterIntegration : io/sentry/Integration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)V
 	public fun close ()V
@@ -553,19 +560,6 @@ public final class io/sentry/android/core/SentryScreenshotOptions : io/sentry/Se
 	public fun <init> ()V
 	public fun setMaskAllImages (Z)V
 	public fun trackCustomMasking ()V
-}
-
-public final class io/sentry/android/core/SentryShakeDetector : android/hardware/SensorEventListener {
-	public fun <init> (Lio/sentry/ILogger;)V
-	public fun close ()V
-	public fun onAccuracyChanged (Landroid/hardware/Sensor;I)V
-	public fun onSensorChanged (Landroid/hardware/SensorEvent;)V
-	public fun start (Landroid/content/Context;Lio/sentry/android/core/SentryShakeDetector$Listener;)V
-	public fun stop ()V
-}
-
-public abstract interface class io/sentry/android/core/SentryShakeDetector$Listener {
-	public abstract fun onShake ()V
 }
 
 public final class io/sentry/android/core/SentryUserFeedbackForm : android/app/Dialog {
