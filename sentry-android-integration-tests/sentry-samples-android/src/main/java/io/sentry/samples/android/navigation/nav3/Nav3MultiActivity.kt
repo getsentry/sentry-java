@@ -57,6 +57,7 @@ import io.sentry.compose.SentryModifier.sentryTag
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.samples.android.BuildConfig
 import io.sentry.samples.android.navigation.common.NavigationSampleConfig
 import io.sentry.samples.android.navigation.common.RouteWorkOption
 import io.sentry.samples.android.navigation.common.applyToCurrentOptions
@@ -304,12 +305,17 @@ internal fun MultiRootNavDisplay(
         maxCapturedBackStackEntries = configuration.maxCapturedBackStackEntries
       }
     }
-  // Keep this before the NavDisplay below: TracedNav3Route's resume tagging relies on it.
-  SentryNavEffect(
-    backStack = backStack,
-    backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
-    options = options,
-  )
+  // In a SAGP build the Gradle plugin wires navigation instrumentation (simulated at the NavDisplay
+  // below until a plugin release targets the shim), so the sample must not also install it.
+  val useSagp = BuildConfig.USE_SAGP
+  if (!useSagp) {
+    // Keep this before the NavDisplay below: TracedNav3Route's resume tagging relies on it.
+    SentryNavEffect(
+      backStack = backStack,
+      backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
+      options = options,
+    )
+  }
   val backHost = LocalNav3SampleHost.current ?: activity.javaClass.simpleName
   val onBack: () -> Unit = {
     NavigationSessionLog.recordBack(host = backHost, topRoute = backStack.lastOrNull())
@@ -351,6 +357,7 @@ internal fun MultiRootNavDisplay(
           }
         }
         Text("Current route: ${backStack.last().displayRoute()}")
+        SagpBuildPill()
       }
     },
     bottomBar = {
@@ -375,76 +382,89 @@ internal fun MultiRootNavDisplay(
       LocalNavigationEventDispatcherOwner provides
         rememberNavigationEventDispatcherOwner(enabled = isResumed, parent = parentDispatcherOwner),
     ) {
-      NavDisplay(
-        backStack = backStack,
-        modifier = Modifier.fillMaxSize().padding(padding),
-        onBack = onBack,
-        entryProvider =
-          entryProvider {
-            entry<Nav3Route.ProductList> { route ->
-              TracedNav3Route(route, scenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ProductListRoute(backStack)
-              }
-            }
-            entry<Nav3Route.ProductDetail> { route ->
-              TracedNav3Route(route, scenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ProductDetailRoute(
-                  route = route,
-                  backStack = backStack,
-                  onCheckout = {
-                    onCheckout?.invoke(route.productId)
-                      ?: backStack.add(Nav3Route.Checkout(route.productId))
-                  },
-                  showOverlays = false,
-                  extraActions = {
-                    RouteButton(
-                      "Push Confirmation in $DELAYED_NAVIGATION_SECONDS s",
-                      onClick = {
-                        coroutineScope.launch {
-                          delay(DELAYED_NAVIGATION_SECONDS * 1_000L)
-                          backStack += Nav3Route.Confirmation("delayed-${route.productId}")
-                        }
-                      },
-                      testTag = nav3TestTag("product_detail_delayed_confirmation"),
-                    )
-                    productDetailActions.forEach { action ->
-                      RouteButton(
-                        action.label,
-                        onClick = { action.onClick(route.productId) },
-                        testTag = action.testTag,
-                      )
+      val navEntryProvider = entryProvider {
+        entry<Nav3Route.ProductList> { route ->
+          TracedNav3Route(route, scenario) {
+            Nav3RouteWorkEffect(route, routeWorkOptions)
+            ProductListRoute(backStack)
+          }
+        }
+        entry<Nav3Route.ProductDetail> { route ->
+          TracedNav3Route(route, scenario) {
+            Nav3RouteWorkEffect(route, routeWorkOptions)
+            ProductDetailRoute(
+              route = route,
+              backStack = backStack,
+              onCheckout = {
+                onCheckout?.invoke(route.productId)
+                  ?: backStack.add(Nav3Route.Checkout(route.productId))
+              },
+              showOverlays = false,
+              extraActions = {
+                RouteButton(
+                  "Push Confirmation in $DELAYED_NAVIGATION_SECONDS s",
+                  onClick = {
+                    coroutineScope.launch {
+                      delay(DELAYED_NAVIGATION_SECONDS * 1_000L)
+                      backStack += Nav3Route.Confirmation("delayed-${route.productId}")
                     }
                   },
+                  testTag = nav3TestTag("product_detail_delayed_confirmation"),
                 )
-              }
-            }
-            entry<Nav3Route.Checkout> { route ->
-              TracedNav3Route(route, scenario) {
-                if (crashOnFirstComposition) {
-                  SideEffect {
-                    throw RuntimeException(
-                      "Fatal Nav3 ${scenario.label} crash after first composition",
-                    )
-                  }
+                productDetailActions.forEach { action ->
+                  RouteButton(
+                    action.label,
+                    onClick = { action.onClick(route.productId) },
+                    testTag = action.testTag,
+                  )
                 }
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                CheckoutRoute(
-                  route = route,
-                  backStack = backStack,
-                  onCompleteOrder = onCompleteOrder ?: { backStack += Nav3Route.Confirmation(it) },
+              },
+            )
+          }
+        }
+        entry<Nav3Route.Checkout> { route ->
+          TracedNav3Route(route, scenario) {
+            if (crashOnFirstComposition) {
+              SideEffect {
+                throw RuntimeException(
+                  "Fatal Nav3 ${scenario.label} crash after first composition",
                 )
               }
             }
-            entry<Nav3Route.Confirmation> { route ->
-              TracedNav3Route(route, scenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ConfirmationRoute(route, backStack, rootRoute = initialRoute)
-              }
-            }
-          },
-      )
+            Nav3RouteWorkEffect(route, routeWorkOptions)
+            CheckoutRoute(
+              route = route,
+              backStack = backStack,
+              onCompleteOrder = onCompleteOrder ?: { backStack += Nav3Route.Confirmation(it) },
+            )
+          }
+        }
+        entry<Nav3Route.Confirmation> { route ->
+          TracedNav3Route(route, scenario) {
+            Nav3RouteWorkEffect(route, routeWorkOptions)
+            ConfirmationRoute(route, backStack, rootRoute = initialRoute)
+          }
+        }
+      }
+
+      if (useSagp) {
+        // Simulates the plugin's redirect: builds the decorated entries through the shim, then
+        // renders them with the entries-based NavDisplay overload the plugin's rewrite targets.
+        val entries =
+          rememberSagpSimulatedNavEntries(backStack = backStack, entryProvider = navEntryProvider)
+        NavDisplay(
+          entries = entries,
+          modifier = Modifier.fillMaxSize().padding(padding),
+          onBack = onBack,
+        )
+      } else {
+        NavDisplay(
+          backStack = backStack,
+          modifier = Modifier.fillMaxSize().padding(padding),
+          onBack = onBack,
+          entryProvider = navEntryProvider,
+        )
+      }
     }
   }
   if (showCrashConfirmation) {

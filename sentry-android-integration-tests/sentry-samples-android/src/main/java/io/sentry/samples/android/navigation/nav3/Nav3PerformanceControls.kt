@@ -41,6 +41,7 @@ import io.sentry.DataCategory
 import io.sentry.Sentry
 import io.sentry.SentryOptions
 import io.sentry.clientreport.DiscardReason
+import io.sentry.samples.android.BuildConfig
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ceil
@@ -966,13 +967,24 @@ internal fun Nav3PerformancePanel(
 
     if (showExtractorControls) {
       PerfCard(title = "Extractor Inputs") {
+        val useSagp = BuildConfig.USE_SAGP
         val customExtractorControlsEnabled =
-          !state.performanceRunActive && state.mapperMode == Nav3PerformanceMapperMode.CUSTOM
+          !state.performanceRunActive &&
+            !useSagp &&
+            state.mapperMode == Nav3PerformanceMapperMode.CUSTOM
+
+        if (useSagp) {
+          Text(
+            "SAGP auto-instrumentation names routes with the built-in SerialName mapper and " +
+              "records no arguments, so these controls apply to manual builds only.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
 
         PerfModeRow(
           label = "Mapper",
           selectedLabel = state.mapperMode.label,
-          enabled = !state.performanceRunActive,
+          enabled = !state.performanceRunActive && !useSagp,
           options =
             Nav3PerformanceMapperMode.entries.map { mode ->
               mode.label to { state.updateMapperMode(mode) }

@@ -96,6 +96,7 @@ internal fun Nav3TopBar(
             .testTag(nav3TestTag("route_summary")),
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
+        SagpBuildPill()
         Text(
           text = "Current route: $currentRouteText",
           style = MaterialTheme.typography.bodySmall,
