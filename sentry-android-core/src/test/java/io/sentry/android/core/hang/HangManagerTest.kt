@@ -43,7 +43,6 @@ class HangManagerTest {
   private val executors = mutableListOf<FakeScheduledExecutorService>()
   private lateinit var manager: HangManager
   private lateinit var signal: FakeSignal
-  private val signals = mutableListOf<FakeSignal>()
   private lateinit var collector: FakeCollector
   private lateinit var store: FakeStore
   private val records = mutableListOf<HangRecord>()
@@ -71,10 +70,10 @@ class HangManagerTest {
   }
 
   private fun createRecorder(
-    signalCount: Int = 1,
     collectors: List<HangCollectorSetup<*>> = listOf(setup(collector, store)),
-    maxSamples: Int = MAX_SAMPLES,
+    maxRecordingTimeMs: Long = DEFAULT_MAX_RECORDING_TIME_MS,
   ) {
+    signal = FakeSignal()
     manager =
       HangManager(
         options,
@@ -82,17 +81,11 @@ class HangManagerTest {
         ticker,
         epochClock,
         DEFAULT_POLLING_INTERVAL_MS,
-        DEFAULT_MAX_RECORDING_TIME_MS,
-        maxSamples,
+        maxRecordingTimeMs,
         { FakeScheduledExecutorService().also { executors.add(it) } },
-        { metronome ->
-          signals.clear()
-          repeat(signalCount) { signals.add(FakeSignal(metronome)) }
-          signals
-        },
+        signal,
         collectors,
       )
-    signal = signals.first()
   }
 
   private fun setup(collector: FakeCollector, store: FakeStore?) =
@@ -117,9 +110,25 @@ class HangManagerTest {
     executor.runPending()
   }
 
-  private fun openHangInTick(durationMs: Long) {
-    signal.onNextTick { signal.report(HangSignal.State.SUSPICIOUS, durationMs) }
+  /** Lets the signal return the change at the next check, and runs that tick. */
+  private fun report(change: HangSignal.Change) {
+    signal.changes.add(change)
     executor.runTick()
+  }
+
+  private fun reportSuspicious(agoMs: Long = 0) =
+    report(HangSignal.Change.suspicious(nowMs() - agoMs))
+
+  private fun reportIdle(agoMs: Long = 0) = report(HangSignal.Change.idle(nowMs() - agoMs))
+
+  private fun reportCanceled() = report(HangSignal.Change.canceled())
+
+  private fun openHangInTick(durationMs: Long) = reportSuspicious(durationMs)
+
+  private fun assertTaskFailuresLogged(count: Int) {
+    verify(logger, times(count))
+      .log(eq(SentryLevel.ERROR), eq("HangManager task failed"), any<Throwable>())
+    assertThat(executor.taskFailures).isEmpty()
   }
 
   private fun tickEvery66Ms(count: Int) {
@@ -166,7 +175,7 @@ class HangManagerTest {
     manager.subscribe(late)
     executor.runPending()
     tickEvery66Ms(15)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(late.started).isEqualTo(0)
@@ -183,28 +192,49 @@ class HangManagerTest {
   }
 
   @Test
-  fun `ticks carry the time of nowMs`() {
-    val ticks = mutableListOf<Long>()
-    manager.addTickListener { ticks.add(it) }
+  fun `foreground starts the signal with the current time`() {
     startInForeground()
-    ticker.advance(100, MILLISECONDS)
 
-    executor.runTick()
-
-    assertThat(ticks.last()).isEqualTo(manager.nowMs())
-    assertThat(manager.nowMs()).isEqualTo(nowMs())
+    assertThat(signal.startTimesMs).containsExactly(nowMs())
   }
 
   @Test
-  fun `tick listeners run before collectors sample`() {
-    val calls = collector.calls
-    manager.addTickListener { calls.add("tick") }
+  fun `check gets the time of the tick`() {
+    startInForeground()
+    advance(100)
+
+    executor.runTick()
+
+    assertThat(signal.checksMs).containsExactly(nowMs())
+  }
+
+  @Test
+  fun `check runs before the collectors sample`() {
+    signal.onCheck = { collector.calls.add("check") }
     startInForeground()
 
     openHangInTick(300)
     executor.runTick()
 
-    assertThat(calls).containsExactly("tick", "sample", "tick", "sample").inOrder()
+    assertThat(collector.calls).containsExactly("check", "sample", "check", "sample").inOrder()
+  }
+
+  @Test
+  fun `check runs only while the app is in the foreground`() {
+    manager.subscribe(listener)
+    executor.runPending()
+    executor.runTick()
+    assertThat(signal.checksMs).isEmpty()
+
+    appStateProvider.foreground()
+    executor.runPending()
+    executor.runTick()
+    assertThat(signal.checksMs).hasSize(1)
+
+    appStateProvider.background()
+    executor.runPending()
+    executor.runTick()
+    assertThat(signal.checksMs).hasSize(1)
   }
 
   @Test
@@ -216,7 +246,7 @@ class HangManagerTest {
     advance(1_000)
     val idleSinceMs = nowMs() - 20
 
-    signal.report(HangSignal.State.IDLE, 20)
+    reportIdle(20)
 
     assertThat(records).isEmpty()
     sdkExecutor.runAll()
@@ -245,7 +275,7 @@ class HangManagerTest {
   fun `each hang reads the wall clock again`() {
     startInForeground()
     openHangInTick(0)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     unixTimeMs += HOURS.toMillis(1)
     collector.timestampsMs.clear()
 
@@ -280,7 +310,7 @@ class HangManagerTest {
     collector.returnNull = false
     executor.runTick()
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues().single()).containsExactly("s1", "s3").inOrder()
   }
@@ -289,39 +319,37 @@ class HangManagerTest {
   fun `a new hang starts with an empty record`() {
     startInForeground()
     openHangInTick(300)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     openHangInTick(300)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues()).containsExactly(listOf("s1"), listOf("s2")).inOrder()
   }
 
   @Test
-  fun `collectors sample on exactly maxSamples ticks`() {
-    createRecorder(maxSamples = 3)
+  fun `collectors sample on each tick before maxRecordingTime`() {
+    createRecorder(maxRecordingTimeMs = 200)
     startInForeground()
-    openHangInTick(300)
+    openHangInTick(0)
 
     tickEvery66Ms(5)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
-    assertThat(collector.calls).hasSize(3)
-    assertThat(recordedValues().single()).containsExactly("s1", "s2", "s3").inOrder()
+    assertThat(collector.calls).hasSize(4)
+    assertThat(recordedValues().single()).containsExactly("s1", "s2", "s3", "s4").inOrder()
   }
 
   @Test
-  fun `a sampling tick without a value counts towards maxSamples`() {
-    createRecorder(maxSamples = 2)
+  fun `a hang found late has its detection delay counted towards maxRecordingTime`() {
+    createRecorder(maxRecordingTimeMs = 200)
     startInForeground()
-    collector.returnNull = true
-    openHangInTick(300)
-    collector.returnNull = false
+    openHangInTick(100)
 
     tickEvery66Ms(5)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
-    assertThat(recordedValues().single()).containsExactly("s2")
+    assertThat(recordedValues().single()).containsExactly("s1", "s2").inOrder()
   }
 
   @Test
@@ -333,7 +361,7 @@ class HangManagerTest {
     assertThat(records).isEmpty()
     advance(1_000)
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(records.single().durationMs).isEqualTo(nowMs() - start)
@@ -362,7 +390,7 @@ class HangManagerTest {
     openHangInTick(300)
     executor.runTick()
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues().single()).containsExactly("s1", "t1", "s2", "t2").inOrder()
   }
@@ -427,15 +455,19 @@ class HangManagerTest {
   }
 
   @Test
-  fun `persisting hang stops writing at maxSamples`() {
+  fun `a hang found after maxRecordingTime is recorded without samples`() {
     listener.request = persist
-    createRecorder(maxSamples = 12)
     startInForeground()
-    openHangInTick(0)
+    openHangInTick(DEFAULT_MAX_RECORDING_TIME_MS + 100)
 
-    tickEvery66Ms(20)
+    tickEvery66Ms(3)
+    reportIdle()
+    sdkExecutor.runAll()
 
-    assertThat(store.calls.count { it.startsWith("add") }).isEqualTo(12)
+    assertThat(collector.calls).isEmpty()
+    assertThat(store.calls).containsExactly("clear")
+    assertThat(records.single().durationMs)
+      .isEqualTo(DEFAULT_MAX_RECORDING_TIME_MS + 100 + 3 * DEFAULT_POLLING_INTERVAL_MS)
   }
 
   @Test
@@ -446,7 +478,7 @@ class HangManagerTest {
     openHangInTick(0)
 
     tickEvery66Ms(15)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues().single()).hasSize(16)
   }
@@ -457,7 +489,7 @@ class HangManagerTest {
     startInForeground()
     openHangInTick(0)
     tickEvery66Ms(3)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     store.calls.clear()
 
     openHangInTick(0)
@@ -503,7 +535,7 @@ class HangManagerTest {
     startInForeground()
 
     openHangInTick(0)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues().single()).containsExactly("s1", "t1").inOrder()
     assertThat(secondStore.calls).containsExactly("clear")
@@ -517,7 +549,7 @@ class HangManagerTest {
     openHangInTick(0)
 
     tickEvery66Ms(5)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(store.calls).containsExactly("clear")
     assertThat(recordedValues().single()).hasSize(6)
@@ -531,7 +563,7 @@ class HangManagerTest {
     store.throwOnClear = true
     startInForeground()
     openHangInTick(0)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     store.throwOnClear = false
     store.calls.clear()
 
@@ -549,8 +581,7 @@ class HangManagerTest {
     tickEvery66Ms(3)
     val callsBeforeCancel = store.calls.toList()
 
-    signal.cancel()
-    executor.runTick()
+    reportCanceled()
 
     assertThat(store.calls).isEqualTo(callsBeforeCancel)
   }
@@ -595,7 +626,7 @@ class HangManagerTest {
     val callsAtCut = store.calls.toList()
 
     tickEvery66Ms(3)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     tickEvery66Ms(3)
 
     assertThat(store.calls).isEqualTo(callsAtCut)
@@ -608,7 +639,7 @@ class HangManagerTest {
     startInForeground()
     openHangInTick(0)
     tickEvery66Ms(3)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     listener.request = record
     store.calls.clear()
 
@@ -625,7 +656,7 @@ class HangManagerTest {
     openHangInTick(0)
     tickEvery66Ms(15)
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(listener.started).isEqualTo(1)
@@ -641,7 +672,7 @@ class HangManagerTest {
     openHangInTick(0)
     tickEvery66Ms(15)
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(collector.calls).isEmpty()
@@ -656,7 +687,7 @@ class HangManagerTest {
     startInForeground()
     openHangInTick(300)
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     assertThat(recordedValues().single()).containsExactly("s1")
     assertThat(notRecording.records).isEmpty()
@@ -672,7 +703,7 @@ class HangManagerTest {
 
     manager.unsubscribe(leaving)
     executor.runPending()
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(records).hasSize(1)
@@ -685,7 +716,7 @@ class HangManagerTest {
     manager.subscribe(other)
     startInForeground()
     openHangInTick(300)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
 
     manager.unsubscribe(other)
     executor.runPending()
@@ -699,7 +730,7 @@ class HangManagerTest {
   fun `no sample after idle`() {
     startInForeground()
     openHangInTick(300)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     collector.calls.clear()
 
     executor.runTick()
@@ -714,11 +745,11 @@ class HangManagerTest {
     openHangInTick(300)
     assertThat(listener.started).isEqualTo(1)
 
-    signal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportSuspicious()
     assertThat(listener.started).isEqualTo(1)
 
-    signal.report(HangSignal.State.IDLE, 0)
-    signal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportIdle()
+    reportSuspicious()
     sdkExecutor.runAll()
     assertThat(listener.started).isEqualTo(2)
     assertThat(records).isEmpty()
@@ -728,7 +759,7 @@ class HangManagerTest {
   fun `idle without an open hang is ignored`() {
     startInForeground()
 
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     executor.runTick()
     sdkExecutor.runAll()
 
@@ -737,43 +768,18 @@ class HangManagerTest {
   }
 
   @Test
-  fun `second suspicious from another signal does not start a second record`() {
-    createRecorder(signalCount = 2)
-    val otherSignal = signals[1]
+  fun `a second suspicious during an open hang keeps the first start`() {
     startInForeground()
     openHangInTick(300)
     advance(100)
 
-    otherSignal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportSuspicious()
     advance(100)
-    signal.report(HangSignal.State.IDLE, 0)
+    reportIdle()
     sdkExecutor.runAll()
 
     assertThat(listener.started).isEqualTo(1)
     assertThat(records.single().durationMs).isEqualTo(500)
-  }
-
-  @Test
-  fun `signal factory gets the manager as metronome`() {
-    var metronome: Metronome? = null
-    val created =
-      HangManager(
-        options,
-        appStateProvider,
-        ticker,
-        epochClock,
-        DEFAULT_POLLING_INTERVAL_MS,
-        DEFAULT_MAX_RECORDING_TIME_MS,
-        MAX_SAMPLES,
-        { FakeScheduledExecutorService() },
-        {
-          metronome = it
-          emptyList()
-        },
-        emptyList(),
-      )
-
-    assertThat(metronome).isSameInstanceAs(created)
   }
 
   @Test
@@ -804,15 +810,51 @@ class HangManagerTest {
   }
 
   @Test
-  fun `signal that throws on start does not stop the tick for the other signals`() {
-    createRecorder(signalCount = 2)
-    signals[1].throwOnStart = true
-
+  fun `signal that throws on start is not checked and starts again at the next foreground`() {
+    signal.throwOnStart = true
     startInForeground()
+    executor.runTick()
 
-    assertThat(executor.taskFailures).hasSize(1)
-    assertThat(signals[0].isStarted).isTrue()
+    assertTaskFailuresLogged(1)
+    assertThat(executor.activePeriodicTasks).isEmpty()
+    assertThat(signal.checksMs).isEmpty()
+
+    signal.throwOnStart = false
+    appStateProvider.foreground()
+    executor.runPending()
+
+    assertThat(signal.startCount).isEqualTo(2)
+    assertThat(signal.isStarted).isTrue()
     assertThat(executor.activePeriodicTasks).hasSize(1)
+  }
+
+  @Test
+  fun `a task that throws is logged and the next task still runs`() {
+    signal.throwOnStart = true
+    manager.subscribe(listener)
+    executor.runPending()
+
+    appStateProvider.foreground()
+    manager.unsubscribe(listener)
+    executor.runPending()
+
+    assertTaskFailuresLogged(1)
+    assertThat(signal.closeCount).isEqualTo(1)
+    assertThat(executor.isShutdown).isTrue()
+  }
+
+  @Test
+  fun `signal that throws on check does not stop the tick`() {
+    startInForeground()
+    signal.throwOnCheck = true
+    executor.runTick()
+    signal.throwOnCheck = false
+
+    openHangInTick(300)
+
+    assertThat(executor.activePeriodicTasks).hasSize(1)
+    assertThat(listener.started).isEqualTo(1)
+    verify(logger).log(eq(SentryLevel.ERROR), eq("HangManager tick failed"), any<Throwable>())
   }
 
   @Test
@@ -823,11 +865,11 @@ class HangManagerTest {
     executor.runTick()
     listener.started = 0
 
-    signal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportSuspicious()
     assertThat(listener.started).isEqualTo(0)
 
-    signal.report(HangSignal.State.IDLE, 0)
-    signal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportIdle()
+    reportSuspicious()
     assertThat(listener.started).isEqualTo(1)
   }
 
@@ -866,40 +908,11 @@ class HangManagerTest {
     openHangInTick(300)
     collector.calls.clear()
 
-    signal.cancel()
-    executor.runTick()
+    reportCanceled()
     sdkExecutor.runAll()
 
     assertThat(collector.calls).isEmpty()
     assertThat(records).isEmpty()
-  }
-
-  @Test
-  fun `signal change from another thread runs on the manager thread`() {
-    startInForeground()
-
-    val thread = Thread { signal.report(HangSignal.State.SUSPICIOUS, 0) }
-    thread.start()
-    thread.join()
-    assertThat(listener.started).isEqualTo(0)
-
-    executor.runPending()
-    assertThat(listener.started).isEqualTo(1)
-  }
-
-  @Test
-  fun `signal duration from another thread is measured at the call`() {
-    startInForeground()
-
-    val thread = Thread { signal.report(HangSignal.State.SUSPICIOUS, 300) }
-    thread.start()
-    thread.join()
-    advance(100)
-    executor.runPending()
-    signal.report(HangSignal.State.IDLE, 0)
-    sdkExecutor.runAll()
-
-    assertThat(records.single().durationMs).isEqualTo(400)
   }
 
   @Test
@@ -999,7 +1012,7 @@ class HangManagerTest {
     assertThat(executors).hasSize(1)
     assertThat(signal.isStarted).isFalse()
     assertThat(appStateProvider.listeners).isEmpty()
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
   }
 
   @Test
@@ -1014,7 +1027,7 @@ class HangManagerTest {
     assertThat(appStateProvider.listeners).isEmpty()
     assertThat(signal.isStarted).isFalse()
     assertThat(signal.closeCount).isEqualTo(1)
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
   }
 
   @Test
@@ -1029,7 +1042,7 @@ class HangManagerTest {
     appStateProvider.foreground()
     executor.runPending()
 
-    assertThat(executor.taskFailures).hasSize(1)
+    assertTaskFailuresLogged(1)
     assertThat(executor.activePeriodicTasks).hasSize(1)
     assertThat(records).hasSize(1)
   }
@@ -1073,30 +1086,29 @@ class HangManagerTest {
     executor.runPending()
 
     assertThat(store.calls).containsExactly("close")
-    assertThat(executor.taskFailures).hasSize(1)
+    assertTaskFailuresLogged(1)
     assertThat(executor.isShutdown).isTrue()
   }
 
   @Test
   fun `last unsubscribe stops ticks and later calls do nothing`() {
-    var ticks = 0
-    manager.addTickListener { ticks++ }
     startInForeground()
 
     manager.unsubscribe(listener)
     executor.runPending()
     executor.runTick()
-    assertThat(ticks).isEqualTo(0)
+    assertThat(signal.checksMs).isEmpty()
 
     manager.subscribe(listener)
     manager.unsubscribe(listener)
     appStateProvider.foreground()
-    signal.report(HangSignal.State.SUSPICIOUS, 0)
+    reportSuspicious()
     executor.runTick()
 
-    assertThat(ticks).isEqualTo(0)
+    assertThat(signal.checksMs).isEmpty()
+    assertThat(listener.started).isEqualTo(0)
     assertThat(executors).hasSize(1)
-    assertThat(executor.taskFailures).isEmpty()
+    assertTaskFailuresLogged(0)
     assertThat(signal.isStarted).isFalse()
     assertThat(store.calls).containsExactly("close")
   }
@@ -1107,8 +1119,7 @@ class HangManagerTest {
     startInForeground()
     openHangInTick(300)
 
-    signal.report(HangSignal.State.IDLE, 0)
-    executor.runPending()
+    reportIdle()
 
     verify(logger)
       .log(eq(SentryLevel.WARNING), eq("Dropped a hang record, the SDK executor queue is full"))
@@ -1151,18 +1162,13 @@ class HangManagerTest {
         epochClock,
         DEFAULT_POLLING_INTERVAL_MS,
         DEFAULT_MAX_RECORDING_TIME_MS,
-        MAX_SAMPLES,
         HangManager.DEFAULT_EXECUTOR_FACTORY,
-        { metronome ->
-          listOf(
-            ThreadHangSignal(
-              metronome,
-              { false },
-              poster,
-              HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS,
-            ),
-          )
-        },
+        ThreadHangSignal(
+          ticker,
+          { false },
+          poster,
+          HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS,
+        ),
         listOf(
           HangCollectorSetup(
             ThreadSampleCollector(parked),
@@ -1223,35 +1229,32 @@ class HangManagerTest {
     }
   }
 
-  private class FakeSignal(private val metronome: Metronome) : HangSignal {
-    private var listener: HangSignalListener? = null
-    private var nextTickAction: (() -> Unit)? = null
-    private val tickListener = Metronome.TickListener { _ ->
-      val action = nextTickAction
-      nextTickAction = null
-      action?.invoke()
-    }
-    var startCount = 0
+  /** Returns the queued [changes] one per check, and null when the queue is empty. */
+  private class FakeSignal : HangSignal {
+    val changes = ArrayDeque<HangSignal.Change>()
+    val startTimesMs = mutableListOf<Long>()
+    val checksMs = mutableListOf<Long>()
+    var onCheck: () -> Unit = {}
+    var isStarted = false
     var closeCount = 0
     var throwOnStart = false
+    var throwOnCheck = false
     var throwOnStop = false
     var throwOnClose = false
 
-    val isStarted: Boolean
-      get() = listener != null
+    val startCount: Int
+      get() = startTimesMs.size
 
-    override fun start(listener: HangSignalListener) {
-      startCount++
+    override fun start(nowMs: Long) {
+      startTimesMs.add(nowMs)
       if (throwOnStart) {
         throw IllegalStateException("start failed")
       }
-      this.listener = listener
-      metronome.addTickListener(tickListener)
+      isStarted = true
     }
 
     override fun stop() {
-      listener = null
-      metronome.removeTickListener(tickListener)
+      isStarted = false
       if (throwOnStop) {
         throw IllegalStateException("stop failed")
       }
@@ -1264,16 +1267,13 @@ class HangManagerTest {
       }
     }
 
-    fun onNextTick(action: () -> Unit) {
-      nextTickAction = action
-    }
-
-    fun report(state: HangSignal.State, durationMs: Long) {
-      listener?.onSignalChanged(this, state, durationMs)
-    }
-
-    fun cancel() {
-      listener?.onSignalCanceled(this)
+    override fun check(nowMs: Long): HangSignal.Change? {
+      checksMs.add(nowMs)
+      onCheck()
+      if (throwOnCheck) {
+        throw IllegalStateException("check failed")
+      }
+      return changes.removeFirstOrNull()
     }
   }
 
@@ -1343,8 +1343,6 @@ class HangManagerTest {
   }
 
   private companion object {
-    const val MAX_SAMPLES = 120
-
     /**
      * Puts each value into the record as the method of a stack frame, so a test can read it back.
      */
