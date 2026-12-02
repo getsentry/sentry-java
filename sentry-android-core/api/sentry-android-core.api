@@ -891,11 +891,11 @@ public final class io/sentry/android/core/hang/HangSignal$Change$Type : java/lan
 	public static fun values ()[Lio/sentry/android/core/hang/HangSignal$Change$Type;
 }
 
-public final class io/sentry/android/core/hang/ThreadHangSignal : io/sentry/android/core/hang/HangSignal, io/sentry/android/core/hang/Metronome$TickListener {
-	public fun <init> (Lio/sentry/android/core/hang/Metronome;Lio/sentry/IDebugManager;Lio/sentry/android/core/hang/ThreadPoster;J)V
+public final class io/sentry/android/core/hang/ThreadHangSignal : io/sentry/android/core/hang/HangSignal {
+	public fun <init> (Lio/sentry/time/MonotonicTicker;Lio/sentry/IDebugManager;Lio/sentry/android/core/hang/ThreadPoster;J)V
+	public fun check (J)Lio/sentry/android/core/hang/HangSignal$Change;
 	public fun close ()V
-	public fun onMetronomeTick (J)V
-	public fun start (Lio/sentry/android/core/hang/HangSignalListener;)V
+	public fun start (J)V
 	public fun stop ()V
 }
 

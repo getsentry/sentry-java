@@ -1141,26 +1141,22 @@ class HangManagerTest {
         override fun remove(runnable: Runnable) = Unit
       }
     appStateProvider.foreground()
+    val realTicker = JavaMonotonicTicker.getInstance()
     val created =
       HangManager(
         options,
         appStateProvider,
-        JavaMonotonicTicker.getInstance(),
+        realTicker,
         epochClock,
         DEFAULT_POLLING_INTERVAL_MS,
         DEFAULT_MAX_RECORDING_TIME_MS,
-        MAX_SAMPLES,
         HangManager.DEFAULT_EXECUTOR_FACTORY,
-        { metronome ->
-          listOf(
-            ThreadHangSignal(
-              metronome,
-              { false },
-              poster,
-              HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS,
-            ),
-          )
-        },
+        ThreadHangSignal(
+          realTicker,
+          { false },
+          poster,
+          HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS,
+        ),
         emptyList(),
       )
 
