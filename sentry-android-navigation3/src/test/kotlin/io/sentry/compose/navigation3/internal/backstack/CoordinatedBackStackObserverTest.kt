@@ -534,6 +534,8 @@ class CoordinatedBackStackObserverTest {
 
     override fun demoteFrom(scope: IScope) = Unit
 
+    override fun onElectionDecided(isElected: Boolean) = Unit
+
     override fun onUnregistered(scope: IScope?) = Unit
   }
 }

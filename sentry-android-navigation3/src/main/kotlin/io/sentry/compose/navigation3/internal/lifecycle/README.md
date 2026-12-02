@@ -64,7 +64,11 @@ promoted after the chance was spent publishes when its nav root next gets the le
 effects run. When a contributor leaves, its nav transaction is finished and its published nav state removed at once, but the next active
 contributor is chosen later, in a reelection posted to the main thread (`NavReelectScheduler`). That way, contributors leaving the
 composition together (e.g., an effect and another in its subcomposition) never promote one another, and the nav root unregisters when its
-last contributor leaves. While a reelection is pending, the nav root has no active contributor and publishes nothing.
+last contributor leaves. While a reelection is pending, the nav root has no active contributor and publishes nothing. Its contributors
+hold their breadcrumbs rather than dropping them, and only the elected contributor records what it held, so a navigation applied in the
+same frame its predecessor left isn't lost. Holding defers the decision to the election, by which time a contributor leaving in the same
+frame has already left, so it still never records a visit to its disappearing display. A contributor joining before the reelection runs
+takes over at once, and the others discard what they held.
 
 **Demotion.** When a nav root changes its active contributor, the demoted contributor's nav transaction is finished and its nav data
 unpublished, but it keeps the transaction's request. If it's promoted again, it starts a new nav transaction for its current destination,
