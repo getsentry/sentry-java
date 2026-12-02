@@ -358,7 +358,7 @@ final class AndroidOptionsInitializer {
                   + "is deprecated and will be removed in version 10.");
     }
 
-    if (appStartContinuousProfiler != null) {
+    if (appStartContinuousProfiler != null && options.isEnableLegacyProfiling()) {
       options.setContinuousProfiler(appStartContinuousProfiler);
       // If the profiler is running, we start the performance collector too, otherwise we'd miss
       // measurements in app launch profiles
@@ -367,6 +367,9 @@ final class AndroidOptionsInitializer {
         performanceCollector.start(chunkId.toString());
       }
     } else {
+      if (appStartContinuousProfiler != null) {
+        appStartContinuousProfiler.close(true);
+      }
       final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
           Objects.requireNonNull(
               options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");

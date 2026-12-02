@@ -577,12 +577,31 @@ class AndroidOptionsInitializerTest {
   fun `init reuses continuous profiler of appStartMetrics, if exists`() {
     val appStartContinuousProfiler = mock<IContinuousProfiler>()
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut()
+    fixture.initSut(configureOptions = { isEnableLegacyProfiling = true })
 
     assertEquals(fixture.sentryOptions.transactionProfiler, NoOpTransactionProfiler.getInstance())
     assertEquals(appStartContinuousProfiler, fixture.sentryOptions.continuousProfiler)
 
     // AppStartMetrics should be cleared
+    assertNull(AppStartMetrics.getInstance().appStartProfiler)
+    assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
+  }
+
+  @Test
+  fun `init with transaction profiling and legacy disabled closes app start continuous profiler`() {
+    val appStartContinuousProfiler = mock<IContinuousProfiler>()
+    AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = false
+      },
+    )
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+    verify(appStartContinuousProfiler).close(eq(true))
+
     assertNull(AppStartMetrics.getInstance().appStartProfiler)
     assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
   }
@@ -596,7 +615,12 @@ class AndroidOptionsInitializerTest {
     whenever(appStartContinuousProfiler.chunkId).thenReturn(chunkId)
 
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut(configureOptions = { compositePerformanceCollector = mockPerformanceCollector })
+    fixture.initSut(
+      configureOptions = {
+        compositePerformanceCollector = mockPerformanceCollector
+        isEnableLegacyProfiling = true
+      },
+    )
 
     verify(mockPerformanceCollector).start(eq(chunkId.toString()))
   }
