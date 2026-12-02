@@ -186,6 +186,56 @@ class NavScopesTest {
   }
 
   @Test
+  fun `a contributor shadowed while its nav root is covered finishes its nav transaction`() {
+    val fixture = Fixture.create()
+    val coveredLifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val auto = fixture.navScopes()
+    auto.attach(NavRootInfo(coveredLifecycle, activity = null), ContributorKind.AUTO)
+    auto.applyFirstBackStackUpdate()
+    auto.startNavTransaction("/Home")
+    val autoTransaction = fixture.startedTransaction("/Home")
+    coveredLifecycle.currentState = Lifecycle.State.STARTED
+    val covering = fixture.navScopes()
+    covering.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
+    covering.applyFirstBackStackUpdate()
+    val manual = fixture.navScopes()
+
+    manual.attach(NavRootInfo(coveredLifecycle, activity = null), ContributorKind.MANUAL)
+
+    verify(autoTransaction).finish(SpanStatus.OK)
+  }
+
+  @Test
+  fun `destroying a covered nav root finishes the nav transactions of all its contributors`() {
+    val fixture = Fixture.create()
+    val coveredLifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val auto = fixture.navScopes()
+    auto.attach(NavRootInfo(coveredLifecycle, activity = null), ContributorKind.AUTO)
+    auto.applyFirstBackStackUpdate()
+    auto.startNavTransaction("/Home")
+    val autoTransaction = fixture.startedTransaction("/Home")
+    coveredLifecycle.currentState = Lifecycle.State.STARTED
+    val covering = fixture.navScopes()
+    covering.attach(
+      NavRootInfo(fixture.lifecycle(Lifecycle.State.RESUMED), activity = null),
+      ContributorKind.MANUAL,
+    )
+    covering.applyFirstBackStackUpdate()
+    val manual = fixture.navScopes()
+    manual.attach(NavRootInfo(coveredLifecycle, activity = null), ContributorKind.MANUAL)
+    manual.onBackStackUpdate()
+
+    coveredLifecycle.currentState = Lifecycle.State.DESTROYED
+    manual.dispose()
+    auto.dispose()
+
+    verify(autoTransaction).finish(SpanStatus.OK)
+  }
+
+  @Test
   fun `demotion finishes the nav transaction and keeps its request for the next promotion`() {
     val fixture = Fixture.create()
     val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)

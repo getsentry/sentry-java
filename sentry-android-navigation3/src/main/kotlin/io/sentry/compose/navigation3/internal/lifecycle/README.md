@@ -66,9 +66,12 @@ contributor is chosen later, in a reelection posted to the main thread (`NavReel
 composition together (e.g., an effect and another in its subcomposition) never promote one another, and the nav root unregisters when its
 last contributor leaves. While a reelection is pending, the nav root has no active contributor and publishes nothing.
 
-**Demotion.** When a nav root whose state is published changes its active contributor, the demoted contributor's nav transaction is
-finished and its nav data unpublished, but it keeps the transaction's request. If it's promoted again, it starts a new nav transaction for
-its current destination, with a new sampling decision.
+**Demotion.** When a nav root changes its active contributor, the demoted contributor's nav transaction is finished and its nav data
+unpublished, but it keeps the transaction's request. If it's promoted again, it starts a new nav transaction for its current destination,
+with a new sampling decision. Demotion happens even while another nav root's state is published (e.g., when that nav root covers this
+one), since a demoted contributor's unpublished nav transaction is still running and no later cleanup reaches a shadowed contributor. It
+only removes scope state the demoted contributor still owns. The new active contributor publishes only if the nav root's state is
+published.
 
 **Destruction.** When a nav root is destroyed, it unregisters first, which finishes the active contributor's nav transaction, and then its
 contributors are detached. Contributors leaving later, and pending reelections, do nothing.

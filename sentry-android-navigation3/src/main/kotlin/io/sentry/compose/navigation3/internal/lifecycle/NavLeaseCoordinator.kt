@@ -155,17 +155,22 @@ internal class NavLeaseCoordinator(
     }
     root.hasHadActiveContributor = true
 
-    if (lastPublisher === root) {
-      // Separate configureScope() callbacks so that the scopes handle a failure of each on its own:
-      // a failed demotion mustn't keep the new contributor from publishing.
-      try {
-        if (previous != null && !previous.isDetached) {
-          root.scopes.configureScope { previous.publisher.demoteFrom(it) }
-        }
-      } finally {
+    // Separate configureScope() callbacks so that the scopes handle a failure of each on its own: a
+    // failed demotion mustn't keep the new contributor from publishing.
+    try {
+      // Demote even if the nav root's state isn't published (e.g., another nav root covers it):
+      // the previous contributor's unpublished transaction is still running, and no later cleanup
+      // reaches a shadowed contributor. Demotion only clears scope state this contributor still
+      // owns, so it leaves another nav root's published state alone.
+      if (previous != null && !previous.isDetached) {
+        root.scopes.configureScope { previous.publisher.demoteFrom(it) }
+      }
+    } finally {
+      if (lastPublisher === root) {
         root.scopes.configureScope { next.publisher.publishTo(it) }
       }
-    } else if (!root.hasHandledFirstUpdate && next.hasSeenBackStackUpdate) {
+    }
+    if (lastPublisher !== root && !root.hasHandledFirstUpdate && next.hasSeenBackStackUpdate) {
       // The new contributor's earlier update only staged its nav state while it was shadowed.
       next.forwardBackStackUpdate()
     }

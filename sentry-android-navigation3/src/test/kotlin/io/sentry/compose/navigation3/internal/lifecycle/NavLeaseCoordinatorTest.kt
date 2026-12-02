@@ -1671,6 +1671,119 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
+  fun `as active contributors leave, manual contributors take over in join order before auto contributors`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", owner, kind = ContributorKind.AUTO)
+    val firstManual = fixture.register("firstManual", owner)
+    val secondManual = fixture.register("secondManual", owner)
+    val activeAfterJoining = listOf(auto, firstManual, secondManual).filter { !it.isShadowed }
+
+    firstManual.dispose()
+    fixture.scheduler.runPending()
+    val activeAfterFirstLeaves = listOf(auto, secondManual).filter { !it.isShadowed }
+    secondManual.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(activeAfterJoining).containsExactly(firstManual)
+    assertThat(activeAfterFirstLeaves).containsExactly(secondManual)
+    assertThat(auto.hasLease).isTrue()
+    assertThat(fixture.published)
+      .containsExactly("auto", "firstManual", "secondManual", "auto")
+      .inOrder()
+  }
+
+  @Test
+  fun `contributors of one nav root share a single lifecycle observer until the last one leaves`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+    val observersWhileJoined = owner.lifecycle.observerCount
+
+    manual.dispose()
+    val observersAfterFirstLeaves = owner.lifecycle.observerCount
+    auto.dispose()
+    fixture.scheduler.runPending()
+
+    assertThat(observersWhileJoined).isEqualTo(1)
+    assertThat(observersAfterFirstLeaves).isEqualTo(1)
+    assertThat(owner.lifecycle.observerCount).isEqualTo(0)
+  }
+
+  @Test
+  fun `a posted reelection doesn't publish after another nav root took the lease`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    val auto = fixture.register("auto", owner, kind = ContributorKind.AUTO)
+    manual.dispose()
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+
+    fixture.scheduler.runPending()
+
+    assertThat(other.hasLease).isTrue()
+    assertThat(auto.isShadowed).isFalse()
+    assertThat(auto.hasLease).isFalse()
+    assertThat(fixture.published).containsExactly("manual", "other").inOrder()
+  }
+
+  @Test
+  fun `a posted reelection for a destroyed nav root doesn't disturb the nav root that replaced it`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", owner)
+    fixture.register("auto", owner, kind = ContributorKind.AUTO)
+    manual.dispose()
+    owner.lifecycle.currentState = DESTROYED
+    val replacement = fixture.acquireLease("replacement", TestOwner(RESUMED))
+
+    fixture.scheduler.runPending()
+
+    assertThat(replacement.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("manual", "replacement").inOrder()
+    assertThat(fixture.unpublished).containsExactly("manual")
+  }
+
+  @Test
+  fun `changing the active contributor of a covered nav root doesn't take the lease from the nav root covering it`() {
+    val fixture = Fixture.create()
+    val coveredOwner = TestOwner(RESUMED)
+    val manual = fixture.acquireLease("manual", coveredOwner)
+    val auto = fixture.register("auto", coveredOwner, kind = ContributorKind.AUTO)
+    coveredOwner.lifecycle.currentState = STARTED
+    val covering = fixture.acquireLease("covering", TestOwner(RESUMED))
+
+    manual.dispose()
+    fixture.scheduler.runPending()
+    val coveringHadLeaseAfterReelection = covering.hasLease
+    coveredOwner.lifecycle.currentState = RESUMED
+
+    assertThat(coveringHadLeaseAfterReelection).isTrue()
+    assertThat(auto.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("manual", "covering", "auto").inOrder()
+  }
+
+  @Test
+  fun `a manual contributor joining a covered nav root doesn't take the lease from the nav root covering it`() {
+    val fixture = Fixture.create()
+    val coveredOwner = TestOwner(RESUMED)
+    val auto = fixture.acquireLease("auto", coveredOwner, kind = ContributorKind.AUTO)
+    coveredOwner.lifecycle.currentState = STARTED
+    val covering = fixture.acquireLease("covering", TestOwner(RESUMED))
+
+    val manual = fixture.acquireLease("manual", coveredOwner)
+    val coveringHadLeaseAfterJoin = covering.hasLease
+    coveredOwner.lifecycle.currentState = RESUMED
+
+    assertThat(coveringHadLeaseAfterJoin).isTrue()
+    assertThat(auto.isShadowed).isTrue()
+    assertThat(fixture.demoted).containsExactly("auto")
+    assertThat(manual.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("auto", "covering", "manual").inOrder()
+  }
+
+  @Test
   fun `disposing a shadowed contributor doesn't touch the published nav state`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
