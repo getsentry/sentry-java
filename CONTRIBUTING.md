@@ -91,6 +91,21 @@ or
 
 However, if your change did not intend to modify the public API, consider changing the method/property visibility or removing the change altogether.
 
+# Changelog
+
+If your change is user-facing, add an entry under the `## Unreleased` section of
+[CHANGELOG.md](CHANGELOG.md). Start the entry with the product or integration it affects, so users
+can find the changes relevant to them:
+
+```markdown
+- Session Replay: Fix first recording segment missing for replays in `buffer` mode ([#5753](https://github.com/getsentry/sentry-java/pull/5753))
+```
+
+The prefix can be a product or integration such as `Session Replay`, `Tracing`, `Profiling`,
+`Timber` or `Spring Boot`. When none fits, use `Android` for a change that only affects the Android
+platform, or `Core` for a change to the core workings of the SDK. If your change needs no entry, add
+`#skip-changelog` to the PR description.
+
 # Linking issues
 
 If a PR should notify a linked issue after release, use a GitHub closing keyword in the PR
