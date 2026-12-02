@@ -6,6 +6,7 @@ import io.sentry.SentryOptions;
 import io.sentry.android.core.AppState;
 import io.sentry.android.core.AppStateProvider;
 import io.sentry.time.AnchoredClock;
+import io.sentry.time.Deadline;
 import io.sentry.time.EpochClock;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -81,7 +82,6 @@ public final class HangManager implements AppState.AppStateListener {
   private final @NotNull EpochClock epochClock;
   private final long pollingIntervalMs;
   private final long maxRecordingTimeMs;
-  private final int maxSamples;
   private final @NotNull ExecutorFactory executorFactory;
   private final @NotNull HangSignal signal;
   private final @NotNull List<HangCollectorSetup<?>> collectors;
@@ -108,7 +108,6 @@ public final class HangManager implements AppState.AppStateListener {
       final @NotNull EpochClock epochClock,
       final long pollingIntervalMs,
       final long maxRecordingTimeMs,
-      final int maxSamples,
       final @NotNull ExecutorFactory executorFactory,
       final @NotNull HangSignal signal,
       final @NotNull List<HangCollectorSetup<?>> collectors) {
@@ -118,7 +117,6 @@ public final class HangManager implements AppState.AppStateListener {
     this.epochClock = epochClock;
     this.pollingIntervalMs = pollingIntervalMs;
     this.maxRecordingTimeMs = maxRecordingTimeMs;
-    this.maxSamples = maxSamples;
     this.executorFactory = executorFactory;
     this.signal = signal;
     this.collectors = Collections.unmodifiableList(new ArrayList<>(collectors));
@@ -269,8 +267,8 @@ public final class HangManager implements AppState.AppStateListener {
         handleSignalChange(change, nowMs);
       }
       final @Nullable HangRecorder recorder = activeRecorder;
-      if (recorder != null && nowMs - recorder.getStartTimeMs() < maxRecordingTimeMs) {
-        recorder.sample(maxSamples);
+      if (recorder != null) {
+        recorder.sample();
       }
     } catch (Throwable t) {
       // scheduleWithFixedDelay stops all later ticks after an exception.
@@ -300,13 +298,17 @@ public final class HangManager implements AppState.AppStateListener {
     // samples.
     final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
     final long nowTimestampMs = TimeUnit.NANOSECONDS.toMillis(clock.startTime().epochNanos());
+    final long hangDurationMs = nowMs - sinceMs;
+    final @NotNull Deadline samplingDeadline =
+        Deadline.after(ticker, maxRecordingTimeMs - hangDurationMs, TimeUnit.MILLISECONDS);
     activeRecorder =
         HangRecorder.start(
             subscriptions,
             collectors,
             clock,
             sinceMs,
-            nowTimestampMs - (nowMs - sinceMs),
+            nowTimestampMs - hangDurationMs,
+            samplingDeadline,
             options.getLogger());
   }
 

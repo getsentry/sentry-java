@@ -67,7 +67,7 @@ class HangManagerTest {
 
   private fun createRecorder(
     collectors: List<HangCollectorSetup<*>> = listOf(setup(collector, store)),
-    maxSamples: Int = MAX_SAMPLES,
+    maxRecordingTimeMs: Long = DEFAULT_MAX_RECORDING_TIME_MS,
   ) {
     signal = FakeSignal()
     manager =
@@ -77,8 +77,7 @@ class HangManagerTest {
         ticker,
         epochClock,
         DEFAULT_POLLING_INTERVAL_MS,
-        DEFAULT_MAX_RECORDING_TIME_MS,
-        maxSamples,
+        maxRecordingTimeMs,
         { FakeScheduledExecutorService().also { executors.add(it) } },
         signal,
         collectors,
@@ -319,30 +318,28 @@ class HangManagerTest {
   }
 
   @Test
-  fun `collectors sample on exactly maxSamples ticks`() {
-    createRecorder(maxSamples = 3)
+  fun `collectors sample on each tick before maxRecordingTime`() {
+    createRecorder(maxRecordingTimeMs = 200)
     startInForeground()
-    openHangInTick(300)
+    openHangInTick(0)
 
     tickEvery66Ms(5)
     reportIdle()
 
-    assertThat(collector.calls).hasSize(3)
-    assertThat(recordedValues().single()).containsExactly("s1", "s2", "s3").inOrder()
+    assertThat(collector.calls).hasSize(4)
+    assertThat(recordedValues().single()).containsExactly("s1", "s2", "s3", "s4").inOrder()
   }
 
   @Test
-  fun `a sampling tick without a value counts towards maxSamples`() {
-    createRecorder(maxSamples = 2)
+  fun `a hang found late has its detection delay counted towards maxRecordingTime`() {
+    createRecorder(maxRecordingTimeMs = 200)
     startInForeground()
-    collector.returnNull = true
-    openHangInTick(300)
-    collector.returnNull = false
+    openHangInTick(100)
 
     tickEvery66Ms(5)
     reportIdle()
 
-    assertThat(recordedValues().single()).containsExactly("s2")
+    assertThat(recordedValues().single()).containsExactly("s1", "s2").inOrder()
   }
 
   @Test
@@ -448,15 +445,19 @@ class HangManagerTest {
   }
 
   @Test
-  fun `persisting hang stops writing at maxSamples`() {
+  fun `a hang found after maxRecordingTime is recorded without samples`() {
     listener.request = persist
-    createRecorder(maxSamples = 12)
     startInForeground()
-    openHangInTick(0)
+    openHangInTick(DEFAULT_MAX_RECORDING_TIME_MS + 100)
 
-    tickEvery66Ms(20)
+    tickEvery66Ms(3)
+    reportIdle()
+    sdkExecutor.runAll()
 
-    assertThat(store.calls.count { it.startsWith("add") }).isEqualTo(12)
+    assertThat(collector.calls).isEmpty()
+    assertThat(store.calls).containsExactly("clear")
+    assertThat(records.single().durationMs)
+      .isEqualTo(DEFAULT_MAX_RECORDING_TIME_MS + 100 + 3 * DEFAULT_POLLING_INTERVAL_MS)
   }
 
   @Test
@@ -1249,8 +1250,6 @@ class HangManagerTest {
   }
 
   private companion object {
-    const val MAX_SAMPLES = 120
-
     /**
      * Puts each value into the record as the method of a stack frame, so a test can read it back.
      */
