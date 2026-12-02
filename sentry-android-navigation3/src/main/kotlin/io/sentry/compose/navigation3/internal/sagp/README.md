@@ -1,24 +1,25 @@
 # `io.sentry.compose.navigation3.internal.sagp`
 
-Package contains the entry points that the Sentry Android Gradle Plugin (SAGP) calls from bytecode it rewrites, e.g.,
-`SentryNavAutoInstrumentation.rememberSentryDecoratedNavEntries`, which SAGP's Navigation 3 auto-instrumentation calls in place of
-`rememberDecoratedNavEntries` inside navigation3-ui's `NavDisplay`.
+Package contains the Nav3 entry points that the Sentry Android Gradle Plugin (SAGP) calls from bytecode it rewrites.
 
-## Binary names and signatures are frozen
+## Keep binary names and signatures unchanged
 
-SAGP refers to these entry points by their binary class names, method names, and descriptors, not through source. Apps can combine any SAGP
-version with any SDK version that SAGP supports, so once a SAGP release targets an entry point, it must keep working in every later SDK
-version. A change here doesn't fail to compile anywhere. Instead, it fails at runtime in host apps with `NoClassDefFoundError` or
-`NoSuchMethodError`.
+SAGP inserts calls to this package's entry point methods into app bytecode. Once a released SAGP version calls an entry point, later SDK
+versions must preserve its binary class name, method name, and descriptor. Otherwise, apps built with that SAGP version and a newer SDK can
+compile successfully but crash at runtime with `NoClassDefFoundError` or `NoSuchMethodError`.
 
-Therefore, in this package:
+Follow these rules when making updates in this package:
 
-- only add, never change: don't rename, move, or delete a class or method that a released SAGP version targets, and don't change its
-  descriptor (parameters, including Compose's `$composer`, `$changed`, and `$default` parameters, or its return type);
-- to change the contract, add a new entry point next to the old one, and keep the old one working;
-- mark entry points `@ApiStatus.Internal`, not Kotlin `internal`, which would change their binary names; and
-- pin each entry point's owner, name, and descriptor in a test that uses the same string literals as SAGP (e.g.,
-  `SentryNavAutoInstrumentationSignatureTest`), and keep the `.api` file in sync.
+- Preserve every class and method targeted by a released SAGP version. Don’t rename, move, or delete them, and don't change their parameters
+  or return types. This includes Compose’s generated `$composer`, `$changed`, and `$default` parameters.
 
-Code outside this package stays free to change. Keep entry points thin: they should delegate to the internal packages, so that behavior can
-evolve without touching the frozen surface.
+- If a new signature is needed, add a new entry point and keep the existing one working.
+
+- Keep entry points small and delegate their work to other internal packages. Those implementations can change while the entry points remain
+  compatible with released SAGP versions.
+
+- Use the `public` keyword with  `@ApiStatus.Internal` to mark entry points as internal. Kotlin’s visibility rules can mangle binary names
+  of `internal` entities.
+
+- Test each entry point’s owner, method name, and descriptor using the exact strings SAGP uses. See
+  `SentryNavAutoInstrumentationSignatureTest`. Regenerate the `.api` file when adding an entry point.
