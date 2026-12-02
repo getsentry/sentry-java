@@ -124,9 +124,7 @@ public class ReplayIntegration(
   private var scopes: IScopes? = null
   private var recorder: Recorder? = null
   @Volatile private var recorderFactory: ReplayRecorderFactory? = null
-  // Sizes a recorder that doesn't watch the root views itself, unlike the replay's own one.
   private var windowSizeTracker: WindowSizeTracker? = null
-  // Only the replay executor, where the capture strategies store frames, touches it.
   private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
   private val random = ThreadLocal<Random>()
