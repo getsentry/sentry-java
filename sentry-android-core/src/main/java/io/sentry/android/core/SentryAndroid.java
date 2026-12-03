@@ -203,6 +203,7 @@ public final class SentryAndroid {
 
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
                 options,
+                services,
                 context,
                 buildInfoProvider,
                 loadClass,
