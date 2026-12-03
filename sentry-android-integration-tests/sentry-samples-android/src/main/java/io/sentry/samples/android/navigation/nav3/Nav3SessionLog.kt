@@ -41,6 +41,9 @@ internal object NavigationSessionLog {
   private val events = ArrayList<SessionEvent>()
   private val transactions = ArrayList<NavigationTransactionTrace>()
   private val notes = ArrayList<SessionNote>()
+
+  /** The last screen recorded on each host. Main thread only, except when a session starts. */
+  private val lastShownRoutes = HashMap<String, Nav3Route>()
   private var droppedEvents = 0
   private var droppedTransactions = 0
   private var sessionStartMillis: Long? = null
@@ -66,6 +69,7 @@ internal object NavigationSessionLog {
       events.clear()
       transactions.clear()
       notes.clear()
+      lastShownRoutes.clear()
       droppedEvents = 0
       droppedTransactions = 0
       sessionStartMillis = now
@@ -81,13 +85,23 @@ internal object NavigationSessionLog {
       } else {
         "$host, ${arguments.entries.joinToString { (key, value) -> "$key=$value" }}"
       }
-    // A screen also resumes when its Activity returns to the foreground, which isn't a navigation.
+    // A screen also resumes without a navigation: when its Activity returns to the foreground, or
+    // after it was paused in place, e.g., by a cancelled back gesture.
     val returningActivity = ActivityRecorder.returningActivityName
+    val previousRoute = lastShownRoutes.put(host, route)
     if (returningActivity != null) {
       record(
         SessionEventKind.SCREEN_RESUMED,
         subject = route.routeName,
         text = "${route.routeName} ($detail) shown again as $returningActivity returned",
+      )
+    } else if (previousRoute == route) {
+      record(
+        SessionEventKind.SCREEN_RESUMED,
+        subject = route.routeName,
+        text =
+          "${route.routeName} ($detail) shown again without a navigation, e.g., after a " +
+            "cancelled back gesture",
       )
     } else {
       record(
