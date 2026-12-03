@@ -92,6 +92,11 @@ public final class InternalServices {
       return this;
     }
 
+    /**
+     * For the platform's init only. On Android, an executor set here from a hybrid SDK's callback
+     * would replace one the SDK has already started using, and that one would never be closed.
+     * Until 9.0, hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
+     */
     public @NotNull Builder executorService(final @NotNull ISentryExecutorService executorService) {
       this.executorService = executorService;
       return this;
