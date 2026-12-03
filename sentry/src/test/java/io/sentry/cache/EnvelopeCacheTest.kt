@@ -1013,7 +1013,8 @@ class EnvelopeCacheTest {
     assertTrue(File(previousSessionFile, "blocker").mkdirs())
 
     cache.persistCurrentSession(liveSession)
-    // the file may still be the last run's session, so it is not deleted
+    // the file is not deleted, because it is the last run's session. Here the throwing serializer
+    // truncated it; a write that fails to open the file leaves it intact for the later move.
     assertThat(currentSessionFile.exists()).isTrue()
 
     assertTrue(previousSessionFile.deleteRecursively())

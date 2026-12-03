@@ -396,9 +396,12 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
       // If the move failed, this still writes: a rename that fails keeps failing, and the next
       // SessionStart would write over the last run's session anyway.
       final boolean written = writeSessionToDisk(currentSessionFile, session);
-      // A failed write truncates the file. Delete it so a later move does not put it over the last
-      // run's session, unless the move failed: then the file can still be the last run's session,
-      // and it stays for a later move to retry.
+      // After a failed write, delete the file so a later move does not put it over the last run's
+      // session. If the move failed, the file is the last run's session: it is intact if the write
+      // failed to open it (a read-only file, for example), so it stays for a later move to retry.
+      // If the write opened it before it failed, it is truncated and lost either way; a later move
+      // then turns it into a previous session file that PreviousSessionFinalizer cannot parse and
+      // deletes.
       if (!written && !moveFailed && !currentSessionFile.delete()) {
         options
             .getLogger()
