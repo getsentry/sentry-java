@@ -15,6 +15,7 @@ import io.sentry.DefaultCompositePerformanceCollector;
 import io.sentry.DefaultVersionDetector;
 import io.sentry.IContinuousProfiler;
 import io.sentry.ILogger;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ITransactionProfiler;
 import io.sentry.NoOpCompositePerformanceCollector;
@@ -48,6 +49,7 @@ import io.sentry.cache.PersistingOptionsObserver;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.compose.gestures.ComposeGestureTargetLocator;
 import io.sentry.compose.viewhierarchy.ComposeViewHierarchyExporter;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.gestures.GestureTargetLocator;
 import io.sentry.internal.modules.NoOpModulesLoader;
@@ -155,6 +157,7 @@ final class AndroidOptionsInitializer {
       final boolean isReplayAvailable) {
     initializeIntegrationsAndProcessors(
         options,
+        LegacyOptionsBridge.executorOf(options),
         context,
         new BuildInfoProvider(new AndroidLogger()),
         loadClass,
@@ -164,6 +167,7 @@ final class AndroidOptionsInitializer {
 
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull io.sentry.util.LoadClass loadClass,
@@ -178,11 +182,16 @@ final class AndroidOptionsInitializer {
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {
       options.setConnectionStatusProvider(
           new AndroidConnectionStatusProvider(
-              context, options, buildInfoProvider, options.getMonotonicTicker()));
+              context,
+              options,
+              buildInfoProvider,
+              options.getMonotonicTicker(),
+              null,
+              executorService));
     }
 
     if (options.getCacheDirPath() != null) {
-      options.addScopeObserver(new PersistingScopeObserver(options));
+      options.addScopeObserver(new PersistingScopeObserver(options, executorService));
       options.addOptionsObserver(new PersistingOptionsObserver(options));
       final PackageInfo packageInfo = ContextUtils.getPackageInfo(context, buildInfoProvider);
       if (packageInfo != null && packageInfo.lastUpdateTime > 0) {
@@ -216,7 +225,8 @@ final class AndroidOptionsInitializer {
     options.setAppStartExtender(appStartMetrics.getAppStartExtension());
 
     if (options.getModulesLoader() instanceof NoOpModulesLoader) {
-      options.setModulesLoader(new AssetsModulesLoader(context, options));
+      options.setModulesLoader(
+          new AssetsModulesLoader(context, options.getLogger(), executorService));
     }
     if (options.getDebugMetaLoader() instanceof NoOpDebugMetaLoader) {
       options.setDebugMetaLoader(new AssetsDebugMetaLoader(context, options.getLogger()));
@@ -304,6 +314,7 @@ final class AndroidOptionsInitializer {
 
     setupProfiler(
         options,
+        executorService,
         context,
         buildInfoProvider,
         appStartTransactionProfiler,
@@ -315,6 +326,7 @@ final class AndroidOptionsInitializer {
   @SuppressLint("NewApi")
   private static void setupProfiler(
       final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @Nullable ITransactionProfiler appStartTransactionProfiler,
@@ -355,11 +367,17 @@ final class AndroidOptionsInitializer {
         options.setTransactionProfiler(
             new AndroidTransactionProfiler(
                 context,
-                options,
                 buildInfoProvider,
                 Objects.requireNonNull(
                     options.getFrameMetricsCollector(),
-                    "options.getFrameMetricsCollector is required")));
+                    "options.getFrameMetricsCollector is required"),
+                options.getLogger(),
+                options.getProfilingTracesDirPath(),
+                options.isProfilingEnabled(),
+                options.getProfilingTracesHz(),
+                executorService,
+                options.getEpochClock(),
+                options.getMonotonicTicker()));
       }
     } else {
       options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
@@ -386,10 +404,8 @@ final class AndroidOptionsInitializer {
               new PerfettoContinuousProfiler(
                   options.getLogger(),
                   frameMetricsCollector,
-                  () -> options.getExecutorService(),
-                  () ->
-                      new PerfettoProfiler(
-                          appContext, options.getLogger(), options.getExecutorService()),
+                  () -> executorService,
+                  () -> new PerfettoProfiler(appContext, options.getLogger(), executorService),
                   options.getEpochClock(),
                   options.getMonotonicTicker()));
           // Report adoption of the Perfetto continuous profiling backend (API 35+).
@@ -402,7 +418,7 @@ final class AndroidOptionsInitializer {
                   options.getLogger(),
                   options.getProfilingTracesDirPath(),
                   options.getProfilingTracesHz(),
-                  () -> options.getExecutorService(),
+                  () -> executorService,
                   options.getEpochClock(),
                   options.getMonotonicTicker()));
         } else {
