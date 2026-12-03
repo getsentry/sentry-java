@@ -396,7 +396,7 @@ public final class Sentry {
 
         // load lazy fields of the options in a separate thread
         try {
-          options.getExecutorService().submit(() -> options.loadLazyFields());
+          services.getExecutorService().submit(() -> options.loadLazyFields());
         } catch (RejectedExecutionException e) {
           options
               .getLogger()
@@ -406,7 +406,7 @@ public final class Sentry {
                   e);
         }
 
-        movePreviousSession(options);
+        movePreviousSession(options, services);
         // when integrations are registered on Scopes ctor and async integrations are fired,
         // it might and actually happened that integrations called captureSomething
         // and Scopes was still NoOp.
@@ -429,11 +429,11 @@ public final class Sentry {
           }
         }
 
-        notifyOptionsObservers(options);
+        notifyOptionsObservers(options, services);
 
-        finalizePreviousSession(options, ScopesAdapter.getInstance());
+        finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, options.getExecutorService());
+        handleAppStartProfilingConfig(options, services.getExecutorService());
 
         options
             .getLogger()
@@ -574,10 +574,11 @@ public final class Sentry {
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void movePreviousSession(final @NotNull SentryOptions options) {
+  private static void movePreviousSession(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      options.getExecutorService().submit(new MovePreviousSession(options));
+      services.getExecutorService().submit(new MovePreviousSession(options));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -585,24 +586,27 @@ public final class Sentry {
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void finalizePreviousSession(
-      final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services,
+      final @NotNull IScopes scopes) {
     // enqueue a task to finalize previous session. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      options.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
+      services.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void notifyOptionsObservers(final @NotNull SentryOptions options) {
+  private static void notifyOptionsObservers(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to trigger the static options change for the observers. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that rely
     // on the observers have done their work, even if they do that async.
     try {
-      options
+      services
           .getExecutorService()
           .submit(() -> {
             // for static things like sentry options we can immediately trigger observers

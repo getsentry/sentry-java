@@ -117,7 +117,9 @@ class AndroidOptionsInitializerTest {
       sentryOptions.configureOptions()
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
+        sentryOptions.executorService,
         if (useRealContext) context else mockContext,
+        BuildInfoProvider(AndroidLogger()),
         loadClass,
         activityFramesTracker,
         false,
@@ -166,6 +168,7 @@ class AndroidOptionsInitializerTest {
 
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
+        sentryOptions.executorService,
         context,
         buildInfo,
         loadClass,

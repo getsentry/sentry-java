@@ -131,6 +131,7 @@ class AndroidProfilerTest {
 
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
+      fixture.options.executorService,
       context,
       buildInfoProvider,
       loadClass,
