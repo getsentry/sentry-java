@@ -15,10 +15,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 /**
- * The SDK's own collaborators, built once per {@code Sentry.init}. Customers configure {@link
+ * The SDK's internal services, built once per {@code Sentry.init}. Customers configure {@link
  * SentryOptions}; the SDK owns this.
  *
- * <p>Components take the collaborators they use as constructor parameters instead of this whole
+ * <p>Components take the internal services they use as constructor parameters instead of this whole
  * object. Only the places that wire components together read from it.
  */
 @ApiStatus.Internal
@@ -42,7 +42,7 @@ public final class SentryRuntime {
 
   /**
    * The runtime of the current {@code Sentry.init}, for hybrid SDKs that call in from outside and
-   * have no other way to reach it. SDK code gets its collaborators passed in instead.
+   * have no other way to reach it. SDK code gets its internal services passed in instead.
    */
   public static @Nullable SentryRuntime getCurrent() {
     return current;
@@ -66,7 +66,7 @@ public final class SentryRuntime {
 
   private static <T> @NotNull T require(final @Nullable T value, final @NotNull String name) {
     if (value == null) {
-      // Only a runtime from buildForTest() has unset collaborators.
+      // Only a runtime from buildForTest() has unset internal services.
       throw new IllegalStateException(name + " was not set on this test's SentryRuntime");
     }
     return value;
@@ -105,7 +105,7 @@ public final class SentryRuntime {
       return executorService != null;
     }
 
-    /** Creates the default for every collaborator that wasn't set. */
+    /** Creates the default for every internal service that wasn't set. */
     public @NotNull SentryRuntime build(final @NotNull SentryOptions options) {
       if (serializer == null) {
         lazySerializer(() -> new JsonSerializer(options));
@@ -123,7 +123,7 @@ public final class SentryRuntime {
     }
 
     /**
-     * Leaves unset collaborators unset, so a test that reads one it didn't set fails instead of
+     * Leaves unset internal services unset, so a test that reads one it didn't set fails instead of
      * silently getting a default.
      */
     @TestOnly

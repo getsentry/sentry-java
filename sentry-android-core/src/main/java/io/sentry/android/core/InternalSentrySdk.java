@@ -52,14 +52,14 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class InternalSentrySdk {
 
-  /** Configures both the options and the SDK's own collaborators. */
+  /** Configures both the options and the SDK's internal services. */
   public interface OptionsAndRuntimeConfiguration {
     void configure(@NotNull SentryAndroidOptions options, @NotNull SentryRuntime.Builder runtime);
   }
 
   /**
    * Like {@link SentryAndroid#init(Context, ILogger, Sentry.OptionsConfiguration)}, but also lets
-   * the hybrid SDK set the SDK's own collaborators.
+   * the hybrid SDK set the SDK's internal services.
    */
   public static void init(
       final @NotNull Context context,
@@ -68,7 +68,7 @@ public final class InternalSentrySdk {
     SentryAndroid.init(context, logger, configuration);
   }
 
-  /** The SDK's own collaborators, or {@code null} before init and after close. */
+  /** The SDK's internal services, or {@code null} before init and after close. */
   public static @Nullable SentryRuntime getRuntime() {
     return SentryRuntime.getCurrent();
   }

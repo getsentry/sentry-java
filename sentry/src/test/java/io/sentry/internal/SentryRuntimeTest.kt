@@ -52,7 +52,7 @@ class SentryRuntimeTest {
   }
 
   @Test
-  fun `a test runtime fails on a collaborator the test didn't set`() {
+  fun `a test runtime fails on an internal service the test didn't set`() {
     val runtime = SentryRuntime.builder().envelopeDiskCache(mock()).buildForTest()
 
     val error = assertFailsWith<IllegalStateException> { runtime.executorService }
@@ -74,7 +74,7 @@ class SentryRuntimeTest {
   }
 
   @Test
-  fun `the options getters see the runtime's collaborators`() {
+  fun `the options getters see the runtime's internal services`() {
     val platformCache = mock<IEnvelopeCache>()
     val options = SentryOptions()
 
@@ -101,7 +101,7 @@ class SentryRuntimeTest {
   }
 
   @Test
-  fun `runtimeOf reuses the collaborators on the options`() {
+  fun `runtimeOf reuses the internal services on the options`() {
     val executor = mock<ISentryExecutorService>()
     val cache = mock<IEnvelopeCache>()
     val options =

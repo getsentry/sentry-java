@@ -253,8 +253,8 @@ public final class Sentry {
   }
 
   /**
-   * Initializes the SDK, letting the platform's init add its own collaborators to {@code runtime}
-   * while it configures the options.
+   * Initializes the SDK, letting the platform's init add its own internal services to {@code
+   * runtime} while it configures the options.
    */
   @ApiStatus.Internal
   public static <T extends SentryOptions> void init(

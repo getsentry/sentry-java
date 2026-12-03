@@ -7,7 +7,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * An SDK integration that needs the SDK's own collaborators. Customers create integrations before
+ * An SDK integration that needs the SDK's internal services. Customers create integrations before
  * {@code Sentry.init}, so they can't be constructor-injected; {@code Sentry.init} hands them over
  * here instead.
  */

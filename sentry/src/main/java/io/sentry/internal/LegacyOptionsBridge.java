@@ -10,9 +10,9 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps the collaborator accessors on {@link SentryOptions} working until 9.0 removes them. Once
- * the SDK reads its collaborators from {@link SentryRuntime}, this is the only SDK code that may
- * call them; delete it together with them.
+ * Keeps the internal-service accessors on {@link SentryOptions} working until 9.0 removes them.
+ * Once the SDK reads its internal services from {@link SentryRuntime}, this is the only SDK code
+ * that may call them; delete it together with them.
  */
 @ApiStatus.Internal
 public final class LegacyOptionsBridge {
@@ -20,9 +20,9 @@ public final class LegacyOptionsBridge {
   private LegacyOptionsBridge() {}
 
   /**
-   * Builds the runtime, letting a collaborator set through a {@link SentryOptions} setter win over
-   * the platform's, as it did before the runtime existed. Then copies the result back so code that
-   * still reads the getters sees the same instances.
+   * Builds the runtime, letting an internal service set through a {@link SentryOptions} setter win
+   * over the platform's, as it did before the runtime existed. Then copies the result back so code
+   * that still reads the getters sees the same instances.
    */
   public static @NotNull SentryRuntime buildRuntime(
       final @NotNull SentryRuntime.Builder builder, final @NotNull SentryOptions options) {
@@ -66,8 +66,8 @@ public final class LegacyOptionsBridge {
   }
 
   /**
-   * A runtime over the collaborators already on {@code options}, for an {@link InternalIntegration}
-   * registered without one. It creates nothing.
+   * A runtime over the internal services already on {@code options}, for an {@link
+   * InternalIntegration} registered without one. It creates nothing.
    */
   public static @NotNull SentryRuntime runtimeOf(final @NotNull SentryOptions options) {
     return SentryRuntime.builder()
