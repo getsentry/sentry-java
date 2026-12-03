@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3
+package io.sentry.compose.navigation3.internal
 
 import android.app.Application
 import android.content.ComponentName
@@ -31,12 +31,12 @@ import io.sentry.SentryTracer
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.TRANSACTION_ARGUMENTS_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
-import io.sentry.compose.navigation3.internal.loggedAutoWithoutViewTreeOwner
-import io.sentry.compose.navigation3.internal.loggedManualWithoutViewTreeOwner
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -60,7 +60,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
-class SentryNavEffectContributorIntegrationTest {
+class CoordinatedNavEffectContributorIntegrationTest {
 
   @get:Rule(order = 1)
   val addActivityToRobolectricRule =

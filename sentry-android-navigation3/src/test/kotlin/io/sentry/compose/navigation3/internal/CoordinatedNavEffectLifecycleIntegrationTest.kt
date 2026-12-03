@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3
+package io.sentry.compose.navigation3.internal
 
 import android.app.Activity
 import android.app.Application
@@ -40,7 +40,9 @@ import io.sentry.android.core.ActivityLifecycleIntegration
 import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
-import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import org.junit.After
@@ -68,7 +70,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class SentryNavEffectLifecycleIntegrationTest {
+class CoordinatedNavEffectLifecycleIntegrationTest {
 
   @After
   fun tearDown() {
