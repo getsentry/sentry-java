@@ -295,7 +295,9 @@ class TracesSamplerTest {
     val transactionContextParentUnsampled = TransactionContext("name", "op")
     transactionContextParentUnsampled.setParentSampled(false, true)
     val samplingDecisionParentSampled =
-      sampler.sample(SamplingContext(transactionContextParentUnsampled, CustomSamplingContext()))
+      sampler.sample(
+        SamplingContext(transactionContextParentUnsampled, CustomSamplingContext(), 0.1, null),
+      )
     assertFalse(samplingDecisionParentSampled.sampled)
     assertNull(samplingDecisionParentSampled.sampleRate)
     assertFalse(samplingDecisionParentSampled.profileSampled)
