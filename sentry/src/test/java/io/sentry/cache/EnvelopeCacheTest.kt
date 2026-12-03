@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.DateUtils
 import io.sentry.Hint
 import io.sentry.ILogger
+import io.sentry.IScope
+import io.sentry.IScopes
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
 import io.sentry.SentryCrashLastRunState
@@ -353,7 +355,9 @@ class EnvelopeCacheTest {
     val serializer = mock<ISerializer>()
     whenever(serializer.serialize(same(liveSession), any<Writer>()))
       .thenThrow(RuntimeException("forced ex"))
-    whenever(serializer.deserialize(any(), eq(Session::class.java))).thenReturn(liveSession)
+    // first the persist reads the last run's session file, then the SessionStart reads its envelope
+    whenever(serializer.deserialize(any(), eq(Session::class.java)))
+      .thenReturn(createSession(), liveSession)
     val cache = fixture.getSUT { options -> options.setSerializer(serializer) }
     val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
     val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
@@ -848,20 +852,75 @@ class EnvelopeCacheTest {
     val cache = fixture.getSUT()
     val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
     val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
-    currentSessionFile.writeText("session content from last run")
+    val lastRunSession = writeSession(currentSessionFile, createSession())
     val liveSession = createSession()
 
     // a hybrid SDK persists the live session before the executor runs MovePreviousSession
     cache.persistCurrentSession(liveSession)
-    cache.movePreviousSession(currentSessionFile, previousSessionFile)
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(liveSession))
 
-    assertThat(previousSessionFile.readText()).isEqualTo("session content from last run")
-    val persistedCurrent =
-      fixture.options.serializer.deserialize(
-        currentSessionFile.bufferedReader(),
-        Session::class.java,
-      )!!
-    assertThat(persistedCurrent.sessionId).isEqualTo(liveSession.sessionId)
+    assertThat(readSessionId(previousSessionFile)).isEqualTo(lastRunSession.sessionId)
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(liveSession.sessionId)
+  }
+
+  @Test
+  fun `SessionStart before the init-time move keeps both sessions in place`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    val lastRunSession = writeSession(currentSessionFile, createSession())
+    val liveSession = createSession()
+
+    cache.storeEnvelope(
+      SentryEnvelope.from(fixture.options.serializer, liveSession, null),
+      HintUtils.createWithTypeCheckHint(SessionStartHint()),
+    )
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(liveSession))
+
+    assertThat(readSessionId(previousSessionFile)).isEqualTo(lastRunSession.sessionId)
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(liveSession.sessionId)
+  }
+
+  @Test
+  fun `init-time move moves the last run's session when the live session is not written yet`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    val lastRunSession = writeSession(currentSessionFile, createSession())
+
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(createSession()))
+
+    assertThat(currentSessionFile.exists()).isFalse()
+    assertThat(readSessionId(previousSessionFile)).isEqualTo(lastRunSession.sessionId)
+  }
+
+  @Test
+  fun `init-time move without a live session moves the last run's session`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    val lastRunSession = writeSession(currentSessionFile, createSession())
+
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(null))
+
+    assertThat(currentSessionFile.exists()).isFalse()
+    assertThat(readSessionId(previousSessionFile)).isEqualTo(lastRunSession.sessionId)
+  }
+
+  @Test
+  fun `persistCurrentSession after the previous session was handled does not move an earlier session of this process`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    cache.flushPreviousSession()
+    // the earlier session's SessionEnd is still queued, so its file is still there
+    writeSession(currentSessionFile, createSession())
+    val nextSession = createSession()
+
+    cache.persistCurrentSession(nextSession)
+
+    assertThat(previousSessionFile.exists()).isFalse()
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(nextSession.sessionId)
   }
 
   @Test
@@ -869,30 +928,27 @@ class EnvelopeCacheTest {
     val cache = fixture.getSUT()
     val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
     val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
-    currentSessionFile.writeText("session content from last run")
+    writeSession(currentSessionFile, createSession())
     // a non-empty directory where the previous session file belongs makes the move fail
     assertTrue(File(previousSessionFile, "blocker").mkdirs())
     val liveSession = createSession()
 
     cache.persistCurrentSession(liveSession)
     assertTrue(previousSessionFile.deleteRecursively())
-    cache.movePreviousSession(currentSessionFile, previousSessionFile)
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(liveSession))
 
     assertThat(previousSessionFile.exists()).isFalse()
-    val persistedCurrent =
-      fixture.options.serializer.deserialize(
-        currentSessionFile.bufferedReader(),
-        Session::class.java,
-      )!!
-    assertThat(persistedCurrent.sessionId).isEqualTo(liveSession.sessionId)
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(liveSession.sessionId)
   }
 
   @Test
   fun `failed move and failed write in persistCurrentSession leave the file for a later move`() {
+    val lastRunSession = createSession()
     val liveSession = createSession()
     val serializer = mock<ISerializer>()
     whenever(serializer.serialize(same(liveSession), any<Writer>()))
       .thenThrow(RuntimeException("forced ex"))
+    whenever(serializer.deserialize(any(), eq(Session::class.java))).thenReturn(lastRunSession)
     val cache = fixture.getSUT { options -> options.setSerializer(serializer) }
     val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
     val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
@@ -904,32 +960,30 @@ class EnvelopeCacheTest {
     assertThat(currentSessionFile.exists()).isTrue()
 
     assertTrue(previousSessionFile.deleteRecursively())
-    cache.movePreviousSession(currentSessionFile, previousSessionFile)
+    cache.movePreviousSession(currentSessionFile, previousSessionFile, scopesWith(liveSession))
 
     assertThat(currentSessionFile.exists()).isFalse()
     assertThat(previousSessionFile.exists()).isTrue()
   }
 
-  @Test
-  fun `SessionStart before the init-time move keeps both sessions in place`() {
-    val cache = fixture.getSUT()
-    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
-    val previousSessionFile = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
-    currentSessionFile.writeText("session content from last run")
-    val liveSession = createSession()
+  private fun writeSession(file: File, session: Session): Session {
+    file.bufferedWriter().use { fixture.options.serializer.serialize(session, it) }
+    return session
+  }
 
-    cache.storeEnvelope(
-      SentryEnvelope.from(fixture.options.serializer, liveSession, null),
-      HintUtils.createWithTypeCheckHint(SessionStartHint()),
-    )
-    cache.movePreviousSession(currentSessionFile, previousSessionFile)
+  private fun readSessionId(file: File): String? =
+    file.bufferedReader().use {
+      fixture.options.serializer.deserialize(it, Session::class.java)?.sessionId
+    }
 
-    assertThat(previousSessionFile.readText()).isEqualTo("session content from last run")
-    val persistedCurrent =
-      fixture.options.serializer.deserialize(
-        currentSessionFile.bufferedReader(),
-        Session::class.java,
-      )!!
-    assertThat(persistedCurrent.sessionId).isEqualTo(liveSession.sessionId)
+  private fun scopesWith(session: Session?): IScopes {
+    val scope = mock<IScope>()
+    whenever(scope.session).thenReturn(session)
+    val emptyScope = mock<IScope>()
+    val scopes = mock<IScopes>()
+    whenever(scopes.scope).thenReturn(scope)
+    whenever(scopes.isolationScope).thenReturn(emptyScope)
+    whenever(scopes.globalScope).thenReturn(emptyScope)
+    return scopes
   }
 }

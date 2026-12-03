@@ -380,7 +380,7 @@ public final class Sentry {
                   e);
         }
 
-        movePreviousSession(options);
+        movePreviousSession(options, rootScopes);
         // when integrations are registered on Scopes ctor and async integrations are fired,
         // it might and actually happened that integrations called captureSomething
         // and Scopes was still NoOp.
@@ -543,10 +543,11 @@ public final class Sentry {
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void movePreviousSession(final @NotNull SentryOptions options) {
+  private static void movePreviousSession(
+      final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      options.getExecutorService().submit(new MovePreviousSession(options));
+      options.getExecutorService().submit(new MovePreviousSession(options, scopes));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
