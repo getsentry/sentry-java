@@ -603,13 +603,13 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
 
   /** The session id in the file, or null if the file is missing or holds no valid session. */
   private @Nullable String readSessionId(final @NotNull File sessionFile) {
-    if (!sessionFile.exists()) {
-      return null;
-    }
     try (final Reader reader =
         new BufferedReader(new InputStreamReader(new FileInputStream(sessionFile), UTF_8))) {
       final @Nullable Session session = serializer.getValue().deserialize(reader, Session.class);
       return session != null ? session.getSessionId() : null;
+    } catch (FileNotFoundException e) {
+      // no file is a normal case, so open it directly instead of checking exists() first
+      return null;
     } catch (IOException e) {
       options.getLogger().log(DEBUG, e, "Unable to read the session file: %s", sessionFile);
       return null;
