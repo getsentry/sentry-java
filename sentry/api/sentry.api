@@ -1,5 +1,6 @@
 public final class io/sentry/AsyncHttpTransportFactory : io/sentry/ITransportFactory {
 	public fun <init> ()V
+	public fun <init> (Lio/sentry/cache/IEnvelopeCache;)V
 	public fun create (Lio/sentry/SentryOptions;Lio/sentry/RequestDetails;)Lio/sentry/transport/ITransport;
 }
 
@@ -5465,6 +5466,7 @@ public final class io/sentry/internal/InternalServices$Builder {
 	public fun buildForTest ()Lio/sentry/internal/InternalServices;
 	public fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$Builder;
 	public fun executorService (Lio/sentry/ISentryExecutorService;)Lio/sentry/internal/InternalServices$Builder;
+	public fun hasEnvelopeDiskCache ()Z
 	public fun hasExecutorService ()Z
 	public fun lazySerializer (Lio/sentry/util/LazyEvaluator$Evaluator;)Lio/sentry/internal/InternalServices$Builder;
 	public fun serializer (Lio/sentry/ISerializer;)Lio/sentry/internal/InternalServices$Builder;
@@ -7801,7 +7803,9 @@ public final class io/sentry/time/Timestamp {
 }
 
 public final class io/sentry/transport/AsyncHttpTransport : io/sentry/transport/ITransport {
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/cache/IEnvelopeCache;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/RequestDetails;)V
 	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/RequestDetails;)V
+	public fun <init> (Lio/sentry/transport/QueuedThreadPoolExecutor;Lio/sentry/SentryOptions;Lio/sentry/cache/IEnvelopeCache;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/transport/HttpConnection;)V
 	public fun <init> (Lio/sentry/transport/QueuedThreadPoolExecutor;Lio/sentry/SentryOptions;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/transport/HttpConnection;)V
 	public fun close ()V
 	public fun close (Z)V

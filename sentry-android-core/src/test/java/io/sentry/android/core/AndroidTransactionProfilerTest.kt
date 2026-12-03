@@ -13,6 +13,7 @@ import io.sentry.SentryLevel
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
+import io.sentry.internal.InternalServices
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.getCtor
 import io.sentry.test.getProperty
@@ -146,6 +147,7 @@ class AndroidTransactionProfilerTest {
 
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
+      InternalServices.builder(),
       context,
       buildInfoProvider,
       loadClass,
