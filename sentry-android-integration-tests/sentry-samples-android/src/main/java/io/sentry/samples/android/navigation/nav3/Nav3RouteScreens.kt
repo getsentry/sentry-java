@@ -92,6 +92,7 @@ internal fun TracedNav3Route(
   // lifecycle, so they only resume once its earlier observers have handled the resume.
   LifecycleResumeEffect(route, scenario, hostName, activityName) {
     tagCurrentNav3Scenario(route, scenario, hostName, activityName)
+    NavigationSessionLog.recordScreenShown(route, hostName)
     onPauseOrDispose {}
   }
   SentryTraced(

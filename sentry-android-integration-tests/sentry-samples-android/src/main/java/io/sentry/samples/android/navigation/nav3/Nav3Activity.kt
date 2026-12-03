@@ -434,6 +434,10 @@ private fun Nav3SampleApp(
             performanceState.recordFirstDraw()
           },
         onBack = {
+          NavigationSessionLog.recordBack(
+            host = activity?.javaClass?.simpleName ?: "Nav3Activity",
+            topRoute = backStack.lastOrNull(),
+          )
           if (backStack.size > 1) {
             backStack.removeLastOrNull()
           } else {
