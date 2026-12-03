@@ -27,10 +27,11 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 /**
- * Composes the two entry points apps reach, the public [SentryNavEffect] and the Gradle plugin's
- * [SentryNavAutoInstrumentation], against the initialized SDK. Checks only how they're wired to
- * each other and to the SDK; `CoordinatedNavEffectTest` and its integration tests cover what an
- * effect records.
+ * Test suite composes our two Nav3 entry points against the initialized SDK, viz., the public
+ * [SentryNavEffect] and the Sentry Android Gradle Plugin's [SentryNavAutoInstrumentation].
+ *
+ * Only verifies how they're wired to each other and to the SDK. `CoordinatedNavEffectTest` and its
+ * integration tests cover the effect's core functionality.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
