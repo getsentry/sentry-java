@@ -5083,6 +5083,7 @@ public final class io/sentry/cache/PersistingScopeObserver : io/sentry/ScopeObse
 	public static final field TRANSACTION_FILENAME Ljava/lang/String;
 	public static final field USER_FILENAME Ljava/lang/String;
 	public fun <init> (Lio/sentry/SentryOptions;)V
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/ISentryExecutorService;)V
 	public fun addBreadcrumb (Lio/sentry/Breadcrumb;)V
 	public fun read (Lio/sentry/SentryOptions;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;
 	public fun resetCache ()V
