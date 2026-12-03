@@ -2,6 +2,9 @@ package io.sentry;
 
 import static io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion;
 
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.transport.RateLimiter;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
@@ -15,7 +18,10 @@ import org.jetbrains.annotations.Nullable;
 
 /** Sends cached events over when your App is starting or a network connection is present. */
 public final class SendCachedEnvelopeFireAndForgetIntegration
-    implements Integration, IConnectionStatusProvider.IConnectionStatusObserver, Closeable {
+    implements InternalIntegration, IConnectionStatusProvider.IConnectionStatusObserver, Closeable {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private final @NotNull SendFireAndForgetFactory factory;
   private @Nullable IConnectionStatusProvider connectionStatusProvider;
@@ -69,6 +75,15 @@ public final class SendCachedEnvelopeFireAndForgetIntegration
 
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.scopes = Objects.requireNonNull(scopes, "Scopes are required");
     this.options = Objects.requireNonNull(options, "SentryOptions is required");
 
@@ -108,59 +123,56 @@ public final class SendCachedEnvelopeFireAndForgetIntegration
   private void sendCachedEnvelopes(
       final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
-      options
-          .getExecutorService()
-          .submit(() -> {
-            try {
-              if (isClosed.get()) {
-                options
-                    .getLogger()
-                    .log(
-                        SentryLevel.INFO,
-                        "SendCachedEnvelopeFireAndForgetIntegration, not trying to send after closing.");
-                return;
-              }
+      executorService.submit(() -> {
+        try {
+          if (isClosed.get()) {
+            options
+                .getLogger()
+                .log(
+                    SentryLevel.INFO,
+                    "SendCachedEnvelopeFireAndForgetIntegration, not trying to send after closing.");
+            return;
+          }
 
-              if (!isInitialized.getAndSet(true)) {
-                connectionStatusProvider = options.getConnectionStatusProvider();
-                connectionStatusProvider.addConnectionStatusObserver(this);
+          if (!isInitialized.getAndSet(true)) {
+            connectionStatusProvider = options.getConnectionStatusProvider();
+            connectionStatusProvider.addConnectionStatusObserver(this);
 
-                sender = factory.create(scopes, options);
-              }
+            sender = factory.create(scopes, options);
+          }
 
-              // skip run only if we're certainly disconnected
-              if (connectionStatusProvider != null
-                  && connectionStatusProvider.getConnectionStatus()
-                      == IConnectionStatusProvider.ConnectionStatus.DISCONNECTED) {
-                options
-                    .getLogger()
-                    .log(
-                        SentryLevel.INFO,
-                        "SendCachedEnvelopeFireAndForgetIntegration, no connection.");
-                return;
-              }
+          // skip run only if we're certainly disconnected
+          if (connectionStatusProvider != null
+              && connectionStatusProvider.getConnectionStatus()
+                  == IConnectionStatusProvider.ConnectionStatus.DISCONNECTED) {
+            options
+                .getLogger()
+                .log(
+                    SentryLevel.INFO, "SendCachedEnvelopeFireAndForgetIntegration, no connection.");
+            return;
+          }
 
-              // in case there's rate limiting active, skip processing
-              final @Nullable RateLimiter rateLimiter = scopes.getRateLimiter();
-              if (rateLimiter != null && rateLimiter.isActiveForCategory(DataCategory.All)) {
-                options
-                    .getLogger()
-                    .log(
-                        SentryLevel.INFO,
-                        "SendCachedEnvelopeFireAndForgetIntegration, rate limiting active.");
-                return;
-              }
+          // in case there's rate limiting active, skip processing
+          final @Nullable RateLimiter rateLimiter = scopes.getRateLimiter();
+          if (rateLimiter != null && rateLimiter.isActiveForCategory(DataCategory.All)) {
+            options
+                .getLogger()
+                .log(
+                    SentryLevel.INFO,
+                    "SendCachedEnvelopeFireAndForgetIntegration, rate limiting active.");
+            return;
+          }
 
-              if (sender == null) {
-                options.getLogger().log(SentryLevel.ERROR, "SendFireAndForget factory is null.");
-                return;
-              }
+          if (sender == null) {
+            options.getLogger().log(SentryLevel.ERROR, "SendFireAndForget factory is null.");
+            return;
+          }
 
-              sender.send();
-            } catch (Throwable e) {
-              options.getLogger().log(SentryLevel.ERROR, "Failed trying to send cached events.", e);
-            }
-          });
+          sender.send();
+        } catch (Throwable e) {
+          options.getLogger().log(SentryLevel.ERROR, "Failed trying to send cached events.", e);
+        }
+      });
     } catch (RejectedExecutionException e) {
       options
           .getLogger()

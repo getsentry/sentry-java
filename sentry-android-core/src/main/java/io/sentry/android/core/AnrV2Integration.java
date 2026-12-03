@@ -11,7 +11,6 @@ import io.sentry.DateUtils;
 import io.sentry.Hint;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
-import io.sentry.Integration;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
@@ -22,6 +21,9 @@ import io.sentry.android.core.internal.util.NativeEventUtils;
 import io.sentry.hints.AbnormalExit;
 import io.sentry.hints.Backfillable;
 import io.sentry.hints.BlockingFlushHint;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.ArtContext;
 import io.sentry.protocol.DebugImage;
 import io.sentry.protocol.DebugMeta;
@@ -42,7 +44,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressLint("NewApi") // we check this in AnrIntegrationFactory
-public final class AnrV2Integration implements Integration, Closeable {
+public final class AnrV2Integration implements InternalIntegration, Closeable {
 
   private final @NotNull Context context;
   private @Nullable SentryAndroidOptions options;
@@ -51,10 +53,18 @@ public final class AnrV2Integration implements Integration, Closeable {
     this.context = ContextUtils.getApplicationContext(context);
   }
 
-  @SuppressLint("NewApi") // we do the check in the AnrIntegrationFactory
   @Override
-  @SuppressWarnings("FutureReturnValueIgnored")
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  @SuppressLint("NewApi") // we do the check in the AnrIntegrationFactory
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -73,11 +83,15 @@ public final class AnrV2Integration implements Integration, Closeable {
 
     if (this.options.isAnrEnabled()) {
       try {
-        options
+        services
             .getExecutorService()
             .submit(
                 new ApplicationExitInfoHistoryDispatcher(
-                    context, scopes, this.options, new AnrV2Policy(this.options)));
+                    context,
+                    scopes,
+                    this.options,
+                    services.getEnvelopeDiskCache(),
+                    new AnrV2Policy(this.options)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start ANR processor.", e);
       }

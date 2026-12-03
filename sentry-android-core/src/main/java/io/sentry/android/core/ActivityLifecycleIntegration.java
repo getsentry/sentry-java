@@ -14,11 +14,12 @@ import io.sentry.BaggageHeader;
 import io.sentry.FullyDisplayedReporter;
 import io.sentry.IScope;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
 import io.sentry.ITransaction;
 import io.sentry.Instrumenter;
-import io.sentry.Integration;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.NoOpTransaction;
 import io.sentry.PropagationContext;
 import io.sentry.SentryDate;
@@ -35,6 +36,9 @@ import io.sentry.android.core.internal.util.FirstDrawDoneListener;
 import io.sentry.android.core.performance.ActivityLifecycleSpanHelper;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.MeasurementValue;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.TransactionNameSource;
@@ -56,7 +60,10 @@ import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
 public final class ActivityLifecycleIntegration
-    implements Integration, Closeable, Application.ActivityLifecycleCallbacks {
+    implements InternalIntegration, Closeable, Application.ActivityLifecycleCallbacks {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   static final String UI_LOAD_OP = "ui.load";
   static final String STANDALONE_APP_START_OP = "app.start";
@@ -128,6 +135,15 @@ public final class ActivityLifecycleIntegration
 
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -390,10 +406,8 @@ public final class ActivityLifecycleIntegration
           try {
             ttfdSpanMap.put(activity, ttfdSpan);
             ttfdAutoCloseFuture =
-                options
-                    .getExecutorService()
-                    .schedule(
-                        () -> finishExceededTtfdSpan(ttfdSpan, ttidSpan), TTFD_TIMEOUT_MILLIS);
+                executorService.schedule(
+                    () -> finishExceededTtfdSpan(ttfdSpan, ttidSpan), TTFD_TIMEOUT_MILLIS);
           } catch (RejectedExecutionException e) {
             options
                 .getLogger()
