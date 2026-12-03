@@ -312,8 +312,25 @@ final class AndroidOptionsInitializer {
       final @Nullable ITransactionProfiler appStartTransactionProfiler,
       final @Nullable IContinuousProfiler appStartContinuousProfiler,
       final @NotNull CompositePerformanceCollector performanceCollector) {
-    final boolean isTransactionProfilingRequested =
+    final boolean isPerfettoAvailable =
+        buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM;
+    boolean isTransactionProfilingRequested =
         options.isProfilingEnabled() || options.getProfilesSampleRate() != null;
+    final @Nullable Double profileSessionSampleRate = options.getProfileSessionSampleRate();
+    if (isPerfettoAvailable
+        && profileSessionSampleRate != null
+        && profileSessionSampleRate > 0
+        && isTransactionProfilingRequested) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "Both transaction and UI profiling are configured. UI profiling takes precedence "
+                  + "on API 35 and newer. profilesSampleRate and profilesSampler will be ignored.");
+      options.setProfilesSampleRate(null);
+      options.setProfilesSampler(null);
+      isTransactionProfilingRequested = false;
+    }
     if (isTransactionProfilingRequested && options.isEnableLegacyProfiling()) {
       options
           .getLogger()
@@ -373,7 +390,7 @@ final class AndroidOptionsInitializer {
       final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
           Objects.requireNonNull(
               options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
-      if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+      if (isPerfettoAvailable) {
         final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
         options.setContinuousProfiler(
             new PerfettoContinuousProfiler(
