@@ -59,7 +59,7 @@ class JdkTargetConvention : Plugin<Project> {
           "-Xlint:-processing",
           "-Xlint:-try",
           "-Xlint:-options",
-        )
+        ),
       )
     }
 
@@ -80,9 +80,11 @@ class JdkTargetConvention : Plugin<Project> {
           group = "verification"
           report.set(project.layout.buildDirectory.file("reports/method-parameters.txt"))
         }
-      project.tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(verifyMethodParameters)
-      }
+      project.tasks
+        .matching { it.name == "check" }
+        .configureEach {
+          dependsOn(verifyMethodParameters)
+        }
       project.plugins.withId("java-library") {
         verifyMethodParameters.configure { archives.from(project.tasks.named("jar")) }
       }
@@ -107,7 +109,7 @@ class JdkTargetConvention : Plugin<Project> {
       project.plugins.withId("org.jetbrains.kotlin.jvm") {
         project.tasks.named("compileKotlin", KotlinJvmCompile::class.java) {
           compilerOptions.freeCompilerArgs.add(
-            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" }
+            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" },
           )
         }
       }
@@ -146,9 +148,9 @@ class JdkTargetConvention : Plugin<Project> {
   }
 
   /**
-   * KGP 2.4 prefixes the Kotlin module name with the group, e.g. `io.sentry:sentry-okhttp`. R8 copies
-   * that name into the names of the `.kotlin_module` entries it writes under `META-INF`, and app
-   * bundles reject the colon, so the module name stays the project name, as before KGP 2.4.
+   * KGP 2.4 prefixes the Kotlin module name with the group, e.g. `io.sentry:sentry-okhttp`. R8
+   * copies that name into the names of the `.kotlin_module` entries it writes under `META-INF`, and
+   * app bundles reject the colon, so the module name stays the project name, as before KGP 2.4.
    *
    * - Group prefix: https://youtrack.jetbrains.com/issue/KT-69701
    * - R8 bug: https://issuetracker.google.com/issues/543685256
@@ -156,14 +158,22 @@ class JdkTargetConvention : Plugin<Project> {
   private fun Project.keepKotlinModuleNameWithoutGroup() {
     val moduleName = name
     plugins.withId("org.jetbrains.kotlin.jvm") {
-      extensions.getByType(KotlinJvmProjectExtension::class.java).compilerOptions.moduleName.set(
-        moduleName
-      )
+      extensions
+        .getByType(KotlinJvmProjectExtension::class.java)
+        .compilerOptions
+        .moduleName
+        .set(
+          moduleName,
+        )
     }
     plugins.withId("org.jetbrains.kotlin.android") {
-      extensions.getByType(KotlinAndroidProjectExtension::class.java).compilerOptions.moduleName.set(
-        moduleName
-      )
+      extensions
+        .getByType(KotlinAndroidProjectExtension::class.java)
+        .compilerOptions
+        .moduleName
+        .set(
+          moduleName,
+        )
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
       val targets = extensions.getByType(KotlinMultiplatformExtension::class.java).targets

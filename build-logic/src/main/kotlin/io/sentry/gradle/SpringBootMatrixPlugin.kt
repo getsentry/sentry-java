@@ -87,7 +87,7 @@ abstract class SpringBootMatrixExtension @Inject constructor(private val project
               configurations.getByName(sources.runtimeOnlyConfigurationName),
             )
             attributes.addAllLater(
-              configurations.getByName(sources.runtimeClasspathConfigurationName).attributes
+              configurations.getByName(sources.runtimeClasspathConfigurationName).attributes,
             )
             // What setting the version in the catalog does: every Spring Boot artifact, the BOM
             // included, is in this group. Libraries pinned to their own version still win
