@@ -371,19 +371,20 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
-        final IScope rootScope = new Scope(options);
-        final IScope rootIsolationScope = new Scope(options);
-        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
-
+        // Before the internal services, so that what they create logs to the logger the customer configured.
         initLogger(options);
-        initForOpenTelemetryMaybe(options);
-        getScopesStorage().set(rootScopes);
-        initConfigurations(options);
-
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        final IScope rootScope = new Scope(options);
+        final IScope rootIsolationScope = new Scope(options);
+        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, services, "Sentry.init");
+
+        initForOpenTelemetryMaybe(options);
+        getScopesStorage().set(rootScopes);
+        initConfigurations(options);
 
         globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
 

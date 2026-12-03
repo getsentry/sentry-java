@@ -854,20 +854,22 @@ class SentryTest {
   }
 
   @Test
-  fun `init does not throw on executor shut down`() {
+  fun `init replaces a shut down executor before using it`() {
     val logger = mock<ILogger>()
+    val closed = SentryExecutorService()
+    closed.close(0)
 
     initForTest {
       it.dsn = dsn
       it.profilesSampleRate = 1.0
       it.cacheDirPath = getTempPath()
       it.setLogger(logger)
-      it.executorService = SentryExecutorService()
-      it.executorService.close(0)
+      it.executorService = closed
       it.isDebug = true
     }
 
-    verify(logger)
+    assertNotSame(closed, Sentry.getCurrentScopes().options.executorService)
+    verify(logger, never())
       .log(
         eq(SentryLevel.ERROR),
         eq(
