@@ -340,7 +340,8 @@ private class SessionLogRenderer(
           "ones may still be missing.",
       )
       appendLine()
-      timeline.forEach { item ->
+      timeline.forEachIndexed { index, item ->
+        if (index > 0) appendLine()
         val event = item.event
         if (event != null) {
           appendLine(
