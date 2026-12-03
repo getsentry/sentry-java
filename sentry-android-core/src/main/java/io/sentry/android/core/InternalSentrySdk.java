@@ -27,7 +27,7 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
-import io.sentry.internal.SentryRuntime;
+import io.sentry.internal.InternalServices;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -53,8 +53,9 @@ import org.jetbrains.annotations.Nullable;
 public final class InternalSentrySdk {
 
   /** Configures both the options and the SDK's internal services. */
-  public interface OptionsAndRuntimeConfiguration {
-    void configure(@NotNull SentryAndroidOptions options, @NotNull SentryRuntime.Builder runtime);
+  public interface OptionsAndServicesConfiguration {
+    void configure(
+        @NotNull SentryAndroidOptions options, @NotNull InternalServices.Builder services);
   }
 
   /**
@@ -64,13 +65,13 @@ public final class InternalSentrySdk {
   public static void init(
       final @NotNull Context context,
       final @NotNull ILogger logger,
-      final @NotNull OptionsAndRuntimeConfiguration configuration) {
+      final @NotNull OptionsAndServicesConfiguration configuration) {
     SentryAndroid.init(context, logger, configuration);
   }
 
   /** The SDK's internal services, or {@code null} before init and after close. */
-  public static @Nullable SentryRuntime getRuntime() {
-    return SentryRuntime.getCurrent();
+  public static @Nullable InternalServices getInternalServices() {
+    return InternalServices.getCurrent();
   }
 
   /**

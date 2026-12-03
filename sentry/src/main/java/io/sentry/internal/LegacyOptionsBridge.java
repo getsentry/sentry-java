@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Keeps the internal-service accessors on {@link SentryOptions} working until 9.0 removes them.
- * Once the SDK reads its internal services from {@link SentryRuntime}, this is the only SDK code
+ * Once the SDK reads its internal services from {@link InternalServices}, this is the only SDK code
  * that may call them; delete it together with them.
  */
 @ApiStatus.Internal
@@ -20,12 +20,12 @@ public final class LegacyOptionsBridge {
   private LegacyOptionsBridge() {}
 
   /**
-   * Builds the runtime, letting an internal service set through a {@link SentryOptions} setter win
-   * over the platform's, as it did before the runtime existed. Then copies the result back so code
-   * that still reads the getters sees the same instances.
+   * Builds the internal services, letting an internal service set through a {@link SentryOptions}
+   * setter win over the platform's, as it did before InternalServices existed. Then copies the
+   * result back so code that still reads the getters sees the same instances.
    */
-  public static @NotNull SentryRuntime buildRuntime(
-      final @NotNull SentryRuntime.Builder builder, final @NotNull SentryOptions options) {
+  public static @NotNull InternalServices buildServices(
+      final @NotNull InternalServices.Builder builder, final @NotNull SentryOptions options) {
     // Shares the options' lazy serializer, so the expensive JsonSerializer is created only once.
     builder.lazySerializer(() -> options.getSerializer());
 
@@ -38,10 +38,10 @@ public final class LegacyOptionsBridge {
       builder.envelopeDiskCache(envelopeDiskCache);
     }
 
-    final @NotNull SentryRuntime runtime = builder.build(options);
-    options.setExecutorService(runtime.getExecutorService());
-    options.setEnvelopeDiskCache(runtime.getEnvelopeDiskCache());
-    return runtime;
+    final @NotNull InternalServices services = builder.build(options);
+    options.setExecutorService(services.getExecutorService());
+    options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
+    return services;
   }
 
   /**
@@ -66,11 +66,11 @@ public final class LegacyOptionsBridge {
   }
 
   /**
-   * A runtime over the internal services already on {@code options}, for an {@link
-   * InternalIntegration} registered without one. It creates nothing.
+   * The internal services already on {@code options}, for an {@link InternalIntegration} registered
+   * without them. It creates nothing.
    */
-  public static @NotNull SentryRuntime runtimeOf(final @NotNull SentryOptions options) {
-    return SentryRuntime.builder()
+  public static @NotNull InternalServices servicesOf(final @NotNull SentryOptions options) {
+    return InternalServices.builder()
         .lazySerializer(() -> options.getSerializer())
         .executorService(options.getExecutorService())
         .envelopeDiskCache(options.getEnvelopeDiskCache())

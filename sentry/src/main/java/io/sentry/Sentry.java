@@ -7,8 +7,8 @@ import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
 import io.sentry.internal.LegacyOptionsBridge;
-import io.sentry.internal.SentryRuntime;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader;
 import io.sentry.internal.modules.CompositeModulesLoader;
@@ -249,18 +249,18 @@ public final class Sentry {
           InstantiationException,
           NoSuchMethodException,
           InvocationTargetException {
-    init(clazz, optionsConfiguration, SentryRuntime.builder(), globalHubMode);
+    init(clazz, optionsConfiguration, InternalServices.builder(), globalHubMode);
   }
 
   /**
    * Initializes the SDK, letting the platform's init add its own internal services to {@code
-   * runtime} while it configures the options.
+   * services} while it configures the options.
    */
   @ApiStatus.Internal
   public static <T extends SentryOptions> void init(
       final @NotNull OptionsContainer<T> clazz,
       final @NotNull OptionsConfiguration<T> optionsConfiguration,
-      final @NotNull SentryRuntime.Builder runtime,
+      final @NotNull InternalServices.Builder services,
       final boolean globalHubMode)
       throws IllegalAccessException,
           InstantiationException,
@@ -268,7 +268,7 @@ public final class Sentry {
           InvocationTargetException {
     final T options = clazz.createInstance();
     applyOptionsConfiguration(optionsConfiguration, options);
-    init(options, runtime, globalHubMode);
+    init(options, services, globalHubMode);
   }
 
   /**
@@ -322,7 +322,7 @@ public final class Sentry {
    * @param globalHubMode the globalHubMode
    */
   private static void init(final @NotNull SentryOptions options, final boolean globalHubMode) {
-    init(options, SentryRuntime.builder(), globalHubMode);
+    init(options, InternalServices.builder(), globalHubMode);
   }
 
   @SuppressWarnings({
@@ -332,7 +332,7 @@ public final class Sentry {
   }) // older AGP versions do not support method references
   private static void init(
       final @NotNull SentryOptions options,
-      final @NotNull SentryRuntime.Builder runtimeBuilder,
+      final @NotNull InternalServices.Builder servicesBuilder,
       final boolean globalHubMode) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       if (!options.getClass().getName().equals("io.sentry.android.core.SentryAndroidOptions")
@@ -384,9 +384,9 @@ public final class Sentry {
         globalScope.bindClient(new SentryClient(options));
 
         // Also replaces an executor that a previous init closed, when the options are reused.
-        final @NotNull SentryRuntime runtime =
-            LegacyOptionsBridge.buildRuntime(runtimeBuilder, options);
-        SentryRuntime.setCurrent(runtime);
+        final @NotNull InternalServices services =
+            LegacyOptionsBridge.buildServices(servicesBuilder, options);
+        InternalServices.setCurrent(services);
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -415,7 +415,7 @@ public final class Sentry {
           try {
             if (integration instanceof InternalIntegration) {
               ((InternalIntegration) integration)
-                  .register(ScopesAdapter.getInstance(), options, runtime);
+                  .register(ScopesAdapter.getInstance(), options, services);
             } else {
               integration.register(ScopesAdapter.getInstance(), options);
             }
@@ -772,7 +772,7 @@ public final class Sentry {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
       rootScopes = NoOpScopes.getInstance();
-      SentryRuntime.setCurrent(null);
+      InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
       scopes.close(false);

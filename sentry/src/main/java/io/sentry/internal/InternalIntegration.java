@@ -15,5 +15,5 @@ import org.jetbrains.annotations.NotNull;
 public interface InternalIntegration extends Integration {
 
   void register(
-      @NotNull IScopes scopes, @NotNull SentryOptions options, @NotNull SentryRuntime runtime);
+      @NotNull IScopes scopes, @NotNull SentryOptions options, @NotNull InternalServices services);
 }

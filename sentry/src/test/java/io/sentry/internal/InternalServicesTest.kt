@@ -13,37 +13,37 @@ import kotlin.test.assertFailsWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class SentryRuntimeTest {
+class InternalServicesTest {
 
   @Test
   fun `build creates a disk cache when a cache dir is set`() {
     val options =
       SentryOptions().apply { cacheDirPath = Files.createTempDirectory("sentry").toString() }
 
-    val runtime = SentryRuntime.builder().build(options)
+    val services = InternalServices.builder().build(options)
 
-    assertThat(runtime.envelopeDiskCache).isInstanceOf(EnvelopeCache::class.java)
+    assertThat(services.envelopeDiskCache).isInstanceOf(EnvelopeCache::class.java)
   }
 
   @Test
   fun `build uses a no-op disk cache without a cache dir`() {
-    val runtime = SentryRuntime.builder().build(SentryOptions())
+    val services = InternalServices.builder().build(SentryOptions())
 
-    assertThat(runtime.envelopeDiskCache).isSameInstanceAs(NoOpEnvelopeCache.getInstance())
+    assertThat(services.envelopeDiskCache).isSameInstanceAs(NoOpEnvelopeCache.getInstance())
   }
 
   @Test
   fun `the serializer is created on first use, not when it's read`() {
     var created = 0
-    val runtime =
-      SentryRuntime.builder()
+    val services =
+      InternalServices.builder()
         .lazySerializer {
           created++
           mock<ISerializer>()
         }
         .buildForTest()
 
-    val serializer = runtime.serializer
+    val serializer = services.serializer
     assertThat(created).isEqualTo(0)
 
     serializer.serialize(mapOf<String, Any>("a" to 1))
@@ -52,10 +52,10 @@ class SentryRuntimeTest {
   }
 
   @Test
-  fun `a test runtime fails on an internal service the test didn't set`() {
-    val runtime = SentryRuntime.builder().envelopeDiskCache(mock()).buildForTest()
+  fun `buildForTest fails on an internal service the test didn't set`() {
+    val services = InternalServices.builder().envelopeDiskCache(mock()).buildForTest()
 
-    val error = assertFailsWith<IllegalStateException> { runtime.executorService }
+    val error = assertFailsWith<IllegalStateException> { services.executorService }
     assertThat(error).hasMessageThat().contains("executorService")
   }
 
@@ -64,28 +64,28 @@ class SentryRuntimeTest {
     val customerCache = mock<IEnvelopeCache>()
     val options = SentryOptions().apply { setEnvelopeDiskCache(customerCache) }
 
-    val runtime =
-      LegacyOptionsBridge.buildRuntime(
-        SentryRuntime.builder().envelopeDiskCache(mock()),
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().envelopeDiskCache(mock()),
         options,
       )
 
-    assertThat(runtime.envelopeDiskCache).isSameInstanceAs(customerCache)
+    assertThat(services.envelopeDiskCache).isSameInstanceAs(customerCache)
   }
 
   @Test
-  fun `the options getters see the runtime's internal services`() {
+  fun `the options getters see the same internal services`() {
     val platformCache = mock<IEnvelopeCache>()
     val options = SentryOptions()
 
-    val runtime =
-      LegacyOptionsBridge.buildRuntime(
-        SentryRuntime.builder().envelopeDiskCache(platformCache),
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().envelopeDiskCache(platformCache),
         options,
       )
 
     assertThat(options.envelopeDiskCache).isSameInstanceAs(platformCache)
-    assertThat(options.executorService).isSameInstanceAs(runtime.executorService)
+    assertThat(options.executorService).isSameInstanceAs(services.executorService)
   }
 
   @Test
@@ -94,14 +94,14 @@ class SentryRuntimeTest {
     whenever(closed.isClosed).thenReturn(true)
     val options = SentryOptions().apply { executorService = closed }
 
-    val runtime = LegacyOptionsBridge.buildRuntime(SentryRuntime.builder(), options)
+    val services = LegacyOptionsBridge.buildServices(InternalServices.builder(), options)
 
-    assertThat(runtime.executorService).isNotSameInstanceAs(closed)
-    runtime.executorService.close(0)
+    assertThat(services.executorService).isNotSameInstanceAs(closed)
+    services.executorService.close(0)
   }
 
   @Test
-  fun `runtimeOf reuses the internal services on the options`() {
+  fun `servicesOf reuses the internal services on the options`() {
     val executor = mock<ISentryExecutorService>()
     val cache = mock<IEnvelopeCache>()
     val options =
@@ -110,9 +110,9 @@ class SentryRuntimeTest {
         setEnvelopeDiskCache(cache)
       }
 
-    val runtime = LegacyOptionsBridge.runtimeOf(options)
+    val services = LegacyOptionsBridge.servicesOf(options)
 
-    assertThat(runtime.executorService).isSameInstanceAs(executor)
-    assertThat(runtime.envelopeDiskCache).isSameInstanceAs(cache)
+    assertThat(services.executorService).isSameInstanceAs(executor)
+    assertThat(services.envelopeDiskCache).isSameInstanceAs(cache)
   }
 }

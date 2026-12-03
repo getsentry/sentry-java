@@ -20,7 +20,7 @@ import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.android.fragment.FragmentLifecycleIntegration;
 import io.sentry.android.timber.SentryTimberIntegration;
-import io.sentry.internal.SentryRuntime;
+import io.sentry.internal.InternalServices;
 import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.FileUtils;
@@ -108,14 +108,14 @@ public final class SentryAndroid {
       @NotNull final Context context,
       @NotNull ILogger logger,
       @NotNull Sentry.OptionsConfiguration<SentryAndroidOptions> configuration) {
-    init(context, logger, (options, runtime) -> configuration.configure(options));
+    init(context, logger, (options, services) -> configuration.configure(options));
   }
 
   @SuppressLint("NewApi")
   static void init(
       @NotNull final Context context,
       @NotNull ILogger logger,
-      @NotNull InternalSentrySdk.OptionsAndRuntimeConfiguration configuration) {
+      @NotNull InternalSentrySdk.OptionsAndServicesConfiguration configuration) {
     if (isNdkCrashServiceProcess()) {
       logger.log(
           SentryLevel.DEBUG, "Skipping SentryAndroid.init in the NDK crash service process.");
@@ -126,7 +126,7 @@ public final class SentryAndroid {
     // even if acquire() throws.
     Trace.beginSection("SentryAndroid.init");
     try (final @NotNull ISentryLifecycleToken ignored = staticLock.acquire()) {
-      final @NotNull SentryRuntime.Builder runtime = SentryRuntime.builder();
+      final @NotNull InternalServices.Builder services = InternalServices.builder();
       Sentry.init(
           new SentryAndroidOptionsContainer(),
           options -> {
@@ -170,7 +170,7 @@ public final class SentryAndroid {
                 isDistributionAvailable);
 
             try {
-              configuration.configure(options, runtime);
+              configuration.configure(options, services);
             } catch (Throwable t) {
               // let it slip, but log it
               options
@@ -211,7 +211,7 @@ public final class SentryAndroid {
 
             deduplicateIntegrations(options, isFragmentAvailable, isTimberAvailable);
           },
-          runtime,
+          services,
           true);
 
       final @NotNull IScopes scopes = Sentry.getCurrentScopes();

@@ -22,15 +22,15 @@ import org.jetbrains.annotations.TestOnly;
  * object. Only the places that wire components together read from it.
  */
 @ApiStatus.Internal
-public final class SentryRuntime {
+public final class InternalServices {
 
-  private static volatile @Nullable SentryRuntime current;
+  private static volatile @Nullable InternalServices current;
 
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
 
-  private SentryRuntime(final @NotNull Builder builder) {
+  private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
@@ -41,15 +41,16 @@ public final class SentryRuntime {
   }
 
   /**
-   * The runtime of the current {@code Sentry.init}, for hybrid SDKs that call in from outside and
-   * have no other way to reach it. SDK code gets its internal services passed in instead.
+   * The internal services of the current {@code Sentry.init}, for hybrid SDKs that call in from
+   * outside and have no other way to reach them. SDK code gets its internal services passed in
+   * instead.
    */
-  public static @Nullable SentryRuntime getCurrent() {
+  public static @Nullable InternalServices getCurrent() {
     return current;
   }
 
-  public static void setCurrent(final @Nullable SentryRuntime runtime) {
-    current = runtime;
+  public static void setCurrent(final @Nullable InternalServices services) {
+    current = services;
   }
 
   public @NotNull ISerializer getSerializer() {
@@ -66,8 +67,8 @@ public final class SentryRuntime {
 
   private static <T> @NotNull T require(final @Nullable T value, final @NotNull String name) {
     if (value == null) {
-      // Only a runtime from buildForTest() has unset internal services.
-      throw new IllegalStateException(name + " was not set on this test's SentryRuntime");
+      // Only buildForTest() leaves internal services unset.
+      throw new IllegalStateException(name + " was not set on this test's InternalServices");
     }
     return value;
   }
@@ -106,7 +107,7 @@ public final class SentryRuntime {
     }
 
     /** Creates the default for every internal service that wasn't set. */
-    public @NotNull SentryRuntime build(final @NotNull SentryOptions options) {
+    public @NotNull InternalServices build(final @NotNull SentryOptions options) {
       if (serializer == null) {
         lazySerializer(() -> new JsonSerializer(options));
       }
@@ -119,7 +120,7 @@ public final class SentryRuntime {
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
       }
-      return new SentryRuntime(this);
+      return new InternalServices(this);
     }
 
     /**
@@ -127,8 +128,8 @@ public final class SentryRuntime {
      * silently getting a default.
      */
     @TestOnly
-    public @NotNull SentryRuntime buildForTest() {
-      return new SentryRuntime(this);
+    public @NotNull InternalServices buildForTest() {
+      return new InternalServices(this);
     }
   }
 }
