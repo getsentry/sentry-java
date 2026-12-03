@@ -5,6 +5,7 @@ import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
@@ -18,6 +19,7 @@ public final class BackpressureMonitor implements IBackpressureMonitor, Runnable
 
   private final @NotNull SentryOptions sentryOptions;
   private final @NotNull IScopes scopes;
+  private final @Nullable ISentryExecutorService executorService;
   private int downsampleFactor = 0;
   private volatile @Nullable Future<?> latestScheduledRun = null;
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
@@ -26,6 +28,16 @@ public final class BackpressureMonitor implements IBackpressureMonitor, Runnable
       final @NotNull SentryOptions sentryOptions, final @NotNull IScopes scopes) {
     this.sentryOptions = sentryOptions;
     this.scopes = scopes;
+    this.executorService = null;
+  }
+
+  public BackpressureMonitor(
+      final @NotNull SentryOptions sentryOptions,
+      final @NotNull IScopes scopes,
+      final @NotNull ISentryExecutorService executorService) {
+    this.sentryOptions = sentryOptions;
+    this.scopes = scopes;
+    this.executorService = executorService;
   }
 
   @Override
@@ -77,7 +89,10 @@ public final class BackpressureMonitor implements IBackpressureMonitor, Runnable
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private void reschedule(final int delay) {
-    final @NotNull ISentryExecutorService executorService = sentryOptions.getExecutorService();
+    final @NotNull ISentryExecutorService executorService =
+        this.executorService != null
+            ? this.executorService
+            : LegacyOptionsBridge.executorOf(sentryOptions);
     if (!executorService.isClosed()) {
       try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
         try {
