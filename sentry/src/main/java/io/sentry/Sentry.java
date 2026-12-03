@@ -372,21 +372,24 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
-        final IScope rootScope = new Scope(options);
-        final IScope rootIsolationScope = new Scope(options);
-        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
-
+        // Before the internal services, so that what they create logs to the logger the customer
+        // configured.
         initLogger(options);
-        initForOpenTelemetryMaybe(options);
-        getScopesStorage().set(rootScopes);
-        initConfigurations(options);
-
-        globalScope.bindClient(new SentryClient(options));
-
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        final IScope rootScope = new Scope(options);
+        final IScope rootIsolationScope = new Scope(options);
+        rootScopes =
+            new Scopes(rootScope, rootIsolationScope, globalScope, services, "Sentry.init");
+
+        initForOpenTelemetryMaybe(options);
+        getScopesStorage().set(rootScopes);
+        initConfigurations(options, services);
+
+        globalScope.bindClient(new SentryClient(options));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -660,7 +663,8 @@ public final class Sentry {
 
   // older AGP versions do not support method references
   @SuppressWarnings({"FutureReturnValueIgnored", "Convert2MethodRef"})
-  private static void initConfigurations(final @NotNull SentryOptions options) {
+  private static void initConfigurations(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     final @NotNull ILogger logger = options.getLogger();
     logger.log(SentryLevel.INFO, "Initializing SDK with DSN: '%s'", options.getDsn());
 
@@ -690,7 +694,7 @@ public final class Sentry {
       profilingTracesDir.mkdirs();
 
       try {
-        options
+        services
             .getExecutorService()
             .submit(() -> {
               final File[] oldTracesDirContent = profilingTracesDir.listFiles();
@@ -746,12 +750,13 @@ public final class Sentry {
     if (options.isEnableBackpressureHandling() && Platform.isJvm()) {
       if (options.getBackpressureMonitor() instanceof NoOpBackpressureMonitor) {
         options.setBackpressureMonitor(
-            new BackpressureMonitor(options, ScopesAdapter.getInstance()));
+            new BackpressureMonitor(
+                options, ScopesAdapter.getInstance(), services.getExecutorService()));
       }
       options.getBackpressureMonitor().start();
     }
 
-    initJvmContinuousProfiling(options);
+    initJvmContinuousProfiling(options, services);
 
     options
         .getLogger()
@@ -762,8 +767,9 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
-  private static void initJvmContinuousProfiling(@NotNull SentryOptions options) {
-    InitUtil.initializeProfiler(options);
+  private static void initJvmContinuousProfiling(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
+    InitUtil.initializeProfiler(options, services.getExecutorService());
     InitUtil.initializeProfileConverter(options);
   }
 

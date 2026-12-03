@@ -3,14 +3,20 @@ package io.sentry.internal
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
+import io.sentry.NoOpLogger
 import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
+import io.sentry.test.ImmediateExecutorService
 import io.sentry.transport.NoOpEnvelopeCache
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class InternalServicesTest {
@@ -49,6 +55,30 @@ class InternalServicesTest {
     serializer.serialize(mapOf<String, Any>("a" to 1))
     serializer.serialize(mapOf<String, Any>("b" to 2))
     assertThat(created).isEqualTo(1)
+  }
+
+  @Test
+  fun `close shuts the executor down`() {
+    val executor = mock<ISentryExecutorService>()
+    val services = InternalServices.builder().executorService(executor).buildForTest()
+
+    services.close(false, 123, NoOpLogger.getInstance())
+
+    verify(executor).close(123)
+  }
+
+  @Test
+  fun `close on restart lets the executor finish its queued work first`() {
+    val executor = ImmediateExecutorService()
+    val closing = spy(executor)
+    val services = InternalServices.builder().executorService(closing).buildForTest()
+
+    services.close(true, 123, NoOpLogger.getInstance())
+
+    inOrder(closing) {
+      verify(closing).submit(any<Runnable>())
+      verify(closing).close(123)
+    }
   }
 
   @Test
