@@ -10,6 +10,8 @@ import io.sentry.ISerializer
 import io.sentry.NoOpLogger
 import io.sentry.SentryCrashLastRunState
 import io.sentry.SentryEnvelope
+import io.sentry.SentryEnvelopeHeader
+import io.sentry.SentryEnvelopeItem
 import io.sentry.SentryEvent
 import io.sentry.SentryOptions
 import io.sentry.SentryUUID
@@ -301,24 +303,22 @@ class EnvelopeCacheTest {
   }
 
   @Test
-  fun `SessionEnd deleting the persisted session lets the delayed SessionStart write it again`() {
+  fun `queued SessionEnd of the previous session keeps the persisted live session`() {
     val cache = fixture.getSUT()
     val sid = SentryUUID.generateSentryId()
     val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
-    cache.persistCurrentSession(createSession(sessionId = sid))
+    val liveSession = createSession(sessionId = sid)
+    liveSession.recordNonTerminatingUnhandledError()
+    cache.persistCurrentSession(liveSession)
 
-    // the previous session's end envelope is still queued and deletes the file the live session
-    // was just written to
-    val endedSession = createSession()
+    // the previous session's end envelope is still queued when the live session is persisted
     cache.storeEnvelope(
-      SentryEnvelope.from(fixture.options.serializer, endedSession, null),
+      SentryEnvelope.from(fixture.options.serializer, createSession(), null),
       HintUtils.createWithTypeCheckHint(SessionEndHint()),
     )
-    assertThat(currentSessionFile.exists()).isFalse()
-
-    val delayedStart = createSession(sessionId = sid)
+    // so is the live session's start, which is older than the persisted copy
     cache.storeEnvelope(
-      SentryEnvelope.from(fixture.options.serializer, delayedStart, null),
+      SentryEnvelope.from(fixture.options.serializer, createSession(sessionId = sid), null),
       HintUtils.createWithTypeCheckHint(SessionStartHint()),
     )
 
@@ -328,6 +328,63 @@ class EnvelopeCacheTest {
         Session::class.java,
       )!!
     assertThat(persistedSession.sessionId).isEqualTo(sid)
+    assertThat(persistedSession.hasNonTerminatingUnhandledError()).isTrue()
+  }
+
+  @Test
+  fun `crash envelope with the session after the event keeps a file that holds another session`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val otherSession = writeSession(currentSessionFile, createSession())
+    val serializer = fixture.options.serializer
+    val envelope =
+      SentryEnvelope(
+        SentryEnvelopeHeader(),
+        listOf(
+          SentryEnvelopeItem.fromEvent(serializer, SentryEvent()),
+          SentryEnvelopeItem.fromSession(serializer, createSession()),
+        ),
+      )
+
+    cache.storeEnvelope(
+      envelope,
+      HintUtils.createWithTypeCheckHint(UncaughtExceptionHint(0, NoOpLogger.getInstance())),
+    )
+
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(otherSession.sessionId)
+  }
+
+  @Test
+  fun `deleteCurrentSessionFile deletes the file of the ended session`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val endedSession = writeSession(currentSessionFile, createSession())
+
+    cache.deleteCurrentSessionFile(endedSession.sessionId)
+
+    assertThat(currentSessionFile.exists()).isFalse()
+  }
+
+  @Test
+  fun `deleteCurrentSessionFile keeps a file that holds another session`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val otherSession = writeSession(currentSessionFile, createSession())
+
+    cache.deleteCurrentSessionFile(SentryUUID.generateSentryId())
+
+    assertThat(readSessionId(currentSessionFile)).isEqualTo(otherSession.sessionId)
+  }
+
+  @Test
+  fun `deleteCurrentSessionFile without a session id deletes the file`() {
+    val cache = fixture.getSUT()
+    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    writeSession(currentSessionFile, createSession())
+
+    cache.deleteCurrentSessionFile(null)
+
+    assertThat(currentSessionFile.exists()).isFalse()
   }
 
   @Test

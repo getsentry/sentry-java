@@ -463,6 +463,37 @@ class InternalSentrySdkTest {
   }
 
   @Test
+  fun `captureEnvelope deletes the session file of the crashed session`() {
+    val fixture = Fixture()
+    fixture.init(context)
+    val sessionRef = AtomicReference<Session>()
+    Sentry.configureScope { scope -> sessionRef.set(scope.session) }
+    val sessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    sessionFile.parentFile!!.mkdirs()
+    sessionFile.bufferedWriter().use { fixture.options.serializer.serialize(sessionRef.get(), it) }
+
+    fixture.captureEnvelopeWithEvent(fixture.createSentryEventWithUnhandledException())
+
+    assertThat(sessionFile.exists()).isFalse()
+  }
+
+  @Test
+  fun `captureEnvelope keeps a session file that holds another session`() {
+    val fixture = Fixture()
+    fixture.init(context)
+    val otherSession = Session("other", null, "environment", "release")
+    val sessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    sessionFile.parentFile!!.mkdirs()
+    sessionFile.bufferedWriter().use { fixture.options.serializer.serialize(otherSession, it) }
+
+    fixture.captureEnvelopeWithEvent(fixture.createSentryEventWithUnhandledException())
+
+    val persistedSession =
+      fixture.options.serializer.deserialize(sessionFile.reader(), Session::class.java)!!
+    assertThat(persistedSession.sessionId).isEqualTo(otherSession.sessionId)
+  }
+
+  @Test
   fun `captureEnvelope starts new session when enabled`() {
     val fixture = Fixture()
     fixture.init(context)

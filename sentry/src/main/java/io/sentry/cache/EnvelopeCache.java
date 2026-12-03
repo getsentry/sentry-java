@@ -125,12 +125,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     final File previousSessionFile = getPreviousSessionFile(directoryPath);
 
     if (HintUtils.hasType(hint, SessionEnd.class)) {
-      try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-        lastPersistedSessionId = null;
-        if (!currentSessionFile.delete()) {
-          options.getLogger().log(WARNING, "Current envelope doesn't exist.");
-        }
-      }
+      final @Nullable Session endedSession = readSessionFromEnvelope(envelope);
+      deleteCurrentSessionFile(
+          currentSessionFile, endedSession != null ? endedSession.getSessionId() : null);
     }
 
     if (HintUtils.hasType(hint, AbnormalExit.class)
@@ -292,12 +289,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   }
 
   private @Nullable Session readSessionFromEnvelope(final @NotNull SentryEnvelope envelope) {
-    final Iterable<SentryEnvelopeItem> items = envelope.getItems();
-
-    // we know that an envelope with a SessionStart hint has a single item inside
-    if (items.iterator().hasNext()) {
-      final SentryEnvelopeItem item = items.iterator().next();
-
+    // a SessionStart or SessionEnd envelope has a single session item, but a crash envelope
+    // (UncaughtExceptionHint, which is a SessionEnd) has the event first and the session after it
+    for (final SentryEnvelopeItem item : envelope.getItems()) {
       if (SentryItemType.Session.equals(item.getHeader().getType())) {
         try (final Reader reader =
             new BufferedReader(
@@ -316,17 +310,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
         } catch (Throwable e) {
           options.getLogger().log(ERROR, "Item failed to process.", e);
         }
-      } else {
-        options
-            .getLogger()
-            .log(
-                INFO,
-                "Current envelope has a different envelope type %s",
-                item.getHeader().getType());
       }
-    } else {
-      options.getLogger().log(INFO, "Current envelope is empty.");
     }
+    options.getLogger().log(INFO, "Current envelope has no session item.");
     return null;
   }
 
@@ -419,6 +405,42 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
             .log(WARNING, "Unable to delete the current session file after a failed write.");
       }
       lastPersistedSessionId = written ? sessionId : null;
+    }
+  }
+
+  /**
+   * Deletes the current session file for a session that ended, unless the file holds a different
+   * session.
+   *
+   * @param endedSessionId the id of the session that ended, or null to delete the file anyway
+   */
+  @ApiStatus.Internal
+  public void deleteCurrentSessionFile(final @Nullable String endedSessionId) {
+    deleteCurrentSessionFile(
+        getCurrentSessionFile(directory.getFile().getAbsolutePath()), endedSessionId);
+  }
+
+  /**
+   * The end of a session is stored on the transport thread, but a hybrid {@link
+   * #persistCurrentSession(Session)} writes on the caller's thread. So the file can already hold
+   * the next session, or, before the init-time move, the last run's session. Then it must stay.
+   */
+  private void deleteCurrentSessionFile(
+      final @NotNull File currentSessionFile, final @Nullable String endedSessionId) {
+    try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
+      if (endedSessionId != null) {
+        final @Nullable String fileSessionId = readSessionId(currentSessionFile);
+        if (fileSessionId != null && !fileSessionId.equals(endedSessionId)) {
+          options
+              .getLogger()
+              .log(DEBUG, "Current session file holds another session, not deleting it.");
+          return;
+        }
+      }
+      lastPersistedSessionId = null;
+      if (!currentSessionFile.delete()) {
+        options.getLogger().log(WARNING, "Current envelope doesn't exist.");
+      }
     }
   }
 

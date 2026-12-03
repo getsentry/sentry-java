@@ -15,7 +15,7 @@
 
 - Android: A crash long after `Sentry.init` is no longer marked as a startup crash when the device slept in between, because the time since init now counts deep sleep ([#6738](https://github.com/getsentry/sentry-java/pull/6738))
 - Session Replay: Replays recovered after a crash no longer list `"null"` as a screen name when the last named frame leaves the buffer ([#6827](https://github.com/getsentry/sentry-java/pull/6827))
-- Hybrid SDKs: A session written right after `Sentry.init` is no longer sent as the previous run's session while it is still in progress, and the previous run's session is no longer lost ([#6800](https://github.com/getsentry/sentry-java/pull/6800))
+- Hybrid SDKs: A session written right after `Sentry.init` is no longer sent as the previous run's session while it is still in progress, and the previous run's session is no longer lost. A non-terminating error recorded right after a new session starts is no longer removed from disk when the previous session ends ([#6800](https://github.com/getsentry/sentry-java/pull/6800))
 
 ### Internal
 
