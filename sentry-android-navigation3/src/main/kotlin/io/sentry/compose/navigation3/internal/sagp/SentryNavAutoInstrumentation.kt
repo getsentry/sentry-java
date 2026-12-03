@@ -11,7 +11,7 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
-import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.defaultNavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import org.jetbrains.annotations.ApiStatus
