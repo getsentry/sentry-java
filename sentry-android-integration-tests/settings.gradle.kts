@@ -62,7 +62,11 @@ includeBuild("..")
 includeBuild("../build-logic")
 
 include("sentry-samples-android")
+
 include("sentry-uitest-android")
+
 include("sentry-uitest-android-critical")
+
 include("sentry-uitest-android-macrobenchmark")
+
 include("test-app-size")
