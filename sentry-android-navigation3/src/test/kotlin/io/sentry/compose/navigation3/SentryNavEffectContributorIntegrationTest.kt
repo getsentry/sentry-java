@@ -31,9 +31,12 @@ import io.sentry.SentryTracer
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
 import io.sentry.compose.navigation3.internal.contract.TRANSACTION_ARGUMENTS_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.loggedAutoWithoutViewTreeOwner
+import io.sentry.compose.navigation3.internal.loggedManualWithoutViewTreeOwner
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -719,13 +722,20 @@ class SentryNavEffectContributorIntegrationTest {
       backStackEntryMapper: BackStackEntryMapper<String> = mapper,
       options: SentryNavOptions = navOptions,
     ) {
-      SentryNavEffect(backStack, backStackEntryMapper, options, scopes, coordinator)
+      SentryNavEffectInternal(backStack, backStackEntryMapper, options, scopes, coordinator)
     }
 
     /** What an auto-instrumented `NavDisplay` runs, with this fixture's mapper and SDK state. */
     @Composable
     fun AutoNavEffect(backStack: List<String>) {
-      SentryNavEffect(backStack, mapper, navOptions, scopes, coordinator, ContributorKind.AUTO)
+      SentryNavEffectInternal(
+        backStack,
+        mapper,
+        navOptions,
+        scopes,
+        coordinator,
+        ContributorKind.AUTO,
+      )
     }
 
     /** Gives [content] a View whose View tree owner, and so nav root, is [navRoot]. */

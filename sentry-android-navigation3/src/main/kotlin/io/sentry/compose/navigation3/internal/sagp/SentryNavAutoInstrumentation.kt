@@ -10,6 +10,7 @@ import io.sentry.ScopesAdapter
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
 import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
@@ -68,7 +69,7 @@ public object SentryNavAutoInstrumentation {
   ): List<NavEntry<T>> {
     // Start observing before building the entries, as instructed by SentryNavEffect.
     // Ensures spans emitted by the initial destination are captured in its nav transaction.
-    SentryNavEffect(
+    SentryNavEffectInternal(
       backStack = backStack,
       backStackEntryMapper = autoBackStackEntryMapper(),
       options = autoNavOptions,

@@ -28,8 +28,8 @@ import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
-import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -192,7 +192,7 @@ class SentryNavAutoInstrumentationTest {
     val innerBackStack = mutableStateListOf<Any>(Tab)
     composeRule.setContent {
       // The manual effect's nav root is the activity hosting the composition.
-      SentryNavEffect(
+      SentryNavEffectInternal(
         backStack = listOf(Home),
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
@@ -283,7 +283,7 @@ class SentryNavAutoInstrumentationTest {
     val fixture = Fixture.create()
     val backStack = mutableStateListOf<Any>(Home)
     composeRule.setContent {
-      SentryNavEffect(
+      SentryNavEffectInternal(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
