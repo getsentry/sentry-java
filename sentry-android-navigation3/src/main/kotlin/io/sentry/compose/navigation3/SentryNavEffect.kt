@@ -109,10 +109,16 @@ public fun <T : Any> SentryNavEffect(
 /**
  * Implements [SentryNavEffect] for both the host app's calls and auto-instrumentation.
  *
- * The effect's nav root is the View tree's [LifecycleOwner], so that effects in one Activity or
- * Fragment join the same nav root whatever `LocalLifecycleOwner` is provided above them. Without a
- * View tree owner, a [ContributorKind.MANUAL] effect falls back to `LocalLifecycleOwner`, and a
- * [ContributorKind.AUTO] effect records nothing.
+ * The effect's nav root is the Activity or Fragment that hosts the composition (the View tree's
+ * [LifecycleOwner]), not [LocalLifecycleOwner], so that effects in one Activity or Fragment join
+ * the same nav root whatever `LocalLifecycleOwner` is provided above them. `NavDisplay`, and
+ * Navigation 2's `NavHost`, give their content per-scene and per-entry lifecycle owners, which drop
+ * to STARTED during transitions and while overlays are shown. An auto-instrumented `NavDisplay`
+ * nested in another's entry, or one placed in a Navigation 2 destination, would otherwise lose and
+ * regain the nav lease whenever navigation animates.
+ *
+ * Without a View tree owner, a [ContributorKind.MANUAL] effect falls back to `LocalLifecycleOwner`,
+ * and a [ContributorKind.AUTO] effect records nothing and logs once.
  *
  * @param kind how this effect came to observe [backStack], which ranks it among the other effects
  *   of its nav root.
