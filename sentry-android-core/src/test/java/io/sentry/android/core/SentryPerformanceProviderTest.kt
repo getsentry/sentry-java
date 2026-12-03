@@ -169,6 +169,21 @@ class SentryPerformanceProviderTest {
   }
 
   @Test
+  fun `when legacy profiling is disabled, profiler is not started`() {
+    fixture.getSut { config -> writeConfig(config, enableLegacyProfiling = false) }
+    assertNull(AppStartMetrics.getInstance().appStartProfiler)
+    assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
+    verify(fixture.logger)
+      .log(
+        eq(SentryLevel.WARNING),
+        eq(
+          "App start profiling is unavailable below API 35 unless the deprecated " +
+            "enableLegacyProfiling option is explicitly set to true.",
+        ),
+      )
+  }
+
+  @Test
   fun `when profiling is disabled, profiler is not started`() {
     fixture.getSut { config ->
       writeConfig(config, profilingEnabled = false, continuousProfilingEnabled = false)
@@ -325,6 +340,7 @@ class SentryPerformanceProviderTest {
     continuousProfileSampled: Boolean = true,
     isEnableAppStartProfiling: Boolean = true,
     isStartProfilerOnAppStart: Boolean = true,
+    enableLegacyProfiling: Boolean = true,
     profilingTracesDirPath: String = traceDir.absolutePath,
   ) {
     val appStartProfilingOptions = SentryAppStartProfilingOptions()
@@ -339,6 +355,7 @@ class SentryPerformanceProviderTest {
     appStartProfilingOptions.profilingTracesHz = 101
     appStartProfilingOptions.isEnableAppStartProfiling = isEnableAppStartProfiling
     appStartProfilingOptions.isStartProfilerOnAppStart = isStartProfilerOnAppStart
+    appStartProfilingOptions.isEnableLegacyProfiling = enableLegacyProfiling
     JsonSerializer(SentryOptions.empty())
       .serialize(appStartProfilingOptions, FileWriter(configFile))
   }
