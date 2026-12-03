@@ -2332,9 +2332,9 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Returns the session sample rate. Default is null (disabled). ProfilesSampleRate takes
-   * precedence over this. To enable continuous profiling, don't set profilesSampleRate or
-   * profilesSampler, or set them to null.
+   * Returns the session sample rate. Default is null (disabled). On Android API 35 and newer, a
+   * positive session sample rate takes precedence over {@code profilesSampleRate} and {@code
+   * profilesSampler}. On other platforms, transaction profiling takes precedence.
    *
    * @return the sample rate
    */
@@ -2343,9 +2343,9 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Set the session sample rate. Default is null (disabled). ProfilesSampleRate takes precedence
-   * over this. To enable continuous profiling, don't set profilesSampleRate or profilesSampler, or
-   * set them to null.
+   * Set the session sample rate. Default is null (disabled). On Android API 35 and newer, a
+   * positive session sample rate takes precedence over {@code profilesSampleRate} and {@code
+   * profilesSampler}. On other platforms, transaction profiling takes precedence.
    */
   public void setProfileSessionSampleRate(final @Nullable Double profileSessionSampleRate) {
     if (!SampleRateUtils.isValidContinuousProfilesSampleRate(profileSessionSampleRate)) {
@@ -2398,7 +2398,8 @@ public class SentryOptions implements RateLimiterConfig {
    * used for continuous profiling regardless of this setting) as well as transaction-based
    * profiling ({@code profilesSampleRate}/{@code profilesSampler}) on all devices, since
    * transaction-based profiling always relies on the legacy profiler and is not supported by
-   * Perfetto.
+   * Perfetto. When both profiling modes are configured on API 35 and newer, continuous profiling
+   * takes precedence.
    *
    * @return true if legacy profiling is enabled. The default is false.
    * @deprecated The legacy profiler can cause Android Runtime crashes and will be removed in
@@ -2415,7 +2416,8 @@ public class SentryOptions implements RateLimiterConfig {
    * continuous profiling on devices below API 35 as well as transaction-based profiling ({@code
    * profilesSampleRate}/{@code profilesSampler}) on all devices. On API 35+ devices, Android's
    * {@code ProfilingManager} / Perfetto is always used for continuous profiling and this setting
-   * has no effect on it.
+   * has no effect on it. When both profiling modes are configured on API 35 and newer, continuous
+   * profiling takes precedence.
    *
    * @param enableLegacyProfiling true to enable legacy profiling.
    * @deprecated The legacy profiler can cause Android Runtime crashes and will be removed in
