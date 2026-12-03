@@ -41,7 +41,7 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
+import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.loggedAutoWithoutViewTreeOwner
@@ -177,7 +177,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(HomeRoute())
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -201,7 +201,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(HomeRoute())
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -229,7 +229,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -257,7 +257,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -291,7 +291,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(home, profile)
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -325,7 +325,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions { maxCapturedBackStackEntries = 0 },
@@ -349,7 +349,7 @@ class SentryNavEffectTest {
 
     composeRule.setContent {
       recomposeTick.intValue
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -386,7 +386,7 @@ class SentryNavEffectTest {
     val observedTransactionNames = mutableListOf<String>()
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -415,7 +415,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(SerializableHomeRoute)
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
@@ -452,7 +452,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(CheckoutRoute(cartId = "c-1", authToken = "secret"))
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -477,7 +477,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(AccountRoute(accountId = "a-1", email = "a@b.c"))
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -506,7 +506,7 @@ class SentryNavEffectTest {
       }
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = mapper,
         options = SentryNavOptions(),
@@ -529,7 +529,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf<Any>(CartRoute(cartId = "c-1"), BrokenRoute())
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -565,7 +565,7 @@ class SentryNavEffectTest {
       )
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -603,7 +603,7 @@ class SentryNavEffectTest {
       )
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -636,7 +636,7 @@ class SentryNavEffectTest {
     val entryMapper = mutableStateOf(defaultEntryMapper)
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -679,7 +679,7 @@ class SentryNavEffectTest {
     val entryMapper = mutableStateOf(defaultEntryMapper)
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -717,7 +717,7 @@ class SentryNavEffectTest {
     val options = mutableStateOf(SentryNavOptions { captureBackStack = true })
 
     composeRule.setContent {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack = backStack,
         options = options.value,
         backStackEntryMapper = defaultEntryMapper,
@@ -749,7 +749,7 @@ class SentryNavEffectTest {
 
     composeRule.setContent {
       if (isShown.value) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack = backStack,
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -779,7 +779,7 @@ class SentryNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack = listOf("Home"),
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -808,7 +808,7 @@ class SentryNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack = backStack,
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -841,11 +841,11 @@ class SentryNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(ownerA) {
-        SentryNavEffectInternal(backStackA, mapper, options, fixture.scopes, fixture.coordinator)
+        CoordinatedNavEffect(backStackA, mapper, options, fixture.scopes, fixture.coordinator)
       }
       if (showB.value) {
         WithoutHostActivity(ownerB) {
-          SentryNavEffectInternal(
+          CoordinatedNavEffect(
             listOf("Picker"),
             mapper,
             options,
@@ -901,7 +901,7 @@ class SentryNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(beneath) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           listOf("Products"),
           mapper,
           options,
@@ -911,7 +911,7 @@ class SentryNavEffectTest {
       }
       if (showTranslucent.value) {
         WithoutHostActivity(translucent) {
-          SentryNavEffectInternal(
+          CoordinatedNavEffect(
             listOf("Checkout"),
             mapper,
             options,
@@ -955,7 +955,7 @@ class SentryNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack = listOf("Home"),
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -987,7 +987,7 @@ class SentryNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner.value) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack = listOf("Home"),
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -1024,7 +1024,7 @@ class SentryNavEffectTest {
     val showSecond = mutableStateOf(false)
     composeRule.setContent {
       WithoutViewTreeLifecycleOwner(owner) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           listOf("Home"),
           mapper,
           options,
@@ -1032,7 +1032,7 @@ class SentryNavEffectTest {
           fixture.coordinator,
         )
         if (showSecond.value) {
-          SentryNavEffectInternal(
+          CoordinatedNavEffect(
             listOf("Other"),
             mapper,
             options,
@@ -1072,7 +1072,7 @@ class SentryNavEffectTest {
     val backStack = mutableStateListOf("Home")
     composeRule.setContent {
       WithoutViewTreeLifecycleOwner(owner) {
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           backStack,
           mapper,
           options,
@@ -1080,7 +1080,7 @@ class SentryNavEffectTest {
           fixture.coordinator,
           ContributorKind.AUTO,
         )
-        SentryNavEffectInternal(
+        CoordinatedNavEffect(
           listOf("Other"),
           mapper,
           options,

@@ -31,7 +31,7 @@ import io.sentry.SentryTracer
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
+import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
 import io.sentry.compose.navigation3.internal.contract.TRANSACTION_ARGUMENTS_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
@@ -722,13 +722,13 @@ class SentryNavEffectContributorIntegrationTest {
       backStackEntryMapper: BackStackEntryMapper<String> = mapper,
       options: SentryNavOptions = navOptions,
     ) {
-      SentryNavEffectInternal(backStack, backStackEntryMapper, options, scopes, coordinator)
+      CoordinatedNavEffect(backStack, backStackEntryMapper, options, scopes, coordinator)
     }
 
     /** What an auto-instrumented `NavDisplay` runs, with this fixture's mapper and SDK state. */
     @Composable
     fun AutoNavEffect(backStack: List<String>) {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack,
         mapper,
         navOptions,
