@@ -41,9 +41,6 @@ internal object NavigationSessionLog {
   private val events = ArrayList<SessionEvent>()
   private val transactions = ArrayList<NavigationTransactionTrace>()
   private val notes = ArrayList<SessionNote>()
-
-  /** The last screen recorded on each host. Main thread only, except when a session starts. */
-  private val lastShownRoutes = HashMap<String, Nav3Route>()
   private var droppedEvents = 0
   private var droppedTransactions = 0
   private var sessionStartMillis: Long? = null
@@ -69,7 +66,6 @@ internal object NavigationSessionLog {
       events.clear()
       transactions.clear()
       notes.clear()
-      lastShownRoutes.clear()
       droppedEvents = 0
       droppedTransactions = 0
       sessionStartMillis = now
@@ -77,7 +73,11 @@ internal object NavigationSessionLog {
     }
   }
 
-  fun recordScreenShown(route: Nav3Route, host: String) {
+  /**
+   * Records that [route] was shown on [host]. [shownBefore] is true if the same screen composition
+   * was shown before, so this is a resume rather than a navigation or a new host.
+   */
+  fun recordScreenShown(route: Nav3Route, host: String, shownBefore: Boolean) {
     val arguments = route.arguments.filterValues { it != null }
     val detail =
       if (arguments.isEmpty()) {
@@ -86,22 +86,21 @@ internal object NavigationSessionLog {
         "$host, ${arguments.entries.joinToString { (key, value) -> "$key=$value" }}"
       }
     // A screen also resumes without a navigation: when its Activity returns to the foreground, or
-    // after it was paused in place, e.g., by a cancelled back gesture.
+    // after it was paused in place, e.g., by a cancelled back gesture or a ViewPager2 page change.
     val returningActivity = ActivityRecorder.returningActivityName
-    val previousRoute = lastShownRoutes.put(host, route)
     if (returningActivity != null) {
       record(
         SessionEventKind.SCREEN_RESUMED,
         subject = route.routeName,
         text = "${route.routeName} ($detail) shown again as $returningActivity returned",
       )
-    } else if (previousRoute == route) {
+    } else if (shownBefore) {
       record(
         SessionEventKind.SCREEN_RESUMED,
         subject = route.routeName,
         text =
           "${route.routeName} ($detail) shown again without a navigation, e.g., after a " +
-            "cancelled back gesture",
+            "cancelled back gesture or a page change",
       )
     } else {
       record(
