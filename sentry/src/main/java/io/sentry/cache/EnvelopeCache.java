@@ -51,6 +51,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -586,19 +587,18 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   }
 
   /**
-   * Plain reads of the scopes' volatile session fields. This must not take a scope's session lock:
-   * {@link #persistCurrentSession(Session)} runs with that lock held and then takes {@link
-   * #sessionLock}.
+   * Runs under {@link #sessionLock}, so it must stay lock-free: {@link
+   * #persistCurrentSession(Session)} holds a scope's session lock and then takes {@link
+   * #sessionLock}. {@code configureScope} only runs the callback, and {@code getSession()} reads a
+   * volatile field; {@code withSession} would take the scope's session lock and could deadlock.
    */
   private static @Nullable String liveSessionId(final @NotNull IScopes scopes) {
-    @Nullable Session session = scopes.getScope().getSession();
-    if (session == null) {
-      session = scopes.getIsolationScope().getSession();
-    }
-    if (session == null) {
-      session = scopes.getGlobalScope().getSession();
-    }
-    return session != null ? session.getSessionId() : null;
+    final @NotNull AtomicReference<String> sessionId = new AtomicReference<>();
+    scopes.configureScope(scope -> {
+      final @Nullable Session session = scope.getSession();
+      sessionId.set(session != null ? session.getSessionId() : null);
+    });
+    return sessionId.get();
   }
 
   /** The session id in the file, or null if the file is missing or holds no valid session. */

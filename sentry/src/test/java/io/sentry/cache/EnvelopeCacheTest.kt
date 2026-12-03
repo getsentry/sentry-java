@@ -8,6 +8,7 @@ import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
+import io.sentry.ScopeCallback
 import io.sentry.SentryCrashLastRunState
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEnvelopeHeader
@@ -40,6 +41,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.same
@@ -1037,11 +1039,10 @@ class EnvelopeCacheTest {
   private fun scopesWith(session: Session?): IScopes {
     val scope = mock<IScope>()
     whenever(scope.session).thenReturn(session)
-    val emptyScope = mock<IScope>()
     val scopes = mock<IScopes>()
-    whenever(scopes.scope).thenReturn(scope)
-    whenever(scopes.isolationScope).thenReturn(emptyScope)
-    whenever(scopes.globalScope).thenReturn(emptyScope)
+    doAnswer { (it.arguments[0] as ScopeCallback).run(scope) }
+      .whenever(scopes)
+      .configureScope(any<ScopeCallback>())
     return scopes
   }
 }
