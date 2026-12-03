@@ -37,7 +37,7 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.SentryNavEffectInternal
+import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.sagp.SentryNavAutoInstrumentation
 import kotlinx.serialization.SerialName
@@ -292,7 +292,7 @@ class SentryNavEffectRootGroupingIntegrationTest {
 
     @Composable
     fun ManualNavEffect(backStack: List<Any>) {
-      SentryNavEffectInternal(
+      CoordinatedNavEffect(
         backStack,
         BackStackEntryMapper.SerialName,
         navOptions,

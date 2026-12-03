@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @Suppress("LongParameterList")
 @Composable
-internal fun <T : Any> SentryNavEffectInternal(
+internal fun <T : Any> CoordinatedNavEffect(
   backStack: List<T>,
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
