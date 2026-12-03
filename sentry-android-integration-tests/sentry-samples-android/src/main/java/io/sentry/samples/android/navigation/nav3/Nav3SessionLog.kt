@@ -13,9 +13,14 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
+import io.sentry.DataCategory
 import io.sentry.Sentry
+import io.sentry.SentryOptions
+import io.sentry.clientreport.DiscardReason
 import io.sentry.protocol.SentryTransaction
 import io.sentry.samples.android.SampleBeforeSendTransactionHook
+import io.sentry.samples.android.navigation.common.NavigationSampleConfig
+import io.sentry.time.EpochClock
 import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
@@ -35,10 +40,13 @@ internal object NavigationSessionLog {
   private val lock = Any()
   private val events = ArrayList<SessionEvent>()
   private val transactions = ArrayList<NavigationTransactionTrace>()
+  private val notes = ArrayList<SessionNote>()
   private var droppedEvents = 0
   private var droppedTransactions = 0
   private var sessionStartMillis: Long? = null
+  private var sessionConfig: SessionConfig? = null
   private var installed = false
+  @Volatile private var epochClock: EpochClock? = null
 
   private val transactionListener: (SentryTransaction, String?) -> Unit = { transaction, dsn ->
     if (isRecording()) {
@@ -46,16 +54,22 @@ internal object NavigationSessionLog {
     }
   }
 
-  /** Clears the log and starts recording. Call when the user launches the sample. */
-  fun startSession(application: Application) {
+  /**
+   * Clears the log and starts recording. Call when the user launches the sample, after
+   * [configuration] is applied to the SDK's options.
+   */
+  fun startSession(application: Application, configuration: NavigationSampleConfig) {
     install(application)
     val now = nowMillis()
+    val config = SessionConfig.from(Sentry.getCurrentScopes().options, configuration)
     synchronized(lock) {
       events.clear()
       transactions.clear()
+      notes.clear()
       droppedEvents = 0
       droppedTransactions = 0
       sessionStartMillis = now
+      sessionConfig = config
     }
   }
 
@@ -93,14 +107,27 @@ internal object NavigationSessionLog {
     val start: Long
     val eventsSnapshot: List<SessionEvent>
     val transactionsSnapshot: List<NavigationTransactionTrace>
+    val notesSnapshot: List<SessionNote>
+    val config: SessionConfig?
     val dropped: Pair<Int, Int>
     synchronized(lock) {
       start = sessionStartMillis ?: return NO_SESSION_MESSAGE
       eventsSnapshot = events.toList()
       transactionsSnapshot = transactions.toList()
+      notesSnapshot = notes.toList()
+      config = sessionConfig
       dropped = droppedEvents to droppedTransactions
     }
-    return SessionLogRenderer(start, eventsSnapshot, transactionsSnapshot, dropped).render()
+    return SessionLogRenderer(
+        start,
+        nowMillis(),
+        config,
+        eventsSnapshot,
+        transactionsSnapshot,
+        notesSnapshot,
+        dropped,
+      )
+      .render()
   }
 
   fun copyToClipboard(context: Context) {
@@ -137,9 +164,31 @@ internal object NavigationSessionLog {
       installed = true
     }
     val options = Sentry.getCurrentScopes().options
+    epochClock = options.epochClock
     SampleBeforeSendTransactionHook.installIfNeeded(options)
     SampleBeforeSendTransactionHook.addListener(transactionListener)
+    options.setLogger(SessionNoteLogger(options.logger))
+    val previousOnDiscard = options.onDiscard
+    options.onDiscard = SentryOptions.OnDiscardCallback { reason, category, count ->
+      // Other reasons, like cache_overflow, are about envelopes after they're sent.
+      if (category == DataCategory.Transaction && reason in DISCARD_REASONS_BEFORE_SENDING) {
+        recordNote(SessionNoteKind.TRANSACTION_DISCARDED, reason.reason)
+      }
+      previousOnDiscard?.execute(reason, category, count)
+    }
     application.registerActivityLifecycleCallbacks(ActivityRecorder)
+  }
+
+  /**
+   * Records why a transaction may be missing. Safe to call from any thread, even under SDK locks.
+   */
+  fun recordNote(kind: SessionNoteKind, subject: String) {
+    val now = nowMillis()
+    synchronized(lock) {
+      if (sessionStartMillis == null) return
+      notes.add(SessionNote(now, kind, subject))
+      if (notes.size > EVENT_LIMIT) notes.removeAt(0)
+    }
   }
 
   internal fun record(
@@ -175,7 +224,9 @@ internal object NavigationSessionLog {
 
   // These instants are compared with the SDK's breadcrumb and transaction timestamps, so they come
   // from the SDK's own wall clock.
-  private fun nowMillis(): Long = Sentry.getCurrentScopes().options.epochClock.now().epochMillis()
+  // The clock is read once, so recordNote doesn't call into the SDK from the SDK's logger.
+  private fun nowMillis(): Long =
+    (epochClock ?: Sentry.getCurrentScopes().options.epochClock).now().epochMillis()
 }
 
 internal enum class SessionEventKind(val label: String) {
@@ -299,8 +350,11 @@ private object FragmentRecorder : FragmentManager.FragmentLifecycleCallbacks() {
  */
 private class SessionLogRenderer(
   private val sessionStartMillis: Long,
+  private val renderedAtMillis: Long,
+  private val config: SessionConfig?,
   private val events: List<SessionEvent>,
   sentTransactions: List<NavigationTransactionTrace>,
+  private val notes: List<SessionNote>,
   private val dropped: Pair<Int, Int>,
 ) {
 
@@ -311,15 +365,20 @@ private class SessionLogRenderer(
   fun render(): String {
     val matches = matchTransactions()
     val unmatched = transactions.filter { it !in matches.values.flatten() }
+    val missing = explainMissingTransactions(matches)
+    val usedNotes = missing.values.flatMap { it.notes }.toSet()
+    val unusedNotes = notes.filter { it !in usedNotes }
     val timeline =
-      (events.map { TimelineItem(it.epochMillis.toDouble(), it, null) } +
-          unmatched.map { TimelineItem(it.startEpochMillis, null, it) })
+      (events.map { TimelineItem(it.epochMillis.toDouble(), event = it) } +
+          unmatched.map { TimelineItem(it.startEpochMillis, transaction = it) } +
+          unusedNotes.map { TimelineItem(it.epochMillis.toDouble(), note = it) })
         .sortedBy { it.epochMillis }
     val eventsWithTransactions = matches.keys.size
 
     return buildString {
       appendLine("Nav3 sample session log")
       appendLine("Started ${formatClock(sessionStartMillis.toDouble())} (device local time)")
+      config?.let { appendLine("Launched with ${it.describe()}") }
       appendLine(
         "${events.size} events, $eventsWithTransactions with a transaction · " +
           "${transactions.size} transactions, ${unmatched.size} not matched to an event",
@@ -339,6 +398,10 @@ private class SessionLogRenderer(
           "${MATCH_WINDOW_MILLIS / 1000}s. Transactions are sent when they finish, so the last " +
           "ones may still be missing.",
       )
+      appendLine(
+        "Each (no transaction) gives a reason when the setup, the SDK's debug log, or a client " +
+          "report explains it, and what was in flight at the time.",
+      )
       appendLine()
       timeline.forEachIndexed { index, item ->
         if (index > 0) appendLine()
@@ -347,18 +410,18 @@ private class SessionLogRenderer(
           appendLine(
             "${offset(item.epochMillis)}  ${event.kind.label.padEnd(KIND_WIDTH)}  ${event.text}",
           )
-          val matched = matches[event].orEmpty()
-          if (matched.isEmpty() && event.expectsTransaction()) {
-            appendLine("$CHILD_INDENT(no transaction)")
-          }
-          matched.forEach { appendTransaction(it) }
-        } else {
-          val transaction = item.transaction!!
+          missing[event]?.let { explanation -> appendMissingTransaction(explanation) }
+          matches[event].orEmpty().forEach { appendTransaction(it) }
+        } else if (item.transaction != null) {
           appendLine(
             "${offset(item.epochMillis)}  ${"NOT MATCHED".padEnd(KIND_WIDTH)}  " +
               "transaction with no matching event",
           )
-          appendTransaction(transaction)
+          appendTransaction(item.transaction)
+        } else if (item.note != null) {
+          appendLine(
+            "${offset(item.epochMillis)}  ${"SDK".padEnd(KIND_WIDTH)}  ${item.note.describe()}",
+          )
         }
       }
     }
@@ -382,18 +445,187 @@ private class SessionLogRenderer(
     return matches
   }
 
+  /**
+   * Explains each event that expected a transaction but has none. Events are explained in time
+   * order, and each note explains at most one event.
+   */
+  private fun explainMissingTransactions(
+    matches: Map<SessionEvent, List<NavigationTransactionTrace>>,
+  ): Map<SessionEvent, MissingTransaction> {
+    val used = mutableSetOf<SessionNote>()
+    val explanations = LinkedHashMap<SessionEvent, MissingTransaction>()
+    events
+      .filter { it.mayHaveTransaction() && matches[it].isNullOrEmpty() }
+      .sortedBy { it.epochMillis }
+      .forEach { event ->
+        val reasons = mutableListOf<String>()
+        val explainingNotes = mutableListOf<SessionNote>()
+        event.configReason()?.let { reasons += it }
+        val note = event.nearestNote(used) { it.explains(event) }
+        if (note != null) {
+          reasons += note.kind.reason
+          explainingNotes += note
+          if (note.kind == SessionNoteKind.UI_LOAD_CANCELLED_BY_SAMPLE) {
+            // The sample's event processor drops the cancelled ui.load, which is reported too.
+            event
+              .nearestNote(used) { it.isDiscard(DiscardReason.EVENT_PROCESSOR) }
+              ?.let { explainingNotes += it }
+          }
+        } else if (reasons.isEmpty()) {
+          event
+            .nearestNote(used) { it.kind == SessionNoteKind.TRANSACTION_DISCARDED }
+            ?.let {
+              reasons += "${it.kind.reason}: ${it.subject} (client report, matched by time only)"
+              explainingNotes += it
+            }
+        }
+        // A screen shown again as its Activity returned isn't expected to have one.
+        if (reasons.isEmpty() && !event.expectsTransaction()) return@forEach
+        used += explainingNotes
+        if (reasons.isEmpty()) {
+          reasons +=
+            if (renderedAtMillis - event.epochMillis < STILL_RUNNING_WINDOW_MILLIS) {
+              "reason unknown; it may still be running, as transactions are sent when they finish"
+            } else {
+              "reason unknown"
+            }
+        }
+        // A blocked transaction was blocked when it was requested, before the event.
+        val blockedAt =
+          note
+            ?.takeIf {
+              it.kind == SessionNoteKind.NAV_TRANSACTION_BLOCKED ||
+                it.kind == SessionNoteKind.INTERACTION_TRANSACTION_BLOCKED
+            }
+            ?.epochMillis
+        val inFlightAt = blockedAt ?: event.epochMillis
+        explanations[event] =
+          MissingTransaction(reasons, explainingNotes, inFlightAt(inFlightAt.toDouble()))
+      }
+    return explanations
+  }
+
+  private fun SessionEvent.configReason(): String? {
+    val config = config ?: return null
+    if (!config.tracingEnabled) return "tracing is off"
+    return when (kind) {
+      SessionEventKind.INTERACTION ->
+        "user interaction transactions are off (setup screen)"
+          .takeUnless {
+            config.userInteractionTracing
+          }
+      SessionEventKind.SCREEN ->
+        "navigation transactions are off (setup screen)"
+          .takeUnless {
+            config.navigationTransactions
+          }
+      SessionEventKind.ACTIVITY -> "Activity tracing is off".takeUnless { config.activityTracing }
+      else -> null
+    }
+  }
+
+  private fun SessionEvent.nearestNote(
+    used: Set<SessionNote>,
+    predicate: (SessionNote) -> Boolean,
+  ): SessionNote? =
+    notes
+      .filter { it !in used && it.isNear(this) && predicate(it) }
+      .minByOrNull { abs(it.epochMillis - epochMillis) }
+
+  private fun SessionNote.isNear(event: SessionEvent): Boolean {
+    val delay = epochMillis - event.epochMillis
+    return if (kind == SessionNoteKind.IDLE_TRANSACTION_DROPPED) {
+      delay in -MATCH_WINDOW_MILLIS..IDLE_DROP_WINDOW_MILLIS
+    } else {
+      abs(delay) <= MATCH_WINDOW_MILLIS
+    }
+  }
+
+  private fun SessionNote.isDiscard(reason: DiscardReason): Boolean =
+    kind == SessionNoteKind.TRANSACTION_DISCARDED && subject == reason.reason
+
+  private fun SessionNote.explains(event: SessionEvent): Boolean =
+    when (kind) {
+      SessionNoteKind.NAV_TRANSACTION_BLOCKED ->
+        event.isScreen() && subject.removePrefix("/") == event.subject
+      SessionNoteKind.INTERACTION_TRANSACTION_BLOCKED ->
+        event.kind == SessionEventKind.INTERACTION && subject == event.subject
+      SessionNoteKind.IDLE_TRANSACTION_DROPPED ->
+        when (event.kind) {
+          SessionEventKind.SCREEN,
+          SessionEventKind.SCREEN_RESUMED -> subject == "/${event.subject}"
+          SessionEventKind.INTERACTION -> subject.endsWith(".${event.subject}")
+          SessionEventKind.ACTIVITY -> "$subject#created" == event.subject
+          else -> false
+        }
+      SessionNoteKind.UI_LOAD_CANCELLED_BY_SAMPLE ->
+        event.kind == SessionEventKind.ACTIVITY && "$subject#created" == event.subject
+      SessionNoteKind.TRANSACTION_DISCARDED -> false
+    }
+
+  /**
+   * The sent transactions running at [epochMillis]. An idle transaction's end is trimmed to its
+   * last span, so one that stayed bound while idle may not show.
+   */
+  private fun inFlightAt(epochMillis: Double): List<NavigationTransactionTrace> =
+    transactions.filter {
+      epochMillis >= it.startEpochMillis && epochMillis <= it.startEpochMillis + it.durationMillis
+    }
+
+  private fun StringBuilder.appendMissingTransaction(missing: MissingTransaction) {
+    appendLine("$CHILD_INDENT(no transaction)")
+    appendLine("$CHILD_INDENT  why: ${missing.reasons.joinToString("; ")}")
+    val wasBlocked =
+      missing.notes.any {
+        it.kind == SessionNoteKind.NAV_TRANSACTION_BLOCKED ||
+          it.kind == SessionNoteKind.INTERACTION_TRANSACTION_BLOCKED
+      }
+    if (wasBlocked && missing.inFlight.isEmpty()) {
+      appendLine(
+        "$CHILD_INDENT  in flight: no sent transaction; the blocker may be an idle transaction, " +
+          "whose end is trimmed to its last span",
+      )
+    }
+    missing.inFlight.forEach { transaction ->
+      appendLine(
+        "$CHILD_INDENT  in flight: ${transaction.operation} \"${transaction.name}\" · " +
+          "${offset(transaction.startEpochMillis).trim()} → " +
+          offset(transaction.startEpochMillis + transaction.durationMillis).trim(),
+      )
+    }
+  }
+
+  private fun SessionNote.describe(): String =
+    when (kind) {
+      SessionNoteKind.NAV_TRANSACTION_BLOCKED ->
+        "Nav3 transaction for $subject blocked by another active transaction"
+      SessionNoteKind.INTERACTION_TRANSACTION_BLOCKED ->
+        "No ui.action transaction for view $subject: another transaction was bound"
+      SessionNoteKind.IDLE_TRANSACTION_DROPPED ->
+        "Dropped idle transaction $subject: it had no child spans"
+      SessionNoteKind.UI_LOAD_CANCELLED_BY_SAMPLE -> "The sample cancelled $subject's ui.load"
+      SessionNoteKind.TRANSACTION_DISCARDED -> "Discarded a transaction: $subject (client report)"
+    }
+
   private fun SessionEvent.matches(transaction: NavigationTransactionTrace): Boolean =
     when (kind) {
       SessionEventKind.ACTIVITY ->
         transaction.operation == ACTIVITY_UI_LOAD_OP && subject == "${transaction.name}#created"
-      SessionEventKind.SCREEN -> transaction.name == "/$subject"
+      SessionEventKind.SCREEN,
+      SessionEventKind.SCREEN_RESUMED -> transaction.name == "/$subject"
       SessionEventKind.INTERACTION ->
         transaction.operation.startsWith(UI_ACTION_OP_PREFIX) &&
           transaction.name.endsWith(".$subject")
-      SessionEventKind.SCREEN_RESUMED,
       SessionEventKind.FRAGMENT,
       SessionEventKind.BACK -> false
     }
+
+  private fun SessionEvent.isScreen(): Boolean =
+    kind == SessionEventKind.SCREEN || kind == SessionEventKind.SCREEN_RESUMED
+
+  /** Whether this event can start a transaction, even if it isn't expected to. */
+  private fun SessionEvent.mayHaveTransaction(): Boolean =
+    expectsTransaction() || kind == SessionEventKind.SCREEN_RESUMED
 
   /** Whether the absence of a transaction for this event is worth pointing out. */
   private fun SessionEvent.expectsTransaction(): Boolean =
@@ -451,10 +683,18 @@ private class SessionLogRenderer(
 
   private fun Double.formatMillis(): String = String.format(Locale.ROOT, "%.1fms", this)
 
-  private data class TimelineItem(
+  private class TimelineItem(
     val epochMillis: Double,
-    val event: SessionEvent?,
-    val transaction: NavigationTransactionTrace?,
+    val event: SessionEvent? = null,
+    val transaction: NavigationTransactionTrace? = null,
+    val note: SessionNote? = null,
+  )
+
+  private class MissingTransaction(
+    val reasons: List<String>,
+    /** The notes behind the reasons, so they aren't printed again on their own. */
+    val notes: List<SessionNote>,
+    val inFlight: List<NavigationTransactionTrace>,
   )
 
   private companion object {
@@ -464,6 +704,20 @@ private class SessionLogRenderer(
   }
 }
 
+private val DISCARD_REASONS_BEFORE_SENDING =
+  setOf(
+    DiscardReason.SAMPLE_RATE,
+    DiscardReason.BEFORE_SEND,
+    DiscardReason.EVENT_PROCESSOR,
+    DiscardReason.BACKPRESSURE,
+    DiscardReason.CALLBACK_ERROR,
+  )
+
+/** How long after a navigation its idle transaction can be dropped: up to the 30s deadline. */
+private const val IDLE_DROP_WINDOW_MILLIS = 35_000L
+
+/** How long an event's transaction can still be running: up to the 30s deadline. */
+private const val STILL_RUNNING_WINDOW_MILLIS = 30_000L
 private const val LOG_TAG = "Nav3SessionLog"
 private const val EVENT_LIMIT = 5_000
 private const val TRANSACTION_LIMIT = 1_000
