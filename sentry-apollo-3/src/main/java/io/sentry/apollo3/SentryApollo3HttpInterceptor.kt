@@ -39,6 +39,7 @@ import io.sentry.util.SpanUtils
 import io.sentry.util.TracingUtils
 import io.sentry.util.UrlUtils
 import io.sentry.vendor.Base64
+import kotlin.coroutines.cancellation.CancellationException
 import okio.Buffer
 import org.jetbrains.annotations.ApiStatus
 
@@ -59,7 +60,10 @@ constructor(
     }
   }
 
-  private val regex: Regex by lazy { "(?i)\"errors\"\\s*:\\s*\\[".toRegex() }
+  // matches a non-empty `errors` array, e.g. `"errors": [{...}]`, but not `"errors": []`
+  private val nonEmptyErrorsRegex: Regex by lazy {
+    "(?i)\"errors\"\\s*:\\s*\\[\\s*[^\\]\\s]".toRegex()
+  }
 
   override suspend fun intercept(request: HttpRequest, chain: HttpInterceptorChain): HttpResponse {
     val activeSpan = if (Platform.isAndroid()) scopes.transaction else scopes.span
@@ -90,6 +94,8 @@ constructor(
     } catch (e: Throwable) {
       // https://github.com/apollographql/apollo-kotlin/issues/4711 will change error handling in v4
       when (e) {
+        is CancellationException -> span?.status = SpanStatus.CANCELLED
+
         is ApolloHttpException -> {
           statusCode = e.statusCode
           span?.setData(SpanDataConvention.HTTP_STATUS_CODE_KEY, statusCode)
@@ -148,7 +154,7 @@ constructor(
   }
 
   private fun isIgnored(): Boolean =
-    SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOrigins(), TRACE_ORIGIN)
+    SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOriginFilters(), TRACE_ORIGIN)
 
   private fun removeSentryInternalHeaders(headers: List<HttpHeader>): List<HttpHeader> =
     headers.filterNot {
@@ -178,7 +184,7 @@ constructor(
 
       operationId?.let { setData("operationId", it) }
 
-      if (scopes.options.dataCollectionResolver.isGraphqlVariablesWithLegacyAlways) {
+      if (scopes.options.dataCollectionResolver.isGraphqlVariables) {
         variables?.let { setData("variables", it) }
       }
       setData(HTTP_METHOD_KEY, method.uppercase())
@@ -288,56 +294,28 @@ constructor(
     return STREAMING_MEDIA_TYPES.any { it.equals(mediaType, ignoreCase = true) }
   }
 
-  private fun getRequestHeaders(headers: List<HttpHeader>): MutableMap<String, String>? {
-    if (scopes.options.dataCollectionResolver.isDataCollectionConfigured) {
-      val requestHeaders = mutableMapOf<String, String>()
-      for (header in headers) {
-        requestHeaders[header.name] = header.value
-      }
-      return HttpUtils.filterHeaders(
-          requestHeaders,
-          scopes.options.dataCollectionResolver.httpRequestHeaders,
-        )
-        .toMutableMap()
+  private fun getRequestHeaders(headers: List<HttpHeader>): MutableMap<String, String> {
+    val requestHeaders = mutableMapOf<String, String>()
+    for (header in headers) {
+      requestHeaders[header.name] = header.value
     }
-    return getHeaders(headers)
+    return HttpUtils.filterHeaders(
+        requestHeaders,
+        scopes.options.dataCollectionResolver.httpRequestHeaders,
+      )
+      .toMutableMap()
   }
 
-  private fun getResponseHeaders(headers: List<HttpHeader>): MutableMap<String, String>? {
-    if (scopes.options.dataCollectionResolver.isDataCollectionConfigured) {
-      val responseHeaders = mutableMapOf<String, String>()
-      for (header in headers) {
-        responseHeaders[header.name] = header.value
-      }
-      return HttpUtils.filterHeaders(
-          responseHeaders,
-          scopes.options.dataCollectionResolver.httpResponseHeaders,
-        )
-        .toMutableMap()
+  private fun getResponseHeaders(headers: List<HttpHeader>): MutableMap<String, String> {
+    val responseHeaders = mutableMapOf<String, String>()
+    for (header in headers) {
+      responseHeaders[header.name] = header.value
     }
-    return getHeaders(headers)
-  }
-
-  @Suppress("DEPRECATION")
-  private fun getHeaders(headers: List<HttpHeader>): MutableMap<String, String>? {
-    // Headers are only sent if isSendDefaultPii is enabled due to PII
-    if (!scopes.options.isSendDefaultPii) {
-      return null
-    }
-
-    val headersMap = mutableMapOf<String, String>()
-
-    for (item in headers) {
-      val name = item.name
-
-      // header is only sent if isn't sensitive
-      if (HttpUtils.containsSensitiveHeader(name)) {
-        continue
-      }
-
-      headersMap[name] = item.value
-    }
-    return headersMap.ifEmpty { null }
+    return HttpUtils.filterHeaders(
+        responseHeaders,
+        scopes.options.dataCollectionResolver.httpResponseHeaders,
+      )
+      .toMutableMap()
   }
 
   private fun captureEvent(
@@ -384,8 +362,8 @@ constructor(
           return
         }
 
-      // if there response body does not have the errors field, do not raise an issue
-      if (body.isEmpty() || !regex.containsMatchIn(body)) {
+      // if the response body does not have a non-empty errors field, do not raise an issue
+      if (body.isEmpty() || !nonEmptyErrorsRegex.containsMatchIn(body)) {
         return
       }
 

@@ -10,13 +10,14 @@ import io.sentry.ScopeObserverAdapter;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanContext;
-import io.sentry.cache.tape.ObjectQueue;
-import io.sentry.cache.tape.QueueFile;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
+import io.sentry.util.ExceptionUtils;
 import io.sentry.util.LazyEvaluator;
+import io.sentry.vendor.tape.ObjectQueue;
+import io.sentry.vendor.tape.QueueFile;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
@@ -110,6 +111,9 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
                         new InputStreamReader(new ByteArrayInputStream(source), UTF_8))) {
                   return options.getSerializer().deserialize(reader, Breadcrumb.class);
                 } catch (Throwable e) {
+                  // The queue file was written by an earlier launch and may be corrupt, so we
+                  // can't know what deserializing it throws. The breadcrumb is skipped.
+                  ExceptionUtils.rethrowIfFatal(e);
                   options.getLogger().log(ERROR, e, "Error reading entity from scope cache");
                 }
                 return null;
@@ -324,6 +328,9 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
     try {
       task.run();
     } catch (Throwable e) {
+      // The task serializes scope values, which can hold arbitrary app objects, so we can't know
+      // what it throws. The changes it had not written yet are not persisted.
+      ExceptionUtils.rethrowIfFatal(e);
       options.getLogger().log(ERROR, "Serialization task failed", e);
     }
   }

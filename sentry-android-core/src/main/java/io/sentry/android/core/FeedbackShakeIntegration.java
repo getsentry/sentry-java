@@ -11,7 +11,9 @@ import io.sentry.Integration;
 import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Objects;
+import io.sentry.vendor.seismic.ShakeDetector;
 import java.io.Closeable;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -40,7 +42,7 @@ public final class FeedbackShakeIntegration
         SentryFeedbackOptions.IShakeController {
 
   private final @NotNull Application application;
-  private final @NotNull SentryShakeDetector shakeDetector;
+  private final @NotNull ShakeDetector shakeDetector;
   private @Nullable SentryAndroidOptions options;
   private volatile boolean enabled = false;
   private volatile @Nullable WeakReference<Activity> currentActivityRef;
@@ -55,7 +57,7 @@ public final class FeedbackShakeIntegration
 
   public FeedbackShakeIntegration(final @NotNull Application application) {
     this.application = Objects.requireNonNull(application, "Application is required");
-    this.shakeDetector = new SentryShakeDetector(io.sentry.NoOpLogger.getInstance());
+    this.shakeDetector = new ShakeDetector(io.sentry.NoOpLogger.getInstance());
   }
 
   @Override
@@ -298,6 +300,9 @@ public final class FeedbackShakeIntegration
               dialog = dialogFactory.create(active);
               dialog.show();
             } catch (Throwable e) {
+              // show() adds a window over Binder and the dialog inflates with the app's theme, so
+              // we can't know what this throws. No dialog is shown for this shake.
+              ExceptionUtils.rethrowIfFatal(e);
               if (dialog != null) {
                 onDialogGone(dialog);
               }
