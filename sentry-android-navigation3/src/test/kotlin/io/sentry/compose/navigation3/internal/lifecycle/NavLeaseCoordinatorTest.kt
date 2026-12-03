@@ -57,7 +57,7 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `separate registrations for the same lifecycle don't share the nav lease`() {
+  fun `only one of two registrations for the same lifecycle holds the nav lease`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
     val first = fixture.acquireLease("first", owner, kind = ContributorKind.AUTO)
