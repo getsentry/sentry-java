@@ -372,7 +372,8 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
-        // Before the internal services, so that what they create logs to the logger the customer configured.
+        // Before the internal services, so that what they create logs to the logger the customer
+        // configured.
         initLogger(options);
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
@@ -381,7 +382,8 @@ public final class Sentry {
 
         final IScope rootScope = new Scope(options);
         final IScope rootIsolationScope = new Scope(options);
-        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, services, "Sentry.init");
+        rootScopes =
+            new Scopes(rootScope, rootIsolationScope, globalScope, services, "Sentry.init");
 
         initForOpenTelemetryMaybe(options);
         getScopesStorage().set(rootScopes);

@@ -3,8 +3,8 @@ package io.sentry;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.SessionEndHint;
 import io.sentry.hints.SessionStartHint;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.logger.ILoggerApi;
 import io.sentry.logger.LoggerApi;
 import io.sentry.metrics.IMetricsApi;
@@ -490,7 +490,7 @@ public final class Scopes implements IScopes {
         if (!isRestarting) {
           getOptions().getTimerExecutorService().close(getOptions().getShutdownTimeoutMillis());
         }
-        // A Scopes created without a services gets the collaborators on its options.
+        // A Scopes created without internal services gets the ones on its options.
         final @NotNull InternalServices services =
             this.services != null ? this.services : LegacyOptionsBridge.servicesOf(getOptions());
         services.close(

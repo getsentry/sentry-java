@@ -58,7 +58,8 @@ public final class InitUtil {
   }
 
   public static IContinuousProfiler initializeProfiler(@NotNull SentryOptions options) {
-    // Spring creates the profiler as a bean before Sentry.init, when no internal services exist yet.
+    // Spring creates the profiler as a bean before Sentry.init, when no internal services exist
+    // yet.
     return initializeProfiler(options, LegacyOptionsBridge.executorOf(options));
   }
 

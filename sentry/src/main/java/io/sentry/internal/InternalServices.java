@@ -69,8 +69,8 @@ public final class InternalServices {
   }
 
   /**
-   * Shuts down the internal services that hold resources. On restart the executor finishes its queued work first,
-   * because the previous init may still have tasks on it.
+   * Shuts down the internal services that hold resources. On restart the executor finishes its
+   * queued work first, because the previous init may still have tasks on it.
    */
   @SuppressWarnings("FutureReturnValueIgnored")
   public void close(
