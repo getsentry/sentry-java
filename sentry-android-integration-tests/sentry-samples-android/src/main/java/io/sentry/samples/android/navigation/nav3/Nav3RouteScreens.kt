@@ -166,10 +166,11 @@ internal fun Nav3RouteWorkEffect(
 ) {
   val currentOptions = rememberUpdatedState(routeWorkOptions)
 
-  if (RouteWorkOption.MANUAL_CHILD_SPAN in currentOptions.value) {
-    // Keep this synchronous to verify that Nav3 route transactions are bound before destination
-    // composition runs, not merely before destination effects are launched.
-    runManualNav3RouteActivationSpan(route)
+  LifecycleResumeEffect(route) {
+    if (RouteWorkOption.MANUAL_CHILD_SPAN in currentOptions.value) {
+      runManualNav3RouteActivationSpan(route)
+    }
+    onPauseOrDispose {}
   }
 
   LaunchedEffect(route) {

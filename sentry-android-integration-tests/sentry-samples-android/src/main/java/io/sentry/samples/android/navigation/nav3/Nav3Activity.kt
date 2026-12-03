@@ -49,6 +49,7 @@ import androidx.navigation3.ui.NavDisplay
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.rememberSentryNavEntryProvider
 import io.sentry.samples.android.navigation.common.NavigationSampleConfig
 import io.sentry.samples.android.navigation.common.NavigationSampleConfigSnapshot
 import io.sentry.samples.android.navigation.common.RouteWorkOption
@@ -305,11 +306,13 @@ private fun Nav3SampleApp(
       }
     }
 
-    SentryNavEffect(
-      backStack = sentryBackStack,
-      backStackEntryMapper = backStackEntryMapper,
-      options = sentryNavOptions,
-    )
+    if (isPerformanceScenario) {
+      SentryNavEffect(
+        backStack = sentryBackStack,
+        backStackEntryMapper = backStackEntryMapper,
+        options = sentryNavOptions,
+      )
+    }
 
     if (isPerformanceScenario) {
       DisposableEffect(sentryBackStack.toList(), sentryNavOptions) {
@@ -419,6 +422,171 @@ private fun Nav3SampleApp(
     }
   }
 
+  val routes: (Nav3Route) -> androidx.navigation3.runtime.NavEntry<Nav3Route> = entryProvider {
+    entry<Nav3Route.SingleStack> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        SingleStackRoute(backStack)
+      }
+    }
+    entry<Nav3Route.Custom> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        CustomRoute(
+          mode = customTransactionMode,
+          onModeSelected = { customTransactionMode = it },
+          isAsyncBrowseProductsRunning = isAsyncBrowseProductsRunning,
+          onBrowseProducts = {
+            if (customTransactionMode == Nav3CustomTransactionMode.ASYNC_FROM_USER_ACTION) {
+              if (!isAsyncBrowseProductsRunning) {
+                customTransactionController.startAsyncBrowseProductsTransaction()
+                isAsyncBrowseProductsRunning = true
+                asyncBrowseProductsJob = customTransactionsScope.launch {
+                  val span =
+                    io.sentry.Sentry.getSpan()
+                      ?.startChild(
+                        "test.navigation.async_browse_products",
+                        "Nav3 Custom async browse products",
+                      )
+                  try {
+                    delay(250)
+                    backStack.add(Nav3Route.ProductList)
+                  } finally {
+                    span?.finish()
+                    isAsyncBrowseProductsRunning = false
+                    asyncBrowseProductsJob = null
+                  }
+                }
+              }
+            } else {
+              backStack.add(Nav3Route.ProductList)
+            }
+          },
+        )
+      }
+    }
+    entry<Nav3Route.MultiActivity> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        MultiActivityRoute {
+          activity?.startActivity(
+            Intent(activity, Nav3ProductsActivity::class.java)
+              .putExtras(Bundle().apply { putNav3SampleConfiguration(configuration) }),
+          )
+        }
+      }
+    }
+    entry<Nav3Route.MultiFragment> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        FragmentScenarioRoute(route, Nav3FragmentMode.REPLACE, openFragmentScenario)
+      }
+    }
+    entry<Nav3Route.FragmentOverlay> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        FragmentScenarioRoute(route, Nav3FragmentMode.DIALOG, openFragmentScenario)
+      }
+    }
+    entry<Nav3Route.ViewPager2> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        FragmentScenarioRoute(route, Nav3FragmentMode.PAGER, openFragmentScenario)
+      }
+    }
+    entry<Nav3Route.Landing> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        LandingRoute()
+      }
+    }
+    entry<Nav3Route.DeepLink> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        DeepLinkRoute(backStack)
+      }
+    }
+    entry<Nav3Route.ProductList> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        ProductListRoute(backStack)
+      }
+    }
+    entry<Nav3Route.ProductDetail> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        ProductDetailRoute(route, backStack)
+      }
+    }
+    entry<Nav3Route.Checkout> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        CheckoutRoute(route, backStack)
+      }
+    }
+    entry<Nav3Route.Confirmation> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        ConfirmationRoute(
+          route = route,
+          backStack = backStack,
+          rootRoute =
+            if (selectedScenario == Nav3Scenario.CUSTOM) {
+              Nav3Route.Custom
+            } else {
+              Nav3Route.SingleStack
+            },
+        )
+      }
+    }
+
+    entry<Nav3Route.PromoDialog>(metadata = Nav3DialogSceneStrategy.dialog()) { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        PromoDialogRoute(
+          route = route,
+          backStack = backStack,
+          onCaptureException = { captureSampleException("Nav3") },
+          onCrashApp = onShowCrashConfirmation,
+        )
+      }
+    }
+    entry<Nav3Route.ShareSheet>(metadata = Nav3BottomSheetSceneStrategy.bottomSheet()) { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        ShareSheetRoute(
+          route = route,
+          backStack = backStack,
+          onCaptureException = { captureSampleException("Nav3") },
+          onCrashApp = onShowCrashConfirmation,
+        )
+      }
+    }
+
+    entry<Nav3Route.Performance> { route ->
+      TracedNav3Route(route, selectedScenario) {
+        Nav3RouteWorkEffect(route, routeWorkOptions)
+        Nav3PerformanceRoute(
+          route = route,
+          backStack = backStack,
+          performanceState = performanceState,
+          maxCapturedBackStackEntries = maxCapturedBackStackEntries,
+          onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
+          onApplyPreset = applyPerformancePreset,
+          onRunPerformance = runPerformance,
+        )
+      }
+    }
+  }
+  val tracedRoutes =
+    if (isPerformanceScenario) routes
+    else
+      rememberSentryNavEntryProvider(
+        backStack = backStack,
+        backStackEntryMapper = backStackEntryMapper,
+        options = sentryNavOptions,
+        entryProvider = routes,
+      )
   Scaffold(
     // Expose test tags as resource IDs so adb/uiautomator can target them.
     modifier =
@@ -470,164 +638,7 @@ private fun Nav3SampleApp(
         popTransitionSpec = {
           nav3RouteTransition(animate = !performanceState.performanceRunActive)
         },
-        entryProvider =
-          entryProvider {
-            entry<Nav3Route.SingleStack> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                SingleStackRoute(backStack)
-              }
-            }
-            entry<Nav3Route.Custom> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                CustomRoute(
-                  mode = customTransactionMode,
-                  onModeSelected = { customTransactionMode = it },
-                  isAsyncBrowseProductsRunning = isAsyncBrowseProductsRunning,
-                  onBrowseProducts = {
-                    if (customTransactionMode == Nav3CustomTransactionMode.ASYNC_FROM_USER_ACTION) {
-                      if (!isAsyncBrowseProductsRunning) {
-                        customTransactionController.startAsyncBrowseProductsTransaction()
-                        isAsyncBrowseProductsRunning = true
-                        asyncBrowseProductsJob = customTransactionsScope.launch {
-                          val span =
-                            io.sentry.Sentry.getSpan()
-                              ?.startChild(
-                                "test.navigation.async_browse_products",
-                                "Nav3 Custom async browse products",
-                              )
-                          try {
-                            delay(250)
-                            backStack.add(Nav3Route.ProductList)
-                          } finally {
-                            span?.finish()
-                            isAsyncBrowseProductsRunning = false
-                            asyncBrowseProductsJob = null
-                          }
-                        }
-                      }
-                    } else {
-                      backStack.add(Nav3Route.ProductList)
-                    }
-                  },
-                )
-              }
-            }
-            entry<Nav3Route.MultiActivity> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                MultiActivityRoute {
-                  activity?.startActivity(
-                    Intent(activity, Nav3ProductsActivity::class.java)
-                      .putExtras(Bundle().apply { putNav3SampleConfiguration(configuration) }),
-                  )
-                }
-              }
-            }
-            entry<Nav3Route.MultiFragment> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                FragmentScenarioRoute(route, Nav3FragmentMode.REPLACE, openFragmentScenario)
-              }
-            }
-            entry<Nav3Route.FragmentOverlay> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                FragmentScenarioRoute(route, Nav3FragmentMode.DIALOG, openFragmentScenario)
-              }
-            }
-            entry<Nav3Route.ViewPager2> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                FragmentScenarioRoute(route, Nav3FragmentMode.PAGER, openFragmentScenario)
-              }
-            }
-            entry<Nav3Route.Landing> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                LandingRoute()
-              }
-            }
-            entry<Nav3Route.DeepLink> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                DeepLinkRoute(backStack)
-              }
-            }
-            entry<Nav3Route.ProductList> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ProductListRoute(backStack)
-              }
-            }
-            entry<Nav3Route.ProductDetail> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ProductDetailRoute(route, backStack)
-              }
-            }
-            entry<Nav3Route.Checkout> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                CheckoutRoute(route, backStack)
-              }
-            }
-            entry<Nav3Route.Confirmation> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ConfirmationRoute(
-                  route = route,
-                  backStack = backStack,
-                  rootRoute =
-                    if (selectedScenario == Nav3Scenario.CUSTOM) {
-                      Nav3Route.Custom
-                    } else {
-                      Nav3Route.SingleStack
-                    },
-                )
-              }
-            }
-
-            entry<Nav3Route.PromoDialog>(metadata = Nav3DialogSceneStrategy.dialog()) { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                PromoDialogRoute(
-                  route = route,
-                  backStack = backStack,
-                  onCaptureException = { captureSampleException("Nav3") },
-                  onCrashApp = onShowCrashConfirmation,
-                )
-              }
-            }
-            entry<Nav3Route.ShareSheet>(metadata = Nav3BottomSheetSceneStrategy.bottomSheet()) {
-              route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                ShareSheetRoute(
-                  route = route,
-                  backStack = backStack,
-                  onCaptureException = { captureSampleException("Nav3") },
-                  onCrashApp = onShowCrashConfirmation,
-                )
-              }
-            }
-
-            entry<Nav3Route.Performance> { route ->
-              TracedNav3Route(route, selectedScenario) {
-                Nav3RouteWorkEffect(route, routeWorkOptions)
-                Nav3PerformanceRoute(
-                  route = route,
-                  backStack = backStack,
-                  performanceState = performanceState,
-                  maxCapturedBackStackEntries = maxCapturedBackStackEntries,
-                  onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
-                  onApplyPreset = applyPerformancePreset,
-                  onRunPerformance = runPerformance,
-                )
-              }
-            }
-          },
+        entryProvider = tracedRoutes,
       )
     }
   }

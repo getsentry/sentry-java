@@ -74,6 +74,10 @@ kotlin { explicitApi() }
 
 dependencies {
   implementation(projects.sentry)
+  implementation(projects.sentryCompose)
+  compileOnly(libs.androidx.navigation3.runtime)
+  //noinspection GradleDependency
+  compileOnly(libs.androidx.navigationevent.compose)
   compileOnly(libs.androidx.lifecycle.runtime.compose)
 
   compileOnly(libs.androidx.compose.runtime)
@@ -81,8 +85,11 @@ dependencies {
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
+  testImplementation(libs.androidx.compose.foundation.layout)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.fragment.ktx)
+  testImplementation(libs.androidx.navigation3.runtime)
+  testImplementation(libs.androidx.navigationevent.compose)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)

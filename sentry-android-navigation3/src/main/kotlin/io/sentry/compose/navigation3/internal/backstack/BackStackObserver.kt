@@ -8,6 +8,7 @@ import io.sentry.IScopes
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel.INFO
 import io.sentry.SentryOptions
+import io.sentry.compose.ComposeSpanRecorder
 import io.sentry.compose.navigation3.BuildConfig
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
@@ -108,9 +109,9 @@ internal class BackStackObserver<T : Any>(
    * This method is ***not*** idempotent. Callers should protect against repeat invocations with the
    * same back stack to avoid emitting duplicate Sentry data.
    */
-  internal fun onBackStackChanged(backStack: List<T>) {
+  internal fun onBackStackChanged(backStack: List<T>, entryTrace: ComposeSpanRecorder? = null) {
     val change = prepareChange(backStack)
-    scopes.configureScope { scope -> applyChange(scope, change) }
+    scopes.configureScope { scope -> applyChange(scope, change, entryTrace) }
   }
 
   /**
@@ -134,11 +135,15 @@ internal class BackStackObserver<T : Any>(
     }
   }
 
-  private fun applyChange(scope: INavScope, change: PreparedChange<T>) {
+  private fun applyChange(
+    scope: INavScope,
+    change: PreparedChange<T>,
+    entryTrace: ComposeSpanRecorder?,
+  ) {
     when (change) {
       is BackStackIsEmpty -> handleEmptyBackStack(scope)
-      is BackStackHasNewTop -> handleNewTop(scope, change.previousTop, change.backStack)
-      is BackStackHasSameTop -> handleSameTop(scope, change.backStack)
+      is BackStackHasNewTop -> handleNewTop(scope, change.previousTop, change.backStack, entryTrace)
+      is BackStackHasSameTop -> handleSameTop(scope, change.backStack, entryTrace)
     }
   }
 
@@ -182,6 +187,7 @@ internal class BackStackObserver<T : Any>(
     scope: INavScope,
     previousTop: NormalizedSentryBackStackEntry?,
     currentBackStack: BackStackData<T>,
+    entryTrace: ComposeSpanRecorder?,
   ) {
     val currentTop = currentBackStack.topEntryNormalized
 
@@ -198,7 +204,7 @@ internal class BackStackObserver<T : Any>(
     scope.finishNavTransaction()
 
     if (areNavigationTransactionsEnabled) {
-      scope.startNavTransaction(navTransactionRequestFor(currentBackStack))
+      scope.startNavTransaction(navTransactionRequestFor(currentBackStack, entryTrace))
     } else {
       scope.rotatePropagationContext()
     }
@@ -206,13 +212,17 @@ internal class BackStackObserver<T : Any>(
     storePreviousTop(currentBackStack)
   }
 
-  private fun handleSameTop(scope: INavScope, backStack: BackStackData<T>) {
+  private fun handleSameTop(
+    scope: INavScope,
+    backStack: BackStackData<T>,
+    entryTrace: ComposeSpanRecorder?,
+  ) {
     navContext.update(scope, backStack.capturedEntriesNormalized)
 
     // Keeps the nav context of transactions started later for the same destination (e.g., when the
     // user returns to the nav root) in step with the back stack.
     if (areNavigationTransactionsEnabled) {
-      scope.updateNavTransactionRequest(navTransactionRequestFor(backStack))
+      scope.updateNavTransactionRequest(navTransactionRequestFor(backStack, entryTrace))
     }
 
     storePreviousTop(backStack)
@@ -232,7 +242,10 @@ internal class BackStackObserver<T : Any>(
     previousTopNormalized = null
   }
 
-  private fun navTransactionRequestFor(backStack: BackStackData<T>): NavTransactionRequest {
+  private fun navTransactionRequestFor(
+    backStack: BackStackData<T>,
+    entryTrace: ComposeSpanRecorder? = null,
+  ): NavTransactionRequest {
     val top = backStack.topEntryNormalized
 
     return NavTransactionRequest.forDestination(
@@ -241,6 +254,7 @@ internal class BackStackObserver<T : Any>(
       contexts = navContext.forTransaction(backStack.capturedEntriesNormalized),
       viewNames = if (scopes.options.isEnableScreenTracking) listOf(top.name) else null,
       options = scopes.options,
+      entryTrace = entryTrace,
     )
   }
 
@@ -418,9 +432,9 @@ internal class CoordinatedBackStackObserver<T : Any>(
     navScopes.attach(rootInfo)
   }
 
-  fun onBackStackChanged(backStack: List<T>) {
+  fun onBackStackChanged(backStack: List<T>, entryTrace: ComposeSpanRecorder? = null) {
     navScopes.onBackStackUpdate()
-    observer.onBackStackChanged(backStack)
+    observer.onBackStackChanged(backStack, entryTrace)
   }
 
   fun dispose() {

@@ -6,6 +6,20 @@ public final class io/sentry/compose/BuildConfig {
 	public fun <init> ()V
 }
 
+public final class io/sentry/compose/ComposeSpanRecorder {
+	public static final field $stable I
+	public fun <init> (Lio/sentry/time/AnchoredClock;)V
+	public final fun attach (Lio/sentry/ISpan;)V
+	public final fun discard ()V
+	public final fun getAcceptsMeasurements ()Z
+	public final fun getStartTimestamp ()Lio/sentry/SentryDate;
+	public final fun record (Lio/sentry/SentryDate;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class io/sentry/compose/ComposeSpanRecorderKt {
+	public static final fun getLocalComposeSpanRecorder ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class io/sentry/compose/LocalSentrySpanKt {
 	public static final fun getLocalSentrySpan ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }

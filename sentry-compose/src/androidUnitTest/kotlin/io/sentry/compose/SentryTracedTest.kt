@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,6 +34,7 @@ import io.sentry.Sentry
 import io.sentry.SentryOptions
 import io.sentry.SpanStatus
 import io.sentry.TransactionOptions
+import io.sentry.time.AnchoredClock
 import kotlin.test.assertFailsWith
 import org.junit.After
 import org.junit.Rule
@@ -101,6 +103,28 @@ class SentryTracedTest {
 
     assertThat(tx.countSpans(OP_PARENT_COMPOSITION)).isEqualTo(1)
     assertThat(tx.countSpans(OP_COMPOSE)).isEqualTo(1)
+  }
+
+  @Test
+  fun `an explicitly provided span owns composition even inside a recording entry`() {
+    val explicitOwner = initSentryAndStartTransaction("explicit-owner")
+    val options = Sentry.getCurrentScopes().options
+    val recorder =
+      ComposeSpanRecorder(AnchoredClock.create(options.epochClock, options.monotonicTicker))
+    val navigationOwner = Sentry.startTransaction("navigation-owner", "test")
+
+    rule.setContent {
+      CompositionLocalProvider(LocalComposeSpanRecorder provides recorder) {
+        ProvideSentrySpan(explicitOwner) {
+          SentryTraced(tag = "product_info") { Box(Modifier.size(1.dp)) }
+        }
+      }
+    }
+    explicitOwner.waitForSpanCount(OP_COMPOSE, 1)
+    rule.runOnIdle { recorder.attach(navigationOwner) }
+
+    assertThat(explicitOwner.singleSpan(OP_COMPOSE).description).isEqualTo("product_info")
+    assertThat(navigationOwner.countSpans(OP_COMPOSE)).isEqualTo(0)
   }
 
   @Test

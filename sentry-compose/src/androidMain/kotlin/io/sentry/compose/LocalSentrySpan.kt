@@ -62,7 +62,7 @@ internal fun ISpan.orBootstrapCurrentTransaction(): ISpan =
  */
 private object UnsetSentrySpan : ISpan by NoOpSpan.getInstance()
 
-private fun ISpan.isUnset(): Boolean = this === UnsetSentrySpan
+internal fun ISpan.isUnset(): Boolean = this === UnsetSentrySpan
 
 private fun ISpan?.normalize(): ISpan =
   when {

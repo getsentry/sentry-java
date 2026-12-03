@@ -70,15 +70,18 @@ public fun SentryTraced(
 ) {
   val baseModifier = if (enableUserInteractionTracing) modifier.sentryTag(tag) else modifier
   val scopes = Sentry.getCurrentScopes()
-  val ownerSpan = LocalSentrySpan.current.orBootstrapCurrentTransaction()
+  val localSpan = LocalSentrySpan.current
+  val recorder = if (localSpan.isUnset()) LocalComposeSpanRecorder.current else null
+  val ownerSpan = if (recorder == null) localSpan.orBootstrapCurrentTransaction() else null
+  val owner = recorder?.recordingIdentity ?: ownerSpan
 
-  val alreadyComposed = remember(ownerSpan) { MutableRef(false) }
-  val alreadyRendered = remember(ownerSpan) { MutableRef(false) }
-  val shouldRecordSpans = !ownerSpan.dropsChildSpans
+  val alreadyComposed = remember(owner) { MutableRef(false) }
+  val alreadyRendered = remember(owner) { MutableRef(false) }
+  val shouldRecordSpans = recorder?.acceptsMeasurements ?: (ownerSpan?.dropsChildSpans == false)
 
   val dateProvider = scopes.options.dateProvider
-  val compositionStart =
-    if (shouldRecordSpans && !alreadyComposed.value) dateProvider.now() else null
+  fun now(): SentryDate = recorder?.now() ?: dateProvider.now()
+  val compositionStart = if (shouldRecordSpans && !alreadyComposed.value) now() else null
 
   Box(
     modifier =
@@ -88,12 +91,14 @@ public fun SentryTraced(
           return@drawWithContent
         }
 
-        val renderStart = dateProvider.now()
+        val renderStart = now()
         drawContent()
-        val renderEnd = dateProvider.now()
+        val renderEnd = now()
 
         alreadyRendered.value = true
-        recordRenderSpan(ownerSpan, tag, renderStart, renderEnd)
+        recordMeasurement(recorder, ownerSpan, renderStart) {
+          recordRenderSpan(it, tag, renderStart, renderEnd)
+        }
       },
     propagateMinConstraints = true,
   ) {
@@ -101,12 +106,27 @@ public fun SentryTraced(
   }
 
   if (compositionStart != null) {
-    val compositionEnd = dateProvider.now()
+    val compositionEnd = now()
 
     SideEffect {
       alreadyComposed.value = true
-      recordCompositionSpan(ownerSpan, tag, compositionStart, compositionEnd)
+      recordMeasurement(recorder, ownerSpan, compositionStart) {
+        recordCompositionSpan(it, tag, compositionStart, compositionEnd)
+      }
     }
+  }
+}
+
+private fun recordMeasurement(
+  recorder: ComposeSpanRecorder?,
+  ownerSpan: ISpan?,
+  start: SentryDate,
+  emit: (ISpan) -> Unit,
+) {
+  if (recorder != null) {
+    recorder.record(start, emit)
+  } else {
+    ownerSpan?.let(emit)
   }
 }
 

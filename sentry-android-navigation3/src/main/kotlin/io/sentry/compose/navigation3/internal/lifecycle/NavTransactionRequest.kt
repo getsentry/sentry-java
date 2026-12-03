@@ -6,6 +6,7 @@ import io.sentry.ITransaction
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.ComposeSpanRecorder
 import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
 import io.sentry.protocol.TransactionNameSource
@@ -36,6 +37,7 @@ internal class NavTransactionRequest(
    * the scope when the transaction starts.
    */
   private val viewNames: List<String>? = null,
+  private val entryTrace: ComposeSpanRecorder? = null,
 ) {
 
   companion object {
@@ -43,12 +45,14 @@ internal class NavTransactionRequest(
     private const val TRANSACTION_ORIGIN = "auto.navigation.nav3"
 
     /** Creates a request whose transaction options are read when each transaction starts. */
+    @Suppress("LongParameterList")
     fun forDestination(
       name: String,
       arguments: Map<String, Any?>,
       contexts: Map<String, Any>,
       viewNames: List<String>?,
       options: SentryOptions,
+      entryTrace: ComposeSpanRecorder? = null,
     ): NavTransactionRequest =
       NavTransactionRequest(
         name = name,
@@ -65,6 +69,7 @@ internal class NavTransactionRequest(
         data = if (arguments.isNotEmpty()) mapOf("arguments" to arguments) else emptyMap(),
         contexts = contexts,
         viewNames = viewNames,
+        entryTrace = entryTrace,
       )
   }
 
@@ -76,19 +81,27 @@ internal class NavTransactionRequest(
    * because the SDK is disabled or ignores the transaction's origin).
    */
   fun start(scopes: IScopes, publishingScope: IScope): ITransaction? {
+    val recorder = entryTrace
+    val transactionOptions =
+      newOptions().apply { startTimestamp = recorder?.startTimestamp ?: startTimestamp }
     val transaction =
       scopes
         .startTransaction(
           TransactionContext(name, TransactionNameSource.ROUTE, NAVIGATION_OP),
-          newOptions(),
+          transactionOptions,
         )
-        .takeUnless { it.isNoOp } ?: return null
+        .takeUnless { it.isNoOp }
+        ?: run {
+          recorder?.discard()
+          return null
+        }
 
     data.forEach { (key, value) -> transaction.setData(key, value) }
     contexts.forEach { (key, value) -> transaction.setContext(key, value) }
     viewNames?.let {
       transaction.contexts.setApp(publishingScope.appCopy().apply { this.viewNames = it })
     }
+    recorder?.attach(transaction)
     return transaction
   }
 

@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.sentry.IScopes
 import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
+import io.sentry.compose.ComposeSpanRecorder
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
@@ -101,6 +102,7 @@ public fun <T : Any> SentryNavEffect(
   )
 }
 
+@Suppress("LongParameterList")
 @Composable
 internal fun <T : Any> SentryNavEffect(
   backStack: List<T>,
@@ -108,6 +110,7 @@ internal fun <T : Any> SentryNavEffect(
   options: SentryNavOptions,
   scopes: IScopes,
   coordinator: NavLeaseCoordinator,
+  entryTrace: ComposeSpanRecorder? = null,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -142,7 +145,7 @@ internal fun <T : Any> SentryNavEffect(
   val copy = backStack.toList()
 
   DisposableEffect(observer, BackStackKey(copy)) {
-    observer.onBackStackChanged(backStack = copy)
+    observer.onBackStackChanged(backStack = copy, entryTrace = entryTrace)
     onDispose {}
   }
 }
