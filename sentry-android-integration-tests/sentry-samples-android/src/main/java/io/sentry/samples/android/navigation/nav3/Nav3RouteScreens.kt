@@ -92,6 +92,10 @@ internal fun TracedNav3Route(
   // lifecycle, so they only resume once its earlier observers have handled the resume.
   LifecycleResumeEffect(route, scenario, hostName, activityName) {
     tagCurrentNav3Scenario(route, scenario, hostName, activityName)
+    onPauseOrDispose {}
+  }
+  // Not keyed on the scenario, so switching tabs doesn't record the outgoing screen again.
+  LifecycleResumeEffect(route, hostName) {
     NavigationSessionLog.recordScreenShown(route, hostName)
     onPauseOrDispose {}
   }
