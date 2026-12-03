@@ -3,6 +3,8 @@ package io.sentry;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.SessionEndHint;
 import io.sentry.hints.SessionStartHint;
+import io.sentry.internal.LegacyOptionsBridge;
+import io.sentry.internal.InternalServices;
 import io.sentry.logger.ILoggerApi;
 import io.sentry.logger.LoggerApi;
 import io.sentry.metrics.IMetricsApi;
@@ -15,7 +17,6 @@ import io.sentry.util.SpanUtils;
 import io.sentry.util.TracingUtils;
 import java.io.Closeable;
 import java.util.List;
-import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,6 +28,8 @@ public final class Scopes implements IScopes {
   private final @NotNull IScope globalScope;
 
   private final @Nullable Scopes parentScopes;
+
+  private final @Nullable InternalServices services;
 
   private final @NotNull String creator;
   private final @NotNull CompositePerformanceCollector compositePerformanceCollector;
@@ -41,7 +44,16 @@ public final class Scopes implements IScopes {
       final @NotNull IScope isolationScope,
       final @NotNull IScope globalScope,
       final @NotNull String creator) {
-    this(scope, isolationScope, globalScope, null, creator);
+    this(scope, isolationScope, globalScope, null, null, creator);
+  }
+
+  Scopes(
+      final @NotNull IScope scope,
+      final @NotNull IScope isolationScope,
+      final @NotNull IScope globalScope,
+      final @NotNull InternalServices services,
+      final @NotNull String creator) {
+    this(scope, isolationScope, globalScope, null, services, creator);
   }
 
   private Scopes(
@@ -49,12 +61,14 @@ public final class Scopes implements IScopes {
       final @NotNull IScope isolationScope,
       final @NotNull IScope globalScope,
       final @Nullable Scopes parentScopes,
+      final @Nullable InternalServices services,
       final @NotNull String creator) {
     this.combinedScope = new CombinedScopeView(globalScope, isolationScope, scope);
     this.scope = scope;
     this.isolationScope = isolationScope;
     this.globalScope = globalScope;
     this.parentScopes = parentScopes;
+    this.services = services;
     this.creator = creator;
 
     final @NotNull SentryOptions options = getOptions();
@@ -113,12 +127,12 @@ public final class Scopes implements IScopes {
 
   @Override
   public @NotNull IScopes forkedScopes(final @NotNull String creator) {
-    return new Scopes(scope.clone(), isolationScope.clone(), globalScope, this, creator);
+    return new Scopes(scope.clone(), isolationScope.clone(), globalScope, this, services, creator);
   }
 
   @Override
   public @NotNull IScopes forkedCurrentScope(final @NotNull String creator) {
-    return new Scopes(scope.clone(), isolationScope, globalScope, this, creator);
+    return new Scopes(scope.clone(), isolationScope, globalScope, this, services, creator);
   }
 
   @Override
@@ -476,23 +490,11 @@ public final class Scopes implements IScopes {
         if (!isRestarting) {
           getOptions().getTimerExecutorService().close(getOptions().getShutdownTimeoutMillis());
         }
-        final @NotNull ISentryExecutorService executorService = getOptions().getExecutorService();
-        if (isRestarting) {
-          try {
-            executorService.submit(
-                () -> executorService.close(getOptions().getShutdownTimeoutMillis()));
-          } catch (RejectedExecutionException e) {
-            getOptions()
-                .getLogger()
-                .log(
-                    SentryLevel.WARNING,
-                    "Failed to submit executor service shutdown task during restart. Shutting down synchronously.",
-                    e);
-            executorService.close(getOptions().getShutdownTimeoutMillis());
-          }
-        } else {
-          executorService.close(getOptions().getShutdownTimeoutMillis());
-        }
+        // A Scopes created without a services gets the collaborators on its options.
+        final @NotNull InternalServices services =
+            this.services != null ? this.services : LegacyOptionsBridge.servicesOf(getOptions());
+        services.close(
+            isRestarting, getOptions().getShutdownTimeoutMillis(), getOptions().getLogger());
 
         // TODO: should we end session before closing client?
         configureScope(ScopeType.CURRENT, scope -> scope.getClient().close(isRestarting));

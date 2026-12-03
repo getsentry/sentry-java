@@ -5453,6 +5453,7 @@ public abstract interface class io/sentry/internal/InternalIntegration : io/sent
 
 public final class io/sentry/internal/InternalServices {
 	public static fun builder ()Lio/sentry/internal/InternalServices$Builder;
+	public fun close (ZJLio/sentry/ILogger;)V
 	public static fun getCurrent ()Lio/sentry/internal/InternalServices;
 	public fun getEnvelopeDiskCache ()Lio/sentry/cache/IEnvelopeCache;
 	public fun getExecutorService ()Lio/sentry/ISentryExecutorService;
