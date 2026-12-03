@@ -6,14 +6,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
-import io.sentry.Breadcrumb
 import io.sentry.Sentry
-import io.sentry.SentryOptions
 import io.sentry.protocol.SentryTransaction
 import io.sentry.samples.android.SampleBeforeSendTransactionHook
 import java.text.SimpleDateFormat
@@ -25,13 +25,10 @@ import kotlin.math.abs
 
 /**
  * Records what happened during a Nav3 sample session (Activities, Fragments, screens, back presses,
- * and user interactions) and every transaction the SDK sent, so they can be printed as one
- * timeline.
+ * and taps and scrolls) and every transaction the SDK sent, so they can be printed as one timeline.
  *
- * Activities, Fragments, screens, and back presses are recorded from what the sample itself
- * observes, not from SDK breadcrumbs, so a gap in the SDK's output shows up as an event without a
- * transaction. User interactions come from the SDK's `ui.*` breadcrumbs, because the same gesture
- * listener starts `ui.action.*` transactions.
+ * Events are recorded from what the sample itself observes, not from SDK breadcrumbs, so a gap in
+ * the SDK's output shows up as an event without a transaction, whatever the SDK's options are.
  */
 internal object NavigationSessionLog {
 
@@ -70,11 +67,21 @@ internal object NavigationSessionLog {
       } else {
         "$host, ${arguments.entries.joinToString { (key, value) -> "$key=$value" }}"
       }
-    record(
-      SessionEventKind.SCREEN,
-      subject = route.routeName,
-      text = "${route.routeName} ($detail)",
-    )
+    // A screen also resumes when its Activity returns to the foreground, which isn't a navigation.
+    val returningActivity = ActivityRecorder.returningActivityName
+    if (returningActivity != null) {
+      record(
+        SessionEventKind.SCREEN_RESUMED,
+        subject = route.routeName,
+        text = "${route.routeName} ($detail) shown again as $returningActivity returned",
+      )
+    } else {
+      record(
+        SessionEventKind.SCREEN,
+        subject = route.routeName,
+        text = "${route.routeName} ($detail)",
+      )
+    }
   }
 
   fun recordBack(host: String, topRoute: Nav3Route?) {
@@ -132,40 +139,7 @@ internal object NavigationSessionLog {
     val options = Sentry.getCurrentScopes().options
     SampleBeforeSendTransactionHook.installIfNeeded(options)
     SampleBeforeSendTransactionHook.addListener(transactionListener)
-    installUserInteractionHook(options)
     application.registerActivityLifecycleCallbacks(ActivityRecorder)
-  }
-
-  private fun installUserInteractionHook(options: SentryOptions) {
-    val previous = options.beforeBreadcrumb
-    options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { breadcrumb, hint ->
-      recordUserInteraction(breadcrumb)
-      if (previous == null) breadcrumb else previous.execute(breadcrumb, hint)
-    }
-  }
-
-  private fun recordUserInteraction(breadcrumb: Breadcrumb) {
-    val category = breadcrumb.category ?: return
-    if (breadcrumb.type != "user" || !category.startsWith("ui.") || !isRecording()) {
-      return
-    }
-    val viewId = breadcrumb.getData("view.id") as? String
-    val viewTag = breadcrumb.getData("view.tag") as? String
-    val viewClass = breadcrumb.getData("view.class") as? String
-    val subject = viewId ?: viewTag ?: viewClass ?: "<unknown view>"
-    val extra =
-      listOfNotNull(
-          viewClass?.substringAfterLast('.')?.takeIf { subject != viewClass },
-          (breadcrumb.getData("direction") as? String)?.let { "direction=$it" },
-        )
-        .joinToString(", ")
-    val text = if (extra.isEmpty()) subject else "$subject ($extra)"
-    record(
-      SessionEventKind.INTERACTION,
-      subject = subject,
-      text = "${category.removePrefix("ui.")} $text",
-      epochMillis = breadcrumb.timestamp.time,
-    )
   }
 
   internal fun record(
@@ -186,7 +160,9 @@ internal object NavigationSessionLog {
 
   private fun addTransaction(transaction: NavigationTransactionTrace) {
     synchronized(lock) {
-      if (sessionStartMillis == null) return
+      val start = sessionStartMillis ?: return
+      // Started before the user launched the sample, e.g., the setup screen's own ui.load.
+      if (transaction.startEpochMillis < start) return
       transactions.add(transaction)
       if (transactions.size > TRANSACTION_LIMIT) {
         transactions.removeAt(0)
@@ -206,6 +182,7 @@ internal enum class SessionEventKind(val label: String) {
   ACTIVITY("ACTIVITY"),
   FRAGMENT("FRAGMENT"),
   SCREEN("SCREEN"),
+  SCREEN_RESUMED("SCREEN"),
   BACK("BACK"),
   INTERACTION("UI"),
 }
@@ -221,6 +198,14 @@ internal class SessionEvent(
 
 private object ActivityRecorder : Application.ActivityLifecycleCallbacks {
   private val resumed = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+  private val mainHandler = Handler(Looper.getMainLooper())
+
+  /**
+   * The Activity returning to the foreground, while its resume is dispatched to its screens. Main
+   * thread only.
+   */
+  var returningActivityName: String? = null
+    private set
 
   override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
     val name = activity.javaClass.simpleName
@@ -229,6 +214,14 @@ private object ActivityRecorder : Application.ActivityLifecycleCallbacks {
     (activity as? FragmentActivity)
       ?.supportFragmentManager
       ?.registerFragmentLifecycleCallbacks(FragmentRecorder, true)
+    // Wrapped here, before the SDK wraps the callback on resume, so the SDK's wrapping and
+    // unwrapping on each resume and pause is unaffected.
+    activity.window?.let { window ->
+      val callback = window.callback
+      if (callback != null && callback !is GestureRecordingWindowCallback) {
+        window.callback = GestureRecordingWindowCallback(activity, callback)
+      }
+    }
   }
 
   override fun onActivityResumed(activity: Activity) {
@@ -236,6 +229,9 @@ private object ActivityRecorder : Application.ActivityLifecycleCallbacks {
     if (!resumed.add(activity)) {
       val name = activity.javaClass.simpleName
       recordActivity(name, "resumed", "$name returned to")
+      // Screens resume while this resume is dispatched, before the posted message runs.
+      returningActivityName = name
+      mainHandler.post { returningActivityName = null }
     }
   }
 
@@ -304,9 +300,13 @@ private object FragmentRecorder : FragmentManager.FragmentLifecycleCallbacks() {
 private class SessionLogRenderer(
   private val sessionStartMillis: Long,
   private val events: List<SessionEvent>,
-  private val transactions: List<NavigationTransactionTrace>,
+  sentTransactions: List<NavigationTransactionTrace>,
   private val dropped: Pair<Int, Int>,
 ) {
+
+  /** How many times each event id was sent. More than once means the SDK captured it again. */
+  private val sendCounts = sentTransactions.groupingBy { it.eventId }.eachCount()
+  private val transactions = sentTransactions.distinctBy { it.eventId.ifEmpty { it } }
 
   fun render(): String {
     val matches = matchTransactions()
@@ -324,6 +324,10 @@ private class SessionLogRenderer(
         "${events.size} events, $eventsWithTransactions with a transaction · " +
           "${transactions.size} transactions, ${unmatched.size} not matched to an event",
       )
+      val duplicates = sendCounts.count { (eventId, count) -> eventId.isNotEmpty() && count > 1 }
+      if (duplicates > 0) {
+        appendLine("$duplicates transactions were sent more than once with the same event id.")
+      }
       if (dropped.first > 0 || dropped.second > 0) {
         appendLine(
           "Dropped the oldest ${dropped.first} events and ${dropped.second} transactions " +
@@ -385,6 +389,7 @@ private class SessionLogRenderer(
       SessionEventKind.INTERACTION ->
         transaction.operation.startsWith(UI_ACTION_OP_PREFIX) &&
           transaction.name.endsWith(".$subject")
+      SessionEventKind.SCREEN_RESUMED,
       SessionEventKind.FRAGMENT,
       SessionEventKind.BACK -> false
     }
@@ -395,6 +400,7 @@ private class SessionLogRenderer(
       SessionEventKind.ACTIVITY -> subject.endsWith("#created")
       SessionEventKind.SCREEN,
       SessionEventKind.INTERACTION -> true
+      SessionEventKind.SCREEN_RESUMED,
       SessionEventKind.FRAGMENT,
       SessionEventKind.BACK -> false
     }
@@ -403,13 +409,23 @@ private class SessionLogRenderer(
     appendLine(
       "$CHILD_INDENT└ ${transaction.operation} \"${transaction.name}\" · " +
         "${transaction.status ?: "no status"} · ${transaction.durationMillis.formatMillis()} · " +
-        "starts ${offset(transaction.startEpochMillis)}",
+        "starts ${offset(transaction.startEpochMillis)}" +
+        duplicateWarning(transaction),
     )
     val details = "$CHILD_INDENT  "
     appendLine("${details}tab ${transaction.tab} · host ${transaction.activity}")
     appendLine("${details}event ${transaction.eventId} · trace ${transaction.traceId}")
     transaction.sentryUrl?.let { appendLine("$details$it") }
     appendSpans(transaction.spans, "$details  ")
+  }
+
+  private fun duplicateWarning(transaction: NavigationTransactionTrace): String {
+    val count = sendCounts[transaction.eventId] ?: 1
+    return if (transaction.eventId.isNotEmpty() && count > 1) {
+      " · SENT $count TIMES WITH THE SAME EVENT ID"
+    } else {
+      ""
+    }
   }
 
   private fun StringBuilder.appendSpans(spans: List<NavigationTraceSpan>, indent: String) {
