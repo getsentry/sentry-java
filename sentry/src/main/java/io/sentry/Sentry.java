@@ -2,8 +2,6 @@ package io.sentry;
 
 import io.sentry.backpressure.BackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
-import io.sentry.cache.EnvelopeCache;
-import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
@@ -22,7 +20,6 @@ import io.sentry.opentelemetry.OpenTelemetryUtil;
 import io.sentry.protocol.Feedback;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
-import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.DebugMetaPropertiesApplier;
 import io.sentry.util.FileUtils;
@@ -381,12 +378,12 @@ public final class Sentry {
         getScopesStorage().set(rootScopes);
         initConfigurations(options);
 
-        globalScope.bindClient(new SentryClient(options));
-
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -578,7 +575,9 @@ public final class Sentry {
       final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      services.getExecutorService().submit(new MovePreviousSession(options));
+      services
+          .getExecutorService()
+          .submit(new MovePreviousSession(options, services.getEnvelopeDiskCache()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -593,7 +592,11 @@ public final class Sentry {
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      services.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
+      services
+          .getExecutorService()
+          .submit(
+              new PreviousSessionFinalizer(
+                  options, scopes, services.getEnvelopeDiskCache(), services.getSerializer()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
@@ -675,15 +678,6 @@ public final class Sentry {
     // observer, native SDK) off the init thread, so we don't stat/mkdir them here.
     if (options.getOutboxPath() == null) {
       logger.log(SentryLevel.INFO, "No outbox dir path is defined in options.");
-    }
-
-    final String cacheDirPath = options.getCacheDirPath();
-    if (cacheDirPath != null) {
-      final IEnvelopeCache envelopeCache = options.getEnvelopeDiskCache();
-      // only overwrite the cache impl if it's not already set
-      if (envelopeCache instanceof NoOpEnvelopeCache) {
-        options.setEnvelopeDiskCache(EnvelopeCache.create(options));
-      }
     }
 
     final String profilingTracesDirPath = options.getProfilingTracesDirPath();

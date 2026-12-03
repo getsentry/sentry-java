@@ -11,6 +11,7 @@ import io.sentry.SentryExecutorService
 import io.sentry.SentryLevel
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
+import io.sentry.internal.InternalServices
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.getCtor
 import io.sentry.test.getProperty
@@ -147,6 +148,7 @@ class AndroidProfilerTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
       fixture.options.executorService,
+      InternalServices.builder(),
       context,
       buildInfoProvider,
       loadClass,

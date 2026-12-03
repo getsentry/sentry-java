@@ -50,13 +50,13 @@ import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.compose.gestures.ComposeGestureTargetLocator;
 import io.sentry.compose.viewhierarchy.ComposeViewHierarchyExporter;
 import io.sentry.internal.LegacyOptionsBridge;
+import io.sentry.internal.InternalServices;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.gestures.GestureTargetLocator;
 import io.sentry.internal.modules.NoOpModulesLoader;
 import io.sentry.internal.viewhierarchy.ViewHierarchyExporter;
 import io.sentry.protocol.SentryId;
 import io.sentry.transport.CurrentDateProvider;
-import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.transport.NoOpTransportGate;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
@@ -158,6 +158,7 @@ final class AndroidOptionsInitializer {
     initializeIntegrationsAndProcessors(
         options,
         LegacyOptionsBridge.executorOf(options),
+        InternalServices.builder(),
         context,
         new BuildInfoProvider(new AndroidLogger()),
         loadClass,
@@ -168,15 +169,15 @@ final class AndroidOptionsInitializer {
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
       final @NotNull ISentryExecutorService executorService,
+      final @NotNull InternalServices.Builder services,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull io.sentry.util.LoadClass loadClass,
       final @NotNull ActivityFramesTracker activityFramesTracker,
       final boolean isReplayAvailable) {
 
-    if (options.getCacheDirPath() != null
-        && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
-      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options));
+    if (options.getCacheDirPath() != null && !services.hasEnvelopeDiskCache()) {
+      services.envelopeDiskCache(new AndroidEnvelopeCache(options));
     }
 
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {
