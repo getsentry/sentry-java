@@ -4,11 +4,9 @@ import static io.sentry.DataCategory.All;
 import static io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED;
 
 import android.os.Build;
-import android.os.SystemClock;
 import androidx.annotation.RequiresApi;
 import io.sentry.CompositePerformanceCollector;
 import io.sentry.DataCategory;
-import io.sentry.DateUtils;
 import io.sentry.IContinuousProfiler;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
@@ -30,6 +28,9 @@ import io.sentry.profilemeasurements.ProfileMeasurement;
 import io.sentry.profilemeasurements.ProfileMeasurementValue;
 import io.sentry.profiling.ProfileRecordingState;
 import io.sentry.protocol.SentryId;
+import io.sentry.time.AnchoredClock;
+import io.sentry.time.EpochClock;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.transport.RateLimiter;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.LazyEvaluator;
@@ -121,9 +122,12 @@ public final class PerfettoContinuousProfiler
       final @NotNull ILogger logger,
       final @NotNull SentryFrameMetricsCollector frameMetricsCollector,
       final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier,
-      final @NotNull Supplier<PerfettoProfiler> perfettoProfilerFactory) {
+      final @NotNull Supplier<PerfettoProfiler> perfettoProfilerFactory,
+      final @NotNull EpochClock epochClock,
+      final @NotNull MonotonicTicker ticker) {
     this.logger = logger;
-    this.chunkMeasurements = new ChunkMeasurementCollector(frameMetricsCollector);
+    this.chunkMeasurements =
+        new ChunkMeasurementCollector(frameMetricsCollector, epochClock, ticker);
     this.executorServiceSupplier = executorServiceSupplier;
     this.perfettoProfilerFactory = perfettoProfilerFactory;
   }
@@ -582,17 +586,29 @@ public final class PerfettoContinuousProfiler
     private final @NotNull ConcurrentLinkedDeque<ProfileMeasurementValue>
         screenFrameRateMeasurements = new ConcurrentLinkedDeque<>();
 
-    // Elapsed realtime when the measurement was started (nanosecond precision).
+    private final @NotNull EpochClock epochClock;
+    private final @NotNull MonotonicTicker ticker;
+
+    // The ticker's reading when the measurement was started.
     // Measurements are placed on the chunk's timeline relative to it.
     private long profileStartElapsedRealtimeNanos = 0;
 
-    // Wall-clock time read alongside profileStartElapsedRealtimeNanos. CPU and memory samples get
-    // their timestamps by adding their elapsed time to it, so a clock change during the chunk
-    // cannot move them.
-    private long profileStartEpochNanos = 0;
+    // CPU and memory samples get their timestamps from it rather than from the wall clock when
+    // they were taken, so a clock change during the chunk cannot move them.
+    private @Nullable AnchoredClock profileClock = null;
 
-    ChunkMeasurementCollector(final @NotNull SentryFrameMetricsCollector frameMetricsCollector) {
+    /**
+     * @param ticker must be the {@link SentryOptions#getMonotonicTicker()} that stamps the {@link
+     *     PerformanceCollectionData} of the {@link CompositePerformanceCollector} passed to {@link
+     *     #start}.
+     */
+    ChunkMeasurementCollector(
+        final @NotNull SentryFrameMetricsCollector frameMetricsCollector,
+        final @NotNull EpochClock epochClock,
+        final @NotNull MonotonicTicker ticker) {
       this.frameMetricsCollector = frameMetricsCollector;
+      this.epochClock = epochClock;
+      this.ticker = ticker;
     }
 
     void start(
@@ -600,8 +616,8 @@ public final class PerfettoContinuousProfiler
         final @NotNull String chunkId) {
       this.performanceCollector = performanceCollector;
       this.chunkId = chunkId;
-      this.profileStartElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos();
-      this.profileStartEpochNanos = DateUtils.millisToNanos(System.currentTimeMillis());
+      this.profileStartElapsedRealtimeNanos = ticker.tickNanos();
+      this.profileClock = AnchoredClock.create(epochClock, ticker);
 
       // Start frame metrics collection (runs on the FrameMetrics HandlerThread)
       slowFrameRenderMeasurements.clear();
@@ -623,12 +639,9 @@ public final class PerfettoContinuousProfiler
                     final float refreshRate) {
                   final long timestampNanos = new SentryNanotimeDate().nanoTimestamp();
                   // Convert frameEndNanos (reported by FrameMetricsCollector using System.nanoTime
-                  // /
-                  // SystemClock.uptimeMillis), into the SystemClock.elapsedRealtime to report
-                  // elapsed
-                  // realtime nanos since chunk start
+                  // / SystemClock.uptimeMillis) onto the ticker, to report nanos since chunk start
                   final long frameEndElapsedRealtimeNanos =
-                      frameEndNanos - System.nanoTime() + SystemClock.elapsedRealtimeNanos();
+                      frameEndNanos - System.nanoTime() + ticker.tickNanos();
                   final long frameTimestampRelativeNanos =
                       frameEndElapsedRealtimeNanos - profileStartElapsedRealtimeNanos;
 
@@ -675,13 +688,11 @@ public final class PerfettoContinuousProfiler
 
       // Stop performance collection
       @Nullable List<PerformanceCollectionData> performanceData = null;
-      if (performanceCollector != null && chunkId != null) {
+      final @Nullable AnchoredClock clock = profileClock;
+      if (performanceCollector != null && chunkId != null && clock != null) {
         performanceData = performanceCollector.stop(chunkId);
         addPerformanceDataToMeasurements(
-            performanceData,
-            measurements,
-            profileStartElapsedRealtimeNanos,
-            profileStartEpochNanos);
+            performanceData, measurements, profileStartElapsedRealtimeNanos, clock);
       }
       performanceCollector = null;
       chunkId = null;
@@ -716,7 +727,7 @@ public final class PerfettoContinuousProfiler
         final @Nullable List<PerformanceCollectionData> performanceData,
         final @NotNull Map<String, ProfileMeasurement> measurements,
         final long profileStartElapsedRealtimeNanos,
-        final long profileStartEpochNanos) {
+        final @NotNull AnchoredClock profileClock) {
       if (performanceData == null || performanceData.isEmpty()) {
         return;
       }
@@ -731,10 +742,8 @@ public final class PerfettoContinuousProfiler
       // still write to, so we synchronize on it while iterating, as AndroidProfiler does.
       synchronized (performanceData) {
         for (final @NotNull PerformanceCollectionData data : performanceData) {
-          // The tick comes from options.getMonotonicTicker(), which on Android is
-          // SystemClock.elapsedRealtimeNanos(), the clock the chunk start was read from.
           final long relativeStartNs = data.getTickNanos() - profileStartElapsedRealtimeNanos;
-          final long nanoTimestamp = profileStartEpochNanos + relativeStartNs;
+          final long nanoTimestamp = profileClock.at(data.getTickNanos()).epochNanos();
           if (data.hasCpuUsagePercentage()) {
             cpuUsageMeasurements.addLast(
                 new ProfileMeasurementValue(

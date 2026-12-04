@@ -9,15 +9,23 @@ import io.sentry.ISentryExecutorService
 import io.sentry.PerformanceCollectionData
 import io.sentry.SentryExecutorService
 import io.sentry.SentryLevel
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.getCtor
 import io.sentry.test.getProperty
+import io.sentry.time.EpochClock
+import io.sentry.time.MonotonicTicker
+import io.sentry.time.SystemEpochClock
+import io.sentry.time.TestMonotonicTicker
+import io.sentry.time.Timestamp
 import io.sentry.util.LazyEvaluator
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit.HOURS
+import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertContentEquals
@@ -95,13 +103,19 @@ class AndroidProfilerTest {
 
     val frameMetricsCollector: SentryFrameMetricsCollector = mock()
 
-    fun getSut(interval: Int = 1): AndroidProfiler =
+    fun getSut(
+      interval: Int = 1,
+      epochClock: EpochClock = SystemEpochClock.getInstance(),
+      ticker: MonotonicTicker = AndroidMonotonicTicker.getInstance(),
+    ): AndroidProfiler =
       AndroidProfiler(
         options.profilingTracesDirPath!!,
         interval,
         frameMetricsCollector,
         { options.executorService },
         options.logger,
+        epochClock,
+        ticker,
       )
   }
 
@@ -305,14 +319,17 @@ class AndroidProfilerTest {
   }
 
   @Test
-  fun `performance measurements are timed by their tick from the profile start`() {
-    val profiler = fixture.getSut()
-    val start = profiler.start()!!
-    val startEpochNanos = DateUtils.millisToNanos(start.startTimestamp.time)
+  fun `performance measurements keep their place when the clock changes during the profile`() {
+    val ticker = TestMonotonicTicker(SECONDS.toNanos(5_000))
+    var wallNanos = SECONDS.toNanos(1_700_000_000)
+    val profiler =
+      fixture.getSut(epochClock = { Timestamp.ofEpochNanos(wallNanos) }, ticker = ticker)
+    val startTick = profiler.start()!!.startNanos
+    wallNanos -= HOURS.toNanos(1)
     val samples =
       listOf(
-        PerformanceCollectionData(start.startNanos + 1_000_000).apply { usedHeapMemory = 2 },
-        PerformanceCollectionData(start.startNanos + 2_000_000).apply { usedHeapMemory = 3 },
+        PerformanceCollectionData(startTick + SECONDS.toNanos(1)).apply { usedHeapMemory = 2 },
+        PerformanceCollectionData(startTick + SECONDS.toNanos(3)).apply { usedHeapMemory = 3 },
       )
 
     val values =
@@ -321,11 +338,11 @@ class AndroidProfilerTest {
         .measurementsMap[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!
         .values
 
-    assertContentEquals(listOf("1000000", "2000000"), values.map { it.relativeStartNs })
+    assertContentEquals(listOf("1000000000", "3000000000"), values.map { it.relativeStartNs })
     assertContentEquals(
       listOf(
-        DateUtils.nanosToSeconds(startEpochNanos + 1_000_000),
-        DateUtils.nanosToSeconds(startEpochNanos + 2_000_000),
+        DateUtils.nanosToSeconds(SECONDS.toNanos(1_700_000_001)),
+        DateUtils.nanosToSeconds(SECONDS.toNanos(1_700_000_003)),
       ),
       values.map { it.timestamp },
     )
