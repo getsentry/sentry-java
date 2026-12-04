@@ -78,17 +78,25 @@ class SentryEventTest {
   @Test
   fun `event with an exception is errored`() {
     val event = SentryEvent()
-    event.exceptions =
-      listOf(SentryException().apply { mechanism = Mechanism().apply { type = "ANR" } })
+    event.exceptions = listOf(SentryException())
     assertTrue(event.isErrored)
   }
 
   @Test
-  fun `non-fatal ANR is not errored`() {
-    val event = SentryEvent()
-    event.exceptions =
-      listOf(SentryException().apply { mechanism = Mechanism().apply { type = "NonFatalANR" } })
-    assertFalse(event.isErrored)
+  fun `event without an exception is not errored`() {
+    assertFalse(SentryEvent().isErrored)
+  }
+
+  @Test
+  fun `errored override wins over the exceptions`() {
+    val withException = SentryEvent()
+    withException.exceptions = listOf(SentryException())
+    withException.setErrored(false)
+    assertFalse(withException.isErrored)
+
+    val withoutException = SentryEvent()
+    withoutException.setErrored(true)
+    assertTrue(withoutException.isErrored)
   }
 
   @Test

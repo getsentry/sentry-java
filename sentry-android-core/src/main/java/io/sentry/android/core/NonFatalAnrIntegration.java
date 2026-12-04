@@ -162,6 +162,7 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
 
       final @NotNull SentryEvent event = new SentryEvent(DateUtils.getDateTime(endTimestampMs));
       event.setLevel(SentryLevel.WARNING);
+      event.setErrored(false);
       event.setExceptions(exceptions);
       event.setThreads(Arrays.asList(mainThread(mainThreadId, culprit, exceptions)));
 
