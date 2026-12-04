@@ -10,7 +10,6 @@ import com.p6spy.engine.common.ConnectionInformation;
 import com.p6spy.engine.common.StatementInformation;
 import com.p6spy.engine.event.SimpleJdbcEventListener;
 import io.sentry.IScopes;
-import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
 import io.sentry.ScopesAdapter;
 import io.sentry.SentryIntegrationPackageStorage;
@@ -21,8 +20,6 @@ import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
 import io.sentry.util.sql.SqlSpanData;
 import java.sql.SQLException;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,16 +35,10 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   private static final @NotNull ThreadLocal<ISpan> CURRENT_TRANSACTION_SPAN = new ThreadLocal<>();
 
   /**
-   * p6spy shares one listener across all datasources of the JVM, so details are cached per
-   * connection URL. Bounded; URLs beyond the bound are parsed on every query. The keys are full
-   * connection URLs and may contain credentials: never log them.
+   * No longer used: database details are parsed from the connection URL once per span, not cached,
+   * so no connection URL (which may contain credentials) is retained. Kept for binary compatibility
+   * with subclasses.
    */
-  private static final int MAX_CACHED_DATABASE_DETAILS = 64;
-
-  private final @NotNull Map<String, DatabaseUtils.DatabaseDetails> databaseDetailsByUrl =
-      new ConcurrentHashMap<>();
-
-  /** Guards insertion into the details cache. */
   protected final @NotNull AutoClosableReentrantLock databaseDetailsLock =
       new AutoClosableReentrantLock();
 
@@ -72,7 +63,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
       return;
     }
     final @NotNull DatabaseUtils.DatabaseDetails databaseDetails =
-        getOrComputeDatabaseDetails(statementInformation.getConnectionInformation());
+        DatabaseUtils.readFrom(statementInformation.getConnectionInformation());
     final @NotNull SqlSpanData queryData =
         SqlSpanData.analyze(
             statementInformation.getSql(),
@@ -81,6 +72,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
             scopes.getOptions().getLogger());
     final @NotNull ISpan span =
         startChild(parent, CURRENT_QUERY_SPAN, "db.query", queryData.getDescription());
+    applyDatabaseDetailsToSpan(databaseDetails, span);
     queryData.applyTo(span);
   }
 
@@ -89,7 +81,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
       final @NotNull StatementInformation statementInformation,
       long timeElapsedNanos,
       final @Nullable SQLException e) {
-    finishSpan(CURRENT_QUERY_SPAN, statementInformation.getConnectionInformation(), e);
+    finishSpan(CURRENT_QUERY_SPAN, e);
   }
 
   @Override
@@ -102,7 +94,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     }
     final boolean isSwitchingToManualCommit = !newAutoCommit && currentAutoCommit;
     if (isSwitchingToManualCommit) {
-      startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.begin", "BEGIN");
+      startSpan(
+          CURRENT_TRANSACTION_SPAN, "db.sql.transaction.begin", "BEGIN", connectionInformation);
     }
   }
 
@@ -117,7 +110,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     }
     final boolean isSwitchingToManualCommit = !newAutoCommit && oldAutoCommit;
     if (isSwitchingToManualCommit) {
-      finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+      finishSpan(CURRENT_TRANSACTION_SPAN, e);
     }
   }
 
@@ -126,7 +119,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.commit", "COMMIT");
+    startSpan(
+        CURRENT_TRANSACTION_SPAN, "db.sql.transaction.commit", "COMMIT", connectionInformation);
   }
 
   @Override
@@ -137,7 +131,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+    finishSpan(CURRENT_TRANSACTION_SPAN, e);
   }
 
   @Override
@@ -145,7 +139,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.rollback", "ROLLBACK");
+    startSpan(
+        CURRENT_TRANSACTION_SPAN, "db.sql.transaction.rollback", "ROLLBACK", connectionInformation);
   }
 
   @Override
@@ -156,7 +151,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+    finishSpan(CURRENT_TRANSACTION_SPAN, e);
   }
 
   private boolean isDatabaseTransactionTracingEnabled() {
@@ -166,10 +161,12 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   private void startSpan(
       final @NotNull ThreadLocal<ISpan> spanHolder,
       final @NotNull String operation,
-      final @Nullable String description) {
+      final @Nullable String description,
+      final @Nullable ConnectionInformation connectionInformation) {
     final @Nullable ISpan parent = getActiveParent();
     if (parent != null) {
-      startChild(parent, spanHolder, operation, description);
+      final @NotNull ISpan span = startChild(parent, spanHolder, operation, description);
+      applyDatabaseDetailsToSpan(DatabaseUtils.readFrom(connectionInformation), span);
     }
   }
 
@@ -199,14 +196,10 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   }
 
   private void finishSpan(
-      final @NotNull ThreadLocal<ISpan> spanHolder,
-      final @Nullable ConnectionInformation connectionInformation,
-      final @Nullable SQLException e) {
+      final @NotNull ThreadLocal<ISpan> spanHolder, final @Nullable SQLException e) {
     final @Nullable ISpan span = spanHolder.get();
 
     if (span != null) {
-      applyDatabaseDetailsToSpan(connectionInformation, span);
-
       if (e != null) {
         span.setThrowable(e);
         span.setStatus(SpanStatus.INTERNAL_ERROR);
@@ -223,10 +216,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   }
 
   private void applyDatabaseDetailsToSpan(
-      final @Nullable ConnectionInformation connectionInformation, final @NotNull ISpan span) {
-    final @NotNull DatabaseUtils.DatabaseDetails databaseDetails =
-        getOrComputeDatabaseDetails(connectionInformation);
-
+      final @NotNull DatabaseUtils.DatabaseDetails databaseDetails, final @NotNull ISpan span) {
     final @Nullable String dbSystem = databaseDetails.getDbSystem();
     if (dbSystem != null) {
       span.setData(DB_SYSTEM_KEY, dbSystem);
@@ -240,34 +230,6 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (dbName != null) {
       span.setData(DB_NAME_KEY, dbName);
       span.setData(DB_NAMESPACE_KEY, dbName);
-    }
-  }
-
-  private @NotNull DatabaseUtils.DatabaseDetails getOrComputeDatabaseDetails(
-      final @Nullable ConnectionInformation connectionInformation) {
-    final @Nullable String url =
-        connectionInformation == null ? null : connectionInformation.getUrl();
-    if (url == null) {
-      return DatabaseUtils.readFrom(connectionInformation);
-    }
-    final @Nullable DatabaseUtils.DatabaseDetails cached = databaseDetailsByUrl.get(url);
-    if (cached != null) {
-      return cached;
-    }
-    if (databaseDetailsByUrl.size() >= MAX_CACHED_DATABASE_DETAILS) {
-      return DatabaseUtils.readFrom(connectionInformation);
-    }
-    try (final @NotNull ISentryLifecycleToken ignored = databaseDetailsLock.acquire()) {
-      final @Nullable DatabaseUtils.DatabaseDetails existing = databaseDetailsByUrl.get(url);
-      if (existing != null) {
-        return existing;
-      }
-      final @NotNull DatabaseUtils.DatabaseDetails details =
-          DatabaseUtils.readFrom(connectionInformation);
-      if (databaseDetailsByUrl.size() < MAX_CACHED_DATABASE_DETAILS) {
-        databaseDetailsByUrl.put(url, details);
-      }
-      return details;
     }
   }
 }

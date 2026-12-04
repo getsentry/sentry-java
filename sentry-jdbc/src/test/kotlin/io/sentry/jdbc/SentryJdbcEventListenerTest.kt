@@ -141,26 +141,6 @@ class SentryJdbcEventListenerTest {
   }
 
   @Test
-  fun `resolves database details for more connection URLs than are cached`() {
-    // 65 URLs (url, db.system, db.name), alternating systems so a wrong entry shows
-    val connections =
-      (0..64).map {
-        if (it % 2 == 0) Triple("jdbc:postgresql://h/db$it", "postgresql", "db$it")
-        else Triple("jdbc:mysql://h/db$it", "mysql", "db$it")
-      }
-    val sut = fixture.getListener()
-
-    repeat(2) { connections.forEach { (url, _, _) -> sut.execute(url, "SELECT 1") } }
-
-    assertThat(fixture.tx.children).hasSize(2 * connections.size)
-    (connections + connections).zip(fixture.tx.children).forEach { (connection, span) ->
-      val (url, dbSystem, dbName) = connection
-      assertWithMessage(url).that(span.data[DB_SYSTEM_KEY]).isEqualTo(dbSystem)
-      assertWithMessage(url).that(span.data[DB_NAME_KEY]).isEqualTo(dbName)
-    }
-  }
-
-  @Test
   fun `analyzes statements on a connection without URL`() {
     val sql = "SELECT * FROM users WHERE email = 'Zq9xK7@x.io'"
     val sut = fixture.getListener()
@@ -287,7 +267,8 @@ class SentryJdbcEventListenerTest {
   }
 
   @Test
-  fun `only parses database details once`() {
+  fun `parses database details once per statement`() {
+    // Not cached, so no connection URL (which may contain credentials) is retained.
     Mockito.mockStatic(DatabaseUtils::class.java).use { utils ->
       var invocationCount = 0
       utils
@@ -311,7 +292,7 @@ class SentryJdbcEventListenerTest {
       assertEquals("a", fixture.tx.children.first().data[DB_SYSTEM_KEY])
       assertEquals("b", fixture.tx.children.first().data[DB_NAME_KEY])
 
-      assertEquals(1, invocationCount)
+      assertEquals(4, invocationCount)
     }
   }
 
