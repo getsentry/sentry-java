@@ -56,7 +56,7 @@ paths = [
 kind = "build-release"
 
 [[kind]]
-paths = ["gradle/libs.versions.toml", "gradle/spring-boot-versions.json"]
+paths = ["gradle/libs.versions.toml", "gradle/spring-boot-*-versions.json"]
 kind = "dependencies"
 
 [[kind]]

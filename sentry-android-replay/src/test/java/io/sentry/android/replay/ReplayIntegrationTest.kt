@@ -53,6 +53,7 @@ import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
+import io.sentry.time.TestMonotonicTicker
 import io.sentry.transport.CurrentDateProvider
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
@@ -1505,10 +1506,7 @@ class ReplayIntegrationTest {
           BufferCaptureStrategy(
             fixture.options,
             fixture.scopes,
-            // make time jump so session strategy will immediately cut a segment on next frame
-            ICurrentDateProvider {
-              System.currentTimeMillis() + fixture.options.sessionReplay.sessionSegmentDuration
-            },
+            CurrentDateProvider.getInstance(),
             fixture.options.monotonicTicker,
             // run tasks synchronously in tests
             mock {
@@ -1553,6 +1551,7 @@ class ReplayIntegrationTest {
 
   private fun createQueuedBufferReplay(
     nowProvider: () -> Long,
+    ticker: TestMonotonicTicker,
     holdQueue: () -> Boolean,
     queuedTasks: ArrayDeque<Runnable>,
     capturedSegmentIds: MutableList<Int>,
@@ -1594,7 +1593,7 @@ class ReplayIntegrationTest {
           fixture.options,
           fixture.scopes,
           ICurrentDateProvider { nowProvider() },
-          fixture.options.monotonicTicker,
+          ticker,
           replayExecutor,
           persistingExecutor,
         ) { _ ->
@@ -1607,10 +1606,12 @@ class ReplayIntegrationTest {
   @Test
   fun `queued configuration change before captureReplay does not repeat session segment id`() {
     var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
     var holdQueue = false
     val queuedTasks = ArrayDeque<Runnable>()
     val capturedSegmentIds = mutableListOf<Int>()
-    val replay = createQueuedBufferReplay({ now }, { holdQueue }, queuedTasks, capturedSegmentIds)
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
 
     replay.register(fixture.scopes, fixture.options)
     replay.start()
@@ -1627,6 +1628,7 @@ class ReplayIntegrationTest {
     }
 
     now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
     replay.onScreenshotRecorded(mock())
 
     assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
@@ -1635,10 +1637,12 @@ class ReplayIntegrationTest {
   @Test
   fun `queued frame rotating out a buffered segment before captureReplay does not skip a session segment id`() {
     var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
     var holdQueue = false
     val queuedTasks = ArrayDeque<Runnable>()
     val capturedSegmentIds = mutableListOf<Int>()
-    val replay = createQueuedBufferReplay({ now }, { holdQueue }, queuedTasks, capturedSegmentIds)
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
 
     replay.register(fixture.scopes, fixture.options)
     replay.start()
@@ -1649,10 +1653,12 @@ class ReplayIntegrationTest {
     replay.pause()
     replay.resume()
     now += 20_000L
+    ticker.advance(20_000L, TimeUnit.MILLISECONDS)
     replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
 
     // Move past errorReplayDuration for segment 0 only, then queue add_frame ahead of captureReplay
     now += 15_000L
+    ticker.advance(15_000L, TimeUnit.MILLISECONDS)
     holdQueue = true
     replay.onScreenshotRecorded(mock())
     replay.captureReplay(false)
@@ -1663,6 +1669,7 @@ class ReplayIntegrationTest {
     }
 
     now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
     replay.onScreenshotRecorded(mock())
 
     assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
@@ -1671,6 +1678,7 @@ class ReplayIntegrationTest {
   @Test
   fun `queued pause before captureReplay advances session segment id even when current segment fails`() {
     var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
     var holdQueue = false
     val queuedTasks = ArrayDeque<Runnable>()
     val capturedSegmentIds = mutableListOf<Int>()
@@ -1692,7 +1700,8 @@ class ReplayIntegrationTest {
         // fails
         if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
       }
-    val replay = createQueuedBufferReplay({ now }, { holdQueue }, queuedTasks, capturedSegmentIds)
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
 
     replay.register(fixture.scopes, fixture.options)
     replay.start()
@@ -1708,6 +1717,7 @@ class ReplayIntegrationTest {
     }
 
     now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
     replay.onScreenshotRecorded(mock())
 
     assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
