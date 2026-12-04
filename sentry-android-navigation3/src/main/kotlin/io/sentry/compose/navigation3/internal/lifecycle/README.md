@@ -48,6 +48,12 @@ associated with it – the idea being that start-up logic is more likely to caus
 destination's steady state. As a consequence, spans produced by the outgoing nav root may appear as if they were produced by the incoming
 nav root (or vice versa, were our policy reversed).
 
+When the incoming nav root is an Activity, there's a gap before (2) as well: from the incoming Activity's creation until its first back
+stack update, the scope reflects neither nav root, since the outgoing nav root's lease is withdrawn before the incoming nav root registers
+(see the [handoff diagram](#lease-handoff-policy)). Meanwhile, errors carry no nav data, and spans attach to the incoming Activity's
+`ui.load` transaction if it's bound, or to no transaction. The incoming Activity is what's running in that gap, so this is consistent with
+(2), and it's what lets the Activity's `ui.load` transaction bind on API 29+.
+
 ### Lease handoff policy
 
 The lease is acquired preemptively by an incoming nav root's `NavScopes` instance when it applies its first back stack update
@@ -63,7 +69,11 @@ nav root's host Activity is, e.g., a preloaded ViewPager2 Fragment page next to 
 whether or not the current page has a `SentryNavEffect`. The user isn't interacting with such a
 nav root yet, so it acquires the lease when it resumes instead.
 
-The following diagram illustrates how handoff works:
+The following diagram illustrates how handoff works when nav root B is an Activity that opens over nav root A's Activity. B's effect
+attaches only once B's window is attached, after B resumes, so when B is created, the coordinator can't tell it from an Activity without a
+nav root: it withdraws A's lease (see [below](#non-candidate-roots-and-lease-withdrawal)), and B then acquires the lease from no one. Until
+B's first back stack update, no nav state is published. When B is a Fragment instead, e.g., a dialog over A, there's no withdrawal, and B
+takes the lease directly from A.
 
 ```
  Time
@@ -88,25 +98,29 @@ ON_PAUSE
   ├────────────────────────► Navigation lease: A (no other resumed nav root)
   │                          A remains eligible for restoration
   │
+  │                                                         B's Activity created
+  │                                                                   │
+  │                          Withdraw lease from A ◄──────────────────┤
+  │                          Suspend & unbind txA                     │
+  │                          Unpublish A's nav data                   │
+  │                          Navigation lease: none                   │
+  │                          (B's Activity ui.load may bind, API 29+) │
+  │                                                                   │
+  │                                                              ON_RESUME
+  │                                                                   │
   │                                                                attach()
   │                                                                   │
-  │                          Navigation lease: A ◄────────────────────┤
-  │                          Scope transaction: txA                   │
-  │                          Published data: A                        │
-  │                          B registered, awaiting initial back      │
+  │                          B registered, awaiting initial back ◄────┤
   │                            stack update                           │
   │                                                                   │
   │                                                   Initial back stack update
   │                                                                   │
-  │                          Suspend & unbind txA ◄───────────────────┤
-  │                          Navigation lease: B                      │
+  │                          Navigation lease: B ◄────────────────────┤
   │                          Published data: B                        │
-  │                          Scope transaction: txB                   │
+  │                          Scope transaction: txB, unless B's       │
+  │                            ui.load holds the slot                 │
+  │                          B eligible for restoration               │
   │                          (rollback point)                         │
-  │                                                                   │
-  │                                                              ON_RESUME
-  │                                                                   │
-  │                          B eligible for restoration ◄─────────────┤
   │                                                                   │
 ON_STOP                                                               │
   │                                                                   │
