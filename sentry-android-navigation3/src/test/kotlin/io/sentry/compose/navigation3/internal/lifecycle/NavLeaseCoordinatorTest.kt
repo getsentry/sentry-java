@@ -1648,6 +1648,20 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
+  fun `traces a nav root that isn't registered because its lifecycle is destroyed`() {
+    val fixture = Fixture.create()
+
+    fixture.navLeaseCoordinator.register(
+      fixture.scopes,
+      NavRootInfo(TestOwner(DESTROYED).lifecycle, activity = null, name = "owner"),
+      fixture.publisher("owner"),
+    )
+
+    assertThat(fixture.trace)
+      .containsExactly("owner isn't registered: its lifecycle is already destroyed")
+  }
+
+  @Test
   fun `numbers the nav roots registered under each name, and names an unnamed one NavRoot`() {
     val fixture = Fixture.create()
     fixture.register("owner", TestOwner(CREATED))
