@@ -1,37 +1,35 @@
 # The leaseholder's Activity is destroyed and recreated, e.g., on a configuration change.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 applied its first back stack update
-  lease: none → HomeActivity#1
-  publish HomeActivity#1
-HomeActivity#1 started
-HomeActivity#1 resumed
-  keeps the lease
-= lease: HomeActivity#1; published: HomeActivity#1
-▶ HomeActivity paused
-HomeActivity#1 paused
-  keeps the lease: no other nav root is resumed
-▶ HomeActivity stopped
-HomeActivity#1 stopped
-  keeps the lease: no other nav root is resumed
-▶ HomeActivity destroyed
-HomeActivity#1 destroyed
-  unpublish HomeActivity#1
-  lease: HomeActivity#1 → none: no other nav root can take it
-= lease: none; published: none
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 destroyed
+      unpublish HomeActivity#1
+      lease: HomeActivity#1 → none (no other nav root can take it)
+    = lease: none; published: none
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-HomeActivity#2 registered: RESUMED, hosted by HomeActivity
-HomeActivity#2 applied its first back stack update
-  lease: none → HomeActivity#2
-  publish HomeActivity#2
-HomeActivity#2 started
-HomeActivity#2 resumed
-  keeps the lease
-= lease: HomeActivity#2; published: HomeActivity#2
+    saw HomeActivity#2 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#2 applied its first back stack update
+      lease: none → HomeActivity#2
+      publish HomeActivity#2
+    saw HomeActivity#2 started
+    saw HomeActivity#2 resumed
+    = lease: HomeActivity#2; published: HomeActivity#2

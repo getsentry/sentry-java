@@ -260,15 +260,27 @@ is, through a `NavLeaseTracer`. By default, `LoggerNavLeaseTracer` logs each lin
 in logcat whenever the SDK's `debug` option is on:
 
 ```
-Nav3 lease: Detail#1 registered: CREATED, hosted by DetailActivity
-Nav3 lease: Detail#1 applied its first back stack update
-Nav3 lease:   lease: Home#1 → Detail#1
-Nav3 lease:   unpublish Home#1
-Nav3 lease:   publish Detail#1
+Nav3 lease: HomeActivity#1 paused
+Nav3 lease:   lease kept: HomeActivity#1 (no other nav root is resumed)
+Nav3 lease: DetailActivity created
+Nav3 lease:   lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
+Nav3 lease:   unpublish HomeActivity#1
 ```
 
-An unindented line is an event; the indented lines below it are what the coordinator decided. Nav roots are named after their
-`LifecycleOwner`'s class and numbered in registration order, so a recreated Activity shows up as, e.g., `Home#2`.
+An unindented line is an event the coordinator saw, as `<subject> <what happened>`. The indented lines below it are what the coordinator
+decided. A name with `#n` is a nav root, named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated
+Activity's nav root shows up as, e.g., `HomeActivity#2`. A name without `#n` is an Activity.
+
+Each decision takes one of these forms:
+
+- `lease: A → B (reason)`: the lease moves. The reason is left out when the event's subject takes the lease for itself, i.e., on its
+  first back stack update or when it resumes.
+- `lease kept: A (reason)`: something could have moved the lease from A, and didn't. Not traced when the leaseholder itself resumes.
+- `no lease for B (reason)`: the event's subject could have taken the lease, and didn't.
+- `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
+- `unpublish skipped: A (reason)`: a nav root's nav state stays published, e.g., without a scope.
+
+A reason names its subject rather than saying "it", so a line reads correctly on its own.
 
 When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
 nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
@@ -284,6 +296,20 @@ diff as part of the change:
 ```
 
 When renaming or deleting a scenario, delete its golden file too: `NavLeaseGoldenFilesTest` fails on a golden file without a scenario.
+
+A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the coordinator saw in
+response, the coordinator's decisions are nested under that, and `=` marks the leaseholder and published nav state whenever they change:
+
+```
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed
+      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
+    saw HomeActivity#1 resumed
+      lease: DetailActivity#1 → HomeActivity#1
+      unpublish DetailActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+```
 
 Each scenario spells out the order of its lifecycle events, which follows the assumptions in
 [Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.

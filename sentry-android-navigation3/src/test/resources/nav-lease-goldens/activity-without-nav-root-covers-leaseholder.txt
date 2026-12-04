@@ -1,38 +1,37 @@
 # An Activity without a nav root opens over the leaseholder, which withdraws the lease, then closes, which lets the leaseholder retry a blocked nav transaction.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 applied its first back stack update
-  lease: none → HomeActivity#1
-  publish HomeActivity#1
-HomeActivity#1 started
-HomeActivity#1 resumed
-  keeps the lease
-= lease: HomeActivity#1; published: HomeActivity#1
-▶ HomeActivity paused
-HomeActivity#1 paused
-  keeps the lease: no other nav root is resumed
-▶ SettingsActivity created
-SettingsActivity was created
-  lease withdrawn: HomeActivity#1 → none, as it isn't resumed, so SettingsActivity is taken to cover it
-  unpublish HomeActivity#1
-= lease: none; published: none
-▶ SettingsActivity started
-▶ SettingsActivity resumed
-▶ HomeActivity stopped
-HomeActivity#1 stopped
-▶ SettingsActivity paused
-▶ HomeActivity started
-HomeActivity#1 started
-▶ HomeActivity resumed
-HomeActivity#1 resumed
-  lease: none → HomeActivity#1
-  publish HomeActivity#1
-= lease: HomeActivity#1; published: HomeActivity#1
-▶ SettingsActivity stopped
-▶ SettingsActivity destroyed
-SettingsActivity was destroyed
-  HomeActivity#1 may retry a nav transaction a ui.load blocked
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android creates SettingsActivity
+    saw SettingsActivity created
+      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and SettingsActivity is taken to cover it)
+      unpublish HomeActivity#1
+    = lease: none; published: none
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+▶ Android pauses SettingsActivity
+▶ Android starts HomeActivity
+    saw HomeActivity#1 started
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android stops SettingsActivity
+▶ Android destroys SettingsActivity
+    saw SettingsActivity destroyed
+      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it

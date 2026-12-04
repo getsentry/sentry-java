@@ -1,44 +1,44 @@
 # ViewPager2 shows one page with a nav root and preloads the next, which has one too. The user swipes to the next page and back.
 
-▶ PagerActivity created
-▶ PagerActivity started
-▶ PagerActivity resumed
-▶ FirstPage created
+▶ Android creates PagerActivity
+▶ Android starts PagerActivity
+▶ Android resumes PagerActivity
+▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
-FirstPage#1 registered: CREATED, hosted by PagerActivity
-FirstPage#1 applied its first back stack update
-  no lease until it resumes: not resumed, while its host Activity is
-▶ FirstPage started
-FirstPage#1 started
-▶ FirstPage resumed
-FirstPage#1 resumed
-  lease: none → FirstPage#1
-  publish FirstPage#1
-= lease: FirstPage#1; published: FirstPage#1
-▶ SecondPage created
+    saw FirstPage#1 registered (CREATED, in PagerActivity)
+    saw FirstPage#1 applied its first back stack update
+      no lease for FirstPage#1 (it isn't resumed, while PagerActivity is; it takes the lease when it resumes)
+▶ Android starts FirstPage
+    saw FirstPage#1 started
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1
+▶ Android creates SecondPage
 ▶ SecondPage's content composes, showing Second
-SecondPage#1 registered: CREATED, hosted by PagerActivity
-SecondPage#1 applied its first back stack update
-  no lease until it resumes: not resumed, while the leaseholder, FirstPage#1, is
-▶ SecondPage started
-SecondPage#1 started
-▶ FirstPage paused
-FirstPage#1 paused
-  lease withdrawn: FirstPage#1 → none, as its host Activity stayed resumed
-  unpublish FirstPage#1
-= lease: none; published: none
-▶ SecondPage resumed
-SecondPage#1 resumed
-  lease: none → SecondPage#1
-  publish SecondPage#1
-= lease: SecondPage#1; published: SecondPage#1
-▶ SecondPage paused
-SecondPage#1 paused
-  lease withdrawn: SecondPage#1 → none, as its host Activity stayed resumed
-  unpublish SecondPage#1
-= lease: none; published: none
-▶ FirstPage resumed
-FirstPage#1 resumed
-  lease: none → FirstPage#1
-  publish FirstPage#1
-= lease: FirstPage#1; published: FirstPage#1
+    saw SecondPage#1 registered (CREATED, in PagerActivity)
+    saw SecondPage#1 applied its first back stack update
+      no lease for SecondPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+▶ Android starts SecondPage
+    saw SecondPage#1 started
+▶ Android pauses FirstPage
+    saw FirstPage#1 paused
+      lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
+      unpublish FirstPage#1
+    = lease: none; published: none
+▶ Android resumes SecondPage
+    saw SecondPage#1 resumed
+      lease: none → SecondPage#1
+      publish SecondPage#1
+    = lease: SecondPage#1; published: SecondPage#1
+▶ Android pauses SecondPage
+    saw SecondPage#1 paused
+      lease: SecondPage#1 → none (SecondPage#1 paused while PagerActivity stays resumed)
+      unpublish SecondPage#1
+    = lease: none; published: none
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1

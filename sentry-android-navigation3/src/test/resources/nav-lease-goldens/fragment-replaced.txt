@@ -1,59 +1,58 @@
 # A Fragment with a nav root replaces another in the same Activity, then is popped. The replaced Fragment's view is destroyed, so popping back creates a new one.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
-▶ ListFragment created
-▶ ListFragment started
-▶ ListFragment resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
-ListFragment#1 registered: RESUMED, hosted by HomeActivity
-ListFragment#1 applied its first back stack update
-  lease: none → ListFragment#1
-  publish ListFragment#1
-ListFragment#1 started
-ListFragment#1 resumed
-  keeps the lease
-= lease: ListFragment#1; published: ListFragment#1
-▶ ListFragment paused
-ListFragment#1 paused
-  lease withdrawn: ListFragment#1 → none, as its host Activity stayed resumed
-  unpublish ListFragment#1
-= lease: none; published: none
-▶ ListFragment stopped
-ListFragment#1 stopped
-▶ DetailFragment created
+    saw ListFragment#1 registered (RESUMED, in HomeActivity)
+    saw ListFragment#1 applied its first back stack update
+      lease: none → ListFragment#1
+      publish ListFragment#1
+    saw ListFragment#1 started
+    saw ListFragment#1 resumed
+    = lease: ListFragment#1; published: ListFragment#1
+▶ Android pauses ListFragment
+    saw ListFragment#1 paused
+      lease: ListFragment#1 → none (ListFragment#1 paused while HomeActivity stays resumed)
+      unpublish ListFragment#1
+    = lease: none; published: none
+▶ Android stops ListFragment
+    saw ListFragment#1 stopped
+▶ Android creates DetailFragment
 ▶ DetailFragment's content composes, showing Detail
-DetailFragment#1 registered: CREATED, hosted by HomeActivity
-DetailFragment#1 applied its first back stack update
-  no lease until it resumes: not resumed, while its host Activity is
-▶ DetailFragment started
-DetailFragment#1 started
-▶ DetailFragment resumed
-DetailFragment#1 resumed
-  lease: none → DetailFragment#1
-  publish DetailFragment#1
-= lease: DetailFragment#1; published: DetailFragment#1
-▶ ListFragment destroyed
-ListFragment#1 destroyed
-▶ DetailFragment paused
-DetailFragment#1 paused
-  lease withdrawn: DetailFragment#1 → none, as its host Activity stayed resumed
-  unpublish DetailFragment#1
-= lease: none; published: none
-▶ DetailFragment stopped
-DetailFragment#1 stopped
-▶ ListFragment created
+    saw DetailFragment#1 registered (CREATED, in HomeActivity)
+    saw DetailFragment#1 applied its first back stack update
+      no lease for DetailFragment#1 (it isn't resumed, while HomeActivity is; it takes the lease when it resumes)
+▶ Android starts DetailFragment
+    saw DetailFragment#1 started
+▶ Android resumes DetailFragment
+    saw DetailFragment#1 resumed
+      lease: none → DetailFragment#1
+      publish DetailFragment#1
+    = lease: DetailFragment#1; published: DetailFragment#1
+▶ Android destroys ListFragment
+    saw ListFragment#1 destroyed
+▶ Android pauses DetailFragment
+    saw DetailFragment#1 paused
+      lease: DetailFragment#1 → none (DetailFragment#1 paused while HomeActivity stays resumed)
+      unpublish DetailFragment#1
+    = lease: none; published: none
+▶ Android stops DetailFragment
+    saw DetailFragment#1 stopped
+▶ Android creates ListFragment
 ▶ ListFragment's content composes, showing List
-ListFragment#2 registered: CREATED, hosted by HomeActivity
-ListFragment#2 applied its first back stack update
-  no lease until it resumes: not resumed, while its host Activity is
-▶ ListFragment started
-ListFragment#2 started
-▶ ListFragment resumed
-ListFragment#2 resumed
-  lease: none → ListFragment#2
-  publish ListFragment#2
-= lease: ListFragment#2; published: ListFragment#2
-▶ DetailFragment destroyed
-DetailFragment#1 destroyed
+    saw ListFragment#2 registered (CREATED, in HomeActivity)
+    saw ListFragment#2 applied its first back stack update
+      no lease for ListFragment#2 (it isn't resumed, while HomeActivity is; it takes the lease when it resumes)
+▶ Android starts ListFragment
+    saw ListFragment#2 started
+▶ Android resumes ListFragment
+    saw ListFragment#2 resumed
+      lease: none → ListFragment#2
+      publish ListFragment#2
+    = lease: ListFragment#2; published: ListFragment#2
+▶ Android destroys DetailFragment
+    saw DetailFragment#1 destroyed

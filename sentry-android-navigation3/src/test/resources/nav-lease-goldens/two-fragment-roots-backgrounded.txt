@@ -1,60 +1,58 @@
 # An Activity shows two Fragments with nav roots side by side and goes to the background. The Activity pauses before its Fragments.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
-▶ ListPane created
-▶ DetailPane created
-▶ ListPane started
-▶ DetailPane started
-▶ ListPane resumed
-▶ DetailPane resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
 ▶ ListPane's content composes, showing List
-ListPane#1 registered: RESUMED, hosted by HomeActivity
-ListPane#1 applied its first back stack update
-  lease: none → ListPane#1
-  publish ListPane#1
-ListPane#1 started
-ListPane#1 resumed
-  keeps the lease
-= lease: ListPane#1; published: ListPane#1
+    saw ListPane#1 registered (RESUMED, in HomeActivity)
+    saw ListPane#1 applied its first back stack update
+      lease: none → ListPane#1
+      publish ListPane#1
+    saw ListPane#1 started
+    saw ListPane#1 resumed
+    = lease: ListPane#1; published: ListPane#1
 ▶ DetailPane's content composes, showing Detail
-DetailPane#1 registered: RESUMED, hosted by HomeActivity
-DetailPane#1 applied its first back stack update
-  lease: ListPane#1 → DetailPane#1
-  unpublish ListPane#1
-  publish DetailPane#1
-DetailPane#1 started
-DetailPane#1 resumed
-  keeps the lease
-= lease: DetailPane#1; published: DetailPane#1
-▶ HomeActivity paused
-▶ DetailPane paused
-DetailPane#1 paused
-  keeps the lease: no other nav root is resumed, and its host Activity paused
-▶ ListPane paused
-ListPane#1 paused
-▶ HomeActivity stopped
-▶ DetailPane stopped
-DetailPane#1 stopped
-  keeps the lease: no other nav root is resumed
-▶ ListPane stopped
-ListPane#1 stopped
-▶ HomeActivity started
-▶ ListPane started
-ListPane#1 started
-▶ DetailPane started
-DetailPane#1 started
-▶ HomeActivity resumed
-▶ ListPane resumed
-ListPane#1 resumed
-  lease: DetailPane#1 → ListPane#1
-  unpublish DetailPane#1
-  publish ListPane#1
-= lease: ListPane#1; published: ListPane#1
-▶ DetailPane resumed
-DetailPane#1 resumed
-  lease: ListPane#1 → DetailPane#1
-  unpublish ListPane#1
-  publish DetailPane#1
-= lease: DetailPane#1; published: DetailPane#1
+    saw DetailPane#1 registered (RESUMED, in HomeActivity)
+    saw DetailPane#1 applied its first back stack update
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    saw DetailPane#1 started
+    saw DetailPane#1 resumed
+    = lease: DetailPane#1; published: DetailPane#1
+▶ Android pauses HomeActivity
+▶ Android pauses DetailPane
+    saw DetailPane#1 paused
+      lease kept: DetailPane#1 (no other nav root is resumed, and HomeActivity paused)
+▶ Android pauses ListPane
+    saw ListPane#1 paused
+▶ Android stops HomeActivity
+▶ Android stops DetailPane
+    saw DetailPane#1 stopped
+      lease kept: DetailPane#1 (no other nav root is resumed)
+▶ Android stops ListPane
+    saw ListPane#1 stopped
+▶ Android starts HomeActivity
+▶ Android starts ListPane
+    saw ListPane#1 started
+▶ Android starts DetailPane
+    saw DetailPane#1 started
+▶ Android resumes HomeActivity
+▶ Android resumes ListPane
+    saw ListPane#1 resumed
+      lease: DetailPane#1 → ListPane#1
+      unpublish DetailPane#1
+      publish ListPane#1
+    = lease: ListPane#1; published: ListPane#1
+▶ Android resumes DetailPane
+    saw DetailPane#1 resumed
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    = lease: DetailPane#1; published: DetailPane#1

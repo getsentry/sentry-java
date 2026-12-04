@@ -30,8 +30,9 @@ import org.mockito.kotlin.whenever
  * Runs [block] as a scenario against a new [NavLeaseCoordinator] and checks its transcript against
  * the golden file named [name].
  *
- * The transcript lists each step, the lines the coordinator traced in response (see
- * [NavLeaseTracer]), and the leaseholder and published nav state whenever they change.
+ * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`), with
+ * the decisions it made about the lease nested under that (see [NavLeaseTracer]), and the
+ * leaseholder and published nav state whenever they change (`=`).
  *
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
@@ -133,7 +134,14 @@ internal class NavLeaseScenario {
         .configureScope(any())
     }
 
-  private val coordinator = NavLeaseCoordinator(tracer = { _, line -> lines += line() })
+  private val coordinator =
+    NavLeaseCoordinator(
+      tracer = { _, line ->
+        val traced = line()
+        // The coordinator indents its decisions under the event they respond to.
+        lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
+      },
+    )
 
   private val application = mock<Application>()
   private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
@@ -175,7 +183,7 @@ internal class NavLeaseScenario {
     action()
     val state = describeState()
     if (state != lastState) {
-      lines += "= $state"
+      lines += "    = $state"
       lastState = state
     }
   }
@@ -194,17 +202,17 @@ internal class NavLeaseScenario {
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
 
-    open fun create() = move("created", CREATED)
+    open fun create() = move("creates", CREATED)
 
-    open fun start() = move("started", STARTED)
+    open fun start() = move("starts", STARTED)
 
-    open fun resume() = move("resumed", RESUMED)
+    open fun resume() = move("resumes", RESUMED)
 
-    open fun pause() = move("paused", STARTED)
+    open fun pause() = move("pauses", STARTED)
 
-    open fun stop() = move("stopped", CREATED)
+    open fun stop() = move("stops", CREATED)
 
-    open fun destroy() = move("destroyed", DESTROYED)
+    open fun destroy() = move("destroys", DESTROYED)
 
     /**
      * Composes this handle's content, whose `SentryNavEffect` first shows [destination], and
@@ -232,8 +240,11 @@ internal class NavLeaseScenario {
       return root
     }
 
-    protected fun move(event: String, state: Lifecycle.State, alongside: () -> Unit = {}) =
-      step("$name $event") {
+    /**
+     * Moves this handle's lifecycle to [state], as Android does, described as "Android [verb] …".
+     */
+    protected fun move(verb: String, state: Lifecycle.State, alongside: () -> Unit = {}) =
+      step("Android $verb $name") {
         alongside()
         lifecycle.currentState = state
       }
@@ -258,7 +269,7 @@ internal class NavLeaseScenario {
 
     /** Pre-created (API 29+) and created callbacks, then ON_CREATE. */
     override fun create() =
-      move("created", CREATED) {
+      move("creates", CREATED) {
         if (isApi29OrAbove) {
           callbacks.toList().forEach { it.onActivityPreCreated(activity, null) }
         }
@@ -267,11 +278,11 @@ internal class NavLeaseScenario {
 
     /** Resumed callbacks, then ON_RESUME. */
     override fun resume() =
-      move("resumed", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
+      move("resumes", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
 
     /** ON_DESTROY, then destroyed and post-destroyed (API 29+) callbacks. */
     override fun destroy() =
-      step("$name destroyed") {
+      step("Android destroys $name") {
         lifecycle.currentState = DESTROYED
         callbacks.toList().forEach { it.onActivityDestroyed(activity) }
         if (isApi29OrAbove) {
