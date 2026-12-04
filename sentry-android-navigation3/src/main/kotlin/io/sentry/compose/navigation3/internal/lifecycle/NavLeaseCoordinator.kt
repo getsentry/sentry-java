@@ -482,17 +482,22 @@ internal class NavLeaseCoordinator(
    */
   private fun onAnyActivityDestroyed(activity: Activity) {
     val holder = leaseHolder ?: return
+    holder.trace { "${activity.debugName} destroyed" }
     if (holder.hostActivity === activity) {
+      holder.trace {
+        "  ${holder.label} doesn't retry its nav transaction (${activity.debugName} hosts it)"
+      }
       return
     }
 
-    holder.trace { "${activity.debugName} destroyed" }
     holder.withScopeOrNull { scope ->
       if (scope != null) {
         holder.trace {
           "  ${holder.label} may retry its nav transaction, in case a ui.load blocked it"
         }
         holder.publisher.retryTransactionPublication(scope)
+      } else {
+        holder.trace { "  ${holder.label} doesn't retry its nav transaction (no scope)" }
       }
     }
   }
