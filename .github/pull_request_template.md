@@ -30,7 +30,7 @@ Include a link to Sentry when applicable:
 - [ ] No breaking change or entry added to the changelog.
 - [ ] Changelog entry starts with the product it affects, e.g. `Session Replay:`, `Android:`, `Backend:` or `Core:` (see [CONTRIBUTING.md](https://github.com/getsentry/sentry-java/blob/main/CONTRIBUTING.md#changelog)).
 - [ ] No breaking change for hybrid SDKs or communicated to hybrid SDKs.
-- [ ] Public API changes reviewed by another Mobile SDK team member or implemented according to the [develop docs](https://develop.sentry.dev/) spec.
+- [ ] Public API changes (`<module>/api/<module>.api`) reviewed by another Mobile SDK team member or implemented according to the [develop docs](https://develop.sentry.dev/) spec.
 
 
 ## :crystal_ball: Next steps
