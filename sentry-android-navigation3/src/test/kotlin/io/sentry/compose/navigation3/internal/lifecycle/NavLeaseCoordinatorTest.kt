@@ -461,90 +461,34 @@ class NavLeaseCoordinatorTest {
   // region dialog windows
 
   @Test
-  fun `an owner beneath a resumed dialog leaseholder takes the nav lease until the frame ends`() {
+  fun `an owner beneath a resumed dialog leaseholder doesn't take the nav lease on its first back stack update`() {
     val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
+    val dialog =
+      fixture.acquireLease(
+        "dialog",
+        TestOwner(RESUMED),
+        host = fixture.hostActivity,
+        inDialogWindow = true,
+      )
 
     val registration =
       fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-
-    assertThat(registration.hasLease).isTrue()
-    assertThat(dialog.hasLease).isFalse()
-    assertThat(fixture.published).containsExactly("dialog", "owner").inOrder()
-  }
-
-  @Test
-  fun `the nav lease goes back to the dialog when the frame ends`() {
-    val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
-    val registration =
-      fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-
-    fixture.endFrame()
 
     assertThat(dialog.hasLease).isTrue()
     assertThat(registration.hasLease).isFalse()
-    assertThat(fixture.published).containsExactly("dialog", "owner", "dialog").inOrder()
-  }
-
-  @Test
-  fun `the nav lease stays with the owner if the dialog pauses before the frame ends`() {
-    val fixture = Fixture.create()
-    val dialogOwner = TestOwner(RESUMED)
-    fixture.acquireDialogLease(dialogOwner)
-    val registration =
-      fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-
-    dialogOwner.lifecycle.currentState = STARTED
-    fixture.endFrame()
-
-    assertThat(registration.hasLease).isTrue()
-  }
-
-  @Test
-  fun `the nav lease stays with the owner if the dialog leaves before the frame ends`() {
-    val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
-    val registration =
-      fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-
-    dialog.dispose()
-    fixture.endFrame()
-
-    assertThat(registration.hasLease).isTrue()
-    assertThat(dialog.hasLease).isFalse()
-  }
-
-  @Test
-  fun `the nav lease isn't handed back if it moved on before the frame ends`() {
-    val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
-    fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-    val other = fixture.acquireLease("other", TestOwner(RESUMED), host = fixture.coveringActivity)
-
-    fixture.endFrame()
-
-    assertThat(other.hasLease).isTrue()
-    assertThat(dialog.hasLease).isFalse()
-  }
-
-  @Test
-  fun `the nav lease isn't handed back without a scope`() {
-    val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
-    val registration =
-      fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-
-    fixture.withoutScope { fixture.endFrame() }
-
-    assertThat(registration.hasLease).isTrue()
-    assertThat(dialog.hasLease).isFalse()
+    assertThat(fixture.published).containsExactly("dialog")
   }
 
   @Test
   fun `an owner beneath a resumed dialog leaseholder doesn't take the nav lease when it resumes`() {
     val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
+    val dialog =
+      fixture.acquireLease(
+        "dialog",
+        TestOwner(RESUMED),
+        host = fixture.hostActivity,
+        inDialogWindow = true,
+      )
     val owner = TestOwner(STARTED)
     val registration = fixture.acquireLease("owner", owner, host = fixture.hostActivity)
 
@@ -556,30 +500,36 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `an owner beneath a dialog acquires the nav lease when the dialog pauses`() {
+  fun `an owner kept from the nav lease by a dialog above it acquires it when the dialog pauses`() {
     val fixture = Fixture.create()
     val dialogOwner = TestOwner(RESUMED)
-    fixture.acquireDialogLease(dialogOwner)
+    fixture.acquireLease("dialog", dialogOwner, host = fixture.hostActivity, inDialogWindow = true)
     val registration =
       fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-    fixture.endFrame()
 
     dialogOwner.lifecycle.currentState = STARTED
 
     assertThat(registration.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("dialog", "owner").inOrder()
   }
 
   @Test
-  fun `an owner beneath a dialog acquires the nav lease when the dialog leaves`() {
+  fun `an owner kept from the nav lease by a dialog above it acquires it when the dialog leaves`() {
     val fixture = Fixture.create()
-    val dialog = fixture.acquireDialogLease()
+    val dialog =
+      fixture.acquireLease(
+        "dialog",
+        TestOwner(RESUMED),
+        host = fixture.hostActivity,
+        inDialogWindow = true,
+      )
     val registration =
       fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-    fixture.endFrame()
 
     dialog.dispose()
 
     assertThat(registration.hasLease).isTrue()
+    assertThat(fixture.published).containsExactly("dialog", "owner").inOrder()
   }
 
   @Test
@@ -587,65 +537,78 @@ class NavLeaseCoordinatorTest {
     val fixture = Fixture.create()
     fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
 
-    val dialog = fixture.acquireDialogLease()
-    fixture.endFrame()
+    val dialog =
+      fixture.acquireLease(
+        "dialog",
+        TestOwner(RESUMED),
+        host = fixture.hostActivity,
+        inDialogWindow = true,
+      )
 
     assertThat(dialog.hasLease).isTrue()
   }
 
   @Test
-  fun `an owner keeps the nav lease it takes from a dialog leaseholder that isn't resumed`() {
+  fun `an owner takes the nav lease from a dialog leaseholder that isn't resumed`() {
     val fixture = Fixture.create()
     val dialogOwner = TestOwner(RESUMED)
-    fixture.acquireDialogLease(dialogOwner)
+    fixture.acquireLease("dialog", dialogOwner, host = fixture.hostActivity, inDialogWindow = true)
     dialogOwner.lifecycle.currentState = STARTED
 
     val registration =
       fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
-    fixture.endFrame()
 
     assertThat(registration.hasLease).isTrue()
   }
 
   @Test
-  fun `an owner in another activity keeps the nav lease it takes from a dialog leaseholder`() {
+  fun `an owner in another activity takes the nav lease from a resumed dialog leaseholder`() {
     val fixture = Fixture.create()
-    fixture.acquireDialogLease()
+    fixture.acquireLease(
+      "dialog",
+      TestOwner(RESUMED),
+      host = fixture.hostActivity,
+      inDialogWindow = true,
+    )
 
     val registration =
       fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.coveringActivity)
-    fixture.endFrame()
 
     assertThat(registration.hasLease).isTrue()
   }
 
   @Test
-  fun `an owner whose host activity is unknown keeps the nav lease it takes from a dialog leaseholder`() {
+  fun `an owner whose host activity is unknown takes the nav lease from a resumed dialog leaseholder`() {
     val fixture = Fixture.create()
-    fixture.acquireDialogLease()
+    fixture.acquireLease(
+      "dialog",
+      TestOwner(RESUMED),
+      host = fixture.hostActivity,
+      inDialogWindow = true,
+    )
 
     val registration = fixture.acquireLease("owner", TestOwner(RESUMED))
-    fixture.endFrame()
 
     assertThat(registration.hasLease).isTrue()
   }
 
   @Test
-  fun `handing the nav lease back to a dialog traces why`() {
+  fun `an owner kept from the nav lease by a dialog above it traces why`() {
     val fixture = Fixture.create()
-    fixture.acquireDialogLease()
+    fixture.acquireLease(
+      "dialog",
+      TestOwner(RESUMED),
+      host = fixture.hostActivity,
+      inDialogWindow = true,
+    )
+
     fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
 
-    fixture.endFrame()
-
     assertThat(fixture.trace)
-      .containsAtLeast(
-        "  lease: dialog#1 → owner#1 (until this frame ends, as dialog#1 is in a dialog window " +
-          "above owner#1)",
-        "the frame of owner#1's first back stack update ended",
-        "  lease: owner#1 → dialog#1 (dialog#1 is in a dialog window above owner#1)",
+      .contains(
+        "  no lease for owner#1 (the leaseholder, dialog#1, is in a dialog window above it; it " +
+          "takes the lease when dialog#1 pauses or leaves)",
       )
-      .inOrder()
   }
 
   // endregion
@@ -1908,31 +1871,13 @@ class NavLeaseCoordinatorTest {
     /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
     var traceThrows = false
 
-    /** Actions the coordinator posted to the main thread, which [endFrame] runs. */
-    private val posted = mutableListOf<() -> Unit>()
-
     val navLeaseCoordinator =
       NavLeaseCoordinator(
         tracer = { _, line ->
           check(!traceThrows) { "The host app's logger failed" }
           trace += line()
         },
-        postToMainThread = { posted += it },
       )
-
-    /** Runs the actions the coordinator posted to the main thread, in order. */
-    fun endFrame() {
-      while (posted.isNotEmpty()) {
-        posted.removeAt(0)()
-      }
-    }
-
-    /**
-     * Registers a candidate named `dialog` in a dialog window of [hostActivity] and applies its
-     * first back stack update.
-     */
-    fun acquireDialogLease(owner: TestOwner = TestOwner(RESUMED)): NavLeaseRegistration =
-      acquireLease("dialog", owner, host = hostActivity, inDialogWindow = true)
 
     // Shared by scope and scopes, as in production.
     private val options = SentryOptions()

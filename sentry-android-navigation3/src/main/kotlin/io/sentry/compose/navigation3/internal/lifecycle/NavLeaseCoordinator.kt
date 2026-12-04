@@ -2,8 +2,6 @@ package io.sentry.compose.navigation3.internal.lifecycle
 
 import android.app.Activity
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.Event.ON_DESTROY
 import androidx.lifecycle.Lifecycle.Event.ON_PAUSE
@@ -50,16 +48,6 @@ internal class NavLeaseCoordinator(
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
    */
   apiLevel: Int = Build.VERSION.SDK_INT,
-  /**
-   * Runs an action on the main thread once the current main-thread message, e.g., the frame that
-   * composes a nav root, has finished, and before any other pending message.
-   */
-  private val postToMainThread: (() -> Unit) -> Unit = { action ->
-    // Ahead of the coroutines the frame's LaunchedEffects dispatched, which are already queued:
-    // behind them, the work they start would join the nav transaction of the nav root beneath a
-    // dialog, including the dialog's own work.
-    Handler(Looper.getMainLooper()).postAtFrontOfQueue(action)
-  },
 ) {
 
   /** A list of all possible leaseholders. */
@@ -155,9 +143,7 @@ internal class NavLeaseCoordinator(
 
     // When a dialog and the content beneath it start together (e.g., the dialog is shown at launch
     // or restored after a configuration change), the dialog's window can compose first. So the
-    // order of first updates doesn't say which one is on top. The nav root beneath still takes the
-    // lease for the rest of this frame, so the spans its first screen starts as it composes join
-    // its own nav transaction, then hands it back to the dialog's nav root.
+    // order of first updates doesn't say which one is on top.
     val dialogAbove = resumedDialogLeaseholderAbove(candidate)
 
     when {
@@ -177,47 +163,8 @@ internal class NavLeaseCoordinator(
           "  no lease for ${candidate.label} (it isn't resumed, while $resumed; it takes the " +
             "lease when it resumes)"
         }
-      dialogAbove != null -> {
-        transferLeaseTo(
-          candidate,
-          scope,
-          reason =
-            "until this frame ends, as ${dialogAbove.label} is in a dialog window above " +
-              candidate.label,
-        )
-        postToMainThread { handBackAfterFrame(candidate, dialogAbove) }
-      }
+      dialogAbove != null -> traceNoLeaseBeneath(candidate, dialogAbove)
       else -> transferLeaseTo(candidate, scope)
-    }
-  }
-
-  /**
-   * Hands the lease back from [beneath] to [dialog], whose dialog window is above it, once the
-   * frame in which [beneath] took it on its first back stack update has ended. Does nothing if the
-   * lease has moved on, or if [dialog] left or paused in the meantime.
-   */
-  private fun handBackAfterFrame(beneath: Candidate, dialog: Candidate) {
-    beneath.trace { "the frame of ${beneath.label}'s first back stack update ended" }
-    when {
-      leaseHolder !== beneath ->
-        beneath.trace {
-          "  no handback to ${dialog.label} (${beneath.label} no longer holds the lease)"
-        }
-      dialog !in candidates -> beneath.trace { "  no handback to ${dialog.label} (it left)" }
-      dialog.state != Lifecycle.State.RESUMED ->
-        beneath.trace { "  no handback to ${dialog.label} (it isn't resumed)" }
-      else ->
-        beneath.withScopeOrNull { scope ->
-          if (scope == null) {
-            beneath.trace { "  no handback to ${dialog.label} (no scope to publish to)" }
-          } else {
-            transferLeaseTo(
-              dialog,
-              scope,
-              reason = "${dialog.label} is in a dialog window above ${beneath.label}",
-            )
-          }
-        }
     }
   }
 

@@ -21,18 +21,10 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
     saw MainFragment#1 applied its first back stack update
-      lease: PickerDialog#1 → MainFragment#1 (until this frame ends, as PickerDialog#1 is in a dialog window above MainFragment#1)
-      unpublish PickerDialog#1
-      publish MainFragment#1
+      no lease for MainFragment#1 (the leaseholder, PickerDialog#1, is in a dialog window above it; it takes the lease when PickerDialog#1 pauses or leaves)
     saw MainFragment#1 started
     saw MainFragment#1 resumed
-    = lease: MainFragment#1; published: MainFragment#1
-▶ the frame ends
-    saw the frame of MainFragment#1's first back stack update ended
-      lease: MainFragment#1 → PickerDialog#1 (PickerDialog#1 is in a dialog window above MainFragment#1)
-      unpublish MainFragment#1
-      publish PickerDialog#1
-    = lease: PickerDialog#1; published: PickerDialog#1
+      no lease for MainFragment#1 (the leaseholder, PickerDialog#1, is in a dialog window above it; it takes the lease when PickerDialog#1 pauses or leaves)
 ▶ Android pauses PickerDialog
     saw PickerDialog#1 paused
       lease: PickerDialog#1 → MainFragment#1 (MainFragment#1 is resumed)

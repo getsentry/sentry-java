@@ -307,7 +307,6 @@ class NavLeaseGoldenTest {
       dialog.resume()
       dialog.compose("Picker")
       main.compose("Main")
-      endFrame()
 
       dialog.pause()
       dialog.stop()
@@ -563,7 +562,6 @@ class NavLeaseGoldenTest {
       restoredDialog.resume()
       restoredDialog.compose("Picker")
       restoredMain.compose("Main")
-      endFrame()
     }
 
   @Test

@@ -156,13 +156,9 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  /** Actions the coordinator posted to the main thread, which [endFrame] runs. */
-  private val posted = mutableListOf<() -> Unit>()
-
   private val coordinator =
     NavLeaseCoordinator(
       apiLevel = apiLevel,
-      postToMainThread = { posted += it },
       tracer = { _, line ->
         val traced = line()
         // The coordinator indents its decisions under the event they respond to.
@@ -190,26 +186,10 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   }
 
   val transcript: String
-    get() {
-      check(posted.isEmpty()) {
-        "The scenario ended with posted work it didn't run; call endFrame()."
-      }
-      return lines.joinToString(separator = "\n", postfix = "\n")
-    }
+    get() = lines.joinToString(separator = "\n", postfix = "\n")
 
   /** An Activity of [type], named after it, in the INITIALIZED state. */
   fun activity(type: KClass<out ScenarioActivity>): ActivityHandle = ActivityHandle(type)
-
-  /**
-   * Ends the current frame: runs what the coordinator posted to the main thread during it, in
-   * order. A scenario calls this after the steps one frame performs, e.g., composing windows.
-   */
-  fun endFrame() =
-    step("the frame ends") {
-      while (posted.isNotEmpty()) {
-        posted.removeAt(0)()
-      }
-    }
 
   /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */
   fun withoutScope(block: () -> Unit) {
