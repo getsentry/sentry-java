@@ -28,6 +28,7 @@ Include a link to Sentry when applicable:
 - [ ] I updated the wizard if needed.
 - [ ] Review from the native team if needed.
 - [ ] No breaking change or entry added to the changelog.
+- [ ] Changelog entry starts with the product it affects, e.g. `Session Replay:`, `Android:`, `Backend:` or `Core:` (see [CONTRIBUTING.md](https://github.com/getsentry/sentry-java/blob/main/CONTRIBUTING.md#changelog)).
 - [ ] No breaking change for hybrid SDKs or communicated to hybrid SDKs.
 - [ ] Public API changes reviewed by another Mobile SDK team member or implemented according to the [develop docs](https://develop.sentry.dev/) spec.
 

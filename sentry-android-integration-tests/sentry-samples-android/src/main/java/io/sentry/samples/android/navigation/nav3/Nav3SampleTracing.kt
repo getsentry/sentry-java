@@ -44,6 +44,7 @@ internal fun applyActivityUiLoadTransactionSetting(activity: Activity, enabled: 
   }
   SuppressedActivityUiLoadTransactions.install()
   SuppressedActivityUiLoadTransactions.activityNames.add(activityName)
+  NavigationSessionLog.recordNote(SessionNoteKind.UI_LOAD_CANCELLED_BY_SAMPLE, activityName)
   cancelCurrentActivityUiLoadTransaction()
 }
 

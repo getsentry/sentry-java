@@ -39,6 +39,8 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowActivityManager
 import org.robolectric.shadows.ShadowActivityManager.ApplicationExitInfoBuilder
 
+private const val MEMORY_LIMITER_DESCRIPTION = "MemoryLimiter:AnonSwap"
+
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 class MemoryLimiterIntegrationTest {
@@ -110,7 +112,7 @@ class MemoryLimiterIntegrationTest {
     fun addAppExitInfo(
       reason: Int = ApplicationExitInfo.REASON_OTHER,
       timestamp: Long,
-      description: String? = MemoryLimiterIntegration.MEMORY_LIMITER_DESCRIPTION,
+      description: String? = MEMORY_LIMITER_DESCRIPTION,
       importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
     ) {
       val builder = ApplicationExitInfoBuilder.newBuilder()
@@ -244,7 +246,7 @@ class MemoryLimiterIntegrationTest {
       )
     fixture.addAppExitInfo(
       reason = ApplicationExitInfo.REASON_OTHER,
-      description = MemoryLimiterIntegration.MEMORY_LIMITER_DESCRIPTION,
+      description = MEMORY_LIMITER_DESCRIPTION,
       timestamp = newTimestamp,
     )
 
@@ -277,7 +279,7 @@ class MemoryLimiterIntegrationTest {
           val mechanism = exception.mechanism!!
           assertEquals("AppExitInfo", mechanism.type)
           assertEquals(
-            MemoryLimiterIntegration.MEMORY_LIMITER_DESCRIPTION,
+            MEMORY_LIMITER_DESCRIPTION,
             mechanism.description,
           )
           assertEquals(false, mechanism.isHandled)
@@ -330,7 +332,7 @@ class MemoryLimiterIntegrationTest {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(
       reason = ApplicationExitInfo.REASON_ANR,
-      description = MemoryLimiterIntegration.MEMORY_LIMITER_DESCRIPTION,
+      description = MEMORY_LIMITER_DESCRIPTION,
       timestamp = newTimestamp,
     )
 
