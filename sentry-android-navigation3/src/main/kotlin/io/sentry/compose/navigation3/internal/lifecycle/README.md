@@ -70,11 +70,14 @@ root's nav data is reinstated, and so is its nav transaction if unfinished. Othe
 >   Fragment page next to the current one, whether or not the current page has a `SentryNavEffect`. The user isn't interacting with such a
 >   nav root yet, so it acquires the lease when it resumes instead.
 > - An incoming nav root in its host Activity's own window while the leaseholder is resumed in a dialog window of the same Activity, e.g.,
->   a `DialogFragment`'s. It doesn't take the lease when it resumes either. A dialog doesn't pause the content beneath it, and when the two
->   start together (the dialog is shown at launch, or both are restored after a configuration change), the dialog's window can compose
->   first, so the order of first back stack updates doesn't say which one is on top. The nav root beneath gets the lease when the dialog's
->   nav root pauses or leaves. Between two dialog windows, the usual rule applies. Each nav root's window comes from its effect's
->   `LocalView` (`NavRootInfo.isInDialogWindow`).
+>   a `DialogFragment`'s. A dialog doesn't pause the content beneath it, and when the two start together (the dialog is shown at launch,
+>   or both are restored after a configuration change), the dialog's window can compose first, so the order of first back stack updates
+>   doesn't say which one is on top. The nav root beneath takes the lease only until the frame ends: the spans its first screen starts
+>   while composing join its own nav transaction, and then the lease goes back to the dialog's nav root, before the frame's
+>   `LaunchedEffect` coroutines run. So the work those coroutines start joins the dialog's nav transaction, the work of the nav root
+>   beneath included. The nav root beneath doesn't take the lease when it resumes either. It gets the lease when the dialog's nav root
+>   pauses or leaves. Between two dialog windows, the usual rule applies. Each nav root's window comes from its effect's `LocalView`
+>   (`NavRootInfo.isInDialogWindow`).
 
 The following diagram illustrates how handoff works when nav root B is an Activity that opens over nav root A's Activity. B's effect
 attaches only once B's window is attached, after B resumes, so when B is created, the coordinator can't tell it from an Activity without a

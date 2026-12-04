@@ -68,10 +68,18 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
+      lease: PickerDialog#2 → MainFragment#2 (until this frame ends, as PickerDialog#2 is in a dialog window above MainFragment#2)
+      unpublish PickerDialog#2
+      publish MainFragment#2
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
+    = lease: MainFragment#2; published: MainFragment#2
+▶ the frame ends
+    saw the frame of MainFragment#2's first back stack update ended
+      lease: MainFragment#2 → PickerDialog#2 (PickerDialog#2 is in a dialog window above MainFragment#2)
+      unpublish MainFragment#2
+      publish PickerDialog#2
+    = lease: PickerDialog#2; published: PickerDialog#2
 
 ## API 29+
 
@@ -139,7 +147,15 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
+      lease: PickerDialog#2 → MainFragment#2 (until this frame ends, as PickerDialog#2 is in a dialog window above MainFragment#2)
+      unpublish PickerDialog#2
+      publish MainFragment#2
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
+    = lease: MainFragment#2; published: MainFragment#2
+▶ the frame ends
+    saw the frame of MainFragment#2's first back stack update ended
+      lease: MainFragment#2 → PickerDialog#2 (PickerDialog#2 is in a dialog window above MainFragment#2)
+      unpublish MainFragment#2
+      publish PickerDialog#2
+    = lease: PickerDialog#2; published: PickerDialog#2
