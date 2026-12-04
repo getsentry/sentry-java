@@ -3,6 +3,7 @@ package io.sentry.samples.android.navigation.nav3
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import io.sentry.samples.android.navigation.common.MAX_CAPTURED_BACK_STACK_ENTRIES
 import io.sentry.samples.android.navigation.common.NavigationSampleConfig
 import io.sentry.samples.android.navigation.common.NavigationSampleConfigSnapshot
 
@@ -37,7 +38,8 @@ internal fun Intent.nav3SampleConfig(): NavigationSampleConfig =
       getBooleanExtra(EXTRA_ENABLE_USER_INTERACTION_BREADCRUMBS, false),
     captureBackStack = getBooleanExtra(EXTRA_CAPTURE_BACK_STACK, true),
     maxCapturedBackStackEntries =
-      getIntExtra(EXTRA_MAX_CAPTURED_BACK_STACK_ENTRIES, 10).coerceAtLeast(1),
+      getIntExtra(EXTRA_MAX_CAPTURED_BACK_STACK_ENTRIES, 10)
+        .coerceIn(1, MAX_CAPTURED_BACK_STACK_ENTRIES),
   )
 
 internal fun Context.nav3LaunchIntent(
@@ -103,7 +105,8 @@ internal fun Bundle.nav3SampleConfiguration(): NavigationSampleConfig =
     enableUserInteractionBreadcrumbs = getBoolean(STATE_ENABLE_USER_INTERACTION_BREADCRUMBS, false),
     captureBackStack = getBoolean(STATE_CAPTURE_BACK_STACK, true),
     maxCapturedBackStackEntries =
-      getInt(STATE_MAX_CAPTURED_BACK_STACK_ENTRIES, 10).coerceAtLeast(1),
+      getInt(STATE_MAX_CAPTURED_BACK_STACK_ENTRIES, 10)
+        .coerceIn(1, MAX_CAPTURED_BACK_STACK_ENTRIES),
   )
 
 private const val EXTRA_PREFIX = "io.sentry.samples.android.navigation.nav3"

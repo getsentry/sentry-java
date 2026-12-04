@@ -2,6 +2,9 @@ package io.sentry.samples.android.navigation.common
 
 import io.sentry.Sentry
 
+/** The most back stack entries `SentryNavOptions` captures; it treats larger values as this. */
+internal const val MAX_CAPTURED_BACK_STACK_ENTRIES = 25
+
 /** Configuration shared by nav sample apps. */
 internal data class NavigationSampleConfig(
   val enableNavigationTransactions: Boolean = true,

@@ -5,13 +5,21 @@ import io.sentry.ILogger
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.LOOK_UP_FAILED
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.SERIALIZER_NOT_FOUND
+import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
+import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
 import io.sentry.compose.navigation3.internal.common.MIN_KOTLINX_SERIALIZATION_VERSION
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
+import kotlinx.serialization.SerializationException
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 
 class KotlinxMapperDiagnosticsTest {
 
@@ -19,6 +27,7 @@ class KotlinxMapperDiagnosticsTest {
   private val diagnostics = KotlinxMapperDiagnostics { logger }
 
   private val type = Detail::class.java
+  private val otherType = Search::class.java
 
   // notSerializable()
 
@@ -56,6 +65,152 @@ class KotlinxMapperDiagnosticsTest {
     verify(logger).log(eq(SentryLevel.DEBUG), eq(error), message.capture())
     assertThat(message.firstValue)
       .startsWith("Nav3 couldn't verify kotlinx.serialization compatibility")
+  }
+
+  // incompatibleEncoder()
+
+  @Test
+  fun `incompatibleEncoder() - logs a warning with the error and compatibility advice`() {
+    val error = NoSuchMethodError("encodeStructure")
+
+    diagnostics.incompatibleEncoder(error)
+
+    val message = argumentCaptor<String>()
+    verify(logger).log(eq(SentryLevel.WARNING), message.capture(), eq(error))
+    assertThat(message.firstValue)
+      .startsWith(
+        "Nav3 SerialNameAndProperties is incompatible with this app's kotlinx.serialization " +
+          "version.",
+      )
+    assertThat(message.firstValue).contains(INCOMPATIBLE_KOTLINX_ADVICE)
+  }
+
+  // propertyFailure()
+
+  @Test
+  fun `propertyFailure() - logs an over-limits warning with the type and drop reason for a DropArgumentsException`() {
+    val error =
+      DropArgumentsException(
+        ArgumentDropReason.CHARACTER_LIMIT,
+        DropArgumentsException.MAX_CHARACTER_WARNING,
+      )
+
+    diagnostics.propertyFailure(type, error)
+
+    val message = argumentCaptor<String>()
+    verify(logger)
+      .log(
+        eq(SentryLevel.WARNING),
+        message.capture(),
+        eq(type.name),
+        eq(ArgumentDropReason.CHARACTER_LIMIT.serializedValue),
+      )
+    assertThat(message.firstValue).startsWith("Nav3 dropped arguments for type")
+  }
+
+  @Test
+  fun `propertyFailure() - logs a SerializationException attached to an unsupported-properties warning`() {
+    val error = SerializationException("unencodable")
+
+    diagnostics.propertyFailure(type, error)
+
+    val message = argumentCaptor<String>()
+    verify(logger).log(eq(SentryLevel.WARNING), eq(error), message.capture(), eq(type.name))
+    assertThat(message.firstValue).contains(UNSUPPORTED_PROPERTIES)
+  }
+
+  @Test
+  fun `propertyFailure() - logs a LinkageError attached to a warning with compatibility advice`() {
+    val error = NoClassDefFoundError("kotlinx/serialization/internal/Missing")
+
+    diagnostics.propertyFailure(type, error)
+
+    val message = argumentCaptor<String>()
+    verify(logger).log(eq(SentryLevel.WARNING), eq(error), message.capture(), eq(type.name))
+    assertThat(message.firstValue).contains(INCOMPATIBLE_KOTLINX_ADVICE)
+    verifyNoMoreInteractions(logger)
+  }
+
+  @Test
+  fun `propertyFailure() - logs an ArgumentProtocolException attached to a protocol-violation warning`() {
+    val error = ArgumentProtocolException("A map value was written without a key.")
+
+    diagnostics.propertyFailure(type, error)
+
+    val message = argumentCaptor<String>()
+    verify(logger).log(eq(SentryLevel.WARNING), eq(error), message.capture(), eq(type.name))
+    assertThat(message.firstValue).contains(PROTOCOL_VIOLATION)
+    assertThat(message.firstValue).doesNotContain(SERIALIZER_THREW)
+    verifyNoMoreInteractions(logger)
+  }
+
+  @Test
+  fun `propertyFailure() - logs a serializer's exception attached to a serializer-threw warning`() {
+    val error = IllegalArgumentException("invalid id")
+
+    diagnostics.propertyFailure(type, error)
+
+    val message = argumentCaptor<String>()
+    verify(logger).log(eq(SentryLevel.WARNING), eq(error), message.capture(), eq(type.name))
+    assertThat(message.firstValue).contains(SERIALIZER_THREW)
+    verifyNoMoreInteractions(logger)
+  }
+
+  @Test
+  fun `propertyFailure() - logs each kind of failure once per type`() {
+    val failures =
+      listOf(
+        DropArgumentsException(
+          ArgumentDropReason.MAX_COUNT,
+          DropArgumentsException.MAX_COUNT_WARNING,
+        ),
+        SerializationException("unencodable"),
+        AbstractMethodError(),
+        IllegalStateException("thrown"),
+        ArgumentProtocolException("A map value was written without a key."),
+      )
+
+    repeat(2) { failures.forEach { diagnostics.propertyFailure(type, it) } }
+
+    verify(logger, times(1))
+      .log(
+        eq(SentryLevel.WARNING),
+        any<String>(),
+        eq(type.name),
+        eq(ArgumentDropReason.MAX_COUNT.serializedValue),
+      )
+    verify(logger, times(1))
+      .log(eq(SentryLevel.WARNING), eq(failures[1]), any<String>(), eq(type.name))
+    verify(logger, times(1))
+      .log(eq(SentryLevel.WARNING), eq(failures[2]), any<String>(), eq(type.name))
+    verify(logger, times(1))
+      .log(eq(SentryLevel.WARNING), eq(failures[3]), any<String>(), eq(type.name))
+    verify(logger, times(1))
+      .log(eq(SentryLevel.WARNING), eq(failures[4]), any<String>(), eq(type.name))
+    verifyNoMoreInteractions(logger)
+  }
+
+  @Test
+  fun `propertyFailure() - logs the same kind of failure again for another type`() {
+    val error = SerializationException("unencodable")
+
+    diagnostics.propertyFailure(type, error)
+    diagnostics.propertyFailure(otherType, error)
+
+    verify(logger)
+      .log(
+        eq(SentryLevel.WARNING),
+        any<Throwable>(),
+        argThat<String> { contains(UNSUPPORTED_PROPERTIES) },
+        eq(type.name),
+      )
+    verify(logger)
+      .log(
+        eq(SentryLevel.WARNING),
+        any<Throwable>(),
+        argThat<String> { contains(UNSUPPORTED_PROPERTIES) },
+        eq(otherType.name),
+      )
   }
 
   // unresolved()
@@ -128,5 +283,12 @@ class KotlinxMapperDiagnosticsTest {
 
   private companion object {
     const val KOTLINX_SERIALIZATION_FLOOR_PROPERTY = "nav3.kotlinxSerializationFloor"
+
+    const val UNSUPPORTED_PROPERTIES =
+      "Contextual and open polymorphic properties and structured map keys aren't supported"
+
+    const val SERIALIZER_THREW = "because a serializer threw"
+
+    const val PROTOCOL_VIOLATION = "because a value was written outside the encoder's protocol"
   }
 }

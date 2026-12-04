@@ -6,13 +6,18 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Maps a back stack entry to a displayable name and optional diagnostic arguments.
  *
- * See [SerialName] for an out-of-the-box mapper, or else provide your own.
+ * See [SerialName] and [SerialNameAndProperties] for out-of-the-box mappers, or else provide your
+ * own.
  *
  * **Privacy / PII**
  *
  * Host apps are responsible for filtering their own arguments, including removing any sensitive or
  * personal information. Only return names and arguments that are known to be safe or have been
  * pre-scrubbed.
+ *
+ * Neither `sendDefaultPii` nor the `dataCollection` options change what any mapper returns.
+ * `SerialNameAndProperties` filters only a limited set of secrets; see its documentation for
+ * details.
  *
  * **Performance**
  *
@@ -93,7 +98,7 @@ import org.jetbrains.annotations.ApiStatus
  *     )
  *
  *     // Consider falling back to a built-in mapper for the rest.
- *     else -> BackStackEntryMapper.SerialName.map(entry)
+ *     else -> BackStackEntryMapper.SerialNameAndProperties.map(entry)
  *   }
  * }
  * ```
@@ -125,7 +130,8 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * ```
      *
      * this mapper returns `"ProductDetailScreen"` for `ProductDetail(productId = "zyx987")` but
-     * omits the destination's properties (`productId`).
+     * omits the destination's properties (`productId`). (To return arguments too, see
+     * [SerialNameAndProperties].)
      *
      * **Name == SerialDescriptor.serialName**
      *
@@ -142,7 +148,8 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * particular:
      *
      * - All constants of an enum share the enum class's serial name, regardless of any
-     *   `@SerialName` on the constants.
+     *   `@SerialName` on the constants. (A constant's `@SerialName` only changes how
+     *   [SerialNameAndProperties] records it as an argument.)
      *
      * - Classes that share a custom serializer (`@Serializable(with = ...)`) share its descriptor's
      *   serial name, regardless of any `@SerialName` on the classes.
@@ -158,12 +165,69 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * Sentry displays `null` entries as "/unknown" with an `unknown_entry_reason`. With SDK
      * debugging enabled, the first unnamed entry of each class also logs a warning.
      *
-     * See the
-     * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
-     * for more details.
+     * See the discussion of
+     * [Unknown Destination Names](https://docs.sentry.io/platforms/android/integrations/navigation/#unknown-destination-names)
+     * in the Sentry Android Navigation docs for more details.
      */
     public val SerialName: BackStackEntryMapper<Any>
       get() = BuiltInBackStackEntryMappers.serialName
+
+    /**
+     * Like [SerialName], but also returns the properties that each back stack entry's serializer
+     * encodes, as Sentry arguments.
+     *
+     * For instance, given:
+     * ```
+     * @Serializable
+     * @SerialName("ProductDetailScreen")
+     * data class ProductDetail(val userId: String, val productId: String) : NavKey
+     * ```
+     *
+     * this mapper returns `"ProductDetailScreen"` for `ProductDetail(userId = "123abc", productId =
+     * "zyx987")`, along with these arguments:
+     * ```json
+     * {
+     *   "userId": "123abc",
+     *   "productId": "zyx987"
+     * }
+     * ```
+     *
+     * Entry names follow the rules for [SerialName]. Entries that can't be named are recorded as
+     * "/unknown" with an `unknown_entry_reason`. They're returned without arguments, since their
+     * inability to be named means they have no usable serializer. The argument limits described in
+     * [BackStackEntryMapper] apply.
+     *
+     * **Privacy / PII**
+     *
+     * This mapper returns every property that each back stack entry's serializer encodes, which may
+     * include private data and PII. Properties the serializer doesn't encode (e.g., `@Transient`
+     * ones) aren't returned. Apart from the limited filtering of secrets described below,
+     * properties are sent as-is.
+     *
+     * If an entry contains data that shouldn't be sent to Sentry, either filter that property out
+     * of this mapper's arguments, or use a custom [BackStackEntryMapper] that special-cases the
+     * entry and falls back to this mapper (or [SerialName]) for the rest. See
+     * [Choosing Which Arguments to Send](https://docs.sentry.io/platforms/android/integrations/navigation/#choosing-which-arguments-to-send)
+     * for examples.
+     *
+     * **Limited filtering of secrets**
+     *
+     * If a property's
+     * [serial name](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html)
+     * or map key contains a term from
+     * [Sentry's sensitive denylist](https://develop.sentry.dev/sdk/foundations/client/data-collection/#sensitive-denylist)
+     * (ignoring case), then its value will be replaced with `"[Filtered]"`. See
+     * [Choosing Which Arguments to Send](https://docs.sentry.io/platforms/android/integrations/navigation/#choosing-which-arguments-to-send)
+     * for more details.
+     *
+     * **Argument encoding failures**
+     *
+     * Argument encoding failures preserve the entry's name and replace its arguments with a drop
+     * reason, e.g., `{"dropped_by_sentry": "encoding_failed"}`. With `debug` enabled, the first
+     * failure of each kind for each entry type also logs a warning.
+     */
+    public val SerialNameAndProperties: BackStackEntryMapper<Any>
+      get() = BuiltInBackStackEntryMappers.serialNameAndProperties
   }
 }
 
