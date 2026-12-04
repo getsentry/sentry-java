@@ -354,7 +354,8 @@ private object FragmentRecorder : FragmentManager.FragmentLifecycleCallbacks() {
 /**
  * Prints a session as a timeline, nesting each transaction under the event it was matched to.
  *
- * A transaction is matched by name to the nearest event within [MATCH_WINDOW_MILLIS] of its start:
+ * A transaction is matched by name to the nearest event within [MATCH_WINDOW_MILLIS] of its start,
+ * or up to [NAV_RETRY_MATCH_WINDOW_MILLIS] after a screen is shown:
  * - `ui.load` named after an Activity to that Activity's creation;
  * - a transaction named `/Route` to the screen `Route` being shown;
  * - `ui.action.*` named `Activity.view` to an interaction with `view`.
@@ -408,7 +409,8 @@ private class SessionLogRenderer(
       }
       appendLine(
         "Transactions are listed under the event they were matched to by name, within " +
-          "${MATCH_WINDOW_MILLIS / 1000}s. Transactions are sent when they finish, so the last " +
+          "${MATCH_WINDOW_MILLIS / 1000}s (a screen's up to ${NAV_RETRY_MATCH_WINDOW_MILLIS / 1000}s " +
+          "later, as Nav3 retries a blocked one). Transactions are sent when they finish, so the last " +
           "ones may still be missing.",
       )
       appendLine(
@@ -446,10 +448,8 @@ private class SessionLogRenderer(
       val event =
         events
           .filter { it.matches(transaction) }
-          .map { it to abs(it.epochMillis - transaction.startEpochMillis) }
-          .filter { (_, distance) -> distance <= MATCH_WINDOW_MILLIS }
-          .minByOrNull { (_, distance) -> distance }
-          ?.first
+          .filter { it.canMatchStartAt(transaction.startEpochMillis) }
+          .minByOrNull { abs(it.epochMillis - transaction.startEpochMillis) }
       if (event != null) {
         matches.getOrPut(event) { mutableListOf() }.add(transaction)
       }
@@ -520,6 +520,7 @@ private class SessionLogRenderer(
 
   private fun SessionEvent.configReason(): String? {
     val config = config ?: return null
+    if (!expectsTransaction()) return null
     if (!config.tracingEnabled) return "tracing is off"
     return when (kind) {
       SessionEventKind.INTERACTION ->
@@ -633,6 +634,16 @@ private class SessionLogRenderer(
       SessionEventKind.BACK -> false
     }
 
+  /**
+   * Whether a transaction starting at [startEpochMillis] is close enough to this event. A screen's
+   * nav transaction can start late, when Nav3 retries one that an Activity's `ui.load` blocked.
+   */
+  private fun SessionEvent.canMatchStartAt(startEpochMillis: Double): Boolean {
+    val delay = startEpochMillis - epochMillis
+    val latest = if (isScreen()) NAV_RETRY_MATCH_WINDOW_MILLIS else MATCH_WINDOW_MILLIS
+    return delay >= -MATCH_WINDOW_MILLIS && delay <= latest
+  }
+
   private fun SessionEvent.isScreen(): Boolean =
     kind == SessionEventKind.SCREEN || kind == SessionEventKind.SCREEN_RESUMED
 
@@ -735,6 +746,9 @@ private const val LOG_TAG = "Nav3SessionLog"
 private const val EVENT_LIMIT = 5_000
 private const val TRANSACTION_LIMIT = 1_000
 private const val MATCH_WINDOW_MILLIS = 5_000L
+
+/** Nav3 retries a nav transaction blocked by `ui.load` for up to 10s, plus a margin. */
+private const val NAV_RETRY_MATCH_WINDOW_MILLIS = 12_000L
 private const val UI_ACTION_OP_PREFIX = "ui.action"
 private const val NO_SESSION_MESSAGE =
   "No Nav3 session has been recorded. Launch the sample from the Nav3 setup screen to start one."
