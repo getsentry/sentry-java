@@ -4,13 +4,12 @@
 ▶ PagerActivity started
 ▶ PagerActivity resumed
 ▶ FirstPage created
-▶ FirstPage started
-▶ FirstPage#1's effect attaches
-FirstPage#1 registered: STARTED, hosted by PagerActivity
-FirstPage#1 started
-▶ FirstPage#1 navigates to First
+▶ FirstPage's content composes, showing First
+FirstPage#1 registered: CREATED, hosted by PagerActivity
 FirstPage#1 applied its first back stack update
   no lease until it resumes: not resumed, while its host Activity is
+▶ FirstPage started
+FirstPage#1 started
 ▶ FirstPage resumed
 FirstPage#1 resumed
   lease: none → FirstPage#1

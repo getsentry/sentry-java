@@ -1,20 +1,19 @@
-# A Fragment with a nav root replaces another in the same Activity, then is popped.
+# A Fragment with a nav root replaces another in the same Activity, then is popped. The replaced Fragment's view is destroyed, so popping back creates a new one.
 
 ▶ HomeActivity created
 ▶ HomeActivity started
 ▶ HomeActivity resumed
 ▶ ListFragment created
 ▶ ListFragment started
-▶ ListFragment#1's effect attaches
-ListFragment#1 registered: STARTED, hosted by HomeActivity
-ListFragment#1 started
-▶ ListFragment#1 navigates to List
-ListFragment#1 applied its first back stack update
-  no lease until it resumes: not resumed, while its host Activity is
 ▶ ListFragment resumed
-ListFragment#1 resumed
+▶ ListFragment's content composes, showing List
+ListFragment#1 registered: RESUMED, hosted by HomeActivity
+ListFragment#1 applied its first back stack update
   lease: none → ListFragment#1
   publish ListFragment#1
+ListFragment#1 started
+ListFragment#1 resumed
+  keeps the lease
 = lease: ListFragment#1; published: ListFragment#1
 ▶ ListFragment paused
 ListFragment#1 paused
@@ -24,18 +23,19 @@ ListFragment#1 paused
 ▶ ListFragment stopped
 ListFragment#1 stopped
 ▶ DetailFragment created
-▶ DetailFragment started
-▶ DetailFragment#1's effect attaches
-DetailFragment#1 registered: STARTED, hosted by HomeActivity
-DetailFragment#1 started
-▶ DetailFragment#1 navigates to Detail
+▶ DetailFragment's content composes, showing Detail
+DetailFragment#1 registered: CREATED, hosted by HomeActivity
 DetailFragment#1 applied its first back stack update
   no lease until it resumes: not resumed, while its host Activity is
+▶ DetailFragment started
+DetailFragment#1 started
 ▶ DetailFragment resumed
 DetailFragment#1 resumed
   lease: none → DetailFragment#1
   publish DetailFragment#1
 = lease: DetailFragment#1; published: DetailFragment#1
+▶ ListFragment destroyed
+ListFragment#1 destroyed
 ▶ DetailFragment paused
 DetailFragment#1 paused
   lease withdrawn: DetailFragment#1 → none, as its host Activity stayed resumed
@@ -43,13 +43,17 @@ DetailFragment#1 paused
 = lease: none; published: none
 ▶ DetailFragment stopped
 DetailFragment#1 stopped
+▶ ListFragment created
+▶ ListFragment's content composes, showing List
+ListFragment#2 registered: CREATED, hosted by HomeActivity
+ListFragment#2 applied its first back stack update
+  no lease until it resumes: not resumed, while its host Activity is
 ▶ ListFragment started
-ListFragment#1 started
+ListFragment#2 started
 ▶ ListFragment resumed
-ListFragment#1 resumed
-  lease: none → ListFragment#1
-  publish ListFragment#1
-= lease: ListFragment#1; published: ListFragment#1
-▶ DetailFragment#1's effect leaves the composition
-DetailFragment#1 left the composition
+ListFragment#2 resumed
+  lease: none → ListFragment#2
+  publish ListFragment#2
+= lease: ListFragment#2; published: ListFragment#2
 ▶ DetailFragment destroyed
+DetailFragment#1 destroyed
