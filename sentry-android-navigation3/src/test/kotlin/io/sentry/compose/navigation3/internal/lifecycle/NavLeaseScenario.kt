@@ -166,6 +166,8 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
       },
     )
 
+  private val gate = NavEffectGate(logger = { options.logger })
+
   private val application = mock<Application>()
   private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
 
@@ -249,18 +251,51 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
-      val root = NavRoot(name, lifecycle, activity)
+      val number = (registrationsByName[name] ?: 0) + 1
+      registrationsByName[name] = number
+      return compose(
+          listOf(EffectKind.MANUAL to "$name#$number"),
+          "$name's content composes, showing $destination",
+        )
+        .single()
+    }
+
+    /**
+     * Composes this handle's content, which shows [destination] and has one effect of each of
+     * [kinds], attached in that order, and returns the effects. See [compose] for when content
+     * composes; the composition disposes its effects in reverse order, as Compose does.
+     */
+    fun composeWith(destination: String, vararg kinds: EffectKind): List<NavRoot> {
+      val labeled = kinds.map { kind ->
+        val key = "$name's ${kind.label}"
+        val number = (registrationsByName[key] ?: 0) + 1
+        registrationsByName[key] = number
+        kind to if (number == 1) key else "$key $number"
+      }
+      val effects = kinds.joinToString(" and ") { it.description }
+      return compose(labeled, "$name's content composes, showing $destination, with $effects")
+    }
+
+    /** A back stack update that each of [effects] applies, in order, as the app navigates. */
+    fun navigate(effects: List<NavRoot>, destination: String) =
+      step("$name navigates to $destination") { effects.forEach { it.applyBackStackUpdate() } }
+
+    private fun compose(
+      labeledKinds: List<Pair<EffectKind, String>>,
+      description: String,
+    ): List<NavRoot> {
+      val effects = labeledKinds.map { (kind, label) ->
+        NavRoot(name, label, lifecycle, activity, kind)
+      }
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
-          Lifecycle.Event.ON_CREATE -> root.attach()
-          Lifecycle.Event.ON_DESTROY -> root.dispose()
+          Lifecycle.Event.ON_CREATE -> effects.forEach { it.attach() }
+          Lifecycle.Event.ON_DESTROY -> effects.asReversed().forEach { it.dispose() }
           else -> Unit
         }
       }
-      step("$name's content composes, showing $destination") {
-        lifecycle.addObserver(composition)
-      }
-      return root
+      step(description) { lifecycle.addObserver(composition) }
+      return effects
     }
 
     /**
@@ -341,24 +376,43 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     override val activity: Activity = host.activity
   }
 
-  /** A nav root and the `SentryNavEffect` in its content, which records its navigation. */
+  /** How an effect came to be in a nav root's content. */
+  enum class EffectKind(val label: String, val description: String) {
+    /** The host app calls `SentryNavEffect`. */
+    MANUAL("manual effect", "a manual effect"),
+
+    /** The Sentry Android Gradle Plugin's auto-instrumentation adds it to a `NavDisplay`. */
+    AUTO("auto effect", "an auto-instrumented effect"),
+  }
+
+  /**
+   * A `SentryNavEffect` of [kind] in a nav root's content, which records its navigation.
+   *
+   * Models this branch's `NavEffectGate`: a manual effect registers its presence with the gate and
+   * always registers with the coordinator. An auto-instrumented effect registers with the
+   * coordinator only while the gate keeps it active, as `GatedBackStackObserver` does, and applies
+   * the latest back stack when it's activated.
+   */
   inner class NavRoot(
     private val name: String,
+    /**
+     * The effect's name in steps and state lines. A lone manual effect is named like the nav root
+     * the coordinator registers for it; effects composed together are named after their kind.
+     */
+    val label: String,
     private val lifecycle: Lifecycle,
     private val activity: Activity,
-  ) {
-
-    val label: String
+    private val kind: EffectKind,
+  ) : NavEffectGateListener {
 
     private var registration: NavLeaseRegistration? = null
+
+    private var gateRegistration: NavEffectGateRegistration? = null
 
     val hasLease: Boolean
       get() = registration?.hasLease == true
 
     init {
-      val number = (registrationsByName[name] ?: 0) + 1
-      registrationsByName[name] = number
-      label = "$name#$number"
       roots += this
     }
 
@@ -366,21 +420,58 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * Attaches the effect and applies its first back stack update, as its first composition does.
      */
     fun attach() {
+      when (kind) {
+        EffectKind.MANUAL -> {
+          gateRegistration = gate.registerManual(lifecycle)
+          register()
+        }
+        EffectKind.AUTO -> gateRegistration = gate.registerAuto(lifecycle, this)
+      }
+    }
+
+    private fun register() {
       registration =
         coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
       registration?.onBackStackUpdate()
     }
 
+    override fun onActivated() {
+      lines += "    saw the gate activate $label"
+      register()
+    }
+
+    override fun onDeactivated() {
+      lines += "    saw the gate deactivate $label"
+      registration?.dispose()
+      registration = null
+    }
+
     /** A back stack update, as the effect applies one when the app navigates. */
     fun navigate(destination: String) =
-      step("$label navigates to $destination") { registration?.onBackStackUpdate() }
+      step("$label navigates to $destination") { applyBackStackUpdate() }
+
+    /** Applies a back stack update, which a dormant auto-instrumented effect only remembers. */
+    fun applyBackStackUpdate() {
+      registration?.onBackStackUpdate()
+    }
 
     /** Removes the effect from the composition while its host stays, e.g., behind a condition. */
-    fun leave() = step("$label's effect leaves the composition") { dispose() }
+    fun leave() {
+      val description =
+        if (kind == EffectKind.MANUAL && label.contains('#')) "$label's effect" else label
+      step("$description leaves the composition") { dispose() }
+    }
 
-    /** Disposes the effect, as disposing its composition does. */
+    /**
+     * Disposes the effect, as disposing its composition does: its coordinator registration first,
+     * then its gate registration, which may activate another effect.
+     */
     fun dispose() {
-      registration?.dispose()
+      if (kind == EffectKind.MANUAL) {
+        registration?.dispose()
+      }
+      gateRegistration?.dispose()
+      gateRegistration = null
     }
   }
 

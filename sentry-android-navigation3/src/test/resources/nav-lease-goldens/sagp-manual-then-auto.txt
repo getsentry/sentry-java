@@ -1,0 +1,15 @@
+# One Activity calls SentryNavEffect before its auto-instrumented NavDisplay, for the same back stack, then navigates.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home, with a manual effect and an auto-instrumented effect
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
+▶ HomeActivity navigates to Detail
