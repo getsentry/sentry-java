@@ -14,7 +14,10 @@ const val SERIALIZER_NOT_FOUND = "serializer_not_found"
 const val SERIALIZER_ACCESS_THREW = "serializer_access_threw"
 
 /** One back stack entry as SentryNavEffect records it in the `Navigation` context. */
-class RecordedEntry(val name: String?, val unknownEntryReason: String?, val hasArguments: Boolean)
+class RecordedEntry(val name: String?, val unknownEntryReason: String?, val arguments: Map<*, *>?) {
+  val hasArguments: Boolean
+    get() = arguments != null
+}
 
 /**
  * Captures the back stack SentryNavEffect records, by reading the `Navigation` context of an event
@@ -55,7 +58,7 @@ class BackStackRecorder : SentryOptions.BeforeSendCallback {
       RecordedEntry(
         name = fields["entry"] as String?,
         unknownEntryReason = fields["unknown_entry_reason"] as String?,
-        hasArguments = "entry_arguments" in fields,
+        arguments = fields["entry_arguments"] as Map<*, *>?,
       )
     }
 
