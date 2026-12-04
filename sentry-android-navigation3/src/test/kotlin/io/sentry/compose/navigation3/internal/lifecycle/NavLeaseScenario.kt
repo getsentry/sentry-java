@@ -158,6 +158,8 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
   private val coordinator =
     NavLeaseCoordinator(
+      // Runs reelections synchronously, as the coordinator does without a main Looper.
+      scheduler = { it.run() },
       apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
@@ -367,7 +369,12 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+        coordinator.join(
+          scopes,
+          NavRootInfo(lifecycle, activity, name),
+          ContributorKind.MANUAL,
+          Publisher(label),
+        )
       registration?.onBackStackUpdate()
     }
 
@@ -385,7 +392,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   }
 
   /** Tracks which nav roots' nav state is published. */
-  private inner class Publisher(private val label: String) : INavStatePublisher {
+  private inner class Publisher(private val label: String) : INavContributorPublisher {
 
     override fun publishTo(scope: IScope) {
       published += label
@@ -398,6 +405,12 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
 
     override fun onUnregistered(scope: IScope?) = Unit
+
+    override fun demoteFrom(scope: IScope) {
+      published -= label
+    }
+
+    override fun onElectionDecided(isElected: Boolean) = Unit
   }
 }
 

@@ -30,7 +30,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @Suppress("LargeClass")
@@ -789,21 +788,23 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `another activity being created while the leaseholder is paused logs the withdrawal`() {
+  fun `another activity being created while the leaseholder is paused traces the withdrawal`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
     fixture.acquireLease("owner", owner, host = fixture.hostActivity)
     owner.lifecycle.currentState = STARTED
+    fixture.trace.clear()
 
     fixture.activityCallbacks.onActivityCreated(fixture.coveringActivity, null)
 
-    verify(fixture.logger)
-      .log(
-        SentryLevel.DEBUG,
-        "Withdrew the Nav3 lease from a nav root hosted by %s: %s.",
-        fixture.hostActivity.javaClass.name,
-        "${fixture.coveringActivity.javaClass.name} was created while the nav root wasn't resumed",
+    assertThat(fixture.trace)
+      .containsExactly(
+        "${fixture.coveringActivity.debugName} created",
+        "  lease: owner#1 → none (owner#1 isn't resumed, and " +
+          "${fixture.coveringActivity.debugName} is taken to cover it)",
+        "  unpublish owner#1",
       )
+      .inOrder()
   }
 
   @Test
@@ -845,31 +846,33 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `another activity resuming while the leaseholder is paused logs the withdrawal`() {
+  fun `another activity resuming while the leaseholder is paused traces the withdrawal`() {
     val fixture = Fixture.create()
     val owner = TestOwner(RESUMED)
     fixture.acquireLease("owner", owner, host = fixture.hostActivity)
     owner.lifecycle.currentState = STARTED
+    fixture.trace.clear()
 
     fixture.activityCallbacks.onActivityResumed(fixture.coveringActivity)
 
-    verify(fixture.logger)
-      .log(
-        SentryLevel.DEBUG,
-        "Withdrew the Nav3 lease from a nav root hosted by %s: %s.",
-        fixture.hostActivity.javaClass.name,
-        "${fixture.coveringActivity.javaClass.name} was resumed while the nav root wasn't resumed",
+    assertThat(fixture.trace)
+      .containsAtLeast(
+        "${fixture.coveringActivity.debugName} resumed",
+        "  lease: owner#1 → none (owner#1 isn't resumed, and " +
+          "${fixture.coveringActivity.debugName} is taken to cover it)",
       )
+      .inOrder()
   }
 
   @Test
-  fun `another activity resuming while the leaseholder is resumed logs nothing`() {
+  fun `another activity resuming while the leaseholder is resumed traces nothing`() {
     val fixture = Fixture.create()
     fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
+    fixture.trace.clear()
 
     fixture.activityCallbacks.onActivityResumed(fixture.coveringActivity)
 
-    verifyNoInteractions(fixture.logger)
+    assertThat(fixture.trace).isEmpty()
   }
 
   @Test
@@ -891,13 +894,17 @@ class NavLeaseCoordinatorTest {
 
     assertThat(registration.hasLease).isTrue()
     assertThat(fixture.unpublished).containsExactly("returnedTo")
-    verifyNoInteractions(fixture.logger)
+    assertThat(fixture.trace)
+      .contains(
+        "  lease kept: owner#1 (${returnedToActivity.debugName} hosts a nav root, which takes " +
+          "the lease when it resumes)",
+      )
 
     returnedTo.lifecycle.currentState = RESUMED
 
     assertThat(returnedToRegistration.hasLease).isTrue()
     assertThat(fixture.unpublished).containsExactly("returnedTo", "owner").inOrder()
-    verifyNoInteractions(fixture.logger)
+    assertThat(fixture.trace.filter { "withdrawn" in it }).isEmpty()
   }
 
   @Test
@@ -1163,35 +1170,42 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `pausing the leaseholder while its host activity is resumed logs the withdrawal`() {
+  fun `pausing the leaseholder while its host activity is resumed traces the withdrawal`() {
     val fixture = Fixture.create()
     val host = fixture.lifecycleOwnerActivity(TestOwner(RESUMED).lifecycle)
     val owner = TestOwner(RESUMED)
     fixture.acquireLease("owner", owner, host = host)
+    fixture.trace.clear()
 
     owner.lifecycle.currentState = STARTED
 
-    verify(fixture.logger)
-      .log(
-        SentryLevel.DEBUG,
-        "Withdrew the Nav3 lease from a nav root hosted by %s: %s.",
-        host.javaClass.name,
-        "the nav root paused while its host Activity stayed resumed",
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 paused",
+        "  lease: owner#1 → none (owner#1 paused while ${host.debugName} stays resumed)",
+        "  unpublish owner#1",
       )
+      .inOrder()
   }
 
   @Test
-  fun `pausing the leaseholder while its host activity is paused logs nothing`() {
+  fun `pausing the leaseholder while its host activity is paused traces that it keeps the lease`() {
     val fixture = Fixture.create()
     val hostOwner = TestOwner(RESUMED)
     val host = fixture.lifecycleOwnerActivity(hostOwner.lifecycle)
     val owner = TestOwner(RESUMED)
     fixture.acquireLease("owner", owner, host = host)
     hostOwner.lifecycle.currentState = STARTED
+    fixture.trace.clear()
 
     owner.lifecycle.currentState = STARTED
 
-    verifyNoInteractions(fixture.logger)
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 paused",
+        "  lease kept: owner#1 (no other nav root is resumed, and ${host.debugName} paused)",
+      )
+      .inOrder()
   }
 
   @Test
@@ -1618,22 +1632,19 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `join() - logs a destroyed lifecycle at debug level`() {
+  fun `join() - traces a destroyed lifecycle`() {
     val fixture = Fixture.create()
     val owner = TestOwner(DESTROYED)
 
     fixture.navLeaseCoordinator.join(
       fixture.scopes,
-      NavRootInfo(owner.lifecycle, activity = null),
-      ContributorKind.AUTO,
+      NavRootInfo(owner.lifecycle, activity = null, name = "owner"),
+      ContributorKind.MANUAL,
       fixture.publisher("owner"),
     )
 
-    verify(fixture.logger)
-      .log(
-        SentryLevel.DEBUG,
-        "Not joining a Nav3 effect to a nav root whose lifecycle is destroyed.",
-      )
+    assertThat(fixture.trace)
+      .containsExactly("nav root owner not registered (its lifecycle is already destroyed)")
   }
 
   // endregion
@@ -2121,7 +2132,11 @@ class NavLeaseCoordinatorTest {
   private class Fixture private constructor() {
     val scheduler = QueueingScheduler()
 
-    val navLeaseCoordinator = NavLeaseCoordinator(scheduler)
+    /** Lines the coordinator traced, in order. */
+    val trace = mutableListOf<String>()
+
+    val navLeaseCoordinator =
+      NavLeaseCoordinator(tracer = { _, line -> trace += line() }, scheduler = scheduler)
 
     val logger = mock<ILogger>()
 
@@ -2246,7 +2261,7 @@ class NavLeaseCoordinatorTest {
       kind: ContributorKind = ContributorKind.MANUAL,
     ): NavLeaseRegistration {
       owners += owner
-      val rootInfo = NavRootInfo(owner.lifecycle, activity = host)
+      val rootInfo = NavRootInfo(owner.lifecycle, activity = host, name = name)
       return checkNotNull(navLeaseCoordinator.join(scopes, rootInfo, kind, publisher))
     }
 

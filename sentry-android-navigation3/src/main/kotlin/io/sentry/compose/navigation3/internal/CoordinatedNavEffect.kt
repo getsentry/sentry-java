@@ -19,6 +19,7 @@ import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntry
 import io.sentry.compose.navigation3.internal.lifecycle.ContributorKind
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -71,7 +72,7 @@ internal fun <T : Any> CoordinatedNavEffect(
   // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
   // needlessly finish the nav transaction.
   DisposableEffect(observer) {
-    observer.attach(NavRootInfo(lifecycle, context.findActivity()))
+    observer.attach(NavRootInfo(lifecycle, context.findActivity(), navRoot.debugName))
     onDispose { observer.dispose() }
   }
 
