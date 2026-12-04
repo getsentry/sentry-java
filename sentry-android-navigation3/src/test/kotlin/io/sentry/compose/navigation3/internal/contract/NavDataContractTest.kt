@@ -91,6 +91,8 @@ class NavDataContractTest {
         "max_character_limit_exceeded",
         ArgumentDropReason.DUPLICATE_KEY,
         "duplicate_key",
+        ArgumentDropReason.ENCODING_FAILED,
+        "encoding_failed",
         ArgumentDropReason.INVALID_STRUCTURE,
         "invalid_structure",
         ArgumentDropReason.MAX_COUNT,

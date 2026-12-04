@@ -2,6 +2,7 @@
 
 package io.sentry.compose.navigation3.internal.backstack.kotlinx
 
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -102,3 +103,7 @@ internal class RecordingSerializer<T>(private val delegate: KSerializer<T>) :
     delegate.serialize(encoder, value)
   }
 }
+
+/** The arguments read from an entry whose arguments were dropped for [reason]. */
+internal fun droppedBy(reason: ArgumentDropReason): Map<String, Any?> =
+  mapOf(ArgumentDropReason.ARGUMENT_DROP_REASON_KEY to reason.serializedValue)
