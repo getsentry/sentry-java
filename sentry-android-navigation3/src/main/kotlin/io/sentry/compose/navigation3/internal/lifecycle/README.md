@@ -318,7 +318,8 @@ An unindented line is an event; the indented lines below it are what the coordin
 `LifecycleOwner`'s class and numbered in registration order, so a recreated Activity shows up as, e.g., `Home#2`.
 
 When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
-nav transaction or nav state without reading the code.
+nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
+logger, so a trace call can sit anywhere in a decision.
 
 `NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
 against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease
