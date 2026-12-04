@@ -91,8 +91,6 @@ or
 
 However, if your change did not intend to modify the public API, consider changing the method/property visibility or removing the change altogether.
 
-The `io.sentry.internal` package and its subpackages are not public API. They have no compatibility guarantee and are left out of the `.api` files, so they can change in any release.
-
 # Changelog
 
 If your change is user-facing, add an entry under the `## Unreleased` section of
