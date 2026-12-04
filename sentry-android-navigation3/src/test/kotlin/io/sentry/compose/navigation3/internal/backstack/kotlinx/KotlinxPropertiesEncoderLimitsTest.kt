@@ -351,7 +351,8 @@ class KotlinxPropertiesEncoderLimitsTest {
     val exception =
       assertFailsWith<DropArgumentsException> { encodeInto(LinkSerializer, entry, sink) }
 
-    assertThat(sink.failure).isSameInstanceAs(exception)
+    assertThat(assertFailsWith<DropArgumentsException> { sink.checkNotDropped() })
+      .isSameInstanceAs(exception)
   }
 
   @Test
@@ -404,8 +405,9 @@ class KotlinxPropertiesEncoderLimitsTest {
     val thrown = assertFailsWith<SerializationException> { encodeInto(serializer, entry, sink) }
 
     assertThat(thrown).isSameInstanceAs(error)
-    assertThat(sink.failure).isSameInstanceAs(serializer.caught)
-    assertThat(sink.failure?.reason).isEqualTo(ArgumentDropReason.INVALID_STRUCTURE)
+    val recorded = assertFailsWith<DropArgumentsException> { sink.checkNotDropped() }
+    assertThat(recorded).isSameInstanceAs(serializer.caught)
+    assertThat(recorded.reason).isEqualTo(ArgumentDropReason.INVALID_STRUCTURE)
   }
 
   @Test

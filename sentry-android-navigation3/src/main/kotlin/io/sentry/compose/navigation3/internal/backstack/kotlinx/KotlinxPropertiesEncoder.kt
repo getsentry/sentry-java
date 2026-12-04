@@ -6,6 +6,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
 import io.sentry.compose.navigation3.internal.common.ArgumentSink
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
+import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_VALUES
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.util.HttpUtils
@@ -82,9 +83,9 @@ internal object KotlinxPropertiesEncoder {
    * open polymorphic property has no registered serializer. Throws [DropArgumentsException] when an
    * argument limit is exceeded.
    *
-   * Limit failures, including [MAX_SERIALIZER_NESTING], are recorded in [ArgumentSink.failure]. A
-   * serializer can catch [DropArgumentsException] and then throw a different exception or return
-   * normally. Callers must check [ArgumentSink.failure] to determine whether to drop the arguments.
+   * Limit failures, including [MAX_SERIALIZER_NESTING], are recorded on [sink]. A serializer can
+   * catch [DropArgumentsException] and then throw a different exception or return normally, so read
+   * the outcome from the sink, e.g., with [TreeArgumentSink.write].
    */
   fun encode(serializer: KSerializer<Any>, value: Any, sink: ArgumentSink) {
     val filteredSink = SensitiveKeyFilter(sink)
@@ -394,7 +395,7 @@ internal object KotlinxPropertiesEncoder {
     private var calls = 0
 
     fun enter() {
-      sink.failure?.let { throw it }
+      sink.checkNotDropped()
       if (++calls > MAX_SERIALIZER_NESTING) {
         sink.reject(ArgumentDropReason.INVALID_STRUCTURE, DropArgumentsException.STRUCTURE_WARNING)
       }
@@ -424,8 +425,9 @@ internal object KotlinxPropertiesEncoder {
     var isNextValueSensitive = false
       private set
 
-    override val failure: DropArgumentsException?
-      get() = sink.failure
+    override fun checkNotDropped() {
+      sink.checkNotDropped()
+    }
 
     override fun beginMap() {
       begin { sink.beginMap() }

@@ -171,30 +171,29 @@ class SensitiveKeyFilterTest {
       }
 
     assertThat(drop.reason).isEqualTo(ArgumentDropReason.INVALID_STRUCTURE)
-    assertThat(sink.failure).isSameInstanceAs(drop)
+    assertThat(assertFailsWith<DropArgumentsException> { sink.checkNotDropped() })
+      .isSameInstanceAs(drop)
   }
 
-  // Failure
+  // Recorded drop
 
   @Test
-  fun `failure - is null while the sink has no failure`() {
+  fun `checkNotDropped() - doesn't throw while the sink has no drop`() {
     filter.key("query")
     filter.scalar("shoes")
 
-    val failure = filter.failure
-
-    assertThat(failure).isNull()
+    filter.checkNotDropped()
   }
 
   @Test
-  fun `failure - is the sink's failure`() {
+  fun `checkNotDropped() - throws the sink's drop`() {
     val drop =
       assertFailsWith<DropArgumentsException> {
         sink.reject(ArgumentDropReason.INVALID_STRUCTURE, DropArgumentsException.STRUCTURE_WARNING)
       }
 
-    val failure = filter.failure
+    val thrown = assertFailsWith<DropArgumentsException> { filter.checkNotDropped() }
 
-    assertThat(failure).isSameInstanceAs(drop)
+    assertThat(thrown).isSameInstanceAs(drop)
   }
 }

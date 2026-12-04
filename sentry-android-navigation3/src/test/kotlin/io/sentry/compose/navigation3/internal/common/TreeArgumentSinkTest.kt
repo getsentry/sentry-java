@@ -521,42 +521,40 @@ class TreeArgumentSinkTest {
     assertThat(drop).isSameInstanceAs(caught)
   }
 
-  // Recorded failure
+  // Recorded drop
 
   @Test
-  fun `failure - is null while every write is within the limits`() {
+  fun `checkNotDropped() - doesn't throw while every write is within the limits`() {
     sink.key("id")
     sink.scalar("123")
 
-    assertThat(sink.failure).isNull()
+    sink.checkNotDropped()
   }
 
   @Test
-  fun `failure - is the DropArgumentsException thrown by the write that broke a limit`() {
+  fun `checkNotDropped() - throws the DropArgumentsException thrown by the write that broke a limit`() {
     val drop = exhaustValues()
 
-    assertThat(sink.failure).isSameInstanceAs(drop)
+    assertThat(recordedDrop()).isSameInstanceAs(drop)
   }
 
   @Test
-  fun `failure - stays the first DropArgumentsException after later writes throw`() {
+  fun `checkNotDropped() - throws the first DropArgumentsException after later writes throw`() {
     val drop = exhaustValues()
     assertFailsWith<DropArgumentsException> { sink.key("after") }
     assertFailsWith<DropArgumentsException> { sink.scalar("x".repeat(MAX_ARGUMENT_CHARACTERS)) }
 
-    val failure = sink.failure
+    val recorded = recordedDrop()
 
-    assertThat(failure).isSameInstanceAs(drop)
+    assertThat(recorded).isSameInstanceAs(drop)
   }
 
   @Test
-  fun `failure - stays null after a write throws for an unsupported value`() {
+  fun `checkNotDropped() - doesn't throw after a write throws for an unsupported value`() {
     sink.key("opaque")
     assertFailsWith<ArgumentProtocolException> { sink.scalar(Any()) }
 
-    val failure = sink.failure
-
-    assertThat(failure).isNull()
+    sink.checkNotDropped()
   }
 
   // Limits a source enforces itself
@@ -572,7 +570,7 @@ class TreeArgumentSinkTest {
   fun `reject() - records the DropArgumentsException it throws as the failure`() {
     val drop = rejectStructure()
 
-    assertThat(sink.failure).isSameInstanceAs(drop)
+    assertThat(recordedDrop()).isSameInstanceAs(drop)
   }
 
   @Test
@@ -582,7 +580,7 @@ class TreeArgumentSinkTest {
     val drop = rejectStructure()
 
     assertThat(drop).isSameInstanceAs(writeDrop)
-    assertThat(sink.failure).isSameInstanceAs(writeDrop)
+    assertThat(recordedDrop()).isSameInstanceAs(writeDrop)
   }
 
   @Test
@@ -595,7 +593,7 @@ class TreeArgumentSinkTest {
       }
 
     assertThat(drop).isSameInstanceAs(firstDrop)
-    assertThat(sink.failure).isSameInstanceAs(firstDrop)
+    assertThat(recordedDrop()).isSameInstanceAs(firstDrop)
   }
 
   @Test
@@ -605,7 +603,7 @@ class TreeArgumentSinkTest {
     assertThat(assertFailsWith<DropArgumentsException> { sink.key("a") }).isSameInstanceAs(drop)
     assertThat(assertFailsWith<DropArgumentsException> { sink.scalar(1) }).isSameInstanceAs(drop)
     assertThat(assertFailsWith<DropArgumentsException> { sink.beginMap() }).isSameInstanceAs(drop)
-    assertThat(sink.failure).isSameInstanceAs(drop)
+    assertThat(recordedDrop()).isSameInstanceAs(drop)
   }
 
   @Test
@@ -619,6 +617,105 @@ class TreeArgumentSinkTest {
     assertThat(drop).isSameInstanceAs(rejected)
   }
 
+  // Running a source
+
+  @Test
+  fun `write() - returns the arguments the source wrote`() {
+    val result =
+      sink.write(
+        source {
+          it.key("id")
+          it.scalar("123")
+        },
+      )
+
+    assertThat(written(result)).isEqualTo(mapOf("id" to "123"))
+  }
+
+  @Test
+  fun `write() - returns the drop the source threw`() {
+    val result =
+      sink.write(
+        source {
+          it.reject(ArgumentDropReason.INVALID_STRUCTURE, DropArgumentsException.STRUCTURE_WARNING)
+        },
+      )
+
+    assertThat(dropped(result).signal).isEqualTo(structureDrop)
+  }
+
+  @Test
+  fun `write() - returns the first drop when the source catches it and throws another drop`() {
+    var caught: DropArgumentsException? = null
+
+    val result =
+      sink.write(
+        source {
+          caught =
+            assertFailsWith<DropArgumentsException> { writeScalars(it, MAX_ARGUMENT_VALUES + 1) }
+          throw DropArgumentsException(ArgumentDropReason.MAX_COUNT, "replaced")
+        },
+      )
+
+    assertThat(dropped(result)).isSameInstanceAs(caught)
+  }
+
+  @Test
+  fun `write() - returns the first drop when the source catches it and throws something else`() {
+    var caught: DropArgumentsException? = null
+
+    val result =
+      sink.write(
+        source {
+          caught =
+            assertFailsWith<DropArgumentsException> { writeScalars(it, MAX_ARGUMENT_VALUES + 1) }
+          throw IllegalArgumentException("replaced")
+        },
+      )
+
+    assertThat(dropped(result)).isSameInstanceAs(caught)
+  }
+
+  @Test
+  fun `write() - returns the first drop when the source catches it and returns`() {
+    var caught: DropArgumentsException? = null
+
+    val result =
+      sink.write(
+        source {
+          caught =
+            assertFailsWith<DropArgumentsException> { writeScalars(it, MAX_ARGUMENT_VALUES + 1) }
+        },
+      )
+
+    assertThat(dropped(result)).isSameInstanceAs(caught)
+  }
+
+  @Test
+  fun `write() - returns the failure the source threw without breaking a limit`() {
+    val error = IllegalArgumentException("boom")
+
+    val result = sink.write(source { throw error })
+
+    assertThat(failed(result)).isSameInstanceAs(error)
+  }
+
+  @Test
+  fun `write() - returns a failure when the source leaves a map open`() {
+    val result = sink.write(source { it.beginMap() })
+
+    assertThat(failed(result)).isInstanceOf(ArgumentProtocolException::class.java)
+  }
+
+  @Test
+  fun `write() - rethrows a fatal error the source threw`() {
+    val error = StackOverflowError()
+
+    val thrown = assertFailsWith<StackOverflowError> { sink.write(source { throw error }) }
+
+    assertThat(thrown).isSameInstanceAs(error)
+  }
+
   // DropArgumentsException
 
   @Test
@@ -626,6 +723,30 @@ class TreeArgumentSinkTest {
     val drop = exhaustValues()
 
     assertThat(drop.stackTrace).isEmpty()
+  }
+
+  /** Returns the drop the sink recorded, which [ArgumentSink.checkNotDropped] throws. */
+  private fun recordedDrop(): DropArgumentsException =
+    assertFailsWith<DropArgumentsException> { sink.checkNotDropped() }
+
+  private fun source(write: (ArgumentSink) -> Unit): ArgumentSource =
+    object : ArgumentSource {
+      override fun writeTo(sink: ArgumentSink) = write(sink)
+    }
+
+  private fun written(result: ArgumentWriteResult): Map<String, Any?> {
+    assertThat(result).isInstanceOf(ArgumentWriteResult.Written::class.java)
+    return (result as ArgumentWriteResult.Written).arguments
+  }
+
+  private fun dropped(result: ArgumentWriteResult): DropArgumentsException {
+    assertThat(result).isInstanceOf(ArgumentWriteResult.Dropped::class.java)
+    return (result as ArgumentWriteResult.Dropped).drop
+  }
+
+  private fun failed(result: ArgumentWriteResult): Throwable {
+    assertThat(result).isInstanceOf(ArgumentWriteResult.Failed::class.java)
+    return (result as ArgumentWriteResult.Failed).cause
   }
 
   /** Opens [count] nested lists, so the next value has a depth of `count + 1`. */

@@ -6,6 +6,7 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.common.ArgumentBudget
+import io.sentry.compose.navigation3.internal.common.ArgumentWriteResult
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.HostArgumentSource
 import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
@@ -179,31 +180,20 @@ internal class BackStackConverter<T : Any>(
      *
      * [SanitizedArguments.dropReason] will be non-null if and only if arguments are dropped.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun sanitizeEntry(raw: Map<String, Any?>): SanitizedArguments {
       dropReason?.let { reason ->
         return SanitizedArguments(emptyMap(), reason)
       }
 
       val source = HostArgumentSource(raw) { warningState.logUnsupportedValueWarning(it, logger) }
-      val sink = TreeArgumentSink(budget)
 
-      // A constraint violation the sink recorded takes precedence over whatever the source threw,
-      // as the source may have caught it and thrown something else, and it decides whether older
-      // entries keep their arguments.
-      return try {
-        source.writeTo(sink)
-        SanitizedArguments(sink.argumentsOrThrow())
-      } catch (drop: DropArgumentsException) {
-        drop(sink.failure ?: drop)
-      } catch (t: Throwable) {
-        // Extracted maps may invoke host app code while iterating or stringifying values.
-        ExceptionUtils.rethrowIfFatal(t)
-        sink.failure?.let {
-          return drop(it)
+      return when (val result = TreeArgumentSink(budget).write(source)) {
+        is ArgumentWriteResult.Written -> SanitizedArguments(result.arguments)
+        is ArgumentWriteResult.Dropped -> drop(result.drop)
+        is ArgumentWriteResult.Failed -> {
+          logger.log(WARNING, DropArgumentsException.STRUCTURE_WARNING, result.cause)
+          SanitizedArguments(emptyMap(), ArgumentDropReason.SANITIZATION_FAILED)
         }
-        logger.log(WARNING, DropArgumentsException.STRUCTURE_WARNING, t)
-        SanitizedArguments(emptyMap(), ArgumentDropReason.SANITIZATION_FAILED)
       }
     }
 

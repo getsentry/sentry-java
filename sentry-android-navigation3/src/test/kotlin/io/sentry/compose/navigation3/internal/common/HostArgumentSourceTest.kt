@@ -556,7 +556,7 @@ class HostArgumentSourceTest {
 
     val events = mutableListOf<Event>()
 
-    override val failure: DropArgumentsException? = null
+    override fun checkNotDropped() = Unit
 
     override fun beginMap() {
       events += BeginMap

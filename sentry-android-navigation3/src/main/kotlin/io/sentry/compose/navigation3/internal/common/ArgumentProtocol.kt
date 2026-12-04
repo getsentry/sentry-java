@@ -13,7 +13,9 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  * tree of arguments, where the tree has a bounded size and height.
  *
  * Sinks must throw a [DropArgumentsException] if a write violates a constraint or [reject] is
- * called. Every write thereafter will throw the same exception.
+ * called. Every write thereafter will throw the same exception. [TreeArgumentSink.write] runs a
+ * source and returns an [ArgumentWriteResult], so that callers needn't work out which failure
+ * decides the outcome.
  *
  * **The argument conversion subsystem**
  *
@@ -65,13 +67,11 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 internal interface ArgumentSink {
 
   /**
-   * The first [DropArgumentsException] thrown either by a write constraint violation or by a call
-   * to [reject]; `null` if neither has occurred.
-   *
-   * Preserves the original drop reason even if intervening code (e.g., a host app serializer)
-   * catches it and throws its own exception instead.
+   * Throws the first [DropArgumentsException] that a write or [reject] threw, if any, even if a
+   * source caught it. Lets a source stop before running more host app code for an entry whose
+   * arguments will be dropped.
    */
-  val failure: DropArgumentsException?
+  fun checkNotDropped()
 
   /** Starts a map as the next value. Call [end] when finished. */
   fun beginMap()
@@ -144,6 +144,22 @@ internal interface ArgumentSink {
  */
 internal interface ArgumentSource {
   fun writeTo(sink: ArgumentSink)
+}
+
+/** The outcome of writing one back stack entry's arguments with [TreeArgumentSink.write]. */
+internal sealed interface ArgumentWriteResult {
+
+  /** The source wrote [arguments] without violating a constraint. */
+  class Written(val arguments: Map<String, Any?>) : ArgumentWriteResult
+
+  /**
+   * A constraint was violated, so the entry's arguments are dropped for [drop]'s reason. This is
+   * the first violation, even if the source caught it and threw something else.
+   */
+  class Dropped(val drop: DropArgumentsException) : ArgumentWriteResult
+
+  /** The source threw [cause] without violating a constraint, e.g., a host app `toString()`. */
+  class Failed(val cause: Throwable) : ArgumentWriteResult
 }
 
 /**

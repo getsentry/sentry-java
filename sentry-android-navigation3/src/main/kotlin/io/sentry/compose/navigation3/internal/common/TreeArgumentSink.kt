@@ -2,6 +2,7 @@ package io.sentry.compose.navigation3.internal.common
 
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_DEPTH
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
+import io.sentry.util.ExceptionUtils
 
 /**
  * An [ArgumentSink] that materializes an argument tree for a single back stack entry and enforces
@@ -15,6 +16,8 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  * Once a constraint is violated or [reject] is called, a [DropArgumentsException] is thrown. Both
  * subsequent writes and [argumentsOrThrow] rethrow the same failure to prevent an [ArgumentSource]
  * from accidentally generating partial arguments.
+ *
+ * Use [write] to run a source and get its outcome.
  */
 @Suppress("TooManyFunctions")
 internal class TreeArgumentSink(
@@ -29,8 +32,32 @@ internal class TreeArgumentSink(
 
   private var pendingKey: String? = null
 
-  override var failure: DropArgumentsException? = null
-    private set
+  /** The first [DropArgumentsException] a write or [reject] threw, or `null` if none has. */
+  private var failure: DropArgumentsException? = null
+
+  /**
+   * Has [source] write the entry's arguments to this sink and returns the outcome.
+   *
+   * A constraint violation this sink recorded decides the outcome over whatever [source] threw or
+   * returned, since a source that runs host app code may catch the violation and throw something
+   * else, or return normally.
+   */
+  fun write(source: ArgumentSource): ArgumentWriteResult =
+    try {
+      source.writeTo(this)
+      ArgumentWriteResult.Written(argumentsOrThrow())
+    } catch (drop: DropArgumentsException) {
+      ArgumentWriteResult.Dropped(failure ?: drop)
+    } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+      // Broad because sources run host app code (e.g., serializers, toString()), which can throw
+      // anything. The entry's arguments are dropped; the caller logs the cause.
+      ExceptionUtils.rethrowIfFatal(t)
+      failure?.let { ArgumentWriteResult.Dropped(it) } ?: ArgumentWriteResult.Failed(t)
+    }
+
+  override fun checkNotDropped() {
+    failure?.let { throw it }
+  }
 
   override fun beginMap() = guarded { begin(LinkedHashMap<String, Any?>()) }
 
@@ -62,7 +89,7 @@ internal class TreeArgumentSink(
   }
 
   override fun reject(reason: ArgumentDropReason, warning: String): Nothing {
-    failure?.let { throw it }
+    checkNotDropped()
     throw DropArgumentsException(reason, warning).also { failure = it }
   }
 
@@ -74,7 +101,7 @@ internal class TreeArgumentSink(
    * nested map and list.
    */
   fun argumentsOrThrow(): Map<String, Any?> {
-    failure?.let { throw it }
+    checkNotDropped()
     checkComplete()
     return root
   }
@@ -137,7 +164,7 @@ internal class TreeArgumentSink(
   }
 
   private inline fun guarded(write: () -> Unit) {
-    failure?.let { throw it }
+    checkNotDropped()
     try {
       write()
     } catch (e: DropArgumentsException) {
