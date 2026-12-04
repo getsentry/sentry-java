@@ -8,8 +8,9 @@
 
 ##---------------Begin: proguard configuration for kotlinx.serialization  ----------
 
-# Serial names survive R8 minification because Kotlin's serialization compiler plugin fixes them at compile time. Our built-in mapper
-# fallback for private `@Serializable` objects relies on members preserved by kotlinx.serialization's own consumer rules.
+# Serial names, including the property names `SerialNameAndProperties` records as argument keys, survive R8 minification because Kotlin's
+# serialization compiler plugin fixes them at compile time. Our built-in mappers' fallback for private `@Serializable` objects relies on
+# members preserved by kotlinx.serialization's own consumer rules.
 
 # We don't ship rules for `@Serializable` classes with named companion objects. kotlinx.serialization's rules cover them but only from
 # 1.10.0 on. A generic rule set that fixes older versions exists, but we don't apply it because it would keep `InnerClasses` and
