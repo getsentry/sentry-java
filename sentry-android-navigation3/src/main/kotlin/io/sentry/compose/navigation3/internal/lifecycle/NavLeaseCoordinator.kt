@@ -313,7 +313,12 @@ internal class NavLeaseCoordinator(
           )
         else ->
           candidate.trace {
-            val host = if (candidate.isHostActivityPaused) ", and its host Activity paused" else ""
+            val host =
+              if (candidate.isHostActivityPaused && !candidate.isOwnHostActivity) {
+                ", and its host Activity paused"
+              } else {
+                ""
+              }
             "  keeps the lease: no other nav root is resumed$host"
           }
       }
@@ -417,12 +422,15 @@ internal class NavLeaseCoordinator(
 
     holder.trace { "${activity.debugName} was ${event.description}" }
     if (isActivityNavRoot(activity)) {
-      holder.trace { "  lease stays with ${holder.label}: this nav root takes it when it resumes" }
+      holder.trace {
+        "  lease stays with ${holder.label}: ${activity.debugName} is a nav root that takes it " +
+          "when it resumes"
+      }
     } else {
       holder.withScopeOrNull { scope ->
         withdrawLease(
           scope,
-          withdrawalReason = "it isn't resumed, so the Activity is taken to cover it",
+          withdrawalReason = "it isn't resumed, so ${activity.debugName} is taken to cover it",
         )
       }
     }
@@ -564,7 +572,13 @@ internal class NavLeaseCoordinator(
       if (isDisposed) {
         return
       }
-      scopes.configureScope { scope -> this@NavLeaseCoordinator.onBackStackUpdate(this, scope) }
+      withScopeOrNull { scope ->
+        if (scope != null) {
+          this@NavLeaseCoordinator.onBackStackUpdate(this, scope)
+        } else if (!hasHandledFirstUpdate) {
+          trace { "$name applied a back stack update without a scope, so it isn't its first" }
+        }
+      }
     }
 
     override fun dispose() {
@@ -604,6 +618,10 @@ internal class NavLeaseCoordinator(
         block(null)
       }
     }
+
+    /** Whether this nav root is its host Activity itself, rather than a Fragment it hosts. */
+    val isOwnHostActivity: Boolean
+      get() = hostActivity?.let(::isActivityNavRoot) == true
 
     /** Whether [activity] itself owns this nav root, rather than a Fragment it hosts. */
     fun isActivityNavRoot(activity: Activity): Boolean =
