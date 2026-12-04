@@ -86,15 +86,16 @@ internal class NavLeaseCoordinator(
   ): NavLeaseRegistration? {
     val lifecycle = rootInfo.lifecycle
     val lifecycleState = lifecycle.currentState
+    val name = rootInfo.name ?: "NavRoot"
 
     if (lifecycleState == Lifecycle.State.DESTROYED) {
+      trace(scopes.options) { "$name isn't registered: its lifecycle is already destroyed" }
       return null
     }
 
     rootInfo.activity?.application?.let { activityWatcher.watch(it) }
 
     val initialResumeOrder = if (lifecycleState == Lifecycle.State.RESUMED) ++resumeOrder else 0
-    val name = rootInfo.name ?: "NavRoot"
     val number = (registrationsByName[name] ?: 0) + 1
     registrationsByName[name] = number
     val candidate =
@@ -215,14 +216,19 @@ internal class NavLeaseCoordinator(
     }
   }
 
+  /** Traces the line [line] builds, with this candidate's scopes' options. */
+  private fun Candidate.trace(line: () -> String) {
+    trace(options, line)
+  }
+
   /**
-   * Traces the line [line] builds, with this candidate's scopes' options.
+   * Traces the line [line] builds, with [options].
    *
    * Ignores what tracing throws: the trace calls the host app's logger, and a decision traced
    * halfway through, e.g., between taking the lease and publishing, must still complete.
    */
   @Suppress("TooGenericExceptionCaught")
-  private fun Candidate.trace(line: () -> String) {
+  private fun trace(options: SentryOptions, line: () -> String) {
     try {
       tracer.trace(options, line)
     } catch (t: Throwable) {
