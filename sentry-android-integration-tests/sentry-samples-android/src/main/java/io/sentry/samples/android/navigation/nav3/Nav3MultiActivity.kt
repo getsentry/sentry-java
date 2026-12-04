@@ -310,7 +310,9 @@ internal fun MultiRootNavDisplay(
     backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
     options = options,
   )
+  val backHost = LocalNav3SampleHost.current ?: activity.javaClass.simpleName
   val onBack: () -> Unit = {
+    NavigationSessionLog.recordBack(host = backHost, topRoute = backStack.lastOrNull())
     if (backStack.size > 1) {
       backStack.removeLastOrNull()
     } else {

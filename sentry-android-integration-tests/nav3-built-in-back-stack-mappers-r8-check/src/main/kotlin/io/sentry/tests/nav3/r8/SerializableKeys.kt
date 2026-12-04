@@ -113,7 +113,7 @@ data class NamedCompanionKey(val id: String) {
 /**
  * Like [NamedCompanionKey], but covered by kotlinx.serialization's named-companion R8 rules
  * (`proguard-rules.pro`), as the
- * [troubleshooting docs](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-kotlinxserialization-mappers)
+ * [troubleshooting docs](https://docs.sentry.io/platforms/android/integrations/navigation/#the-entry-type-has-a-named-companion-object-and-the-app-uses-r8)
  * instruct host apps to add.
  */
 @Serializable
