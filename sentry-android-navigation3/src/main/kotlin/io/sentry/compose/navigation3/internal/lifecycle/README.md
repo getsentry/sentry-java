@@ -238,3 +238,23 @@ document but AOSP and androidx have historically upheld:
 
 Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
 throw.
+
+## Tracing lease decisions
+
+`NavLeaseCoordinator` traces each event it handles and the lease decisions that follow, including decisions to leave the lease where it
+is, through a `NavLeaseTracer`. By default, `LoggerNavLeaseTracer` logs each line at DEBUG level through the SDK's logger, so the trace is
+in logcat whenever the SDK's `debug` option is on:
+
+```
+Nav3 lease: Detail#1 registered: CREATED, hosted by DetailActivity
+Nav3 lease: Detail#1 applied its first back stack update
+Nav3 lease:   lease: Home#1 → Detail#1
+Nav3 lease:   unpublish Home#1
+Nav3 lease:   publish Detail#1
+```
+
+An unindented line is an event; the indented lines below it are what the coordinator decided. Nav roots are named after their
+`LifecycleOwner`'s class and numbered in registration order, so a recreated Activity shows up as, e.g., `Home#2`.
+
+When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
+nav transaction or nav state without reading the code.

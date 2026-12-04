@@ -15,6 +15,7 @@ import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntry
 import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import org.jetbrains.annotations.ApiStatus
 
@@ -110,7 +111,8 @@ internal fun <T : Any> SentryNavEffect(
   coordinator: NavLeaseCoordinator,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
-  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val lifecycle = lifecycleOwner.lifecycle
   val context = LocalContext.current
 
   val observer =
@@ -129,7 +131,7 @@ internal fun <T : Any> SentryNavEffect(
   // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
   // needlessly finish the nav transaction.
   DisposableEffect(observer) {
-    observer.attach(NavRootInfo(lifecycle, context.findActivity()))
+    observer.attach(NavRootInfo(lifecycle, context.findActivity(), lifecycleOwner.debugName))
     onDispose { observer.dispose() }
   }
 
