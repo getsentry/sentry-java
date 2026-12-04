@@ -461,7 +461,6 @@ class NavLeaseGoldenTest {
       home.stop()
       list.stop()
       home.destroy()
-      list.destroy()
 
       val recreated = activity(HomeActivity::class)
       recreated.create()
@@ -504,8 +503,6 @@ class NavLeaseGoldenTest {
       main.stop()
       dialog.stop()
       home.destroy()
-      dialog.destroy()
-      main.destroy()
 
       val recreated = activity(HomeActivity::class)
       recreated.create()
