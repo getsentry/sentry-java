@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -88,9 +87,6 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
    * and for making informed decisions on which frameworks to support in future development efforts.
    */
   private @Nullable Map<String, String> modules;
-
-  /** Overrides {@link #isErrored()} when set. Not serialized. */
-  private @Nullable Boolean errored;
 
   SentryEvent(final @NotNull SentryId eventId, final @NotNull Date timestamp) {
     super(eventId);
@@ -237,28 +233,12 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
   }
 
   /**
-   * Returns true if this event has any sort of exception, unless overridden with {@link
-   * #setErrored(Boolean)}. An errored event marks the session as errored and triggers an error
-   * replay.
+   * Returns true if this event has any sort of exception
    *
    * @return true if errored or false otherwise
    */
   public boolean isErrored() {
-    if (errored != null) {
-      return errored;
-    }
     return exception != null && !exception.getValues().isEmpty();
-  }
-
-  /**
-   * Overrides the result of {@link #isErrored()}. Null uses the default: errored if the event has
-   * an exception.
-   *
-   * @param errored the override or null
-   */
-  @ApiStatus.Internal
-  public void setErrored(final @Nullable Boolean errored) {
-    this.errored = errored;
   }
 
   // JsonSerializable

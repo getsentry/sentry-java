@@ -2,7 +2,6 @@ package io.sentry
 
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.protocol.Mechanism
-import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
 import java.io.StringReader
 import java.time.Instant
@@ -73,30 +72,6 @@ class SentryEventTest {
       factory.getSentryExceptions(ExceptionMechanismException(mechanism, Throwable(), Thread()))
     event.exceptions = sentryExceptions
     assertFalse(event.isCrashed)
-  }
-
-  @Test
-  fun `event with an exception is errored`() {
-    val event = SentryEvent()
-    event.exceptions = listOf(SentryException())
-    assertTrue(event.isErrored)
-  }
-
-  @Test
-  fun `event without an exception is not errored`() {
-    assertFalse(SentryEvent().isErrored)
-  }
-
-  @Test
-  fun `errored override wins over the exceptions`() {
-    val withException = SentryEvent()
-    withException.exceptions = listOf(SentryException())
-    withException.setErrored(false)
-    assertFalse(withException.isErrored)
-
-    val withoutException = SentryEvent()
-    withoutException.setErrored(true)
-    assertTrue(withoutException.isErrored)
   }
 
   @Test

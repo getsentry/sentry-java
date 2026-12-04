@@ -3311,7 +3311,6 @@ public final class io/sentry/SentryEvent : io/sentry/SentryBaseEvent, io/sentry/
 	public fun isErrored ()Z
 	public fun removeModule (Ljava/lang/String;)V
 	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
-	public fun setErrored (Ljava/lang/Boolean;)V
 	public fun setExceptions (Ljava/util/List;)V
 	public fun setFingerprints (Ljava/util/List;)V
 	public fun setLevel (Lio/sentry/SentryLevel;)V
@@ -5360,6 +5359,9 @@ public abstract interface class io/sentry/hints/Flushable {
 
 public abstract interface class io/sentry/hints/NativeCrashExit {
 	public abstract fun timestamp ()Ljava/lang/Long;
+}
+
+public abstract interface class io/sentry/hints/NonErrored {
 }
 
 public abstract interface class io/sentry/hints/Resettable {
