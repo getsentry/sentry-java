@@ -1,0 +1,49 @@
+# An incoming Activity takes the lease, then its effect leaves while the outgoing Activity is still visible, which rolls the lease back.
+
+▶ HomeActivity created
+▶ HomeActivity started
+▶ HomeActivity resumed
+▶ HomeActivity#1's effect attaches
+HomeActivity#1 registered: RESUMED, hosted by HomeActivity
+HomeActivity#1 started
+HomeActivity#1 resumed
+  no lease: no back stack update applied yet
+▶ HomeActivity#1 navigates to Home
+HomeActivity#1 applied its first back stack update
+  lease: none → HomeActivity#1
+  publish HomeActivity#1
+= lease: HomeActivity#1; published: HomeActivity#1
+▶ HomeActivity paused
+HomeActivity#1 paused
+  keeps the lease: no other nav root is resumed
+▶ DetailActivity created
+DetailActivity was created
+  lease withdrawn: HomeActivity#1 → none, as it isn't resumed, so DetailActivity is taken to cover it
+  unpublish HomeActivity#1
+= lease: none; published: none
+▶ DetailActivity started
+▶ DetailActivity resumed
+▶ DetailActivity#1's effect attaches
+DetailActivity#1 registered: RESUMED, hosted by DetailActivity
+DetailActivity#1 started
+DetailActivity#1 resumed
+  no lease: no back stack update applied yet
+▶ DetailActivity#1 navigates to Detail
+DetailActivity#1 applied its first back stack update
+  lease: none → DetailActivity#1
+  publish DetailActivity#1
+= lease: DetailActivity#1; published: DetailActivity#1
+▶ DetailActivity#1's effect leaves the composition
+DetailActivity#1 left the composition
+  unpublish DetailActivity#1
+  lease: DetailActivity#1 → HomeActivity#1
+  publish HomeActivity#1
+= lease: HomeActivity#1; published: HomeActivity#1
+▶ DetailActivity paused
+▶ HomeActivity resumed
+HomeActivity#1 resumed
+  keeps the lease
+▶ DetailActivity stopped
+▶ DetailActivity destroyed
+DetailActivity was destroyed
+  HomeActivity#1 may retry a nav transaction a ui.load blocked

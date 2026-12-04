@@ -1,0 +1,27 @@
+# One Activity with a nav root launches, navigates, and goes to the background and back.
+
+▶ HomeActivity created
+▶ HomeActivity started
+▶ HomeActivity resumed
+▶ HomeActivity#1's effect attaches
+HomeActivity#1 registered: RESUMED, hosted by HomeActivity
+HomeActivity#1 started
+HomeActivity#1 resumed
+  no lease: no back stack update applied yet
+▶ HomeActivity#1 navigates to Home
+HomeActivity#1 applied its first back stack update
+  lease: none → HomeActivity#1
+  publish HomeActivity#1
+= lease: HomeActivity#1; published: HomeActivity#1
+▶ HomeActivity#1 navigates to Detail
+▶ HomeActivity paused
+HomeActivity#1 paused
+  keeps the lease: no other nav root is resumed
+▶ HomeActivity stopped
+HomeActivity#1 stopped
+  keeps the lease: no other nav root is resumed
+▶ HomeActivity started
+HomeActivity#1 started
+▶ HomeActivity resumed
+HomeActivity#1 resumed
+  keeps the lease

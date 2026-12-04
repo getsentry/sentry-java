@@ -1,0 +1,32 @@
+# ViewPager2 shows a page with a nav root next to one without. The user swipes to the page without and back.
+
+▶ PagerActivity created
+▶ PagerActivity started
+▶ PagerActivity resumed
+▶ FirstPage created
+▶ FirstPage started
+▶ FirstPage#1's effect attaches
+FirstPage#1 registered: STARTED, hosted by PagerActivity
+FirstPage#1 started
+▶ FirstPage#1 navigates to First
+FirstPage#1 applied its first back stack update
+  no lease until it resumes: not resumed, while its host Activity is
+▶ FirstPage resumed
+FirstPage#1 resumed
+  lease: none → FirstPage#1
+  publish FirstPage#1
+= lease: FirstPage#1; published: FirstPage#1
+▶ PlainPage created
+▶ PlainPage started
+▶ FirstPage paused
+FirstPage#1 paused
+  lease withdrawn: FirstPage#1 → none, as its host Activity stayed resumed
+  unpublish FirstPage#1
+= lease: none; published: none
+▶ PlainPage resumed
+▶ PlainPage paused
+▶ FirstPage resumed
+FirstPage#1 resumed
+  lease: none → FirstPage#1
+  publish FirstPage#1
+= lease: FirstPage#1; published: FirstPage#1

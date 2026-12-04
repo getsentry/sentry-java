@@ -1,0 +1,51 @@
+# The SDK provides no scope (e.g., it's closed) while an Activity with a nav root opens over the leaseholder, then provides one again before the user goes back.
+
+▶ HomeActivity created
+▶ HomeActivity started
+▶ HomeActivity resumed
+▶ HomeActivity#1's effect attaches
+HomeActivity#1 registered: RESUMED, hosted by HomeActivity
+HomeActivity#1 started
+HomeActivity#1 resumed
+  no lease: no back stack update applied yet
+▶ HomeActivity#1 navigates to Home
+HomeActivity#1 applied its first back stack update
+  lease: none → HomeActivity#1
+  publish HomeActivity#1
+= lease: HomeActivity#1; published: HomeActivity#1
+▶ the SDK stops providing a scope
+▶ HomeActivity paused
+HomeActivity#1 paused
+  keeps the lease: no other nav root is resumed
+▶ DetailActivity created
+DetailActivity was created
+  lease withdrawn: HomeActivity#1 → none, as it isn't resumed, so DetailActivity is taken to cover it
+  nav state stays published, without a scope to unpublish it from
+= lease: none; published: HomeActivity#1
+▶ DetailActivity started
+▶ DetailActivity resumed
+▶ DetailActivity#1's effect attaches
+DetailActivity#1 registered: RESUMED, hosted by DetailActivity
+DetailActivity#1 started
+DetailActivity#1 resumed
+  no lease: no back stack update applied yet
+▶ DetailActivity#1 navigates to Detail
+DetailActivity#1 applied a back stack update without a scope, so it isn't its first
+▶ HomeActivity stopped
+HomeActivity#1 stopped
+▶ the SDK provides a scope again
+▶ DetailActivity paused
+DetailActivity#1 paused
+▶ HomeActivity started
+HomeActivity#1 started
+▶ HomeActivity resumed
+HomeActivity#1 resumed
+  lease: none → HomeActivity#1
+  publish HomeActivity#1
+= lease: HomeActivity#1; published: HomeActivity#1
+▶ DetailActivity stopped
+DetailActivity#1 stopped
+▶ DetailActivity destroyed
+DetailActivity#1 destroyed
+DetailActivity was destroyed
+  HomeActivity#1 may retry a nav transaction a ui.load blocked
