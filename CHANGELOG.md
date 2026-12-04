@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Behavioral Changes
+
+- Nav3: The navigation context is now sent as `android_navigation` with a `back_stack` field, instead of `Navigation` with a `Back Stack` field. Update any `beforeSend` callbacks or data scrubbing rules that use the old keys ([#6860](https://github.com/getsentry/sentry-java/pull/6860))
+
 ### Fixes
 
 - Session Replay: Stop dropping or freezing video when the device clock changes mid-recording ([#6542](https://github.com/getsentry/sentry-java/pull/6542))

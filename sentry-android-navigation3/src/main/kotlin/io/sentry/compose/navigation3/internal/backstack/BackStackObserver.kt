@@ -294,7 +294,7 @@ private data class BackStackData<T>(
 private class NavContext(private val options: SentryNavOptions) {
 
   private companion object {
-    private const val BACKSTACK_KEY = "Back Stack"
+    private const val BACKSTACK_KEY = "back_stack"
   }
 
   fun update(scope: INavScope, backStackEntries: List<NormalizedSentryBackStackEntry>) {
@@ -327,7 +327,7 @@ private class NavContext(private val options: SentryNavOptions) {
       emptyMap()
     }
 
-  /** Builds the `{"backstack": [...]}` map bound under [NAVIGATION_CONTEXT_KEY]. */
+  /** Builds the `{"back_stack": [...]}` map bound under [NAVIGATION_CONTEXT_KEY]. */
   private fun List<NormalizedSentryBackStackEntry>.toBackStackMap(): Map<String, Any?> =
     mapOf(BACKSTACK_KEY to serialize())
 }
