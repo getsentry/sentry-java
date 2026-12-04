@@ -41,6 +41,7 @@ internal object NavigationSessionLog {
   private val events = ArrayList<SessionEvent>()
   private val transactions = ArrayList<NavigationTransactionTrace>()
   private val notes = ArrayList<SessionNote>()
+  private val leaseDecisions = ArrayList<LeaseDecision>()
   private var droppedEvents = 0
   private var droppedTransactions = 0
   private var sessionStartMillis: Long? = null
@@ -66,6 +67,7 @@ internal object NavigationSessionLog {
       events.clear()
       transactions.clear()
       notes.clear()
+      leaseDecisions.clear()
       droppedEvents = 0
       droppedTransactions = 0
       sessionStartMillis = now
@@ -121,6 +123,7 @@ internal object NavigationSessionLog {
     val eventsSnapshot: List<SessionEvent>
     val transactionsSnapshot: List<NavigationTransactionTrace>
     val notesSnapshot: List<SessionNote>
+    val leaseSnapshot: List<LeaseDecision>
     val config: SessionConfig?
     val dropped: Pair<Int, Int>
     synchronized(lock) {
@@ -128,6 +131,7 @@ internal object NavigationSessionLog {
       eventsSnapshot = events.toList()
       transactionsSnapshot = transactions.toList()
       notesSnapshot = notes.toList()
+      leaseSnapshot = leaseDecisions.toList()
       config = sessionConfig
       dropped = droppedEvents to droppedTransactions
     }
@@ -138,6 +142,7 @@ internal object NavigationSessionLog {
         eventsSnapshot,
         transactionsSnapshot,
         notesSnapshot,
+        leaseSnapshot,
         dropped,
       )
       .render()
@@ -201,6 +206,24 @@ internal object NavigationSessionLog {
       if (sessionStartMillis == null) return
       notes.add(SessionNote(now, kind, subject))
       if (notes.size > EVENT_LIMIT) notes.removeAt(0)
+    }
+  }
+
+  /**
+   * Records a line of the SDK's Nav3 lease trace: an event, or, when indented, an outcome of the
+   * event before it. Safe to call from any thread, even under SDK locks.
+   */
+  fun recordLeaseTrace(line: String) {
+    val now = nowMillis()
+    synchronized(lock) {
+      if (sessionStartMillis == null) return
+      val last = leaseDecisions.lastOrNull()
+      if (line.startsWith(" ") && last != null) {
+        leaseDecisions[leaseDecisions.lastIndex] = last.withOutcome(line.trim())
+      } else {
+        leaseDecisions.add(LeaseDecision(now, line.trim(), emptyList()))
+        if (leaseDecisions.size > EVENT_LIMIT) leaseDecisions.removeAt(0)
+      }
     }
   }
 
@@ -369,6 +392,7 @@ private class SessionLogRenderer(
   private val events: List<SessionEvent>,
   sentTransactions: List<NavigationTransactionTrace>,
   private val notes: List<SessionNote>,
+  private val leaseDecisions: List<LeaseDecision>,
   private val dropped: Pair<Int, Int>,
 ) {
 
@@ -385,7 +409,8 @@ private class SessionLogRenderer(
     val timeline =
       (events.map { TimelineItem(it.epochMillis.toDouble(), event = it) } +
           unmatched.map { TimelineItem(it.startEpochMillis, transaction = it) } +
-          unusedNotes.map { TimelineItem(it.epochMillis.toDouble(), note = it) })
+          unusedNotes.map { TimelineItem(it.epochMillis.toDouble(), note = it) } +
+          leaseDecisions.map { TimelineItem(it.epochMillis.toDouble(), lease = it) })
         .sortedBy { it.epochMillis }
     val eventsWithTransactions = matches.keys.size
 
@@ -417,6 +442,17 @@ private class SessionLogRenderer(
         "Each (no transaction) gives a reason when the setup, the SDK's debug log, or a client " +
           "report explains it, and what was in flight at the time.",
       )
+      if (config?.debugLogging == false) {
+        appendLine(
+          "The SDK's debug log was off, so the log has no Nav3 lease decisions (LEASE). Turn it " +
+            "on to see which screen held the lease, and why, around a missing transaction.",
+        )
+      } else {
+        appendLine(
+          "LEASE lines are the SDK's Nav3 lease decisions: what the SDK observed, then which " +
+            "screen it let publish its screen and nav transaction, and why.",
+        )
+      }
       appendLine()
       timeline.forEachIndexed { index, item ->
         if (index > 0) appendLine()
@@ -437,6 +473,11 @@ private class SessionLogRenderer(
           appendLine(
             "${offset(item.epochMillis)}  ${"SDK".padEnd(KIND_WIDTH)}  ${item.note.describe()}",
           )
+        } else if (item.lease != null) {
+          appendLine(
+            "${offset(item.epochMillis)}  ${"LEASE".padEnd(KIND_WIDTH)}  ${item.lease.event}",
+          )
+          item.lease.outcomes.forEach { appendLine("$CHILD_INDENT  $it") }
         }
       }
     }
@@ -712,6 +753,7 @@ private class SessionLogRenderer(
     val event: SessionEvent? = null,
     val transaction: NavigationTransactionTrace? = null,
     val note: SessionNote? = null,
+    val lease: LeaseDecision? = null,
   )
 
   private class MissingTransaction(

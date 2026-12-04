@@ -29,6 +29,19 @@ internal enum class SessionNoteKind(val reason: String) {
 // Not a data class: two identical notes must stay distinct when they're matched to events.
 internal class SessionNote(val epochMillis: Long, val kind: SessionNoteKind, val subject: String)
 
+/**
+ * A decision of the SDK's Nav3 lease coordinator, from its trace: the [event] it handled at
+ * [epochMillis], and the [outcomes] it decided, e.g., which nav root holds the lease.
+ */
+// Not a data class: two identical decisions must stay distinct in the timeline.
+internal class LeaseDecision(
+  val epochMillis: Long,
+  val event: String,
+  val outcomes: List<String>,
+) {
+  fun withOutcome(outcome: String) = LeaseDecision(epochMillis, event, outcomes + outcome)
+}
+
 /** The SDK and sample settings a session was launched with. */
 internal class SessionConfig(
   val tracingEnabled: Boolean,
@@ -97,6 +110,10 @@ internal class SessionNoteLogger(private val delegate: ILogger) : ILogger {
   override fun isEnabled(level: SentryLevel?): Boolean = delegate.isEnabled(level)
 
   private fun recordNote(message: String, args: Array<out Any?>) {
+    if (message == NAV_LEASE_TRACE_MESSAGE) {
+      args.firstOrNull()?.let { NavigationSessionLog.recordLeaseTrace(it.toString()) }
+      return
+    }
     // Matched on the SDK's message templates. If one changes, the reason becomes "unknown".
     val kind =
       when (message) {
@@ -110,6 +127,8 @@ internal class SessionNoteLogger(private val delegate: ILogger) : ILogger {
   }
 }
 
+/** The template of the lines the SDK's Nav3 lease coordinator traces at DEBUG level. */
+private const val NAV_LEASE_TRACE_MESSAGE = "Nav3 lease: %s"
 private const val NAV_TRANSACTION_BLOCKED_MESSAGE =
   "Nav3 transaction for route %s is blocked by another active transaction."
 private const val INTERACTION_TRANSACTION_BLOCKED_MESSAGE =
