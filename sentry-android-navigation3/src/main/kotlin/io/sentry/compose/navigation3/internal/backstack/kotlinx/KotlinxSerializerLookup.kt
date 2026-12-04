@@ -5,12 +5,13 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializerOrNull
 
 /**
- * Returns [type]'s serializer, or `null` if unavailable, including when type arguments are needed.
- * Extends [serializerOrNull] to support private `@Serializable` objects. Also supports built-in
- * types and unannotated enums.
+ * Returns [type]'s serializer, or `null` if it has no serializer or if `type` is generic.
  *
- * May execute serializer code and throw. What that code throws through reflection, including fatal
- * errors such as [OutOfMemoryError], arrives wrapped in an [InvocationTargetException].
+ * Like [serializerOrNull], which it extends, it returns serializers for built-in types and enums
+ * that aren't `@Serializable`; unlike it, it also supports private `@Serializable` objects.
+ *
+ * May execute serializer code and throw. Whatever that code throws via reflection, including fatal
+ * errors such as [OutOfMemoryError], will arrive wrapped in an [InvocationTargetException].
  */
 @Suppress("SwallowedException")
 internal fun reflectiveSerializerOrNull(type: Class<*>): KSerializer<*>? =
@@ -23,9 +24,9 @@ internal fun reflectiveSerializerOrNull(type: Class<*>): KSerializer<*>? =
   }
 
 /**
- * Uses reflection to look up the serializer of a private `@Serializable object` through the members
- * the serialization compiler plugin generates for it. (kotlinx.serialization's consumer R8 rules
- * keep both members.) kotlinx.serialization's own object lookup reads the same two members, so this
+ * Uses reflection to look up the serializer of a private `@Serializable object` via the members the
+ * serialization compiler plugin generates for it. (kotlinx.serialization's consumer R8 rules keep
+ * both members.) kotlinx.serialization's own object lookup reads the same two members, so this
  * fallback can break only if that lookup breaks too.
  *
  * Propagates any exception thrown by the reflective lookup.

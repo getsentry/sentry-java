@@ -14,4 +14,11 @@ class BackStackEntryMapperTest {
 
     assertThat(homeMapper).isSameInstanceAs(BuiltInBackStackEntryMappers.serialName)
   }
+
+  @Test
+  fun `SerialNameAndProperties - returns the built-in properties mapper as a mapper for any entry type`() {
+    val homeMapper: BackStackEntryMapper<Home> = BackStackEntryMapper.SerialNameAndProperties
+
+    assertThat(homeMapper).isSameInstanceAs(BuiltInBackStackEntryMappers.serialNameAndProperties)
+  }
 }
