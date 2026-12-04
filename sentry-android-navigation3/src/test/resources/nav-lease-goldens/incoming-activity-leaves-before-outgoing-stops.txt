@@ -1,4 +1,5 @@
 # An incoming Activity takes the lease, then its effect leaves while the outgoing Activity is still visible, which rolls the lease back.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

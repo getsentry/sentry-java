@@ -46,6 +46,8 @@ import android.os.Bundle
 internal class NavActivityWatcher(
   private val onActivityCreatedOrResumed: (activity: Activity, event: ActivityEvent) -> Unit,
   private val onActivityDestroyed: (activity: Activity) -> Unit,
+  /** The API level whose callbacks to rely on. Only tests pass one other than the device's. */
+  private val apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
   /**
@@ -79,7 +81,7 @@ internal class NavActivityWatcher(
     // ActivityLifecycleIntegration's onActivityCreated, which finds the slot taken and never binds
     // the Activity's ui.load transaction. This is a known limitation (see the package README).
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      if (apiLevel < Build.VERSION_CODES.Q) {
         onActivityCreatedOrResumed(activity, ActivityEvent.CREATED)
       }
     }
@@ -98,7 +100,7 @@ internal class NavActivityWatcher(
 
     // Covers API levels below 29, which don't call onActivityPostDestroyed.
     override fun onActivityDestroyed(activity: Activity) {
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      if (apiLevel < Build.VERSION_CODES.Q) {
         this@NavActivityWatcher.onActivityDestroyed(activity)
       }
     }

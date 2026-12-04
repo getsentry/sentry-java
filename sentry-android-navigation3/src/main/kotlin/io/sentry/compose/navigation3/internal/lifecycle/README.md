@@ -311,5 +311,8 @@ response, the coordinator's decisions are nested under that, and `=` marks the l
     = lease: HomeActivity#1; published: HomeActivity#1
 ```
 
+Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
+transcript when both agree, or one per API level when they don't.
+
 Each scenario spells out the order of its lifecycle events, which follows the assumptions in
 [Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
