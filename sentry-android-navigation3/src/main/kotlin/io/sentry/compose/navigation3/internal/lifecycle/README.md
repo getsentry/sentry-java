@@ -363,5 +363,8 @@ response, the coordinator's decisions are nested under that, and `=` marks the l
 Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
 transcript when both agree, or one per API level when they don't.
 
+A golden scenario's event order is written by hand, so a passing golden test only shows that the policy handles that order. See
+[TESTING.md](TESTING.md) for why that order needs checking against a device, and how.
+
 Each scenario spells out the order of its lifecycle events, which follows the assumptions in
 [Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
