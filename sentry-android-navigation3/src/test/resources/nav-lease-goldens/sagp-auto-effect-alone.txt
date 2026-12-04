@@ -5,7 +5,8 @@
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect
-    saw the gate activate HomeActivity's auto effect
+    saw HomeActivity's auto-instrumented effect #1 registered with the gate
+      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
     saw HomeActivity#1 applied its first back stack update
       lease: none → HomeActivity#1

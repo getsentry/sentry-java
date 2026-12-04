@@ -128,7 +128,7 @@ internal fun <T : Any> GatedNavEffect(
     observer.register(
       gate = gate,
       navRoot = navRoot,
-      rootInfo = NavRootInfo(navRoot.lifecycle, context.findActivity()),
+      rootInfo = NavRootInfo(navRoot.lifecycle, context.findActivity(), navRoot.debugName),
     )
     onDispose { observer.unregister() }
   }

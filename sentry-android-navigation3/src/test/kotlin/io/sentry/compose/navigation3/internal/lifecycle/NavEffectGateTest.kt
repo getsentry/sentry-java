@@ -1,11 +1,8 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import com.google.common.truth.Truth.assertThat
-import io.sentry.ILogger
-import io.sentry.SentryLevel
+import io.sentry.SentryOptions
 import org.junit.Test
-import org.mockito.kotlin.inOrder
-import org.mockito.kotlin.mock
 
 class NavEffectGateTest {
 
@@ -211,64 +208,75 @@ class NavEffectGateTest {
   // region logging
 
   @Test
-  fun `logs manual registrations and auto effect transitions at debug level`() {
+  fun `traces registrations, departures, and the gate's decisions`() {
     val fixture = Fixture.create()
-    val auto = fixture.registerAuto("auto", navRoot)
+    val first = fixture.registerAuto("first", navRoot)
+    fixture.registerAuto("second", navRoot)
     val manual = fixture.registerManual(navRoot)
     manual.dispose()
-    auto.registration.dispose()
+    first.registration.dispose()
 
-    inOrder(fixture.logger) {
-      verify(fixture.logger)
-        .log(
-          SentryLevel.DEBUG,
-          "Auto-instrumented SentryNavEffect is now active (%d effects registered).",
-          1,
-        )
-      verify(fixture.logger)
-        .log(
-          SentryLevel.DEBUG,
-          "Manual SentryNavEffect registered; auto-instrumented effects in its nav root stay " +
-            "dormant (%d effects registered).",
-          2,
-        )
-      verify(fixture.logger)
-        .log(
-          SentryLevel.DEBUG,
-          "Auto-instrumented SentryNavEffect is now dormant because a manual SentryNavEffect is " +
-            "present in its nav root (%d effects registered).",
-          2,
-        )
-      verify(fixture.logger)
-        .log(SentryLevel.DEBUG, "Manual SentryNavEffect unregistered (%d effects registered).", 1)
-      verify(fixture.logger)
-        .log(
-          SentryLevel.DEBUG,
-          "Auto-instrumented SentryNavEffect is now active (%d effects registered).",
-          1,
-        )
-      verifyNoMoreInteractions()
-    }
+    assertThat(fixture.trace)
+      .containsExactly(
+        "Home's auto-instrumented effect #1 registered with the gate",
+        "  gate activates Home's auto-instrumented effect #1 (no manual effect or earlier " +
+          "auto-instrumented effect is in its nav root)",
+        "Home's auto-instrumented effect #2 registered with the gate",
+        "  gate keeps Home's auto-instrumented effect #2 dormant (Home's auto-instrumented " +
+          "effect #1 registered first)",
+        "Home's manual effect registered with the gate",
+        "  gate deactivates Home's auto-instrumented effect #1 (a manual effect is present in " +
+          "its nav root)",
+        "Home's manual effect left the gate",
+        "  gate activates Home's auto-instrumented effect #1 (no manual effect or earlier " +
+          "auto-instrumented effect is in its nav root)",
+        "Home's auto-instrumented effect #1 left the gate",
+        "  gate activates Home's auto-instrumented effect #2 (no manual effect or earlier " +
+          "auto-instrumented effect is in its nav root)",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `decides even if tracing throws`() {
+    val fixture = Fixture.create()
+    fixture.traceThrows = true
+
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    assertThat(auto.isActive).isTrue()
   }
 
   // endregion
 
   private class Fixture private constructor() {
 
-    val logger = mock<ILogger>()
+    /** Lines the gate traced, in order. */
+    val trace = mutableListOf<String>()
 
-    val gate = NavEffectGate { logger }
+    /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
+    var traceThrows = false
+
+    val gate =
+      NavEffectGate(
+        tracer = { _, line ->
+          check(!traceThrows) { "The host app's logger failed" }
+          trace += line()
+        },
+        options = { SentryOptions() },
+      )
 
     /** Activations and deactivations of all registered auto effects, in the order they happened. */
     val events = mutableListOf<String>()
 
     fun registerAuto(name: String, navRoot: Any): AutoEffect {
       val effect = AutoEffect(name, events)
-      effect.registration = gate.registerAuto(navRoot, effect)
+      effect.registration = gate.registerAuto(navRoot, effect, rootName = "Home")
       return effect
     }
 
-    fun registerManual(navRoot: Any): NavEffectGateRegistration = gate.registerManual(navRoot)
+    fun registerManual(navRoot: Any): NavEffectGateRegistration =
+      gate.registerManual(navRoot, rootName = "Home")
 
     companion object {
       fun create(): Fixture = Fixture()

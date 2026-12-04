@@ -4,6 +4,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGateListener
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGateRegistration
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.debugName
 
 /**
  * Observes a back stack through a [CoordinatedBackStackObserver] for an auto-instrumented
@@ -45,7 +46,7 @@ internal class GatedBackStackObserver<T : Any>(
    */
   fun register(gate: NavEffectGate, navRoot: Any, rootInfo: NavRootInfo) {
     this.rootInfo = rootInfo
-    registration = gate.registerAuto(navRoot, this)
+    registration = gate.registerAuto(navRoot, this, rootInfo.name ?: navRoot.debugName)
   }
 
   /** Unregisters this effect from its gate, deactivating it if it's active. */

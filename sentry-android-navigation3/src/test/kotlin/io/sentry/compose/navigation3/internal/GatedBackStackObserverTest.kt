@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGateRegistration
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
@@ -152,7 +153,7 @@ class GatedBackStackObserverTest {
 
     gatedObserver.register(fixture.gate, navRoot, fixture.rootInfo)
 
-    verify(fixture.gate).registerAuto(navRoot, gatedObserver)
+    verify(fixture.gate).registerAuto(navRoot, gatedObserver, navRoot.debugName)
   }
 
   @Test
@@ -184,7 +185,7 @@ class GatedBackStackObserverTest {
     val registration = mock<NavEffectGateRegistration>()
     val gate =
       mock<NavEffectGate>().also {
-        whenever(it.registerAuto(any(), any())).thenReturn(registration)
+        whenever(it.registerAuto(any(), any(), any())).thenReturn(registration)
       }
 
     /** Observers created by [gatedObserver], in creation order. */
