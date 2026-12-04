@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.sentry.samples.android.navigation.common.MAX_CAPTURED_BACK_STACK_ENTRIES
 import java.util.Locale
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
@@ -608,10 +609,10 @@ internal enum class Nav3PerformancePreset(
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
   ),
-  CAPTURE_100_OF_100(
-    "Capture 100 of 100",
+  CAPTURE_25_OF_100(
+    "Capture 25 of 100",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -619,7 +620,7 @@ internal enum class Nav3PerformancePreset(
   HEAVY(
     "Heavy",
     50,
-    50,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.NESTED,
@@ -627,7 +628,7 @@ internal enum class Nav3PerformancePreset(
   SUPER_HEAVY(
     "Super heavy",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -635,7 +636,7 @@ internal enum class Nav3PerformancePreset(
   NO_ARGUMENTS(
     "No arguments",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK_WITHOUT_ARGUMENTS,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -643,7 +644,7 @@ internal enum class Nav3PerformancePreset(
   TOP_ONLY(
     "Top only",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.TOP_ONLY,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -651,7 +652,7 @@ internal enum class Nav3PerformancePreset(
   DISABLED_CONTROL(
     "Disabled control",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.DISABLED,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.EMPTY,
@@ -819,7 +820,9 @@ internal fun Nav3PerformancePanel(
           },
           onIncrement = {
             controls.onMaxCapturedBackStackEntriesChange(
-              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(100),
+              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(
+                MAX_CAPTURED_BACK_STACK_ENTRIES,
+              ),
             )
           },
         )

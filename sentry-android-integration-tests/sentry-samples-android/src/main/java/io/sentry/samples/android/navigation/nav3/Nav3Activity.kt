@@ -245,8 +245,8 @@ private fun Nav3SampleApp(
       if (!isPerformanceScenario) {
         BackStackEntryMapper.SerialNameAndProperties
       } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME_AND_PROPERTIES) {
-        // Times the duration of each call to the built-in mapper. Properties are encoded later,
-        // when SentryNavEffect reads the arguments, so its own timing includes them.
+        // Times the duration of each call to the built-in mapper, which includes encoding the
+        // route's properties.
         val mapper =
           if (integrationMode.includeArguments) {
             BackStackEntryMapper.SerialNameAndProperties
