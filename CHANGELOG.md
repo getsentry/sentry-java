@@ -5,12 +5,6 @@
 > - Java 8 support will be dropped. SDK 9.0.0 requires Java 11+. See [#6469](https://github.com/getsentry/sentry-java/issues/6469).
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 
-## Unreleased
-
-### Internal
-
-- Core: The `io.sentry.internal` package and its subpackages are not public API and may change in any release ([#6859](https://github.com/getsentry/sentry-java/pull/6859))
-
 ## 8.67.0
 
 ### Improvements
