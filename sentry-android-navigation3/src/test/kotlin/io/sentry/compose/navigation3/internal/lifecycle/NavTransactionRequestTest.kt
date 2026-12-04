@@ -8,6 +8,7 @@ import io.sentry.Scope
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
 import io.sentry.protocol.TransactionNameSource
@@ -20,7 +21,7 @@ import org.mockito.kotlin.whenever
 
 class NavTransactionRequestTest {
 
-  private val navigationContext = mapOf("backstack" to listOf(mapOf("route" to "/Checkout")))
+  private val navigationContext = mapOf("Back Stack" to listOf(mapOf("entry" to "/Checkout")))
 
   private val scope = Scope(SentryOptions())
 
@@ -31,7 +32,7 @@ class NavTransactionRequestTest {
     val request =
       NavTransactionRequest.forDestination(
         name = "/Checkout",
-        arguments = mapOf("id" to "1"),
+        data = emptyMap(),
         contexts = emptyMap(),
         viewNames = null,
         options = options,
@@ -45,7 +46,45 @@ class NavTransactionRequestTest {
     assertThat(fixture.startedOptions.map { it.idleTimeout }).containsExactly(200L, 300L).inOrder()
     assertThat(fixture.startedOptions.map { it.origin })
       .containsExactly("auto.navigation.nav3", "auto.navigation.nav3")
-    verify(fixture.startedTransactions.first()).setData("arguments", mapOf("id" to "1"))
+  }
+
+  @Test
+  fun `forDestination() - sets the given data on each transaction`() {
+    val fixture = Fixture.create()
+    val request =
+      NavTransactionRequest.forDestination(
+        name = "/unknown",
+        data = mapOf("arguments" to mapOf("id" to "1"), "unknown_entry_reason" to "unmapped"),
+        contexts = emptyMap(),
+        viewNames = null,
+        options = SentryOptions(),
+      )
+
+    request.start(fixture.scopes, scope)
+    request.start(fixture.scopes, scope)
+
+    assertThat(fixture.startedTransactions).hasSize(2)
+    fixture.startedTransactions.forEach { transaction ->
+      verify(transaction).setData("arguments", mapOf("id" to "1"))
+      verify(transaction).setData("unknown_entry_reason", "unmapped")
+    }
+  }
+
+  @Test
+  fun `forDestination() - sets no data on transactions when given empty data`() {
+    val fixture = Fixture.create()
+    val request =
+      NavTransactionRequest.forDestination(
+        name = "/Checkout",
+        data = emptyMap(),
+        contexts = emptyMap(),
+        viewNames = null,
+        options = SentryOptions(),
+      )
+
+    val transaction = request.start(fixture.scopes, scope)!!
+
+    verify(transaction, never()).setData(any(), any())
   }
 
   @Test
