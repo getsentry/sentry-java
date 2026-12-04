@@ -13,12 +13,12 @@ class JavaMemoryCollectorTest {
 
   @Test
   fun `when collect, only heap memory is collected`() {
-    val data = PerformanceCollectionData(10, 10)
+    val data = PerformanceCollectionData(10)
     val usedMemory = fixture.runtime.totalMemory() - fixture.runtime.freeMemory()
     fixture.collector.collect(data)
     assertThat(data.hasUsedNativeMemory()).isFalse()
     assertThat(data.hasUsedHeapMemory()).isTrue()
     assertThat(data.usedHeapMemory).isEqualTo(usedMemory)
-    assertThat(data.nanoTimestamp).isEqualTo(10)
+    assertThat(data.tickNanos).isEqualTo(10)
   }
 }

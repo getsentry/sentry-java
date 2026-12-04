@@ -3,6 +3,7 @@ package io.sentry.android.core
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.sentry.DateUtils
 import io.sentry.ILogger
 import io.sentry.ISentryExecutorService
 import io.sentry.PerformanceCollectionData
@@ -17,7 +18,6 @@ import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertContentEquals
@@ -277,13 +277,13 @@ class AndroidProfilerTest {
   fun `profiler includes performance measurements when passed on end`() {
     val profiler = fixture.getSut()
     val performanceCollectionData = ArrayList<PerformanceCollectionData>()
-    var singleData = PerformanceCollectionData(10, 10)
+    var singleData = PerformanceCollectionData(10)
     singleData.usedHeapMemory = 2
     singleData.usedNativeMemory = 3
     singleData.cpuUsagePercentage = 1.4
     performanceCollectionData.add(singleData)
 
-    singleData = PerformanceCollectionData(20, 20)
+    singleData = PerformanceCollectionData(20)
     singleData.usedHeapMemory = 3
     singleData.usedNativeMemory = 4
     performanceCollectionData.add(singleData)
@@ -305,25 +305,29 @@ class AndroidProfilerTest {
   }
 
   @Test
-  fun `performance measurements are placed by their tick, not their wall timestamp`() {
+  fun `performance measurements are timed by their tick from the profile start`() {
     val profiler = fixture.getSut()
-    val profileStartNanos = profiler.start()!!.startNanos
-    // Wall timestamps that disagree with the ticks, as after a clock step during the profile.
+    val start = profiler.start()!!
+    val startEpochNanos = DateUtils.millisToNanos(start.startTimestamp.time)
     val samples =
       listOf(
-        PerformanceCollectionData(0, profileStartNanos + 1_000_000).apply { usedHeapMemory = 2 },
-        PerformanceCollectionData(TimeUnit.HOURS.toNanos(5), profileStartNanos + 2_000_000).apply {
-          usedHeapMemory = 3
-        },
+        PerformanceCollectionData(start.startNanos + 1_000_000).apply { usedHeapMemory = 2 },
+        PerformanceCollectionData(start.startNanos + 2_000_000).apply { usedHeapMemory = 3 },
       )
 
-    val data = profiler.endAndCollect(false, samples)
+    val values =
+      profiler
+        .endAndCollect(false, samples)!!
+        .measurementsMap[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!
+        .values
 
+    assertContentEquals(listOf("1000000", "2000000"), values.map { it.relativeStartNs })
     assertContentEquals(
-      listOf("1000000", "2000000"),
-      data!!.measurementsMap[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!.values.map {
-        it.relativeStartNs
-      },
+      listOf(
+        DateUtils.nanosToSeconds(startEpochNanos + 1_000_000),
+        DateUtils.nanosToSeconds(startEpochNanos + 2_000_000),
+      ),
+      values.map { it.timestamp },
     )
   }
 

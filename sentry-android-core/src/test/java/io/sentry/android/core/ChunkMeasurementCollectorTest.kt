@@ -1,6 +1,7 @@
 package io.sentry.android.core
 
 import io.sentry.CompositePerformanceCollector
+import io.sentry.DateUtils
 import io.sentry.PerformanceCollectionData
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
 import io.sentry.profilemeasurements.ProfileMeasurement
@@ -107,27 +108,29 @@ class ChunkMeasurementCollectorTest {
   }
 
   @Test
-  fun `performance samples are placed by their tick, not their wall timestamp`() {
+  fun `performance samples are timed by their tick from the chunk start`() {
     val performanceCollector: CompositePerformanceCollector = mock()
     val collector = PerfettoContinuousProfiler.ChunkMeasurementCollector(mock())
     collector.start(performanceCollector, "chunk")
-    val chunkStart = collector.getProperty<Long>("profileStartElapsedRealtimeNanos")
-    // Wall timestamps that disagree with the ticks, as after a clock step during the chunk.
+    val chunkStartTick = collector.getProperty<Long>("profileStartElapsedRealtimeNanos")
+    val chunkStartEpochNanos = collector.getProperty<Long>("profileStartEpochNanos")
     whenever(performanceCollector.stop(any<String>()))
       .thenReturn(
         listOf(
-          PerformanceCollectionData(0, chunkStart + 1_000_000).apply { usedHeapMemory = 1 },
-          PerformanceCollectionData(TimeUnit.HOURS.toNanos(5), chunkStart + 2_000_000).apply {
-            usedHeapMemory = 2
-          },
+          PerformanceCollectionData(chunkStartTick + 1_000_000).apply { usedHeapMemory = 1 },
+          PerformanceCollectionData(chunkStartTick + 2_000_000).apply { usedHeapMemory = 2 },
         ),
       )
 
-    val measurements = collector.stop()
+    val values = collector.stop()[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!.values
 
+    assertEquals(listOf("1000000", "2000000"), values.map { it.relativeStartNs })
     assertEquals(
-      listOf("1000000", "2000000"),
-      measurements[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!.values.map { it.relativeStartNs },
+      listOf(
+        DateUtils.nanosToSeconds(chunkStartEpochNanos + 1_000_000),
+        DateUtils.nanosToSeconds(chunkStartEpochNanos + 2_000_000),
+      ),
+      values.map { it.timestamp },
     )
   }
 
@@ -139,7 +142,7 @@ class ChunkMeasurementCollectorTest {
 
   /** A null measurement is left unset, as it would be by a collector that did not report it. */
   private fun perfData(nanos: Long, cpu: Double?, heap: Long?, native: Long?) =
-    PerformanceCollectionData(nanos, nanos).apply {
+    PerformanceCollectionData(nanos).apply {
       cpu?.let { cpuUsagePercentage = it }
       heap?.let { usedHeapMemory = it }
       native?.let { usedNativeMemory = it }
