@@ -1603,6 +1603,50 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
+  fun `a nav root takes the lease on its first back stack update while tracing throws`() {
+    val fixture = Fixture.create()
+    val first = TestOwner(RESUMED)
+    val firstRegistration = fixture.acquireLease("first", first)
+    first.lifecycle.currentState = STARTED
+    fixture.traceThrows = true
+
+    val second = fixture.acquireLease("second", TestOwner(CREATED))
+
+    assertThat(firstRegistration.hasLease).isFalse()
+    assertThat(second.hasLease).isTrue()
+    assertThat(fixture.unpublished).containsExactly("first")
+    assertThat(fixture.published).containsExactly("first", "second").inOrder()
+  }
+
+  @Test
+  fun `the leaseholder hands off the lease when it leaves the composition while tracing throws`() {
+    val fixture = Fixture.create()
+    val other = fixture.acquireLease("other", TestOwner(RESUMED))
+    val owner = fixture.acquireLease("owner", TestOwner(RESUMED))
+    fixture.traceThrows = true
+
+    owner.dispose()
+
+    assertThat(other.hasLease).isTrue()
+    assertThat(fixture.unpublished).containsExactly("other", "owner").inOrder()
+    assertThat(fixture.published).containsExactly("other", "owner", "other").inOrder()
+  }
+
+  @Test
+  fun `the leaseholder withdraws the lease when it pauses in a resumed activity while tracing throws`() {
+    val fixture = Fixture.create()
+    val host = fixture.lifecycleOwnerActivity(TestOwner(RESUMED).lifecycle)
+    val owner = TestOwner(RESUMED)
+    val registration = fixture.acquireLease("owner", owner, host = host)
+    fixture.traceThrows = true
+
+    owner.lifecycle.currentState = STARTED
+
+    assertThat(registration.hasLease).isFalse()
+    assertThat(fixture.unpublished).containsExactly("owner")
+  }
+
+  @Test
   fun `numbers the nav roots registered under each name, and names an unnamed one NavRoot`() {
     val fixture = Fixture.create()
     fixture.register("owner", TestOwner(CREATED))
@@ -1642,7 +1686,16 @@ class NavLeaseCoordinatorTest {
     /** Lines the coordinator traced, in order. */
     val trace = mutableListOf<String>()
 
-    val navLeaseCoordinator = NavLeaseCoordinator(tracer = { _, line -> trace += line() })
+    /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
+    var traceThrows = false
+
+    val navLeaseCoordinator =
+      NavLeaseCoordinator(
+        tracer = { _, line ->
+          check(!traceThrows) { "The host app's logger failed" }
+          trace += line()
+        },
+      )
 
     // Shared by scope and scopes, as in production.
     private val options = SentryOptions()

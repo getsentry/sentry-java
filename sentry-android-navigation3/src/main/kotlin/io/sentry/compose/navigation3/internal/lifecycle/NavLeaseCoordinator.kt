@@ -12,6 +12,7 @@ import androidx.lifecycle.LifecycleOwner
 import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.SentryOptions
+import io.sentry.util.ExceptionUtils
 import java.lang.ref.WeakReference
 
 /**
@@ -214,9 +215,19 @@ internal class NavLeaseCoordinator(
     }
   }
 
-  /** Traces the line [line] builds, with this candidate's scopes' options. */
+  /**
+   * Traces the line [line] builds, with this candidate's scopes' options.
+   *
+   * Ignores what tracing throws: the trace calls the host app's logger, and a decision traced
+   * halfway through, e.g., between taking the lease and publishing, must still complete.
+   */
+  @Suppress("TooGenericExceptionCaught")
   private fun Candidate.trace(line: () -> String) {
-    tracer.trace(options, line)
+    try {
+      tracer.trace(options, line)
+    } catch (t: Throwable) {
+      ExceptionUtils.rethrowIfFatal(t)
+    }
   }
 
   /** This candidate's label, or `none` given `null`. */
