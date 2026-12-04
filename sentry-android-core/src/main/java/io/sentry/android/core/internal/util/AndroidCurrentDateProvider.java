@@ -32,6 +32,7 @@ public final class AndroidCurrentDateProvider implements ICurrentDateProvider {
   private AndroidCurrentDateProvider() {}
 
   @Override
+  @SuppressWarnings("deprecation")
   public long getCurrentTimeMillis() {
     return SystemClock.uptimeMillis();
   }
