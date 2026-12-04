@@ -1,4 +1,4 @@
-# A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when their Activity is recreated, e.g., on a configuration change. Both are restored together, the dialog's window composes first, and the Fragment beneath takes the lease.
+# A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when their Activity is recreated, e.g., on a configuration change. Both are restored together, and the dialog's window composes first. The Fragment beneath doesn't take the lease from the dialog.
 
 ## Below API 29
 
@@ -20,7 +20,7 @@
 ▶ Android starts PickerDialog
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-    saw PickerDialog#1 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#1 registered (RESUMED, in a dialog window of HomeActivity)
     saw PickerDialog#1 applied its first back stack update
       lease: MainFragment#1 → PickerDialog#1
       unpublish MainFragment#1
@@ -58,7 +58,7 @@
 ▶ Android resumes MainFragment
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-    saw PickerDialog#2 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#2 registered (RESUMED, in a dialog window of HomeActivity)
     saw PickerDialog#2 applied its first back stack update
       lease: none → PickerDialog#2
       publish PickerDialog#2
@@ -68,12 +68,10 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      lease: PickerDialog#2 → MainFragment#2
-      unpublish PickerDialog#2
-      publish MainFragment#2
+      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-    = lease: MainFragment#2; published: MainFragment#2
+      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
 
 ## API 29+
 
@@ -95,7 +93,7 @@
 ▶ Android starts PickerDialog
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-    saw PickerDialog#1 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#1 registered (RESUMED, in a dialog window of HomeActivity)
     saw PickerDialog#1 applied its first back stack update
       lease: MainFragment#1 → PickerDialog#1
       unpublish MainFragment#1
@@ -131,7 +129,7 @@
 ▶ Android resumes MainFragment
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-    saw PickerDialog#2 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#2 registered (RESUMED, in a dialog window of HomeActivity)
     saw PickerDialog#2 applied its first back stack update
       lease: none → PickerDialog#2
       publish PickerDialog#2
@@ -141,9 +139,7 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      lease: PickerDialog#2 → MainFragment#2
-      unpublish PickerDialog#2
-      publish MainFragment#2
+      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-    = lease: MainFragment#2; published: MainFragment#2
+      no lease for MainFragment#2 (the leaseholder, PickerDialog#2, is in a dialog window above it; it takes the lease when PickerDialog#2 pauses or leaves)

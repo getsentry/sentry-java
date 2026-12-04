@@ -64,10 +64,17 @@ A displaced nav root remains eligible for lease restoration until it stops (`ON_
 root's nav data is reinstated, and so is its nav transaction if unfinished. Otherwise, the nav root gets a new nav transaction (see
 [below](#returning-to-a-nav-root)).
 
-> † The exception is an incoming nav root that isn't resumed while the leaseholder or the incoming
-nav root's host Activity is, e.g., a preloaded ViewPager2 Fragment page next to the current one,
-whether or not the current page has a `SentryNavEffect`. The user isn't interacting with such a
-nav root yet, so it acquires the lease when it resumes instead.
+> † There are two exceptions:
+>
+> - An incoming nav root that isn't resumed while the leaseholder or the incoming nav root's host Activity is, e.g., a preloaded ViewPager2
+>   Fragment page next to the current one, whether or not the current page has a `SentryNavEffect`. The user isn't interacting with such a
+>   nav root yet, so it acquires the lease when it resumes instead.
+> - An incoming nav root in its host Activity's own window while the leaseholder is resumed in a dialog window of the same Activity, e.g.,
+>   a `DialogFragment`'s. It doesn't take the lease when it resumes either. A dialog doesn't pause the content beneath it, and when the two
+>   start together (the dialog is shown at launch, or both are restored after a configuration change), the dialog's window can compose
+>   first, so the order of first back stack updates doesn't say which one is on top. The nav root beneath gets the lease when the dialog's
+>   nav root pauses or leaves. Between two dialog windows, the usual rule applies. Each nav root's window comes from its effect's
+>   `LocalView` (`NavRootInfo.isInDialogWindow`).
 
 The following diagram illustrates how handoff works when nav root B is an Activity that opens over nav root A's Activity. B's effect
 attaches only once B's window is attached, after B resumes, so when B is created, the coordinator can't tell it from an Activity without a

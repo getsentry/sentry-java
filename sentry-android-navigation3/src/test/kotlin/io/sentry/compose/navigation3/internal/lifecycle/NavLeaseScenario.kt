@@ -225,6 +225,9 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
 
+    /** Whether this handle's content is in a dialog window above [activity]'s own window. */
+    open val isInDialogWindow: Boolean = false
+
     open fun create() = move("creates", CREATED)
 
     open fun start() = move("starts", STARTED)
@@ -249,7 +252,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
-      val root = NavRoot(name, lifecycle, activity)
+      val root = NavRoot(name, lifecycle, activity, isInDialogWindow)
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
           Lifecycle.Event.ON_CREATE -> root.attach()
@@ -325,10 +328,21 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     /** A Fragment named [name] that this Activity hosts, in the INITIALIZED state. */
     fun fragment(name: String): FragmentHandle = FragmentHandle(name, this).also { fragments += it }
+
+    /**
+     * A `DialogFragment` named [name] that this Activity hosts, whose content is in a dialog
+     * window, in the INITIALIZED state.
+     */
+    fun dialogFragment(name: String): FragmentHandle =
+      FragmentHandle(name, this, isInDialogWindow = true).also { fragments += it }
   }
 
   /** A Fragment, whose lifecycle a scenario moves on its own, apart from its host Activity's. */
-  inner class FragmentHandle(name: String, host: ActivityHandle) : LifecycleHandle(name) {
+  inner class FragmentHandle(
+    name: String,
+    host: ActivityHandle,
+    override val isInDialogWindow: Boolean = false,
+  ) : LifecycleHandle(name) {
 
     private val owner =
       object : LifecycleOwner {
@@ -346,6 +360,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     private val name: String,
     private val lifecycle: Lifecycle,
     private val activity: Activity,
+    private val isInDialogWindow: Boolean,
   ) {
 
     val label: String
@@ -367,7 +382,11 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+        coordinator.register(
+          scopes,
+          NavRootInfo(lifecycle, activity, name, isInDialogWindow),
+          Publisher(label),
+        )
       registration?.onBackStackUpdate()
     }
 
