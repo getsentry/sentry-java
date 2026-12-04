@@ -319,8 +319,7 @@ class NavLeaseGoldenTest {
       "dialog-fragment-over-fragment-backgrounded",
       "A DialogFragment with a nav root shows over a Fragment with one. The app goes to the " +
         "background and returns, then the user dismisses the dialog. The Fragments pause, stop, " +
-        "start, and resume in the order two-fragment-roots-backgrounded uses; not yet checked " +
-        "against a device with a dialog.",
+        "start, and resume in the order they were added, as on a device.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
@@ -339,11 +338,11 @@ class NavLeaseGoldenTest {
       dialog.compose("Picker")
 
       home.pause()
-      dialog.pause()
       main.pause()
+      dialog.pause()
       home.stop()
-      dialog.stop()
       main.stop()
+      dialog.stop()
 
       home.start()
       main.start()
@@ -362,7 +361,7 @@ class NavLeaseGoldenTest {
     leaseScenario(
       "two-fragment-roots-backgrounded",
       "An Activity shows two Fragments with nav roots side by side and goes to the background. " +
-        "The Activity pauses before its Fragments.",
+        "The Activity pauses before its Fragments, which pause in the order they were added.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
@@ -380,11 +379,11 @@ class NavLeaseGoldenTest {
       detail.compose("Detail")
 
       home.pause()
-      detail.pause()
       list.pause()
+      detail.pause()
       home.stop()
-      detail.stop()
       list.stop()
+      detail.stop()
 
       home.start()
       list.start()

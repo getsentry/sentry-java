@@ -63,6 +63,8 @@ These show the kinds of errors to expect. Add to the list when a device check fi
   destroyed, and popping back creates a new nav root.
 - **Window order:** a scenario showed a dialog over a running Fragment. On a device, a dialog shown at launch, or restored after a
   configuration change, composes before the Fragment beneath it, which changes who gets the lease.
+- **Fragment order:** two scenarios paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager`
+  pauses, stops, starts, and resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
 - **API levels:** scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the coordinator after its
   Fragments' destruction, not before.
 - **Gestures:** a predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again if the

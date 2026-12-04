@@ -1,4 +1,4 @@
-# An Activity shows two Fragments with nav roots side by side and goes to the background. The Activity pauses before its Fragments.
+# An Activity shows two Fragments with nav roots side by side and goes to the background. The Activity pauses before its Fragments, which pause in the order they were added.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
@@ -28,17 +28,17 @@
     saw DetailPane#1 resumed
     = lease: DetailPane#1; published: DetailPane#1
 ▶ Android pauses HomeActivity
+▶ Android pauses ListPane
+    saw ListPane#1 paused
 ▶ Android pauses DetailPane
     saw DetailPane#1 paused
       lease kept: DetailPane#1 (no other nav root is resumed, and HomeActivity paused)
-▶ Android pauses ListPane
-    saw ListPane#1 paused
 ▶ Android stops HomeActivity
+▶ Android stops ListPane
+    saw ListPane#1 stopped
 ▶ Android stops DetailPane
     saw DetailPane#1 stopped
       lease kept: DetailPane#1 (no other nav root is resumed)
-▶ Android stops ListPane
-    saw ListPane#1 stopped
 ▶ Android starts HomeActivity
 ▶ Android starts ListPane
     saw ListPane#1 started

@@ -1,4 +1,4 @@
-# A DialogFragment with a nav root shows over a Fragment with one. The app goes to the background and returns, then the user dismisses the dialog. The Fragments pause, stop, start, and resume in the order two-fragment-roots-backgrounded uses; not yet checked against a device with a dialog.
+# A DialogFragment with a nav root shows over a Fragment with one. The app goes to the background and returns, then the user dismisses the dialog. The Fragments pause, stop, start, and resume in the order they were added, as on a device.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
@@ -28,17 +28,17 @@
     saw PickerDialog#1 resumed
     = lease: PickerDialog#1; published: PickerDialog#1
 ▶ Android pauses HomeActivity
+▶ Android pauses MainFragment
+    saw MainFragment#1 paused
 ▶ Android pauses PickerDialog
     saw PickerDialog#1 paused
       lease kept: PickerDialog#1 (no other nav root is resumed, and HomeActivity paused)
-▶ Android pauses MainFragment
-    saw MainFragment#1 paused
 ▶ Android stops HomeActivity
+▶ Android stops MainFragment
+    saw MainFragment#1 stopped
 ▶ Android stops PickerDialog
     saw PickerDialog#1 stopped
       lease kept: PickerDialog#1 (no other nav root is resumed)
-▶ Android stops MainFragment
-    saw MainFragment#1 stopped
 ▶ Android starts HomeActivity
 ▶ Android starts MainFragment
     saw MainFragment#1 started
