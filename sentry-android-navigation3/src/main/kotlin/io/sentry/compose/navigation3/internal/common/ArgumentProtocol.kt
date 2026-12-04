@@ -142,7 +142,7 @@ internal interface ArgumentSink {
  * `SerialNameAndProperties` filters sensitive values to comply with Sentry's
  * [sensitive denylist policy](https://develop.sentry.dev/sdk/foundations/client/data-collection/#sensitive-denylist).
  */
-internal interface ArgumentSource {
+internal fun interface ArgumentSource {
   fun writeTo(sink: ArgumentSink)
 }
 

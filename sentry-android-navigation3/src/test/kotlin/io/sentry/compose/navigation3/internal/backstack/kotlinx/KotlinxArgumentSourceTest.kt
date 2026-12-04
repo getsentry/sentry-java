@@ -433,7 +433,8 @@ class KotlinxArgumentSourceTest {
         argumentSourceOf(serializer, Detail(overLimitId)).writeTo(sink)
       }
 
-    assertThat(thrown).isSameInstanceAs(sink.failure)
+    assertThat(thrown)
+      .isSameInstanceAs(assertFailsWith<DropArgumentsException> { sink.checkNotDropped() })
     assertThat(thrown.reason).isEqualTo(ArgumentDropReason.CHARACTER_LIMIT)
     assertThat(failures).isEmpty()
   }
@@ -448,7 +449,8 @@ class KotlinxArgumentSourceTest {
         argumentSourceOf(serializer, Detail(overLimitId)).writeTo(sink)
       }
 
-    assertThat(thrown).isSameInstanceAs(sink.failure)
+    assertThat(thrown)
+      .isSameInstanceAs(assertFailsWith<DropArgumentsException> { sink.checkNotDropped() })
     assertThat(thrown.reason).isEqualTo(ArgumentDropReason.CHARACTER_LIMIT)
     assertThat(failures).isEmpty()
   }
@@ -539,7 +541,8 @@ class KotlinxArgumentSourceTest {
 
     val thrown = assertFailsWith<DropArgumentsException> { source.writeTo(sink) }
 
-    assertThat(thrown).isSameInstanceAs(sink.failure)
+    assertThat(thrown)
+      .isSameInstanceAs(assertFailsWith<DropArgumentsException> { sink.checkNotDropped() })
     assertThat(thrown.reason).isEqualTo(ArgumentDropReason.CHARACTER_LIMIT)
     assertThat(thrown.warning).isEqualTo(DropArgumentsException.MAX_CHARACTER_WARNING)
     assertThat(detailSerializer.serialized).hasSize(1)
@@ -559,7 +562,7 @@ class KotlinxArgumentSourceTest {
 
     assertThat(thrown.reason).isEqualTo(ArgumentDropReason.ENCODING_FAILED)
     assertThat(thrown.warning).isNull()
-    assertThat(sink.failure).isNull()
+    sink.checkNotDropped()
     assertThat(detailSerializer.serialized).hasSize(1)
     assertThat(failures).containsExactly(error)
   }
@@ -610,7 +613,7 @@ class KotlinxArgumentSourceTest {
     val thrown = assertFailsWith<DropArgumentsException> { source.writeTo(sink) }
 
     assertThat(thrown.reason).isEqualTo(ArgumentDropReason.ENCODING_FAILED)
-    assertThat(sink.failure).isNull()
+    sink.checkNotDropped()
     assertThat(failures).containsExactly(serializer.error)
   }
 

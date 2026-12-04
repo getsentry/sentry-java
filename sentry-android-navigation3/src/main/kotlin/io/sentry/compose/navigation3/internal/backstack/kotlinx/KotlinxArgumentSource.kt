@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.backstack.kotlinx
 import io.sentry.compose.navigation3.internal.common.ArgumentBudget
 import io.sentry.compose.navigation3.internal.common.ArgumentSink
 import io.sentry.compose.navigation3.internal.common.ArgumentSource
+import io.sentry.compose.navigation3.internal.common.ArgumentWriteResult
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.HostArgumentSource
 import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
@@ -62,47 +63,56 @@ internal class KotlinxArgumentSource(
     }
   }
 
+  /**
+   * Encodes the entry's properties into [sink], turning any failure of the entry's serializers into
+   * an [ArgumentDropReason.ENCODING_FAILED] drop. A broken limit propagates unchanged, as does the
+   * limit a serializer broke before throwing its own exception.
+   */
   @Suppress("ThrowsCount")
   private fun encode(sink: ArgumentSink) {
     try {
       KotlinxPropertiesEncoder.encode(serializer, backStackEntry, sink)
     } catch (e: DropArgumentsException) {
-      // Prefer the sink's first failure because it determines whether older entries keep their
-      // arguments.
-      throw sink.failure ?: e
+      // Keep the broken limit's reason rather than replacing it with ENCODING_FAILED below.
+      throw e
     } catch (e: LinkageError) {
       // Preserve the entry's name and drop its properties. A compatibility check can't exercise
       // every encoder path, and this LinkageError may be specific to the entry's serializers, so
       // we keep the failure local to this type.
-      sink.failure?.let { throw it }
+      sink.checkNotDropped()
       onFailure(e)
       throw DropArgumentsException(ArgumentDropReason.ENCODING_FAILED, warning = null)
     } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
       // App serializers may throw anything. Catch broadly to log once per type.
       ExceptionUtils.rethrowIfFatal(t)
 
-      // A serializer may replace a constraint violation with its own exception. Prefer the sink's
-      // recorded failure because it determines whether older entries keep their arguments.
-      sink.failure?.let { throw it }
+      // A serializer may replace a broken limit with its own exception. The limit decides whether
+      // older entries keep their arguments, so it's dropped for that instead, without reporting.
+      sink.checkNotDropped()
       onFailure(t)
       throw DropArgumentsException(ArgumentDropReason.ENCODING_FAILED, warning = null)
     }
   }
 
-  private fun encodeCopy(): EncodedCopy {
-    val sink = TreeArgumentSink(ArgumentBudget())
-
-    return try {
-      encode(sink)
-      EncodedCopy(sink.argumentsOrThrow(), failure = null)
-    } catch (e: DropArgumentsException) {
-      // encode already reported an encoding failure.
-      if (e.reason != ArgumentDropReason.ENCODING_FAILED) {
-        onFailure(e)
+  private fun encodeCopy(): EncodedCopy =
+    when (val result = TreeArgumentSink(ArgumentBudget()).write(ArgumentSource(::encode))) {
+      is ArgumentWriteResult.Written -> EncodedCopy(result.arguments, failure = null)
+      is ArgumentWriteResult.Dropped -> {
+        // encode already reported an encoding failure.
+        if (result.drop.reason != ArgumentDropReason.ENCODING_FAILED) {
+          onFailure(result.drop)
+        }
+        EncodedCopy(emptyMap(), failure = result.drop)
       }
-      EncodedCopy(emptyMap(), failure = e)
+      // Not expected, as encode turns every non-fatal failure into a drop.
+      is ArgumentWriteResult.Failed -> {
+        onFailure(result.cause)
+        EncodedCopy(
+          emptyMap(),
+          failure = DropArgumentsException(ArgumentDropReason.ENCODING_FAILED, warning = null),
+        )
+      }
     }
-  }
 
   /**
    * Arguments encoded from a single back stack entry's properties: [written] if encoding succeeded,
