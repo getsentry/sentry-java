@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ITransaction
+import io.sentry.SentryDate
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
@@ -72,15 +73,21 @@ internal class NavTransactionRequest(
    * Starts a transaction via [scopes] with this request's data and contexts. Copies the app context
    * from [publishingScope] when setting view names, without binding the transaction to that scope.
    *
+   * The transaction starts at [startTimestamp] if given, or now otherwise.
+   *
    * Returns `null` if [scopes] declined to start one (i.e., returned a no-op transaction, e.g.,
    * because the SDK is disabled or ignores the transaction's origin).
    */
-  fun start(scopes: IScopes, publishingScope: IScope): ITransaction? {
+  fun start(
+    scopes: IScopes,
+    publishingScope: IScope,
+    startTimestamp: SentryDate? = null,
+  ): ITransaction? {
     val transaction =
       scopes
         .startTransaction(
           TransactionContext(name, TransactionNameSource.ROUTE, NAVIGATION_OP),
-          newOptions(),
+          newOptions().also { options -> startTimestamp?.let { options.startTimestamp = it } },
         )
         .takeUnless { it.isNoOp } ?: return null
 

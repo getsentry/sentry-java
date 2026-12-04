@@ -6,6 +6,7 @@ import io.sentry.Hint
 import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.PropagationContext
+import io.sentry.SentryDate
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
@@ -230,13 +231,15 @@ internal class NavScopes(
      * meantime attach to whichever transaction is bound to the scope at that time, usually the
      * leaseholder's.
      */
-    override fun startNavTransaction(request: NavTransactionRequest) {
-      stagedNavTransaction.stage(request)
+    override fun startNavTransaction(request: NavTransactionRequest, startTimestamp: SentryDate?) {
       if (hasLease) {
+        stagedNavTransaction.stage(request, startTimestamp)
         // Don't retry b/c ui.load retry is only for returns to a nav root, not for navigation
         // within it.
         stagedNavTransaction.publishTo(delegate, canRetry = false)
       } else {
+        // A deferred transaction starts when the lease is acquired, not at startTimestamp.
+        stagedNavTransaction.stage(request)
         stagedNavData.deferPropagationContextRotation()
       }
     }
@@ -314,8 +317,12 @@ internal sealed interface INavScope {
    * transaction blocks it is decided then (see [StagedNavTransaction.publishTo]). Either way, the
    * request is kept until the next [finishNavTransaction], so that a new transaction can be started
    * from it if the user returns to the nav root after this one finished.
+   *
+   * A transaction started right away starts at [startTimestamp] if given (e.g., when the back
+   * navigation that led to the destination started), or now otherwise. A deferred transaction, or
+   * one started from the kept request later, starts when it's started.
    */
-  fun startNavTransaction(request: NavTransactionRequest)
+  fun startNavTransaction(request: NavTransactionRequest, startTimestamp: SentryDate? = null)
 
   /**
    * Finishes the nav transaction most recently requested via [startNavTransaction] and unbinds it

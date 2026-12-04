@@ -78,11 +78,13 @@ dependencies {
 
   compileOnly(libs.androidx.compose.runtime)
   compileOnly(libs.androidx.compose.ui)
+  compileOnly(libs.androidx.navigationevent.compose)
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.fragment.ktx)
+  testImplementation(libs.androidx.navigationevent.compose)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)

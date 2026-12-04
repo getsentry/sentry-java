@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ITransaction
+import io.sentry.SentryDate
 import io.sentry.SentryLevel
 import io.sentry.SpanStatus
 import io.sentry.time.Deadline
@@ -83,13 +84,22 @@ internal class StagedNavTransaction(
   private var blockedPublication: BlockedPublication? = null
 
   /**
-   * Stages [request], so that the next [publishTo] starts a transaction for it.
+   * When the transaction started by the next [publishTo] should start, if not now. Only the
+   * publication that immediately follows [stage] uses it: a later one (e.g., when the user returns
+   * to the nav root) starts its transaction when it happens.
+   */
+  private var stagedStartTimestamp: SentryDate? = null
+
+  /**
+   * Stages [request], so that the next [publishTo] starts a transaction for it, at [startTimestamp]
+   * if given.
    *
    * Call [finish] first: staging replaces the current transaction without finishing it.
    */
-  fun stage(request: NavTransactionRequest) {
+  fun stage(request: NavTransactionRequest, startTimestamp: SentryDate? = null) {
     this.request = request
     transaction = null
+    stagedStartTimestamp = startTimestamp
   }
 
   /**
@@ -115,6 +125,8 @@ internal class StagedNavTransaction(
    */
   fun publishTo(scope: IScope, canRetry: Boolean = true) {
     blockedPublication = null
+    val startTimestamp = stagedStartTimestamp
+    stagedStartTimestamp = null
     val request = request ?: return
     val started = transaction
 
@@ -131,7 +143,7 @@ internal class StagedNavTransaction(
     started?.let { unbind(scope, it) }
     // A start declined by the scopes (i.e., a no-op transaction) leaves the slot free, so it isn't
     // retried.
-    if (startAndBind(scope, request) == null && canRetry) {
+    if (startAndBind(scope, request, startTimestamp) == null && canRetry) {
       blockedPublication = scope.blockedPublicationFor(transaction = null)
     }
   }
@@ -168,6 +180,7 @@ internal class StagedNavTransaction(
    */
   fun finish(scope: IScope) {
     request = null
+    stagedStartTimestamp = null
     blockedPublication = null
     val transaction = transaction ?: return
     // Forget the transaction before unbinding it: unbinding notifies the host app's scope
@@ -182,6 +195,7 @@ internal class StagedNavTransaction(
   /** Forgets the transaction and request without finishing or unbinding a started transaction. */
   fun forget() {
     request = null
+    stagedStartTimestamp = null
     transaction = null
     blockedPublication = null
   }
@@ -191,15 +205,20 @@ internal class StagedNavTransaction(
     current == null || current.isFinished || current === transaction
 
   /**
-   * Starts and binds a transaction based on the provided [request] if [scope]'s slot is free.
+   * Starts and binds a transaction based on the provided [request] if [scope]'s slot is free. The
+   * transaction starts at [startTimestamp] if given, or now otherwise.
    *
    * Returns `null` if the slot is occupied or [scopes] declines the start.
    */
-  private fun startAndBind(scope: IScope, request: NavTransactionRequest): ITransaction? {
+  private fun startAndBind(
+    scope: IScope,
+    request: NavTransactionRequest,
+    startTimestamp: SentryDate?,
+  ): ITransaction? {
     if (!scope.isFreeFor(request.name, transaction = null)) {
       return null
     }
-    val transaction = request.start(scopes, publishingScope = scope) ?: return null
+    val transaction = request.start(scopes, publishingScope = scope, startTimestamp) ?: return null
 
     // Record the transaction before binding it: binding notifies the host app's scope observers,
     // which can throw, and an unrecorded transaction might never be finished.

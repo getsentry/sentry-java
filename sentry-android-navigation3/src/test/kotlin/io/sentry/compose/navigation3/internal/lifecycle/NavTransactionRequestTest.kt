@@ -5,6 +5,7 @@ import io.sentry.IScopes
 import io.sentry.ITransaction
 import io.sentry.NoOpTransaction
 import io.sentry.Scope
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
@@ -88,6 +89,27 @@ class NavTransactionRequestTest {
     assertThat(createdOptions).hasSize(2)
     assertThat(fixture.startedOptions).containsExactlyElementsIn(createdOptions).inOrder()
     assertThat(createdOptions[1]).isNotSameInstanceAs(createdOptions[0])
+  }
+
+  @Test
+  fun `start() - starts the transaction at the given start timestamp`() {
+    val fixture = Fixture.create()
+    val request = fixture.request()
+    val startTimestamp = SentryLongDate(1_000)
+
+    request.start(fixture.scopes, scope, startTimestamp)
+
+    assertThat(fixture.startedOptions.single().startTimestamp).isSameInstanceAs(startTimestamp)
+  }
+
+  @Test
+  fun `start() - starts the transaction now without a start timestamp`() {
+    val fixture = Fixture.create()
+    val request = fixture.request()
+
+    request.start(fixture.scopes, scope)
+
+    assertThat(fixture.startedOptions.single().startTimestamp).isNull()
   }
 
   @Test

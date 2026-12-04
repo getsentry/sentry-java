@@ -10,9 +10,12 @@ import io.sentry.IScopes
 import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
+import io.sentry.compose.navigation3.internal.backstack.BackStartTracker
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
+import io.sentry.compose.navigation3.internal.backstack.ObserveBackStarts
 import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.backstack.isNavigationEventAvailable
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
@@ -68,11 +71,18 @@ import org.jetbrains.annotations.ApiStatus
  * breadcrumbs, and screen names are all derived from the top entry of the back stack and are
  * updated as it changes.
  *
- * *No accommodation for predictive back*: `SentryNavEffect` doesn't make any special accommodations
- * for
+ * *Back navigations show the destination early*: During a
  * [predictive back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)
- * gestures. That means that spans produced by predictively rendered composables can show up under
- * the current destination's transaction.
+ * gesture, or while the back button is held, `NavDisplay` shows the destination before the back
+ * stack changes. So that the destination's transaction covers that work, it starts when the back
+ * navigation started rather than when the back stack changed. This requires the back navigation to
+ * go through the `NavigationEventDispatcher` of your composition, as `NavDisplay`'s does. A
+ * `SentryTraced` composable in the destination records its spans under that transaction once the
+ * destination is resumed (see `SentryTraced`), and records none if the back navigation is
+ * cancelled. However, a span your own code starts from `Sentry.getSpan()` while the destination
+ * composes is still parented under the transaction of the screen being left, which is the current
+ * transaction until the back stack changes. To attribute such a span to the destination, start it
+ * once the destination is resumed (e.g., in a `LifecycleResumeEffect`).
  *
  * *Limited support for simultaneously active `SentryNavEffect`s*: Multiple `SentryNavEffect`s are
  * supported only in certain setups: roughly, one effect per Activity or Fragment, placed next to
@@ -141,8 +151,22 @@ internal fun <T : Any> SentryNavEffect(
   // it with the previous one.
   val copy = backStack.toList()
 
+  val backStarts =
+    remember(observer) {
+      BackStartTracker<T>(
+        dateProvider = { scopes.options.dateProvider },
+        ticker = { scopes.options.monotonicTicker },
+      )
+    }
+  if (isNavigationEventAvailable) {
+    ObserveBackStarts(backStarts, rememberUpdatedState(backStack))
+  }
+
   DisposableEffect(observer, BackStackKey(copy)) {
-    observer.onBackStackChanged(backStack = copy)
+    observer.onBackStackChanged(
+      backStack = copy,
+      backStartTimestamp = backStarts.consumeStartOfPopTo(copy),
+    )
     onDispose {}
   }
 }

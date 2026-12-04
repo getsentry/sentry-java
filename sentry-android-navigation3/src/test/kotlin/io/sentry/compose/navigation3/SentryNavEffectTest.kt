@@ -15,6 +15,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -29,6 +31,9 @@ import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.ScopeType
 import io.sentry.Scopes
+import io.sentry.SentryDate
+import io.sentry.SentryDateProvider
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
@@ -75,6 +80,10 @@ class SentryNavEffectTest {
 
   private data class ProfileRoute(val userId: String)
 
+  private val backStartDate = SentryLongDate(1_000)
+  private val popDate = SentryLongDate(2_000)
+  private val pushDate = SentryLongDate(3_000)
+
   private class Fixture {
     val options =
       SentryOptions().apply {
@@ -90,7 +99,11 @@ class SentryNavEffectTest {
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
+    /** What [options]' date provider returns as the current time. */
+    var now: SentryDate = SentryLongDate(0)
+
     init {
+      options.dateProvider = SentryDateProvider { now }
       whenever(scopes.options).thenReturn(options)
       whenever(scopes.getSpan()).thenAnswer { scope.span }
       doAnswer {
@@ -193,6 +206,96 @@ class SentryNavEffectTest {
     assertThat(fixture.scope.screen).isEqualTo("/HomeRoute")
     assertThat(fixture.scope.navigationBackStack())
       .isEqualTo(listOf(mapOf("entry" to "/HomeRoute")))
+  }
+
+  @Test
+  fun `popping the top entry after a back navigation started starts the new top's nav transaction when the back navigation started`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
+    val dispatcherOwner = TestNavigationEventDispatcherOwner()
+    composeRule.setContent {
+      CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dispatcherOwner) {
+        SentryNavEffect(
+          backStack = backStack,
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          coordinator = fixture.coordinator,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+    fixture.now = backStartDate
+    composeRule.runOnIdle { dispatcherOwner.input.backStarted(NavigationEvent()) }
+    composeRule.waitForIdle()
+    fixture.now = popDate
+
+    composeRule.runOnIdle {
+      dispatcherOwner.input.backCompleted()
+      backStack.removeAt(backStack.lastIndex)
+    }
+    composeRule.waitForIdle()
+
+    val homeTransaction = fixture.transactions.last()
+    assertThat(homeTransaction.name).isEqualTo("/HomeRoute")
+    assertThat(homeTransaction.startDate).isSameInstanceAs(backStartDate)
+  }
+
+  @Test
+  fun `popping the top entry without a back navigation starts the new top's nav transaction when the back stack changes`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
+    val dispatcherOwner = TestNavigationEventDispatcherOwner()
+    composeRule.setContent {
+      CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dispatcherOwner) {
+        SentryNavEffect(
+          backStack = backStack,
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          coordinator = fixture.coordinator,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+    fixture.now = popDate
+
+    composeRule.runOnIdle { backStack.removeAt(backStack.lastIndex) }
+    composeRule.waitForIdle()
+
+    val homeTransaction = fixture.transactions.last()
+    assertThat(homeTransaction.name).isEqualTo("/HomeRoute")
+    assertThat(homeTransaction.startDate).isSameInstanceAs(popDate)
+  }
+
+  @Test
+  fun `pushing a new top entry during a back navigation starts its nav transaction when the back stack changes`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf<Any>(HomeRoute())
+    val dispatcherOwner = TestNavigationEventDispatcherOwner()
+    composeRule.setContent {
+      CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dispatcherOwner) {
+        SentryNavEffect(
+          backStack = backStack,
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          coordinator = fixture.coordinator,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+    fixture.now = backStartDate
+    composeRule.runOnIdle { dispatcherOwner.input.backStarted(NavigationEvent()) }
+    composeRule.waitForIdle()
+    fixture.now = pushDate
+
+    composeRule.runOnIdle { backStack.add(ProfileRoute("123")) }
+    composeRule.waitForIdle()
+
+    val profileTransaction = fixture.transactions.last()
+    assertThat(profileTransaction.name).isEqualTo("/ProfileRoute")
+    assertThat(profileTransaction.startDate).isSameInstanceAs(pushDate)
   }
 
   @Test

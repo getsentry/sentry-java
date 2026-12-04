@@ -9,6 +9,8 @@ import io.sentry.ITransaction
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.ScopeObserverAdapter
+import io.sentry.SentryDate
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
@@ -142,6 +144,31 @@ class NavScopeTest {
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
 
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
+  }
+
+  @Test
+  fun `startNavTransaction() - starts the nav transaction at the start timestamp with the nav lease`() {
+    val fixture = Fixture.create(ownsLease = true)
+    val navScopes = fixture.navScopes
+
+    navScopes.withNavScope {
+      it.startNavTransaction(navTransactionRequest("/Profile"), startTimestamp)
+    }
+
+    assertThat(fixture.startTimestamps).containsExactly(startTimestamp)
+  }
+
+  @Test
+  fun `startNavTransaction() - starts a deferred transaction now rather than at the start timestamp once the lease is acquired`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes
+    navScopes.withNavScope {
+      it.startNavTransaction(navTransactionRequest("/Profile"), startTimestamp)
+    }
+
+    fixture.acquireLease()
+
+    assertThat(fixture.startTimestamps).containsExactly(null)
   }
 
   @Test
@@ -369,6 +396,7 @@ class NavScopeTest {
   }
 
   private val navigationContext = mapOf("route" to "Profile")
+  private val startTimestamp = SentryLongDate(1_000)
 
   /** Runs [block] with the [INavScope] handed out by [NavScopes.configureScope]. */
   private fun <T> NavScopes.withNavScope(block: (INavScope) -> T): T {
@@ -394,6 +422,9 @@ class NavScopeTest {
     val coordinator = NavLeaseCoordinator()
     val startedTransactions = mutableListOf<ITransaction>()
 
+    /** The start timestamp each of [startedTransactions] was started with, `null` for now. */
+    val startTimestamps = mutableListOf<SentryDate?>()
+
     /**
      * `LifecycleRegistry` holds its owner weakly and throws once it's collected, so the fixture
      * keeps the owners it creates alive for the test.
@@ -412,6 +443,7 @@ class NavScopeTest {
         whenever(scopes.startTransaction(any<TransactionContext>(), any<TransactionOptions>()))
           .thenAnswer {
             val name = (it.arguments[0] as TransactionContext).name
+            startTimestamps += (it.arguments[1] as TransactionOptions).startTimestamp
             mock<ITransaction>()
               .also { transaction -> whenever(transaction.name).thenReturn(name) }
               .also(startedTransactions::add)

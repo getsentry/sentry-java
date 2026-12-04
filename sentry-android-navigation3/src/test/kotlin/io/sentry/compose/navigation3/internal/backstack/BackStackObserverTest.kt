@@ -14,6 +14,7 @@ import io.sentry.ITransaction
 import io.sentry.NoOpTransaction
 import io.sentry.Scope
 import io.sentry.ScopeCallback
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
@@ -497,6 +498,38 @@ class BackStackObserverTest {
         ),
       )
     assertThat(fixture.scope.transaction).isSameInstanceAs(transaction)
+  }
+
+  @Test
+  fun `onBackStackChanged starts the new top's nav transaction at the back start timestamp`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    val home = HomeScreen()
+    val backStartTimestamp = SentryLongDate(1_000)
+    sut.onBackStackChanged(listOf(home, ProfileScreen("123")))
+
+    sut.onBackStackChanged(listOf(home), backStartTimestamp)
+
+    val homeTransaction = fixture.startedTransactions.last()
+    assertThat(homeTransaction.name).isEqualTo("/HomeScreen")
+    assertThat(homeTransaction.startDate).isSameInstanceAs(backStartTimestamp)
+  }
+
+  @Test
+  fun `onBackStackChanged ignores the back start timestamp when the top entry is unchanged`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    val home = HomeScreen()
+    val profile = ProfileScreen("123")
+    sut.onBackStackChanged(listOf(home, profile))
+    val profileTransaction = fixture.startedTransactions.single()
+    val profileStart = profileTransaction.startDate
+
+    sut.onBackStackChanged(listOf(SettingsScreen("main"), home, profile), SentryLongDate(1_000))
+
+    assertThat(fixture.startedTransactions).containsExactly(profileTransaction)
+    assertThat(fixture.scope.transaction).isSameInstanceAs(profileTransaction)
+    assertThat(profileTransaction.startDate).isSameInstanceAs(profileStart)
   }
 
   // Regression test: Setting origin after starting the transaction breaks the ignoredSpanOrigins

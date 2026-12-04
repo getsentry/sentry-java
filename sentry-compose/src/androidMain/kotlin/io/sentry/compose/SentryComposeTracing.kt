@@ -1,13 +1,23 @@
 package io.sentry.compose
 
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.ISpan
 import io.sentry.Instrumenter
 import io.sentry.Sentry
@@ -15,6 +25,7 @@ import io.sentry.SentryDate
 import io.sentry.SpanOptions
 import io.sentry.compose.SentryModifier.sentryTag
 import java.lang.ref.WeakReference
+import java.util.Collections
 import java.util.WeakHashMap
 
 private const val DESCRIPTION_COMPOSITION_BUCKET = "Jetpack Compose Initial Composition"
@@ -33,6 +44,21 @@ private const val OP_TRACE_ORIGIN = "auto.ui.jetpack_compose"
  *
  * Spans are approximate and include work performed by any composables [content] invokes. Abandoned
  * recompositions are ignored.
+ *
+ * **Navigation destinations**
+ *
+ * Unless [LocalSentrySpan] provides an owner span, the owner is the current transaction. A
+ * navigation library may compose a destination before it becomes the current screen, while the
+ * current transaction still belongs to the screen being left. For example, Navigation 3 shows the
+ * destination of a predictive back gesture behind the screen being left. To keep such spans out of
+ * the wrong transaction, a destination whose lifecycle isn't resumed yet when it first composes
+ * waits: once the lifecycle reaches `RESUMED`, its spans are recorded with their original timings
+ * under the transaction that's current then. Spans that would start before that transaction are
+ * dropped, and so are those of a destination that leaves the composition before it's resumed (e.g.,
+ * when the user cancels the back gesture).
+ *
+ * This applies when the destination's `LocalLifecycleOwner` is its own, i.e., not the lifecycle of
+ * the View hosting the composition, as with destinations of Navigation 3's `NavDisplay`.
  *
  * **Span organization**
  *
@@ -70,20 +96,26 @@ public fun SentryTraced(
 ) {
   val baseModifier = if (enableUserInteractionTracing) modifier.sentryTag(tag) else modifier
   val scopes = Sentry.getCurrentScopes()
-  val ownerSpan = LocalSentrySpan.current.orBootstrapCurrentTransaction()
-
-  val alreadyComposed = remember(ownerSpan) { MutableRef(false) }
-  val alreadyRendered = remember(ownerSpan) { MutableRef(false) }
-  val shouldRecordSpans = !ownerSpan.dropsChildSpans
-
   val dateProvider = scopes.options.dateProvider
-  val compositionStart =
-    if (shouldRecordSpans && !alreadyComposed.value) dateProvider.now() else null
+  val providedSpan = LocalSentrySpan.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val view = LocalView.current
+  val recorder = remember { TracedSpanRecorder() }
+
+  val waitForResume =
+    recorder.isWaitingForResume ||
+      (recorder.canWaitForResume &&
+        providedSpan.isUnset() &&
+        lifecycleOwner.isNavigationDestinationBeforeResume(view))
+
+  val ownerSpan = if (waitForResume) null else providedSpan.orBootstrapCurrentTransaction()
+
+  val compositionStart = if (recorder.wantsComposition(ownerSpan)) dateProvider.now() else null
 
   Box(
     modifier =
       baseModifier.drawWithContent {
-        if (!shouldRecordSpans || alreadyRendered.value) {
+        if (!recorder.wantsRender(ownerSpan)) {
           drawContent()
           return@drawWithContent
         }
@@ -92,8 +124,7 @@ public fun SentryTraced(
         drawContent()
         val renderEnd = dateProvider.now()
 
-        alreadyRendered.value = true
-        recordRenderSpan(ownerSpan, tag, renderStart, renderEnd)
+        recorder.onRendered(ownerSpan, tag, renderStart, renderEnd)
       },
     propagateMinConstraints = true,
   ) {
@@ -102,11 +133,230 @@ public fun SentryTraced(
 
   if (compositionStart != null) {
     val compositionEnd = dateProvider.now()
+    val lifecycle = lifecycleOwner.lifecycle
 
     SideEffect {
-      alreadyComposed.value = true
-      recordCompositionSpan(ownerSpan, tag, compositionStart, compositionEnd)
+      if (ownerSpan == null) {
+        recorder.onComposedBeforeResume(lifecycle, tag, compositionStart, compositionEnd)
+      } else {
+        recorder.onComposed(ownerSpan, tag, compositionStart, compositionEnd)
+      }
     }
+  }
+}
+
+/**
+ * Whether the receiver is a lifecycle that a navigation library gave a destination (i.e., one that
+ * isn't the lifecycle of the [view] hosting the composition), and that hasn't reached
+ * [RESUMED][Lifecycle.State.RESUMED] yet.
+ *
+ * Navigation libraries hold a destination below `RESUMED` until it becomes the current screen. For
+ * example, Navigation 3 holds every screen in a transition at [STARTED][Lifecycle.State.STARTED],
+ * including the screen shown behind a predictive back gesture before the user commits to going
+ * back.
+ */
+private fun LifecycleOwner.isNavigationDestinationBeforeResume(view: View): Boolean {
+  if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+    return false
+  }
+  val viewLifecycleOwner = view.findViewTreeLifecycleOwner()
+  return viewLifecycleOwner != null && this !== viewLifecycleOwner
+}
+
+/**
+ * Records the spans of one [SentryTraced] composable: at most one composition span and one render
+ * span per owner span.
+ *
+ * **Waiting for the destination to resume**
+ *
+ * When no owner span is provided via [LocalSentrySpan], `SentryTraced` parents its spans under the
+ * current transaction. That's wrong for a navigation destination that composes before it becomes
+ * the current screen, e.g., the screen shown behind a predictive back gesture: the current
+ * transaction then still belongs to the screen being left. So if such a destination composes before
+ * its lifecycle is resumed, this class keeps the first composition and render timings instead of
+ * recording them. Once the lifecycle reaches [RESUMED][Lifecycle.State.RESUMED], it records them
+ * under the transaction that's current at that point, i.e., the destination's own.
+ *
+ * Timings that start before that transaction did are dropped rather than recorded: they belong to
+ * work done before the navigation (e.g., a page preloaded long before it was shown). If the
+ * composable leaves the composition before its lifecycle resumes (e.g., when the user cancels the
+ * back gesture), the timings are dropped as well.
+ *
+ * **Not thread-safe:** Access must be confined to the main thread.
+ */
+private class TracedSpanRecorder : RememberObserver {
+
+  // Weakly held, so that recording under a transaction doesn't keep it from being collected.
+  private val composedFor: MutableSet<ISpan> = Collections.newSetFromMap(WeakHashMap())
+  private val renderedFor: MutableSet<ISpan> = Collections.newSetFromMap(WeakHashMap())
+
+  /** Timings kept while waiting for the lifecycle to resume, or `null` if not waiting. */
+  private var waiting: WaitingForResume? = null
+
+  /** Whether this composable has waited, or recorded under an owner span, before. */
+  private var hasRecordedOrWaited = false
+
+  val isWaitingForResume: Boolean
+    get() = waiting != null
+
+  /** Only the first composition of a composable waits for its lifecycle to resume. */
+  val canWaitForResume: Boolean
+    get() = !hasRecordedOrWaited
+
+  /** Whether a composition under [ownerSpan] (or `null` while waiting) should be timed. */
+  fun wantsComposition(ownerSpan: ISpan?): Boolean =
+    if (ownerSpan == null) {
+      waiting?.composition == null
+    } else {
+      !ownerSpan.dropsChildSpans && ownerSpan !in composedFor
+    }
+
+  /** Whether a draw under [ownerSpan] (or `null` while waiting) should be timed. */
+  fun wantsRender(ownerSpan: ISpan?): Boolean {
+    if (ownerSpan != null) {
+      return !ownerSpan.dropsChildSpans && ownerSpan !in renderedFor
+    }
+    val waiting = waiting
+    if (waiting != null) {
+      return waiting.render == null
+    }
+    // Drawn for the first time only after the wait ended.
+    val owner = ownerOfUnrenderedWait?.get() ?: return false
+    return !owner.dropsChildSpans && owner !in renderedFor
+  }
+
+  /** The transaction a wait ended with, if the composable wasn't drawn before the wait ended. */
+  private var ownerOfUnrenderedWait: WeakReference<ISpan>? = null
+
+  fun onComposed(ownerSpan: ISpan, tag: String, start: SentryDate, end: SentryDate) {
+    hasRecordedOrWaited = true
+    if (composedFor.add(ownerSpan)) {
+      recordCompositionSpan(ownerSpan, tag, start, end)
+    }
+  }
+
+  fun onComposedBeforeResume(
+    lifecycle: Lifecycle,
+    tag: String,
+    start: SentryDate,
+    end: SentryDate,
+  ) {
+    if (hasRecordedOrWaited && waiting == null) {
+      return
+    }
+    hasRecordedOrWaited = true
+    val waiting = waiting ?: WaitingForResume(lifecycle).also { this.waiting = it }
+    if (waiting.composition == null) {
+      waiting.composition = Timing(tag, start, end)
+    }
+    waiting.start()
+  }
+
+  fun onRendered(ownerSpan: ISpan?, tag: String, start: SentryDate, end: SentryDate) {
+    val owner = ownerSpan ?: ownerOfUnrenderedWait?.get()
+    if (owner == null) {
+      waiting?.let { if (it.render == null) it.render = Timing(tag, start, end) }
+      return
+    }
+    ownerOfUnrenderedWait = null
+    if (renderedFor.add(owner)) {
+      recordRenderSpan(owner, tag, start, end)
+    }
+  }
+
+  override fun onRemembered() = Unit
+
+  override fun onForgotten() {
+    stopWaiting()
+  }
+
+  override fun onAbandoned() {
+    stopWaiting()
+  }
+
+  /** Drops the timings kept while waiting. */
+  private fun stopWaiting() {
+    waiting?.stop()
+    waiting = null
+  }
+
+  /**
+   * Records the kept timings under the current transaction, if it's live and started no later than
+   * each timing.
+   */
+  private fun endWait(waiting: WaitingForResume) {
+    if (this.waiting !== waiting) {
+      return
+    }
+    this.waiting = null
+
+    val owner = Sentry.getCurrentScopes().transaction
+    if (owner == null || owner.dropsChildSpans) {
+      return
+    }
+
+    // Mark the owner as recorded even if a timing is dropped, so that a later recomposition under
+    // the same owner isn't recorded as its initial composition.
+    composedFor.add(owner)
+    waiting.composition?.let { timing ->
+      if (!timing.start.isBefore(owner.startDate)) {
+        recordCompositionSpan(owner, timing.tag, timing.start, timing.end)
+      }
+    }
+
+    val render = waiting.render
+    if (render == null) {
+      ownerOfUnrenderedWait = WeakReference(owner)
+    } else {
+      renderedFor.add(owner)
+      if (!render.start.isBefore(owner.startDate)) {
+        recordRenderSpan(owner, render.tag, render.start, render.end)
+      }
+    }
+  }
+
+  /** Timings kept until [lifecycle] reaches [RESUMED][Lifecycle.State.RESUMED]. */
+  private inner class WaitingForResume(private val lifecycle: Lifecycle) :
+    LifecycleEventObserver, Runnable {
+
+    var composition: Timing? = null
+    var render: Timing? = null
+    private var isObserving = false
+
+    fun start() {
+      if (!isObserving) {
+        isObserving = true
+        lifecycle.addObserver(this)
+      }
+    }
+
+    fun stop() {
+      mainHandler.removeCallbacks(this)
+      if (isObserving) {
+        isObserving = false
+        lifecycle.removeObserver(this)
+      }
+    }
+
+    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+      if (event == Lifecycle.Event.ON_RESUME) {
+        isObserving = false
+        lifecycle.removeObserver(this)
+        // Record once the main thread is done with the work that resumed the lifecycle, so that
+        // the navigation that made this destination current has bound its transaction.
+        mainHandler.post(this)
+      }
+    }
+
+    override fun run() {
+      endWait(this)
+    }
+  }
+
+  private class Timing(val tag: String, val start: SentryDate, val end: SentryDate)
+
+  private companion object {
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
   }
 }
 
@@ -260,9 +510,3 @@ private class BucketSpans {
     return bucketSpan
   }
 }
-
-/**
- * A substitute for Compose's `MutableState` that doesn't register itself with the snapshot system,
- * so mutating [value] won't trigger recomposition.
- */
-private class MutableRef<T>(var value: T)

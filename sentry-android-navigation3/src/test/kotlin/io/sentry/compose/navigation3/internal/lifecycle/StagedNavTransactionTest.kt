@@ -7,7 +7,9 @@ import io.sentry.ITransaction
 import io.sentry.NoOpTransaction
 import io.sentry.Scope
 import io.sentry.ScopeObserverAdapter
+import io.sentry.SentryDate
 import io.sentry.SentryLevel
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.SpanContext
 import io.sentry.SpanStatus
@@ -28,6 +30,7 @@ import org.mockito.kotlin.whenever
 class StagedNavTransactionTest {
 
   private val request = navTransactionRequest("/Profile")
+  private val startTimestamp = SentryLongDate(1_000)
   private val updatedContexts = mapOf<String, Any>("Navigation" to "updated")
 
   private val finishedTransaction =
@@ -84,6 +87,68 @@ class StagedNavTransactionTest {
     stagedNavTransaction.publishTo(fixture.scope)
 
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Profile"))
+  }
+
+  @Test
+  fun `publishTo() - starts a staged nav transaction at the start timestamp it was staged with`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request, startTimestamp)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(startTimestamp)
+  }
+
+  @Test
+  fun `publishTo() - starts a staged nav transaction now without a start timestamp`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(null)
+  }
+
+  @Test
+  fun `publishTo() - starts a new nav transaction now once the one started at the staged start timestamp finished`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request, startTimestamp)
+    stagedNavTransaction.publishTo(fixture.scope)
+    whenever(fixture.startedTransaction("/Profile").isFinished).thenReturn(true)
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(startTimestamp, null).inOrder()
+  }
+
+  @Test
+  fun `publishTo() - starts a nav transaction now after another transaction blocked the staged one`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request, startTimestamp)
+    fixture.scope.transaction = hostTransaction
+    stagedNavTransaction.publishTo(fixture.scope)
+    fixture.scope.clearTransaction()
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(null)
+  }
+
+  @Test
+  fun `publishTo() - starts a nav transaction now after the staged one's start was declined`() {
+    val fixture = Fixture.create(declinesTransactions = true)
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request, startTimestamp)
+    stagedNavTransaction.publishTo(fixture.scope)
+    fixture.declinesTransactions = false
+
+    stagedNavTransaction.publishTo(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(null)
   }
 
   @Test
@@ -448,6 +513,20 @@ class StagedNavTransactionTest {
     stagedNavTransaction.retryPublishIfBlocked(fixture.scope)
 
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Profile"))
+  }
+
+  @Test
+  fun `retryPublishIfBlocked() - starts a nav transaction blocked by a ui load now rather than at the staged start timestamp`() {
+    val fixture = Fixture.create()
+    val stagedNavTransaction = fixture.stagedNavTransaction
+    stagedNavTransaction.stage(request, startTimestamp)
+    fixture.scope.transaction = uiLoadTransaction
+    stagedNavTransaction.publishTo(fixture.scope)
+    fixture.scope.clearTransaction()
+
+    stagedNavTransaction.retryPublishIfBlocked(fixture.scope)
+
+    assertThat(fixture.startTimestamps).containsExactly(null)
   }
 
   @Test
@@ -888,6 +967,9 @@ class StagedNavTransactionTest {
     var declinesTransactions = false
     val startedTransactions = mutableListOf<ITransaction>()
 
+    /** The start timestamp each of [startedTransactions] was started with, `null` for now. */
+    val startTimestamps = mutableListOf<SentryDate?>()
+
     /** Whether a scope observer throws when the scope's transaction is bound or unbound. */
     var transactionObserverThrows = false
 
@@ -906,6 +988,7 @@ class StagedNavTransactionTest {
               NoOpTransaction.getInstance()
             } else {
               val name = (it.arguments[0] as TransactionContext).name
+              startTimestamps += (it.arguments[1] as TransactionOptions).startTimestamp
               mock<ITransaction>()
                 .also { transaction -> whenever(transaction.name).thenReturn(name) }
                 .also(startedTransactions::add)

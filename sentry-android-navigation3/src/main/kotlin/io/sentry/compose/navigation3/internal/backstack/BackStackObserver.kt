@@ -5,6 +5,7 @@ import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScope
 import io.sentry.IScopes
+import io.sentry.SentryDate
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel.INFO
 import io.sentry.SentryOptions
@@ -103,14 +104,19 @@ internal class BackStackObserver<T : Any>(
    * Defaults can be configured via the [SentryNavOptions] instance passed to this class's
    * constructor. (Screen names can be disabled via [SentryOptions.setEnableScreenTracking].)
    *
+   * If the top changed because of a back navigation, pass [backStartTimestamp], when that back
+   * navigation started: the new top's nav transaction then starts at that time, so that it includes
+   * the work done to show the new top while the back navigation was in progress (see
+   * [BackStartTracker]).
+   *
    * **Not idempotent**
    *
    * This method is ***not*** idempotent. Callers should protect against repeat invocations with the
    * same back stack to avoid emitting duplicate Sentry data.
    */
-  internal fun onBackStackChanged(backStack: List<T>) {
+  internal fun onBackStackChanged(backStack: List<T>, backStartTimestamp: SentryDate? = null) {
     val change = prepareChange(backStack)
-    scopes.configureScope { scope -> applyChange(scope, change) }
+    scopes.configureScope { scope -> applyChange(scope, change, backStartTimestamp) }
   }
 
   /**
@@ -134,10 +140,15 @@ internal class BackStackObserver<T : Any>(
     }
   }
 
-  private fun applyChange(scope: INavScope, change: PreparedChange<T>) {
+  private fun applyChange(
+    scope: INavScope,
+    change: PreparedChange<T>,
+    backStartTimestamp: SentryDate?,
+  ) {
     when (change) {
       is BackStackIsEmpty -> handleEmptyBackStack(scope)
-      is BackStackHasNewTop -> handleNewTop(scope, change.previousTop, change.backStack)
+      is BackStackHasNewTop ->
+        handleNewTop(scope, change.previousTop, change.backStack, backStartTimestamp)
       is BackStackHasSameTop -> handleSameTop(scope, change.backStack)
     }
   }
@@ -182,6 +193,7 @@ internal class BackStackObserver<T : Any>(
     scope: INavScope,
     previousTop: NormalizedSentryBackStackEntry?,
     currentBackStack: BackStackData<T>,
+    backStartTimestamp: SentryDate?,
   ) {
     val currentTop = currentBackStack.topEntryNormalized
 
@@ -198,7 +210,7 @@ internal class BackStackObserver<T : Any>(
     scope.finishNavTransaction()
 
     if (areNavigationTransactionsEnabled) {
-      scope.startNavTransaction(navTransactionRequestFor(currentBackStack))
+      scope.startNavTransaction(navTransactionRequestFor(currentBackStack), backStartTimestamp)
     } else {
       scope.rotatePropagationContext()
     }
@@ -418,9 +430,9 @@ internal class CoordinatedBackStackObserver<T : Any>(
     navScopes.attach(rootInfo)
   }
 
-  fun onBackStackChanged(backStack: List<T>) {
+  fun onBackStackChanged(backStack: List<T>, backStartTimestamp: SentryDate? = null) {
     navScopes.onBackStackUpdate()
-    observer.onBackStackChanged(backStack)
+    observer.onBackStackChanged(backStack, backStartTimestamp)
   }
 
   fun dispose() {
