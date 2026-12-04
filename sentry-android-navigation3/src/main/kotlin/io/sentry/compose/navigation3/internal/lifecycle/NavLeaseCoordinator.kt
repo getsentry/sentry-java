@@ -1,6 +1,7 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import android.app.Activity
+import android.os.Build
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.Event.ON_DESTROY
 import androidx.lifecycle.Lifecycle.Event.ON_PAUSE
@@ -43,6 +44,10 @@ import java.lang.ref.WeakReference
 internal class NavLeaseCoordinator(
   /** Records each event this coordinator handles and the lease decisions it makes. */
   private val tracer: NavLeaseTracer = LoggerNavLeaseTracer,
+  /**
+   * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
+   */
+  apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
   /** A list of all possible leaseholders. */
@@ -72,6 +77,7 @@ internal class NavLeaseCoordinator(
     NavActivityWatcher(
       onActivityCreatedOrResumed = ::onActivityCreatedOrResumed,
       onActivityDestroyed = ::onAnyActivityDestroyed,
+      apiLevel = apiLevel,
     )
 
   /**

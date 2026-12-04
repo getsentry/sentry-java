@@ -1,4 +1,5 @@
 # The user goes back from an Activity with a nav root to another while the SDK briefly provides no scope, so the returning nav root resumes without the lease. The scope is back when the outgoing leaseholder stops, which hands the lease to the resumed nav root.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

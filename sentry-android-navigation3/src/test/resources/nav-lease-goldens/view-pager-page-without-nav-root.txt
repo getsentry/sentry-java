@@ -1,4 +1,5 @@
 # ViewPager2 shows a page with a nav root next to one without. The user swipes to the page without and back.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates PagerActivity
 ▶ Android starts PagerActivity

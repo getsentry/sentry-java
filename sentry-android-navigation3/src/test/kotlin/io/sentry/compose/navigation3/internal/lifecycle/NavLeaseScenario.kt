@@ -34,6 +34,9 @@ import org.mockito.kotlin.whenever
  * the decisions it made about the lease nested under that (see [NavLeaseTracer]), and the
  * leaseholder and published nav state whenever they change (`=`).
  *
+ * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
+ * file holds one transcript if both runs agree, or one per API level if they don't.
+ *
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
@@ -43,9 +46,17 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
     return
   }
 
-  val scenario = NavLeaseScenario()
-  scenario.block()
-  val transcript = "# $description\n\n" + scenario.transcript
+  val transcripts = API_LEVELS.associateWith { apiLevel ->
+    NavLeaseScenario(apiLevel).apply(block).transcript
+  }
+  val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
+  val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
+  val transcript =
+    if (below29 == from29) {
+      "# $description\n# Same below API 29 and on API 29+.\n\n$below29"
+    } else {
+      "# $description\n\n## Below API 29\n\n$below29\n## API 29+\n\n$from29"
+    }
   val file = File(GOLDEN_DIRECTORY, "$name.txt")
 
   if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
@@ -93,8 +104,11 @@ internal fun collectScenarioNames(block: () -> Unit): List<String> {
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
 
-private val isApi29OrAbove: Boolean
-  get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+/** An API level below 29, before Android added `onActivityPreCreated` and its siblings. */
+private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
+
+/** The API levels each scenario runs at. */
+private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
  * A sequence of Activity, Fragment, and nav root events run against a [NavLeaseCoordinator].
@@ -106,12 +120,20 @@ private val isApi29OrAbove: Boolean
  * lifecycle event, it fires them in the order the package README's "Android ordering assumptions"
  * describe.
  *
- * Activity steps fire only the callbacks Android fires at `Build.VERSION.SDK_INT`. On the plain
- * JVM, that's 0, so scenarios run as below API 29: an Activity's creation reaches the coordinator
- * after `onActivityCreated` rather than `onActivityPreCreated`. At the coordinator's level, without
- * `ActivityLifecycleIntegration`, both report the same event in the same step.
+ * Activity steps fire only the callbacks Android fires at [apiLevel], which the coordinator also
+ * relies on. Below API 29, the coordinator hears of an Activity's creation from `onActivityCreated`
+ * and its destruction from `onActivityDestroyed`; on API 29+, from `onActivityPreCreated` and
+ * `onActivityPostDestroyed`.
+ *
+ * Destroying an Activity also destroys the Fragments it still hosts, as `FragmentActivity` does:
+ * after `onActivityDestroyed` and before `onActivityPostDestroyed`, most recently created first. So
+ * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
+ * API 29+, after.
  */
-internal class NavLeaseScenario {
+internal class NavLeaseScenario(private val apiLevel: Int) {
+
+  private val isApi29OrAbove: Boolean
+    get() = apiLevel >= Build.VERSION_CODES.Q
 
   private val lines = mutableListOf<String>()
 
@@ -136,6 +158,7 @@ internal class NavLeaseScenario {
 
   private val coordinator =
     NavLeaseCoordinator(
+      apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
         // The coordinator indents its decisions under the event they respond to.
@@ -280,18 +303,28 @@ internal class NavLeaseScenario {
     override fun resume() =
       move("resumes", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
 
-    /** ON_DESTROY, then destroyed and post-destroyed (API 29+) callbacks. */
+    /**
+     * ON_DESTROY, then destroyed callbacks, then the destruction of the Fragments this Activity
+     * still hosts, then post-destroyed (API 29+) callbacks.
+     */
     override fun destroy() =
       step("Android destroys $name") {
         lifecycle.currentState = DESTROYED
         callbacks.toList().forEach { it.onActivityDestroyed(activity) }
+        fragments
+          .asReversed()
+          .filter { it.lifecycle.currentState.isAtLeast(CREATED) }
+          .forEach { it.lifecycle.currentState = DESTROYED }
         if (isApi29OrAbove) {
           callbacks.toList().forEach { it.onActivityPostDestroyed(activity) }
         }
       }
 
+    /** The Fragments this Activity hosts, in creation order. */
+    private val fragments = mutableListOf<FragmentHandle>()
+
     /** A Fragment named [name] that this Activity hosts, in the INITIALIZED state. */
-    fun fragment(name: String): FragmentHandle = FragmentHandle(name, this)
+    fun fragment(name: String): FragmentHandle = FragmentHandle(name, this).also { fragments += it }
   }
 
   /** A Fragment, whose lifecycle a scenario moves on its own, apart from its host Activity's. */
