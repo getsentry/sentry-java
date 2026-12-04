@@ -1,0 +1,43 @@
+# A DialogFragment with a nav root shows over a Fragment that stays resumed, then is dismissed.
+
+▶ HomeActivity created
+▶ HomeActivity started
+▶ HomeActivity resumed
+▶ MainFragment created
+▶ MainFragment started
+▶ MainFragment#1's effect attaches
+MainFragment#1 registered: STARTED, hosted by HomeActivity
+MainFragment#1 started
+▶ MainFragment#1 navigates to Main
+MainFragment#1 applied its first back stack update
+  no lease until it resumes: not resumed, while its host Activity is
+▶ MainFragment resumed
+MainFragment#1 resumed
+  lease: none → MainFragment#1
+  publish MainFragment#1
+= lease: MainFragment#1; published: MainFragment#1
+▶ PickerDialog created
+▶ PickerDialog started
+▶ PickerDialog resumed
+▶ PickerDialog#1's effect attaches
+PickerDialog#1 registered: RESUMED, hosted by HomeActivity
+PickerDialog#1 started
+PickerDialog#1 resumed
+  no lease: no back stack update applied yet
+▶ PickerDialog#1 navigates to Picker
+PickerDialog#1 applied its first back stack update
+  lease: MainFragment#1 → PickerDialog#1
+  unpublish MainFragment#1
+  publish PickerDialog#1
+= lease: PickerDialog#1; published: PickerDialog#1
+▶ PickerDialog paused
+PickerDialog#1 paused
+  lease: PickerDialog#1 → MainFragment#1
+  unpublish PickerDialog#1
+  publish MainFragment#1
+= lease: MainFragment#1; published: MainFragment#1
+▶ PickerDialog stopped
+PickerDialog#1 stopped
+▶ PickerDialog#1's effect leaves the composition
+PickerDialog#1 left the composition
+▶ PickerDialog destroyed
