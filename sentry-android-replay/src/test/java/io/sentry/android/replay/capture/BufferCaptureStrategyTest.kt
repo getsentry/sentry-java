@@ -170,10 +170,14 @@ class BufferCaptureStrategyTest {
 
     private val queuedTasks = ArrayDeque<Runnable>()
 
+    /** Runs once in the next submit, before its task is queued, like another thread getting in. */
+    var beforeNextSubmit: (() -> Unit)? = null
+
     /** Holds submitted tasks until [runQueuedTasks], like a busy replay executor. */
     val queuedExecutor =
       mock<ScheduledExecutorService> {
         doAnswer {
+            beforeNextSubmit?.also { beforeNextSubmit = null }?.invoke()
             queuedTasks += it.arguments[0] as Runnable
             null
           }
@@ -562,11 +566,12 @@ class BufferCaptureStrategyTest {
   }
 
   @Test
-  fun `a backward wall-clock jump drops what was buffered before it`() {
+  fun `a backward wall-clock jump buffers the frames before it as a segment of their own`() {
     val frames = fixture.storeFrames()
     val strategy = fixture.getSut()
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
+    val segmentStart = fixture.now
     strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
     fixture.elapse(3_000)
     fixture.jumpWallClock(-120_000)
@@ -577,18 +582,45 @@ class BufferCaptureStrategyTest {
     strategy.captureReplay(false) {}
 
     assertThat(frames).containsExactly(newTimelineStart)
-    val segment = capturedSegments(count = 1).single().first
-    assertThat(segment.segmentId).isEqualTo(0)
-    assertThat(segment.replayStartTimestamp!!.time).isEqualTo(newTimelineStart)
-    assertThat(segment.timestamp!!.time - newTimelineStart).isEqualTo(2_000L)
+    val segments = capturedSegments(count = 2).map { it.first }
+    assertThat(segments.map { it.segmentId }).containsExactly(0, 1).inOrder()
+    assertThat(segments.map { it.replayStartTimestamp!!.time })
+      .containsExactly(segmentStart, newTimelineStart)
+      .inOrder()
+    assertThat(segments.map { it.timestamp!!.time - it.replayStartTimestamp!!.time })
+      .containsExactly(3_000L, 2_000L)
+      .inOrder()
   }
 
   @Test
-  fun `a wall-clock jump drops the touch events of the old timeline`() {
+  fun `the segment buffered at a forward wall-clock jump ages by the time that passed`() {
     val frames = fixture.storeFrames()
     val strategy = fixture.getSut()
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.elapse(3_000)
+    fixture.jumpWallClock(120_000)
+
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    assertThat(strategy.currentSegment).isEqualTo(1)
+
+    fixture.elapse(fixture.options.sessionReplay.errorReplayDuration - 1)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    assertThat(strategy.currentSegment).isEqualTo(1)
+
+    fixture.elapse(1)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    assertThat(strategy.currentSegment).isEqualTo(0)
+  }
+
+  @Test
+  fun `touch events stay with the timeline they were stamped on`() {
+    val frames = fixture.storeFrames()
+    val strategy = fixture.getSut()
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+    val segmentStart = fixture.now
     strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
     fixture.elapse(1_000)
     strategy.onTouchEvent(fixture.mockedMotionEvent(MotionEvent.ACTION_DOWN))
@@ -602,13 +634,38 @@ class BufferCaptureStrategyTest {
 
     strategy.captureReplay(false) {}
 
-    val (_, payload) = capturedSegments(count = 1).single()
-    assertThat(
-        payload.filterIsInstance<RRWebInteractionEvent>().map {
-          it.interactionType to it.timestamp
-        },
-      )
-      .containsExactly(InteractionType.TouchEnd to newTimelineStart + 1_000)
+    val touches =
+      capturedSegments(count = 2).map { (_, payload) ->
+        payload.filterIsInstance<RRWebInteractionEvent>().map { it.interactionType to it.timestamp }
+      }
+    assertThat(touches[0]).containsExactly(InteractionType.TouchStart to segmentStart + 1_000)
+    assertThat(touches[1]).containsExactly(InteractionType.TouchEnd to newTimelineStart + 1_000)
+  }
+
+  @Test
+  fun `a touch stamped after a forward jump does not rotate out the touches of the old timeline`() {
+    val frames = fixture.storeFrames()
+    val strategy = fixture.getSut(replayExecutor = fixture.queuedExecutor)
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+    val segmentStart = fixture.now
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.runQueuedTasks()
+    fixture.elapse(1_000)
+    strategy.onTouchEvent(fixture.mockedMotionEvent(MotionEvent.ACTION_DOWN))
+    fixture.elapse(2_000)
+    fixture.jumpWallClock(600_000)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    // stamped on the new timeline, before the jump's frame task buffers the old one
+    strategy.onTouchEvent(fixture.mockedMotionEvent(MotionEvent.ACTION_UP))
+    fixture.runQueuedTasks()
+
+    strategy.captureReplay(false) {}
+    fixture.runQueuedTasks()
+
+    val (_, payload) = capturedSegments(count = 2).first()
+    assertThat(payload.filterIsInstance<RRWebInteractionEvent>().map { it.timestamp })
+      .containsExactly(segmentStart + 1_000)
   }
 
   @Test
@@ -642,7 +699,7 @@ class BufferCaptureStrategyTest {
   }
 
   @Test
-  fun `a forward wall-clock jump drops the segments and frames buffered before it`() {
+  fun `a forward wall-clock jump longer than the session duration drops what was buffered before it`() {
     val videoDir = tmpDir.newFolder()
     val frames = fixture.storeFrames(videoDir)
     val strategy = fixture.getSut()
@@ -673,6 +730,30 @@ class BufferCaptureStrategyTest {
     assertThat(segment.segmentId).isEqualTo(0)
     assertThat(segment.replayStartTimestamp!!.time).isEqualTo(newTimelineStart)
     assertThat(payload.filterIsInstance<RRWebInteractionEvent>()).isEmpty()
+  }
+
+  @Test
+  fun `a segment request made after the clock restarted, queued before the jump's frame, stays on the old timeline`() {
+    val frames = fixture.storeFrames()
+    val strategy = fixture.getSut(replayExecutor = fixture.queuedExecutor)
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+    val segmentStart = fixture.now
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.runQueuedTasks()
+    fixture.elapse(3_000)
+    fixture.jumpWallClock(-120_000)
+    // the frame restarts the clock, then a pause on another thread queues its task first
+    fixture.beforeNextSubmit = { strategy.pause() }
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.elapse(500)
+
+    fixture.runQueuedTasks()
+
+    // up to the pause, on the timeline of the frames it found, not a negative duration from the
+    // new timeline's start
+    verify(fixture.replayCache)
+      .createVideoOf(eq(3_000L), eq(segmentStart), eq(0), any(), any(), any(), any(), any())
   }
 
   @Test

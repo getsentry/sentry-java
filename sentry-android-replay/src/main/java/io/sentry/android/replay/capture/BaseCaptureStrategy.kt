@@ -38,6 +38,7 @@ import io.sentry.rrweb.RRWebEvent
 import io.sentry.time.AnchoredClock
 import io.sentry.time.Deadline
 import io.sentry.time.MonotonicTicker
+import io.sentry.time.Stopwatch
 import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.util.AutoClosableReentrantLock
@@ -86,6 +87,15 @@ constructor(
    * happen together, and two frames can't both follow one jump.
    */
   private val timelineLock = AutoClosableReentrantLock()
+
+  /**
+   * The timeline of the frames that the tasks on [replayExecutor] stored. It is the timeline of
+   * [clock], except while the task of a frame that followed a jump is still queued. Only that task
+   * changes it.
+   */
+  @Volatile
+  protected var executorTimeline: AnchoredClock = clock.timeline
+    private set
 
   private val gestureConverter = ReplayGestureConverter({ clock.nowMillis() }, ticker)
 
@@ -169,9 +179,13 @@ constructor(
 
   override fun resume() {
     // only frames follow a jump, so the first frame after a jump while paused does
-    val resumedAt = DateUtils.getDateTime(clock.nowMillis())
+    val resumedAt = RequestTime()
     // Keep the timeline update behind queued frames and pause/flush segment creation.
-    replayExecutor.submit(ReplayRunnable("$TAG.resume") { segmentTimestamp = resumedAt })
+    replayExecutor.submit(
+      ReplayRunnable("$TAG.resume") {
+        segmentTimestamp = DateUtils.getDateTime(resumedAt.millis())
+      },
+    )
   }
 
   override fun pause() = Unit
@@ -246,18 +260,23 @@ constructor(
       when {
         jumpMillis == 0L -> StampedFrame(clock.nowMillis())
         jumpMillis > maxForwardJumpMillis -> StampedFrame(clock.nowMillis(), jumpedTooFar = true)
-        else -> StampedFrame(clock.restart().startTime().epochMillis, jumped = true)
+        else -> {
+          val oldTimelineEnd = clock.nowMillis()
+          val jump = TimelineJump(oldTimelineEnd, clock.restart())
+          StampedFrame(jump.newTimelineStart, jump)
+        }
       }
     }
 
   /**
-   * Called from the task of a frame that [StampedFrame.jumped], before the frame is stored. The
-   * frames and touch events recorded so far are on the old timeline and would land in the wrong
-   * place on the new one, so they are dropped, with the segment they were part of.
+   * Called from the task of the frame that followed [jump], before the frame is stored. The frames
+   * and touch events left from the old timeline would land in the wrong place on the new one, so
+   * they are dropped.
    */
-  protected fun dropOldTimeline() {
+  protected fun dropOldTimeline(jump: TimelineJump) {
     cache?.rotate(until = Long.MAX_VALUE)
     currentEvents.clear()
+    executorTimeline = jump.newTimeline
   }
 
   override fun onTouchEvent(event: MotionEvent) {
@@ -291,11 +310,28 @@ constructor(
 
   protected class StampedFrame(
     val timestamp: Long,
-    /** The recording moved onto a new timeline at this frame. */
-    val jumped: Boolean = false,
+    /** Set when the recording moved onto a new timeline at this frame. */
+    val jump: TimelineJump? = null,
     /** The wall clock jumped forward too far to follow, so the frame stayed on the old timeline. */
     val jumpedTooFar: Boolean = false,
   )
+
+  /** Where the old timeline ended, and the timeline the recording moved onto. */
+  protected class TimelineJump(val oldTimelineEnd: Long, val newTimeline: AnchoredClock) {
+    val newTimelineStart: Long = newTimeline.startTime().epochMillis
+  }
+
+  /**
+   * The time of a request, read in its task on [executorTimeline], the timeline of the frames the
+   * task finds, minus the time the task waited in the queue. So a busy executor doesn't stretch the
+   * segment, and a request that raced a wall-clock jump doesn't mix two timelines.
+   */
+  protected inner class RequestTime {
+    private val waited = Stopwatch.started(ticker)
+
+    /** Called from the request's task. */
+    fun millis(): Long = executorTimeline.nowMillis() - waited.elapsed(MILLISECONDS)
+  }
 
   private inline fun <T> persistableAtomicNullable(
     initialValue: T? = null,

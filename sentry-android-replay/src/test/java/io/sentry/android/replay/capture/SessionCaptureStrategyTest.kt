@@ -144,10 +144,14 @@ class SessionCaptureStrategyTest {
 
     private val queuedTasks = ArrayDeque<Runnable>()
 
+    /** Runs once in the next submit, before its task is queued, like another thread getting in. */
+    var beforeNextSubmit: (() -> Unit)? = null
+
     /** Holds submitted tasks until [runQueuedTasks], like a busy replay executor. */
     val queuedExecutor =
       mock<ScheduledExecutorService> {
         doAnswer {
+            beforeNextSubmit?.also { beforeNextSubmit = null }?.invoke()
             queuedTasks += it.arguments[0] as Runnable
             null
           }
@@ -1169,5 +1173,50 @@ class SessionCaptureStrategyTest {
     // only the segment pause() sent
     verify(fixture.scopes, times(1)).captureReplay(any(), any())
     assertThat(strategy.segmentTimestamp!!.time).isEqualTo(fixture.now)
+  }
+
+  @Test
+  fun `a segment request queued behind a wall-clock jump it read the clock before does not stretch over the jump`() {
+    val strategy = fixture.getSut(replayExecutor = fixture.queuedExecutor)
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+    fixture.runQueuedTasks()
+    fixture.elapse(3_000)
+    fixture.jumpWallClock(-120_000)
+    val newTimelineStart = fixture.now
+    // the flush reads the clock on the old timeline, then a frame follows the jump and queues its
+    // task first
+    fixture.beforeNextSubmit = { strategy.recordFrame() }
+
+    strategy.flush {}
+    fixture.elapse(500)
+    fixture.runQueuedTasks()
+
+    // what the flush asked for was on the old timeline, which the frame dropped: an empty video,
+    // not the 2 minutes from the new timeline's start to the request time on the old one
+    verify(fixture.replayCache).encodedVideoOf(0, newTimelineStart, 0)
+  }
+
+  @Test
+  fun `a segment request made after the clock restarted, queued before the jump's frame, stays on the old timeline`() {
+    val strategy = fixture.getSut(replayExecutor = fixture.queuedExecutor)
+    strategy.start()
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+    fixture.runQueuedTasks()
+    val segmentStart = fixture.now
+    fixture.elapse(3_000)
+    fixture.jumpWallClock(-120_000)
+    val newTimelineStart = fixture.now
+    // the frame restarts the clock, then a flush on another thread queues its task first
+    fixture.beforeNextSubmit = { strategy.flush {} }
+
+    strategy.recordFrame()
+    fixture.elapse(500)
+    fixture.runQueuedTasks()
+
+    // up to the flush, on the timeline of the frames it found, not a negative duration from the
+    // new timeline's start
+    verify(fixture.replayCache).encodedVideoOf(3_000, segmentStart, 0)
+    assertThat(strategy.segmentTimestamp!!.time).isEqualTo(newTimelineStart)
   }
 }

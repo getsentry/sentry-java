@@ -124,9 +124,9 @@ constructor(
     val deadlineExceeded = replayDeadline?.hasPassed() == true || frame.jumpedTooFar
     replayExecutor.submit(
       ReplayRunnable("$TAG.add_frame") {
-        if (frame.jumped) {
+        frame.jump?.let { jump ->
           // first, so this frame isn't dropped with the old timeline's
-          dropOldTimeline()
+          dropOldTimeline(jump)
           // a stopped recording has none, and must stay stopped
           if (segmentTimestamp != null) {
             segmentTimestamp = DateUtils.getDateTime(frameTimestamp)
@@ -212,13 +212,14 @@ constructor(
       return
     }
 
-    val requestedAt = clock.nowMillis()
+    val requestTime = RequestTime()
     val replayId = currentReplayId
     replayExecutor.submit(
       ReplayRunnable("$TAG.$taskName") {
         // Keep the request time so executor delays do not extend the segment, but read the mutable
         // timeline here so a queued natural boundary cannot make it stale.
         val currentSegmentTimestamp = segmentTimestamp ?: return@ReplayRunnable
+        val requestedAt = requestTime.millis()
         val segment =
           createSegmentInternal(
             requestedAt - currentSegmentTimestamp.time,
