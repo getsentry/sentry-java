@@ -168,8 +168,8 @@ class NavLeaseGoldenTest {
   fun `view pager pages with nav roots`() =
     leaseScenario(
       "view-pager-pages-with-nav-roots",
-      "ViewPager2 shows one page with a nav root and preloads the next, which has one too. The " +
-        "user swipes to the next page and back.",
+      "ViewPager2 shows the first of three pages with nav roots and preloads the second. The " +
+        "user swipes to the second page, which preloads the third, and back.",
     ) {
       val pager = activity(PagerActivity::class)
       pager.create()
@@ -186,6 +186,10 @@ class NavLeaseGoldenTest {
       second.compose("Second")
       second.start()
 
+      val third = pager.fragment("ThirdPage")
+      third.create()
+      third.compose("Third")
+      third.start()
       first.pause()
       second.resume()
 
