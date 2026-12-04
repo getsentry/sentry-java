@@ -330,5 +330,7 @@ diff as part of the change:
 ./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavLeaseGoldenTest*" -Pnav3.updateGoldens
 ```
 
+When renaming or deleting a scenario, delete its golden file too: `NavLeaseGoldenFilesTest` fails on a golden file without a scenario.
+
 Each scenario spells out the order of its lifecycle events, which follows the assumptions in
 [Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
