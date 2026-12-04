@@ -206,7 +206,7 @@ class ReplaySmokeTest {
         check {
           assertEquals(replay.replayId, it.replayId)
           assertEquals(ReplayType.BUFFER, it.replayType)
-          assertEquals("0.mp4", it.videoFile?.name)
+          assertEquals("mp4", it.videoFile?.extension)
           assertEquals("replay_${replay.replayId}", it.videoFile?.parentFile?.name)
         },
         check {

@@ -98,6 +98,7 @@ internal interface CaptureStrategy {
       events: Deque<RRWebEvent>,
       traceIds: List<String> = emptyList(),
       segmentNames: List<String> = emptyList(),
+      videoFile: File? = null,
     ): ReplaySegment {
       val generatedVideo =
         cache?.createVideoOf(
@@ -108,6 +109,7 @@ internal interface CaptureStrategy {
           width,
           frameRate,
           bitRate,
+          videoFile ?: File(cache.replayCacheDir, "$segmentId.mp4"),
         ) ?: return ReplaySegment.Failed
 
       val (video, frameCount, videoDuration) = generatedVideo

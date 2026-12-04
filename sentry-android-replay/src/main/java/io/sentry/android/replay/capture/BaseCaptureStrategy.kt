@@ -183,6 +183,7 @@ constructor(
     screenAtStart: String? = this.screenAtStart,
     breadcrumbs: List<Breadcrumb>? = null,
     events: Deque<RRWebEvent> = this.currentEvents,
+    videoFile: File? = null,
   ): ReplaySegment {
     val (traceIds, segmentNames) =
       synchronized(replayContextLock) {
@@ -209,6 +210,7 @@ constructor(
       events,
       traceIds,
       segmentNames,
+      videoFile,
     )
   }
 

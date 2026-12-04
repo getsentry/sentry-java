@@ -11,6 +11,7 @@ import io.sentry.ScopeType
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEnvelopeHeader
 import io.sentry.SentryOptions
+import io.sentry.SentryReplayEvent
 import io.sentry.SentryReplayEvent.ReplayType
 import io.sentry.android.replay.DefaultReplayBreadcrumbConverter
 import io.sentry.android.replay.GeneratedVideo
@@ -34,6 +35,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.junit.Rule
@@ -480,5 +482,71 @@ class BufferCaptureStrategyTest {
       "The replayId must be set first, so when we clean up stale replays" +
         "the current replay cache folder is not being deleted.",
     )
+  }
+
+  @Test
+  fun `buffered segment keeps its own video after earlier segment expires`() {
+    val replayId = SentryId()
+    val replayCacheDir = tmpDir.newFolder("replay_$replayId")
+    var now = 1_000L
+    val strategy = fixture.getSut(dateProvider = { now }, replayCacheDir = replayCacheDir)
+    strategy.start(0, replayId)
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    var firstFrameTimestamp = now
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenAnswer { firstFrameTimestamp }
+
+    var encodedCount = 0
+    val createdVideos = mutableListOf<File>()
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer { invocation ->
+        val videoFile = invocation.arguments[7] as File
+        videoFile.writeText("video-${encodedCount++}")
+        createdVideos += videoFile
+        GeneratedVideo(videoFile, 5, VIDEO_DURATION)
+      }
+
+    val capturedReplays = mutableListOf<SentryReplayEvent>()
+    whenever(fixture.scopes.captureReplay(any(), any())).thenAnswer { invocation ->
+      capturedReplays += invocation.arguments[0] as SentryReplayEvent
+      SentryId()
+    }
+
+    // Buffer segment 0 on pause (end = 6_000)
+    strategy.pause()
+
+    // Buffer segment 1 on configuration change (end = 15_000); currentSegment becomes 2
+    now = 10_000L
+    firstFrameTimestamp = now
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    // Expire segment 0 (bufferLimit = 40_000 - 30_000 = 10_000 > 6_000);
+    // segment 1 is renumbered to 0 and currentSegment drops back to 1
+    now = 40_000L
+    firstFrameTimestamp = now
+    strategy.onScreenshotRecorded {}
+
+    // Error triggers captureReplay: current segment encodes at segmentId 1
+    now = 41_000L
+    strategy.captureReplay(false) {}
+
+    assertFalse(createdVideos[0].exists())
+    assertEquals(2, capturedReplays.size)
+    assertEquals(0, capturedReplays[0].segmentId)
+    assertEquals(1, capturedReplays[1].segmentId)
+    assertNotEquals(capturedReplays[0].videoFile, capturedReplays[1].videoFile)
+    assertEquals("video-1", capturedReplays[0].videoFile!!.readText())
+    assertEquals("video-2", capturedReplays[1].videoFile!!.readText())
   }
 }
