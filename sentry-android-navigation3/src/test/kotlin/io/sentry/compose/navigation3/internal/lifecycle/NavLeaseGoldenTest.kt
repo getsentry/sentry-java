@@ -379,4 +379,179 @@ class NavLeaseGoldenTest {
       detail.stop()
       detail.destroy()
     }
+
+  @Test
+  fun `back to an activity without a nav root beneath the leaseholder`() =
+    leaseScenario(
+      "back-to-activity-without-nav-root",
+      "An Activity with a nav root opens over one without, then the user goes back. The " +
+        "Activity beneath resumes over the paused leaseholder, which withdraws the lease.",
+    ) {
+      val settings = activity(SettingsActivity::class)
+      settings.create()
+      settings.start()
+      settings.resume()
+
+      settings.pause()
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      home.compose("Home")
+      settings.stop()
+
+      home.pause()
+      settings.start()
+      settings.resume()
+      home.stop()
+      home.destroy()
+    }
+
+  @Test
+  fun `the leaseholder stops while another nav root is resumed`() =
+    leaseScenario(
+      "leaseholder-stops-beside-resumed-nav-root",
+      "The user goes back from an Activity with a nav root to another while the SDK briefly " +
+        "provides no scope, so the returning nav root resumes without the lease. The scope is " +
+        "back when the outgoing leaseholder stops, which hands the lease to the resumed nav root.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      home.compose("Home")
+
+      home.pause()
+      val detail = activity(DetailActivity::class)
+      detail.create()
+      detail.start()
+      detail.resume()
+      detail.compose("Detail")
+      home.stop()
+
+      detail.pause()
+      withoutScope {
+        home.start()
+        home.resume()
+      }
+      detail.stop()
+      detail.destroy()
+    }
+
+  @Test
+  fun `a fragment leaseholder's host activity is recreated`() =
+    leaseScenario(
+      "fragment-host-recreated",
+      "The host Activity of a Fragment leaseholder is destroyed and recreated, e.g., on a " +
+        "configuration change. The Activity is destroyed before its Fragment, so below API 29 " +
+        "the coordinator hears of it while the Fragment still holds the lease.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      val list = home.fragment("ListFragment")
+      list.create()
+      list.start()
+      list.resume()
+      list.compose("List")
+
+      home.pause()
+      list.pause()
+      home.stop()
+      list.stop()
+      home.destroy()
+      list.destroy()
+
+      val recreated = activity(HomeActivity::class)
+      recreated.create()
+      recreated.start()
+      recreated.resume()
+      val recreatedList = recreated.fragment("ListFragment")
+      recreatedList.create()
+      recreatedList.start()
+      recreatedList.resume()
+      recreatedList.compose("List")
+    }
+
+  @Test
+  fun `an activity is recreated with a dialog fragment showing`() =
+    leaseScenario(
+      "dialog-fragment-restored-after-recreation",
+      "A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when " +
+        "their Activity is recreated, e.g., on a configuration change. Both are restored " +
+        "together, the dialog's window composes first, and the Fragment beneath takes the lease.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      val main = home.fragment("MainFragment")
+      main.create()
+      main.start()
+      main.resume()
+      main.compose("Main")
+      val dialog = home.fragment("PickerDialog")
+      dialog.create()
+      dialog.start()
+      dialog.resume()
+      dialog.compose("Picker")
+
+      home.pause()
+      main.pause()
+      dialog.pause()
+      home.stop()
+      main.stop()
+      dialog.stop()
+      home.destroy()
+      dialog.destroy()
+      main.destroy()
+
+      val recreated = activity(HomeActivity::class)
+      recreated.create()
+      recreated.start()
+      recreated.resume()
+      val restoredMain = recreated.fragment("MainFragment")
+      val restoredDialog = recreated.fragment("PickerDialog")
+      restoredMain.create()
+      restoredDialog.create()
+      restoredMain.start()
+      restoredDialog.start()
+      restoredMain.resume()
+      restoredDialog.resume()
+      restoredDialog.compose("Picker")
+      restoredMain.compose("Main")
+    }
+
+  @Test
+  fun `predictive back between activities, cancelled and then committed`() =
+    leaseScenario(
+      "predictive-back-between-activities",
+      "The user starts a back gesture from an Activity with a nav root to another, which " +
+        "starts the Activity beneath without resuming it, cancels the gesture, which stops it " +
+        "again, then goes back.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      home.compose("Home")
+
+      home.pause()
+      val detail = activity(DetailActivity::class)
+      detail.create()
+      detail.start()
+      detail.resume()
+      detail.compose("Detail")
+      home.stop()
+
+      home.start()
+      home.stop()
+
+      home.start()
+      detail.pause()
+      home.resume()
+      detail.stop()
+      detail.destroy()
+    }
 }

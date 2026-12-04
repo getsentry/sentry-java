@@ -1,0 +1,31 @@
+# An Activity with a nav root opens over one without, then the user goes back. The Activity beneath resumes over the paused leaseholder, which withdraws the lease.
+
+▶ Android creates SettingsActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+▶ Android pauses SettingsActivity
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android stops SettingsActivity
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed
+      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and SettingsActivity is taken to cover it)
+      unpublish HomeActivity#1
+    = lease: none; published: none
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 destroyed
