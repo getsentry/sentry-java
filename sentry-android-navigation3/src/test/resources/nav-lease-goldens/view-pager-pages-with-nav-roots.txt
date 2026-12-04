@@ -1,4 +1,4 @@
-# ViewPager2 shows one page with a nav root and preloads the next, which has one too. The user swipes to the next page and back.
+# ViewPager2 shows the first of three pages with nav roots and preloads the second. The user swipes to the second page, which preloads the third, and back.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates PagerActivity
@@ -23,6 +23,13 @@
       no lease for SecondPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
 ▶ Android starts SecondPage
     saw SecondPage#1 started
+▶ Android creates ThirdPage
+▶ ThirdPage's content composes, showing Third
+    saw ThirdPage#1 registered (CREATED, in PagerActivity)
+    saw ThirdPage#1 applied its first back stack update
+      no lease for ThirdPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+▶ Android starts ThirdPage
+    saw ThirdPage#1 started
 ▶ Android pauses FirstPage
     saw FirstPage#1 paused
       lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
