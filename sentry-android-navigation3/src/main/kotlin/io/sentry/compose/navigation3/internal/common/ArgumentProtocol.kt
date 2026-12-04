@@ -216,16 +216,11 @@ internal class ArgumentBudget {
 internal class ArgumentProtocolException(message: String) : IllegalStateException(message)
 
 /**
- * Control-flow signal to drop a back stack entry's arguments. Overrides [fillInStackTrace] to skip
- * stack-trace capture.
- *
- * [warning] is logged when the arguments are dropped, or not at all if `null` (e.g., because the
- * [ArgumentSource] reported the failure itself).
+ * Control-flow signal to drop a back stack entry's arguments, logging [warning]. Overrides
+ * [fillInStackTrace] to skip stack-trace capture.
  */
-internal class DropArgumentsException(
-  val reason: ArgumentDropReason,
-  val warning: String?,
-) : RuntimeException() {
+internal class DropArgumentsException(val reason: ArgumentDropReason, val warning: String) :
+  RuntimeException() {
 
   override fun fillInStackTrace(): Throwable = this
 

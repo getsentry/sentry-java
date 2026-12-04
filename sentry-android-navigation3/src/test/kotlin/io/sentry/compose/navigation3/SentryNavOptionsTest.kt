@@ -29,6 +29,20 @@ class SentryNavOptionsTest {
   }
 
   @Test
+  fun `accepts 25 max captured backstack entries`() {
+    val options = SentryNavOptions { maxCapturedBackStackEntries = 25 }
+
+    assertThat(options.maxCapturedBackStackEntries).isEqualTo(25)
+  }
+
+  @Test
+  fun `captures at most 25 back stack entries when more are requested`() {
+    val options = SentryNavOptions { maxCapturedBackStackEntries = 26 }
+
+    assertThat(options.maxCapturedBackStackEntries).isEqualTo(25)
+  }
+
+  @Test
   fun `rejects negative max captured backstack entries`() {
     val exception =
       assertThrows(IllegalArgumentException::class.java) {
