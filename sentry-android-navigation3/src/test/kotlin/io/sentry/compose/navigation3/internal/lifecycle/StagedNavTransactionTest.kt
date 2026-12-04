@@ -28,7 +28,7 @@ import org.mockito.kotlin.whenever
 class StagedNavTransactionTest {
 
   private val request = navTransactionRequest("/Profile")
-  private val updatedContexts = mapOf<String, Any>("Navigation" to "updated")
+  private val updatedContexts = mapOf<String, Any>("android_navigation" to "updated")
 
   private val finishedTransaction =
     mock<ITransaction>().also { whenever(it.isFinished).thenReturn(true) }
@@ -322,7 +322,7 @@ class StagedNavTransactionTest {
     )
     stagedNavTransaction.publishTo(fixture.scope)
 
-    verify(fixture.startedTransactions.last()).setContext("Navigation", "updated")
+    verify(fixture.startedTransactions.last()).setContext("android_navigation", "updated")
   }
 
   @Test
@@ -337,7 +337,7 @@ class StagedNavTransactionTest {
     stagedNavTransaction.publishTo(fixture.scope)
 
     val started = fixture.startedTransaction("/Profile")
-    verify(started).setContext("Navigation", "updated")
+    verify(started).setContext("android_navigation", "updated")
     assertThat(fixture.scope.transaction).isSameInstanceAs(started)
   }
 
