@@ -1,26 +1,24 @@
 # One Activity with a nav root launches, navigates, and goes to the background and back.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 applied its first back stack update
-  lease: none → HomeActivity#1
-  publish HomeActivity#1
-HomeActivity#1 started
-HomeActivity#1 resumed
-  keeps the lease
-= lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity#1; published: HomeActivity#1
 ▶ HomeActivity#1 navigates to Detail
-▶ HomeActivity paused
-HomeActivity#1 paused
-  keeps the lease: no other nav root is resumed
-▶ HomeActivity stopped
-HomeActivity#1 stopped
-  keeps the lease: no other nav root is resumed
-▶ HomeActivity started
-HomeActivity#1 started
-▶ HomeActivity resumed
-HomeActivity#1 resumed
-  keeps the lease
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android starts HomeActivity
+    saw HomeActivity#1 started
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed

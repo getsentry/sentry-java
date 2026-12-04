@@ -1,36 +1,34 @@
 # An Activity opens showing a DialogFragment with a nav root over a Fragment with one. The dialog's window composes first, then the Fragment underneath, and the user dismisses the dialog.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
-▶ MainFragment created
-▶ PickerDialog created
-▶ MainFragment started
-▶ PickerDialog started
-▶ MainFragment resumed
-▶ PickerDialog resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates MainFragment
+▶ Android creates PickerDialog
+▶ Android starts MainFragment
+▶ Android starts PickerDialog
+▶ Android resumes MainFragment
+▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-PickerDialog#1 registered: RESUMED, hosted by HomeActivity
-PickerDialog#1 applied its first back stack update
-  lease: none → PickerDialog#1
-  publish PickerDialog#1
-PickerDialog#1 started
-PickerDialog#1 resumed
-  keeps the lease
-= lease: PickerDialog#1; published: PickerDialog#1
+    saw PickerDialog#1 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#1 applied its first back stack update
+      lease: none → PickerDialog#1
+      publish PickerDialog#1
+    saw PickerDialog#1 started
+    saw PickerDialog#1 resumed
+    = lease: PickerDialog#1; published: PickerDialog#1
 ▶ MainFragment's content composes, showing Main
-MainFragment#1 registered: RESUMED, hosted by HomeActivity
-MainFragment#1 applied its first back stack update
-  lease: PickerDialog#1 → MainFragment#1
-  unpublish PickerDialog#1
-  publish MainFragment#1
-MainFragment#1 started
-MainFragment#1 resumed
-  keeps the lease
-= lease: MainFragment#1; published: MainFragment#1
-▶ PickerDialog paused
-PickerDialog#1 paused
-▶ PickerDialog stopped
-PickerDialog#1 stopped
-▶ PickerDialog destroyed
-PickerDialog#1 destroyed
+    saw MainFragment#1 registered (RESUMED, in HomeActivity)
+    saw MainFragment#1 applied its first back stack update
+      lease: PickerDialog#1 → MainFragment#1
+      unpublish PickerDialog#1
+      publish MainFragment#1
+    saw MainFragment#1 started
+    saw MainFragment#1 resumed
+    = lease: MainFragment#1; published: MainFragment#1
+▶ Android pauses PickerDialog
+    saw PickerDialog#1 paused
+▶ Android stops PickerDialog
+    saw PickerDialog#1 stopped
+▶ Android destroys PickerDialog
+    saw PickerDialog#1 destroyed
