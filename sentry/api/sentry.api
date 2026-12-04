@@ -2230,7 +2230,7 @@ public final class io/sentry/OutboxSender : io/sentry/IEnvelopeSender {
 public final class io/sentry/PerformanceCollectionData {
 	public fun <init> (J)V
 	public fun getCpuUsagePercentage ()D
-	public fun getNanoTimestamp ()J
+	public fun getTickNanos ()J
 	public fun getUsedHeapMemory ()J
 	public fun getUsedNativeMemory ()J
 	public fun hasCpuUsagePercentage ()Z
@@ -7723,6 +7723,7 @@ public final class io/sentry/rrweb/RRWebVideoEvent$JsonKeys {
 }
 
 public final class io/sentry/time/AnchoredClock {
+	public fun at (J)Lio/sentry/time/Timestamp;
 	public static fun create (Lio/sentry/time/EpochClock;Lio/sentry/time/MonotonicTicker;)Lio/sentry/time/AnchoredClock;
 	public fun now ()Lio/sentry/time/Timestamp;
 	public fun startTime ()Lio/sentry/time/Timestamp;

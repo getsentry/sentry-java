@@ -95,6 +95,8 @@ class AndroidContinuousProfilerTest {
         options.profilingTracesDirPath,
         options.profilingTracesHz,
         { options.executorService },
+        options.epochClock,
+        options.monotonicTicker,
       )
     }
   }
