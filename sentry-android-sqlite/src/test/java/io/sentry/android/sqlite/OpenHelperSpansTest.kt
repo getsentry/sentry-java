@@ -274,6 +274,45 @@ class OpenHelperSpansTest {
   }
 
   @Test
+  fun `reports only the file name, without path or URI parameters, as db name`() {
+    listOf(
+        "/data/user/0/com.example/databases/tracks.db" to "tracks.db",
+        "backups/tracks.db" to "tracks.db",
+        "tracks.db?key=Zq9xK7" to "tracks.db",
+        "/data/user/0/com.example/databases/tracks.db#Zq9xK7" to "tracks.db",
+      )
+      .forEach { (databaseName, expectedName) ->
+        val fixture = Fixture()
+        fixture.getSut(databaseName = databaseName).performSql("sql") {}
+        val span = fixture.sentryTracer.children.first()
+
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_NAME_KEY])
+          .isEqualTo(expectedName)
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_NAMESPACE_KEY])
+          .isEqualTo(expectedName)
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_SYSTEM_KEY])
+          .isEqualTo("sqlite")
+      }
+  }
+
+  @Test
+  fun `treats a database named memory sentinel as a file database`() {
+    // SupportSQLiteOpenHelper marks in-memory databases with a null name; the framework helper
+    // opens ":memory:" as a file in the databases directory.
+    val sut = fixture.getSut(databaseName = ":memory:")
+
+    sut.performSql("sql") {}
+    val span = fixture.sentryTracer.children.first()
+
+    assertThat(span.data[SpanDataConvention.DB_SYSTEM_KEY]).isEqualTo("sqlite")
+    assertThat(span.data[SpanDataConvention.DB_NAME_KEY]).isEqualTo(":memory:")
+    assertThat(span.data[SpanDataConvention.DB_NAMESPACE_KEY]).isEqualTo(":memory:")
+  }
+
+  @Test
   fun `when performSql returns a CrossProcessCursor, does not start a span and returns a SentryCrossProcessCursor`() {
     val sut = fixture.getSut()
 

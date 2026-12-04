@@ -35,15 +35,24 @@ internal fun dbMetadataFromFileName(fileName: String): DbMetadata {
   if (fileName == IN_MEMORY_DB_FILENAME) {
     return DbMetadata(name = null, system = DB_SYSTEM_IN_MEMORY)
   }
+  return DbMetadata(name = dbNameFromFileName(fileName), system = DB_SYSTEM_SQLITE)
+}
 
+/**
+ * Returns the database name to report for [fileName]: the last path segment, without URI
+ * parameters. Returns `null` if nothing is left. Doesn't detect in-memory databases, as the
+ * sentinel differs between [SQLiteDriver.open][androidx.sqlite.SQLiteDriver.open] and
+ * [SupportSQLiteOpenHelper][androidx.sqlite.db.SupportSQLiteOpenHelper].
+ */
+internal fun dbNameFromFileName(fileName: String): String? {
   val parametersStart = fileName.indexOfAny(URI_PARAMETER_STARTS)
   val path = if (parametersStart >= 0) fileName.substring(0, parametersStart) else fileName
   val trimmed = path.trimEnd { it in FILE_NAME_PATH_SEPARATORS }
   if (trimmed.isEmpty()) {
-    return DbMetadata(name = null, system = DB_SYSTEM_SQLITE)
+    return null
   }
 
   val index = trimmed.lastIndexOfAny(FILE_NAME_PATH_SEPARATORS)
   val basename = if (index >= 0) trimmed.substring(index + 1) else trimmed
-  return DbMetadata(name = basename.ifEmpty { null }, system = DB_SYSTEM_SQLITE)
+  return basename.ifEmpty { null }
 }

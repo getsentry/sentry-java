@@ -12,6 +12,7 @@ import io.sentry.SpanStatus
 import io.sentry.sqlite.DB_SYSTEM_IN_MEMORY
 import io.sentry.sqlite.DB_SYSTEM_SQLITE
 import io.sentry.sqlite.MAX_QUERY_TEXT_LENGTH
+import io.sentry.sqlite.dbNameFromFileName
 import io.sentry.util.sql.SqlSpanData
 
 private const val TRACE_ORIGIN = "auto.db.sqlite"
@@ -27,6 +28,10 @@ internal class OpenHelperSpans(
   // https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:sqlite/sqlite/src/main/java/androidx/sqlite/db/SupportSQLiteOpenHelper.kt;l=38-42
   private val dbSystem = if (databaseName != null) DB_SYSTEM_SQLITE else DB_SYSTEM_IN_MEMORY
   private val dbSystemName = SqlSpanData.toDbSystemName(dbSystem)
+
+  // The configured name can be an absolute path; report only the file name, as DriverSpans does.
+  // Not dbMetadataFromFileName: ":memory:" is a file name here, not the in-memory sentinel.
+  private val dbName = databaseName?.let { dbNameFromFileName(it) }
 
   init {
     SentryIntegrationPackageStorage.getInstance().addIntegration("SQLite")
@@ -91,9 +96,9 @@ internal class OpenHelperSpans(
       }
       setData(SpanDataConvention.DB_SYSTEM_KEY, dbSystem)
       dbSystemName?.let { setData(SpanDataConvention.DB_SYSTEM_NAME_KEY, it) }
-      if (databaseName != null) {
-        setData(SpanDataConvention.DB_NAME_KEY, databaseName)
-        setData(SpanDataConvention.DB_NAMESPACE_KEY, databaseName)
+      if (dbName != null) {
+        setData(SpanDataConvention.DB_NAME_KEY, dbName)
+        setData(SpanDataConvention.DB_NAMESPACE_KEY, dbName)
       }
 
       finish(status, endTimestamp)
