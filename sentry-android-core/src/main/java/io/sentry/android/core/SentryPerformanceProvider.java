@@ -211,7 +211,8 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
             profilingOptions.getProfilingTracesDirPath(),
             profilingOptions.getProfilingTracesHz(),
             () -> startupExecutorService,
-            // No options exist yet; these are the clocks SentryAndroidOptions returns.
+            // This ContentProvider runs before the SDK is initialized, so there are no options yet.
+            // These are the clocks SentryAndroidOptions returns.
             SystemEpochClock.getInstance(),
             AndroidMonotonicTicker.getInstance());
     appStartMetrics.setAppStartProfiler(null);
@@ -254,7 +255,8 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
             profilingOptions.isProfilingEnabled(),
             profilingOptions.getProfilingTracesHz(),
             () -> executorService,
-            // No options exist yet; these are the clocks SentryAndroidOptions returns.
+            // This ContentProvider runs before the SDK is initialized, so there are no options yet.
+            // These are the clocks SentryAndroidOptions returns.
             SystemEpochClock.getInstance(),
             AndroidMonotonicTicker.getInstance());
     appStartMetrics.setAppStartContinuousProfiler(null);
