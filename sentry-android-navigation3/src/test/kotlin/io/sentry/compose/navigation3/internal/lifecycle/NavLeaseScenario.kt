@@ -34,15 +34,24 @@ import org.mockito.kotlin.whenever
  * [NavLeaseTracer]), and the leaseholder and published nav state whenever they change.
  *
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
- * then review the diff.
+ * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
 internal fun leaseScenario(name: String, description: String, block: NavLeaseScenario.() -> Unit) {
+  collectedScenarioNames.get()?.let {
+    it += name
+    return
+  }
+
   val scenario = NavLeaseScenario()
   scenario.block()
   val transcript = "# $description\n\n" + scenario.transcript
   val file = File(GOLDEN_DIRECTORY, "$name.txt")
 
   if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
+    check(System.getenv("CI") == null) {
+      "-P$UPDATE_GOLDENS_PROPERTY rewrites the golden files instead of checking them, so CI " +
+        "must not set it."
+    }
     file.parentFile.mkdirs()
     file.writeText(transcript)
     return
@@ -61,6 +70,25 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
 
 /** Relative to the module's directory, the working directory of its unit tests. */
 private const val GOLDEN_DIRECTORY = "src/test/resources/nav-lease-goldens"
+
+/** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
+internal fun goldenFileNames(): List<String> =
+  File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
+
+/** While set, [leaseScenario] adds its scenario's name here instead of running the scenario. */
+private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
+
+/** Runs [block] and returns the names of the scenarios it defines, without running them. */
+internal fun collectScenarioNames(block: () -> Unit): List<String> {
+  val names = mutableListOf<String>()
+  collectedScenarioNames.set(names)
+  try {
+    block()
+  } finally {
+    collectedScenarioNames.remove()
+  }
+  return names
+}
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
 
