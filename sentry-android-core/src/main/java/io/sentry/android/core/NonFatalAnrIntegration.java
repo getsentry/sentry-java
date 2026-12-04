@@ -140,9 +140,13 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
       mechanism.setType("NonFatalANR");
       mechanism.setHandled(true);
 
-      @Nullable
-      List<SentryException> exceptions =
-          culprit == null ? null : culpritEventHelper.toSentryExceptions(culprit, mechanism);
+      @Nullable List<SentryException> exceptions = null;
+      if (culprit != null) {
+        exceptions = culpritEventHelper.toSentryExceptions(culprit, mechanism);
+        if (exceptions != null) {
+          exceptions.get(0).setValue("Non-fatal ANR in " + culprit.getStack()[0].getClassName());
+        }
+      }
       if (exceptions == null) {
         final @NotNull SentryException exception = new SentryException();
         exception.setType(ApplicationNotResponding.class.getName());
@@ -157,7 +161,7 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
       }
 
       final @NotNull SentryEvent event = new SentryEvent(DateUtils.getDateTime(endTimestampMs));
-      event.setLevel(SentryLevel.ERROR);
+      event.setLevel(SentryLevel.WARNING);
       event.setExceptions(exceptions);
       event.setThreads(Arrays.asList(mainThread(mainThreadId, culprit, exceptions)));
 

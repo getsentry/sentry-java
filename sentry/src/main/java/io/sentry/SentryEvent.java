@@ -233,12 +233,21 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
   }
 
   /**
-   * Returns true if this event has any sort of exception
+   * Returns true if this event has any sort of exception, except for a non-fatal ANR. An errored
+   * event marks the session as errored and triggers an error replay.
    *
    * @return true if errored or false otherwise
    */
   public boolean isErrored() {
-    return exception != null && !exception.getValues().isEmpty();
+    if (exception == null || exception.getValues().isEmpty()) {
+      return false;
+    }
+    for (final @NotNull SentryException e : exception.getValues()) {
+      if (e.getMechanism() != null && "NonFatalANR".equals(e.getMechanism().getType())) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // JsonSerializable

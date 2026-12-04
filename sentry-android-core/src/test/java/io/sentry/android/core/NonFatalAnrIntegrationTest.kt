@@ -213,8 +213,19 @@ class NonFatalAnrIntegrationTest {
     assertThat(exception.mechanism!!.type).isEqualTo("NonFatalANR")
     assertThat(exception.mechanism!!.isHandled).isTrue()
     assertThat(exception.mechanism!!.data.orEmpty()).doesNotContainKey("abnormal_mechanism")
-    assertThat(event.level).isEqualTo(SentryLevel.ERROR)
+    assertThat(event.level).isEqualTo(SentryLevel.WARNING)
+    assertThat(event.isErrored).isFalse()
     assertThat(event.timestamp.time).isEqualTo(2_000)
+  }
+
+  @Test
+  fun `exception value names the class of the top culprit frame`() {
+    val listener = subscribed()
+
+    listener.onHangRecorded(record())
+
+    assertThat(capturedEvent().exceptions!!.single().value)
+      .isEqualTo("Non-fatal ANR in java.lang.Object")
   }
 
   @Test

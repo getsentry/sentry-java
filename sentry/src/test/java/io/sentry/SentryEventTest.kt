@@ -2,6 +2,7 @@ package io.sentry
 
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.protocol.Mechanism
+import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
 import java.io.StringReader
 import java.time.Instant
@@ -72,6 +73,22 @@ class SentryEventTest {
       factory.getSentryExceptions(ExceptionMechanismException(mechanism, Throwable(), Thread()))
     event.exceptions = sentryExceptions
     assertFalse(event.isCrashed)
+  }
+
+  @Test
+  fun `event with an exception is errored`() {
+    val event = SentryEvent()
+    event.exceptions =
+      listOf(SentryException().apply { mechanism = Mechanism().apply { type = "ANR" } })
+    assertTrue(event.isErrored)
+  }
+
+  @Test
+  fun `non-fatal ANR is not errored`() {
+    val event = SentryEvent()
+    event.exceptions =
+      listOf(SentryException().apply { mechanism = Mechanism().apply { type = "NonFatalANR" } })
+    assertFalse(event.isErrored)
   }
 
   @Test
