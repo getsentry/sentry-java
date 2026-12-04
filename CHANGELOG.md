@@ -13,10 +13,6 @@
   - Breadcrumbs and errors stay aligned with the video. In a full-session recording, the video since the last segment sent before the change (up to 5s) is dropped. When recording only for errors, what was buffered before the change is kept, and the replay of a later error shows the change as a gap or an overlap.
   - A forward change longer than the session duration (1h) ends a full-session recording, as reaching that duration does. When recording only for errors, such a change drops what was buffered before it.
 
-### Internal
-
-- Android: Remove the internal `AndroidCurrentDateProvider`, deprecated in favor of `MonotonicTicker` ([#6861](https://github.com/getsentry/sentry-java/pull/6861))
-
 ## 8.67.0
 
 ### Improvements
