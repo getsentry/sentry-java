@@ -45,7 +45,9 @@ Only a device makes every row real.
    log on and match the scenario to the device's trace. Say in the scenario's description where its order comes from when it isn't
    from a device, e.g., because no app flow produces it.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
-   what Android does. A more realistic simulation only narrows that gap.
+   what Android does. A more realistic simulation only narrows that gap. `scripts/check-nav3-lease-goldens-on-device.py` runs the
+   sample app's flow for each golden it knows, and diffs the device's trace against the golden's section for the device's API level.
+   When you add a golden that an app flow can reproduce, add a check for it there.
 4. **Run scenarios at every API level whose callbacks differ.** `NavLeaseGoldenTest` runs each scenario below API 29 and on API 29+.
 5. **Trace every decision, including decisions to do nothing.** A silent decision makes different paths produce the same transcript, so
    a golden can't show which path ran or that one changed.
