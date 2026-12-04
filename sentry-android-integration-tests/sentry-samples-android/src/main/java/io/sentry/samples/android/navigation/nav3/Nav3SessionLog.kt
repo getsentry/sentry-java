@@ -450,7 +450,8 @@ private class SessionLogRenderer(
       } else {
         appendLine(
           "LEASE lines are the SDK's Nav3 lease decisions: what the SDK observed, then which " +
-            "screen it let publish its screen and nav transaction, and why.",
+            "screen it let publish its screen and nav transaction, and why. A name with #n " +
+            "(e.g., Nav3Activity#1) is a nav root; a name without it is an Activity.",
         )
       }
       appendLine()
