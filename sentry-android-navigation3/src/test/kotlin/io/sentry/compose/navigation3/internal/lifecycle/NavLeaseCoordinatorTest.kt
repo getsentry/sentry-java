@@ -1112,9 +1112,17 @@ class NavLeaseCoordinatorTest {
     val fixture = Fixture.create()
     fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
 
+    fixture.trace.clear()
+
     fixture.activityCallbacks.onActivityPostDestroyed(fixture.hostActivity)
 
     assertThat(fixture.retried).isEmpty()
+    assertThat(fixture.trace)
+      .containsExactly(
+        "${fixture.hostActivity.debugName} destroyed",
+        "  owner#1 doesn't retry its nav transaction (${fixture.hostActivity.debugName} hosts it)",
+      )
+      .inOrder()
   }
 
   @Test
@@ -1135,11 +1143,14 @@ class NavLeaseCoordinatorTest {
     val fixture = Fixture.create()
     fixture.acquireLease("owner", TestOwner(RESUMED), host = fixture.hostActivity)
 
+    fixture.trace.clear()
+
     fixture.withoutScope {
       fixture.activityCallbacks.onActivityPostDestroyed(fixture.coveringActivity)
     }
 
     assertThat(fixture.retried).isEmpty()
+    assertThat(fixture.trace).contains("  owner#1 doesn't retry its nav transaction (no scope)")
   }
 
   // endregion
