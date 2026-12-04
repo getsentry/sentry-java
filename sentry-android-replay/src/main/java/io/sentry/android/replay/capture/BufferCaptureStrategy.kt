@@ -322,6 +322,9 @@ constructor(
             currentConfig.recordingWidth,
             currentConfig.frameRate,
             currentConfig.bitRate,
+            // buffered segments get renumbered on rotation, so their filenames must not depend on
+            // segmentId
+            videoFile = File(replayCacheDir, "${SentryId()}.mp4"),
           )
         onSegmentCreated(segment)
       },
