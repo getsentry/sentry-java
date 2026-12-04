@@ -3,15 +3,14 @@
 ▶ HomeActivity created
 ▶ HomeActivity started
 ▶ HomeActivity resumed
-▶ HomeActivity#1's effect attaches
+▶ HomeActivity's content composes, showing Home
 HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 started
-HomeActivity#1 resumed
-  no lease: no back stack update applied yet
-▶ HomeActivity#1 navigates to Home
 HomeActivity#1 applied its first back stack update
   lease: none → HomeActivity#1
   publish HomeActivity#1
+HomeActivity#1 started
+HomeActivity#1 resumed
+  keeps the lease
 = lease: HomeActivity#1; published: HomeActivity#1
 ▶ the SDK stops providing a scope
 ▶ HomeActivity paused
@@ -24,13 +23,12 @@ DetailActivity was created
 = lease: none; published: HomeActivity#1
 ▶ DetailActivity started
 ▶ DetailActivity resumed
-▶ DetailActivity#1's effect attaches
+▶ DetailActivity's content composes, showing Detail
 DetailActivity#1 registered: RESUMED, hosted by DetailActivity
+DetailActivity#1 applied a back stack update without a scope, so it isn't its first
 DetailActivity#1 started
 DetailActivity#1 resumed
   no lease: no back stack update applied yet
-▶ DetailActivity#1 navigates to Detail
-DetailActivity#1 applied a back stack update without a scope, so it isn't its first
 ▶ HomeActivity stopped
 HomeActivity#1 stopped
 ▶ the SDK provides a scope again

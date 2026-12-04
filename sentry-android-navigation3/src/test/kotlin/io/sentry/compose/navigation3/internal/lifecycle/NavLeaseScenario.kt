@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.DESTROYED
 import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.google.common.truth.Truth.assertWithMessage
@@ -178,9 +179,30 @@ internal class NavLeaseScenario {
     open fun destroy() = move("destroyed", DESTROYED)
 
     /**
-     * Registers this handle as a nav root, as a `SentryNavEffect` attaching in its content does.
+     * Composes this handle's content, whose `SentryNavEffect` first shows [destination], and
+     * returns its nav root.
+     *
+     * Models how Compose composes content into a window: the composition observes this handle's
+     * lifecycle and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's added.
+     * The effect therefore attaches, and applies its first back stack update, while that ON_CREATE
+     * is being dispatched, and `LifecycleRegistry` replays later events to the coordinator only
+     * after it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
+     * composition is disposed on ON_DESTROY, which disposes the effect.
      */
-    fun navRoot(): NavRoot = NavRoot(name, lifecycle, activity)
+    fun compose(destination: String): NavRoot {
+      val root = NavRoot(name, lifecycle, activity)
+      val composition = LifecycleEventObserver { _, event ->
+        when (event) {
+          Lifecycle.Event.ON_CREATE -> root.attach()
+          Lifecycle.Event.ON_DESTROY -> root.dispose()
+          else -> Unit
+        }
+      }
+      step("$name's content composes, showing $destination") {
+        lifecycle.addObserver(composition)
+      }
+      return root
+    }
 
     protected fun move(event: String, state: Lifecycle.State, alongside: () -> Unit = {}) =
       step("$name $event") {
@@ -248,11 +270,15 @@ internal class NavLeaseScenario {
   }
 
   /** A nav root and the `SentryNavEffect` in its content, which records its navigation. */
-  inner class NavRoot(name: String, lifecycle: Lifecycle, activity: Activity) {
+  inner class NavRoot(
+    private val name: String,
+    private val lifecycle: Lifecycle,
+    private val activity: Activity,
+  ) {
 
     val label: String
 
-    private val registration: NavLeaseRegistration?
+    private var registration: NavLeaseRegistration? = null
 
     val hasLease: Boolean
       get() = registration?.hasLease == true
@@ -262,20 +288,28 @@ internal class NavLeaseScenario {
       registrationsByName[name] = number
       label = "$name#$number"
       roots += this
-      var registered: NavLeaseRegistration? = null
-      step("$label's effect attaches") {
-        registered =
-          coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
-      }
-      registration = registered
     }
 
-    /** A back stack update, as the effect applies one on its first composition or a navigation. */
+    /**
+     * Attaches the effect and applies its first back stack update, as its first composition does.
+     */
+    fun attach() {
+      registration =
+        coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+      registration?.onBackStackUpdate()
+    }
+
+    /** A back stack update, as the effect applies one when the app navigates. */
     fun navigate(destination: String) =
       step("$label navigates to $destination") { registration?.onBackStackUpdate() }
 
-    /** Disposes the effect, as when it leaves the composition. */
-    fun leave() = step("$label's effect leaves the composition") { registration?.dispose() }
+    /** Removes the effect from the composition while its host stays, e.g., behind a condition. */
+    fun leave() = step("$label's effect leaves the composition") { dispose() }
+
+    /** Disposes the effect, as disposing its composition does. */
+    fun dispose() {
+      registration?.dispose()
+    }
   }
 
   /** Tracks which nav roots' nav state is published. */

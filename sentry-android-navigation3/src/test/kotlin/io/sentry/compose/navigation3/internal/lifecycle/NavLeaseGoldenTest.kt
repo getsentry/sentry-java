@@ -7,8 +7,12 @@ import org.junit.Test
  * `src/test/resources/nav-lease-goldens`, so that a change to the lease policy shows up as a diff
  * of what it changes. See [leaseScenario] to update them.
  *
- * A composition's effects run once its view is attached to a window, so an effect attaches after
- * its Activity resumes, or after its Fragment's view is created.
+ * Scenarios compose content when a device does, as Compose composes a view once it's attached to a
+ * window. Content an Activity shows at launch composes once the Activity, and its Fragments, have
+ * resumed. A Fragment added to a running Activity composes as soon as its view is created, while
+ * its view lifecycle is still CREATED. A Fragment handle stands for its view's lifecycle, so a
+ * Fragment whose view is destroyed and created again, e.g., when it's replaced and popped back, is
+ * a new handle.
  */
 class NavLeaseGoldenTest {
 
@@ -22,8 +26,7 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      val root = home.navRoot()
-      root.navigate("Home")
+      val root = home.compose("Home")
       root.navigate("Detail")
       home.pause()
       home.stop()
@@ -41,16 +44,14 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      val homeRoot = home.navRoot()
-      homeRoot.navigate("Home")
+      home.compose("Home")
 
       home.pause()
       val detail = activity(DetailActivity::class)
       detail.create()
       detail.start()
       detail.resume()
-      val detailRoot = detail.navRoot()
-      detailRoot.navigate("Detail")
+      detail.compose("Detail")
       home.stop()
 
       detail.pause()
@@ -58,7 +59,6 @@ class NavLeaseGoldenTest {
       home.resume()
       detail.stop()
       detail.destroy()
-      detailRoot.leave()
     }
 
   @Test
@@ -72,15 +72,14 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      home.navRoot().navigate("Home")
+      home.compose("Home")
 
       home.pause()
       val detail = activity(DetailActivity::class)
       detail.create()
       detail.start()
       detail.resume()
-      val detailRoot = detail.navRoot()
-      detailRoot.navigate("Detail")
+      val detailRoot = detail.compose("Detail")
       detailRoot.leave()
 
       detail.pause()
@@ -100,7 +99,7 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      home.navRoot().navigate("Home")
+      home.compose("Home")
 
       home.pause()
       val settings = activity(SettingsActivity::class)
@@ -127,21 +126,19 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      home.navRoot().navigate("Home")
+      home.compose("Home")
 
       home.pause()
       val detail = activity(DetailActivity::class)
       detail.create()
       detail.start()
       detail.resume()
-      val detailRoot = detail.navRoot()
-      detailRoot.navigate("Detail")
+      detail.compose("Detail")
 
       detail.pause()
       home.resume()
       detail.stop()
       detail.destroy()
-      detailRoot.leave()
     }
 
   @Test
@@ -154,19 +151,17 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      val oldRoot = home.navRoot()
-      oldRoot.navigate("Home")
+      home.compose("Home")
 
       home.pause()
       home.stop()
       home.destroy()
-      oldRoot.leave()
 
       val recreated = activity(HomeActivity::class)
       recreated.create()
       recreated.start()
       recreated.resume()
-      recreated.navRoot().navigate("Home")
+      recreated.compose("Home")
     }
 
   @Test
@@ -182,15 +177,14 @@ class NavLeaseGoldenTest {
       pager.resume()
       val first = pager.fragment("FirstPage")
       first.create()
+      first.compose("First")
       first.start()
-      val firstRoot = first.navRoot()
-      firstRoot.navigate("First")
       first.resume()
 
       val second = pager.fragment("SecondPage")
       second.create()
+      second.compose("Second")
       second.start()
-      second.navRoot().navigate("Second")
 
       first.pause()
       second.resume()
@@ -212,8 +206,8 @@ class NavLeaseGoldenTest {
       pager.resume()
       val first = pager.fragment("FirstPage")
       first.create()
+      first.compose("First")
       first.start()
-      first.navRoot().navigate("First")
       first.resume()
 
       val second = pager.fragment("PlainPage")
@@ -231,7 +225,8 @@ class NavLeaseGoldenTest {
   fun `fragment replaced by another`() =
     leaseScenario(
       "fragment-replaced",
-      "A Fragment with a nav root replaces another in the same Activity, then is popped.",
+      "A Fragment with a nav root replaces another in the same Activity, then is popped. The " +
+        "replaced Fragment's view is destroyed, so popping back creates a new one.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
@@ -240,24 +235,25 @@ class NavLeaseGoldenTest {
       val list = home.fragment("ListFragment")
       list.create()
       list.start()
-      val listRoot = list.navRoot()
-      listRoot.navigate("List")
       list.resume()
+      list.compose("List")
 
       list.pause()
       list.stop()
       val detail = home.fragment("DetailFragment")
       detail.create()
+      detail.compose("Detail")
       detail.start()
-      val detailRoot = detail.navRoot()
-      detailRoot.navigate("Detail")
       detail.resume()
+      list.destroy()
 
       detail.pause()
       detail.stop()
-      list.start()
-      list.resume()
-      detailRoot.leave()
+      val poppedList = home.fragment("ListFragment")
+      poppedList.create()
+      poppedList.compose("List")
+      poppedList.start()
+      poppedList.resume()
       detail.destroy()
     }
 
@@ -275,19 +271,45 @@ class NavLeaseGoldenTest {
       val main = home.fragment("MainFragment")
       main.create()
       main.start()
-      main.navRoot().navigate("Main")
       main.resume()
+      main.compose("Main")
 
       val dialog = home.fragment("PickerDialog")
       dialog.create()
       dialog.start()
       dialog.resume()
-      val dialogRoot = dialog.navRoot()
-      dialogRoot.navigate("Picker")
+      dialog.compose("Picker")
 
       dialog.pause()
       dialog.stop()
-      dialogRoot.leave()
+      dialog.destroy()
+    }
+
+  @Test
+  fun `activity opens with a dialog fragment over a fragment`() =
+    leaseScenario(
+      "dialog-fragment-shown-at-launch",
+      "An Activity opens showing a DialogFragment with a nav root over a Fragment with one. The " +
+        "dialog's window composes first, then the Fragment underneath, and the user dismisses " +
+        "the dialog.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      val main = home.fragment("MainFragment")
+      val dialog = home.fragment("PickerDialog")
+      main.create()
+      dialog.create()
+      main.start()
+      dialog.start()
+      main.resume()
+      dialog.resume()
+      dialog.compose("Picker")
+      main.compose("Main")
+
+      dialog.pause()
+      dialog.stop()
       dialog.destroy()
     }
 
@@ -303,15 +325,15 @@ class NavLeaseGoldenTest {
       home.start()
       home.resume()
       val list = home.fragment("ListPane")
-      list.create()
-      list.start()
-      list.navRoot().navigate("List")
-      list.resume()
       val detail = home.fragment("DetailPane")
+      list.create()
       detail.create()
+      list.start()
       detail.start()
-      detail.navRoot().navigate("Detail")
+      list.resume()
       detail.resume()
+      list.compose("List")
+      detail.compose("Detail")
 
       home.pause()
       detail.pause()
@@ -339,7 +361,7 @@ class NavLeaseGoldenTest {
       home.create()
       home.start()
       home.resume()
-      home.navRoot().navigate("Home")
+      home.compose("Home")
 
       val detail = activity(DetailActivity::class)
       withoutScope {
@@ -347,7 +369,7 @@ class NavLeaseGoldenTest {
         detail.create()
         detail.start()
         detail.resume()
-        detail.navRoot().navigate("Detail")
+        detail.compose("Detail")
         home.stop()
       }
 

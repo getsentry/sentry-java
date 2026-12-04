@@ -4,26 +4,24 @@
 ▶ PagerActivity started
 ▶ PagerActivity resumed
 ▶ FirstPage created
-▶ FirstPage started
-▶ FirstPage#1's effect attaches
-FirstPage#1 registered: STARTED, hosted by PagerActivity
-FirstPage#1 started
-▶ FirstPage#1 navigates to First
+▶ FirstPage's content composes, showing First
+FirstPage#1 registered: CREATED, hosted by PagerActivity
 FirstPage#1 applied its first back stack update
   no lease until it resumes: not resumed, while its host Activity is
+▶ FirstPage started
+FirstPage#1 started
 ▶ FirstPage resumed
 FirstPage#1 resumed
   lease: none → FirstPage#1
   publish FirstPage#1
 = lease: FirstPage#1; published: FirstPage#1
 ▶ SecondPage created
-▶ SecondPage started
-▶ SecondPage#1's effect attaches
-SecondPage#1 registered: STARTED, hosted by PagerActivity
-SecondPage#1 started
-▶ SecondPage#1 navigates to Second
+▶ SecondPage's content composes, showing Second
+SecondPage#1 registered: CREATED, hosted by PagerActivity
 SecondPage#1 applied its first back stack update
   no lease until it resumes: not resumed, while the leaseholder, FirstPage#1, is
+▶ SecondPage started
+SecondPage#1 started
 ▶ FirstPage paused
 FirstPage#1 paused
   lease withdrawn: FirstPage#1 → none, as its host Activity stayed resumed

@@ -3,15 +3,14 @@
 ▶ HomeActivity created
 ▶ HomeActivity started
 ▶ HomeActivity resumed
-▶ HomeActivity#1's effect attaches
+▶ HomeActivity's content composes, showing Home
 HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 started
-HomeActivity#1 resumed
-  no lease: no back stack update applied yet
-▶ HomeActivity#1 navigates to Home
 HomeActivity#1 applied its first back stack update
   lease: none → HomeActivity#1
   publish HomeActivity#1
+HomeActivity#1 started
+HomeActivity#1 resumed
+  keeps the lease
 = lease: HomeActivity#1; published: HomeActivity#1
 ▶ HomeActivity paused
 HomeActivity#1 paused
@@ -24,17 +23,15 @@ HomeActivity#1 destroyed
   unpublish HomeActivity#1
   lease: HomeActivity#1 → none: no other nav root can take it
 = lease: none; published: none
-▶ HomeActivity#1's effect leaves the composition
 ▶ HomeActivity created
 ▶ HomeActivity started
 ▶ HomeActivity resumed
-▶ HomeActivity#2's effect attaches
+▶ HomeActivity's content composes, showing Home
 HomeActivity#2 registered: RESUMED, hosted by HomeActivity
-HomeActivity#2 started
-HomeActivity#2 resumed
-  no lease: no back stack update applied yet
-▶ HomeActivity#2 navigates to Home
 HomeActivity#2 applied its first back stack update
   lease: none → HomeActivity#2
   publish HomeActivity#2
+HomeActivity#2 started
+HomeActivity#2 resumed
+  keeps the lease
 = lease: HomeActivity#2; published: HomeActivity#2
