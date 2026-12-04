@@ -19,6 +19,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.ISpan
+import io.sentry.ITransaction
 import io.sentry.Instrumenter
 import io.sentry.Sentry
 import io.sentry.SentryDate
@@ -53,9 +54,11 @@ private const val OP_TRACE_ORIGIN = "auto.ui.jetpack_compose"
  * destination of a predictive back gesture behind the screen being left. To keep such spans out of
  * the wrong transaction, a destination whose lifecycle isn't resumed yet when it first composes
  * waits: once the lifecycle reaches `RESUMED`, its spans are recorded with their original timings
- * under the transaction that's current then. Spans that would start before that transaction are
- * dropped, and so are those of a destination that leaves the composition before it's resumed (e.g.,
- * when the user cancels the back gesture).
+ * under the transaction that's current then, if that transaction started by the time the
+ * destination first composed (as Navigation 3's transaction for a back navigation does). Otherwise,
+ * they're recorded under the transaction that was current when the destination first composed, as
+ * they would be without waiting. A destination that leaves the composition before it's resumed
+ * (e.g., when the user cancels the back gesture) records no spans.
  *
  * This applies when the destination's `LocalLifecycleOwner` is its own, i.e., not the lifecycle of
  * the View hosting the composition, as with destinations of Navigation 3's `NavDisplay`.
@@ -175,10 +178,12 @@ private fun LifecycleOwner.isNavigationDestinationBeforeResume(view: View): Bool
  * transaction then still belongs to the screen being left. So if such a destination composes before
  * its lifecycle is resumed, this class keeps the first composition and render timings instead of
  * recording them. Once the lifecycle reaches [RESUMED][Lifecycle.State.RESUMED], it records them
- * under the transaction that's current at that point, i.e., the destination's own.
+ * under the transaction that's current at that point if that transaction started by the first
+ * composition, as a back navigation's transaction does. Otherwise, it records them under the
+ * transaction that was current at the first composition, as if it hadn't waited, so that waiting
+ * never attributes spans worse than not waiting would.
  *
- * Timings that start before that transaction did are dropped rather than recorded: they belong to
- * work done before the navigation (e.g., a page preloaded long before it was shown). If the
+ * Timings that start before the chosen transaction did are dropped rather than recorded. If the
  * composable leaves the composition before its lifecycle resumes (e.g., when the user cancels the
  * back gesture), the timings are dropped as well.
  *
@@ -245,7 +250,11 @@ private class TracedSpanRecorder : RememberObserver {
       return
     }
     hasRecordedOrWaited = true
-    val waiting = waiting ?: WaitingForResume(lifecycle).also { this.waiting = it }
+    val waiting =
+      waiting
+        ?: WaitingForResume(lifecycle, composedUnder = Sentry.getCurrentScopes().transaction).also {
+          this.waiting = it
+        }
     if (waiting.composition == null) {
       waiting.composition = Timing(tag, start, end)
     }
@@ -280,20 +289,14 @@ private class TracedSpanRecorder : RememberObserver {
     waiting = null
   }
 
-  /**
-   * Records the kept timings under the current transaction, if it's live and started no later than
-   * each timing.
-   */
+  /** Records the kept timings under the [owner chosen][ownerFor] for them, if there is one. */
   private fun endWait(waiting: WaitingForResume) {
     if (this.waiting !== waiting) {
       return
     }
     this.waiting = null
 
-    val owner = Sentry.getCurrentScopes().transaction
-    if (owner == null || owner.dropsChildSpans) {
-      return
-    }
+    val owner = ownerFor(waiting) ?: return
 
     // Mark the owner as recorded even if a timing is dropped, so that a later recomposition under
     // the same owner isn't recorded as its initial composition.
@@ -315,9 +318,32 @@ private class TracedSpanRecorder : RememberObserver {
     }
   }
 
+  /**
+   * Chooses the transaction to record the timings kept by [waiting] under, once the lifecycle
+   * resumed: the current transaction if it already covers the first composition, otherwise the one
+   * that was current at the first composition (i.e., the owner chosen without waiting), as long as
+   * it's still live.
+   *
+   * The current transaction covers the composition when the navigation that made this destination
+   * current started its transaction early enough, e.g., at the start of the back navigation during
+   * which the destination was first shown. If it doesn't, it most likely belongs to something else
+   * that happened meanwhile (e.g., another nav host bound its own transaction), so the transaction
+   * current at the first composition is the better owner.
+   */
+  private fun ownerFor(waiting: WaitingForResume): ISpan? {
+    val firstComposition = waiting.composition?.start ?: return null
+    return listOfNotNull(Sentry.getCurrentScopes().transaction, waiting.composedUnder.get())
+      .firstOrNull { !it.dropsChildSpans && !firstComposition.isBefore(it.startDate) }
+  }
+
   /** Timings kept until [lifecycle] reaches [RESUMED][Lifecycle.State.RESUMED]. */
-  private inner class WaitingForResume(private val lifecycle: Lifecycle) :
-    LifecycleEventObserver, Runnable {
+  private inner class WaitingForResume(
+    private val lifecycle: Lifecycle,
+    composedUnder: ITransaction?,
+  ) : LifecycleEventObserver, Runnable {
+
+    /** The transaction that was current at the first composition. */
+    val composedUnder: WeakReference<ITransaction?> = WeakReference(composedUnder)
 
     var composition: Timing? = null
     var render: Timing? = null

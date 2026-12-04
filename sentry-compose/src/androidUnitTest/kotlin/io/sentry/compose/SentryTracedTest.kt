@@ -492,7 +492,7 @@ class SentryTracedTest {
   }
 
   @Test
-  fun `a navigation destination composed before it resumes records its spans under the transaction current once it resumes`() {
+  fun `a navigation destination composed before it resumes records its spans under the transaction current once it resumes if that transaction started by its first composition`() {
     val outgoingTx = initSentryAndStartTransaction("outgoing-tx")
     val backStart = now()
     val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
@@ -508,6 +508,27 @@ class SentryTracedTest {
     rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
     rule.waitForIdle()
 
+    assertThat(destinationTx.tracedSpanCounts()).isEqualTo(ONE_SPAN_EACH)
+    assertThat(outgoingTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
+  }
+
+  @Test
+  fun `a navigation destination records its spans under the transaction current once it resumes rather than the one current at its first composition when both are live`() {
+    val outgoingTx = initSentryAndStartTransaction("outgoing-tx")
+    val backStart = now()
+    val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
+    rule.setContent { TracedDestination(destination) }
+    rule.waitForIdle()
+    drawContent()
+    lateinit var destinationTx: ITransaction
+    rule.runOnUiThread {
+      destinationTx = startBoundTransaction("destination-tx") { it.startTimestamp = backStart }
+    }
+
+    rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
+    rule.waitForIdle()
+
+    assertThat(outgoingTx.isFinished).isFalse()
     assertThat(destinationTx.tracedSpanCounts()).isEqualTo(ONE_SPAN_EACH)
     assertThat(outgoingTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
   }
@@ -534,38 +555,98 @@ class SentryTracedTest {
   }
 
   @Test
-  fun `a navigation destination drops spans that started before the transaction current once it resumes`() {
-    initSentryAndStartTransaction("outgoing-tx")
+  fun `a navigation destination records its spans under the transaction current at its first composition when the transaction current once it resumes started after that composition`() {
+    val compositionTx = initSentryAndStartTransaction("composition-tx")
     val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
     rule.setContent { TracedDestination(destination) }
     rule.waitForIdle()
     drawContent()
     lateinit var laterTx: ITransaction
     rule.runOnUiThread { laterTx = startBoundTransaction("later-tx") }
+
+    rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
+    rule.waitForIdle()
+
+    assertThat(compositionTx.tracedSpanCounts()).isEqualTo(ONE_SPAN_EACH)
+    assertThat(laterTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
+  }
+
+  @Test
+  fun `a navigation destination records its render span under the same transaction as its composition span`() {
+    val compositionTx = initSentryAndStartTransaction("composition-tx")
+    val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
+    rule.setContent { TracedDestination(destination) }
+    rule.waitForIdle()
+    lateinit var laterTx: ITransaction
+    rule.runOnUiThread { laterTx = startBoundTransaction("later-tx") }
+    drawContent()
+
+    rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
+    rule.waitForIdle()
+
+    assertThat(compositionTx.tracedSpanCounts()).isEqualTo(ONE_SPAN_EACH)
+    assertThat(laterTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
+  }
+
+  @Test
+  fun `a navigation destination records no spans when the transaction current once it resumes started after its first composition and the one current at that composition has finished`() {
+    val compositionTx = initSentryAndStartTransaction("composition-tx")
+    val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
+    rule.setContent { TracedDestination(destination) }
+    rule.waitForIdle()
+    drawContent()
+    lateinit var laterTx: ITransaction
+    rule.runOnUiThread {
+      compositionTx.finish()
+      laterTx = startBoundTransaction("later-tx")
+    }
 
     rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
     rule.waitForIdle()
 
     assertThat(laterTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
+    assertThat(compositionTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
   }
 
   @Test
-  fun `a navigation destination records only the spans that started after the transaction current once it resumes`() {
-    initSentryAndStartTransaction("outgoing-tx")
+  fun `a navigation destination records its spans under the transaction current at its first composition when no transaction is bound once it resumes`() {
+    val compositionTx = initSentryAndStartTransaction("composition-tx")
     val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
     rule.setContent { TracedDestination(destination) }
     rule.waitForIdle()
-    lateinit var laterTx: ITransaction
-    rule.runOnUiThread { laterTx = startBoundTransaction("later-tx") }
     drawContent()
+    rule.runOnUiThread { Sentry.configureScope { it.clearTransaction() } }
 
     rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
     rule.waitForIdle()
 
-    assertThat(laterTx.tracedSpanCounts())
-      .isEqualTo(
-        TracedSpanCounts(compositions = 0, compositionBuckets = 0, renders = 1, renderBuckets = 1),
-      )
+    assertThat(compositionTx.tracedSpanCounts()).isEqualTo(ONE_SPAN_EACH)
+  }
+
+  @Test
+  fun `a navigation destination records no spans when no transaction is bound once it resumes and the one current at its first composition has finished`() {
+    val compositionTx = initSentryAndStartTransaction("composition-tx")
+    val backStart = now()
+    val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
+    rule.setContent { TracedDestination(destination) }
+    rule.waitForIdle()
+    drawContent()
+    rule.runOnUiThread {
+      compositionTx.finish()
+      Sentry.configureScope { it.clearTransaction() }
+    }
+
+    rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
+    rule.waitForIdle()
+    lateinit var laterTx: ITransaction
+    rule.runOnUiThread {
+      laterTx = startBoundTransaction("later-tx") { it.startTimestamp = backStart }
+    }
+    drawContent()
+    rule.waitForIdle()
+
+    assertThat(compositionTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
+    assertThat(laterTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
   }
 
   @Test
@@ -587,29 +668,6 @@ class SentryTracedTest {
     rule.waitForIdle()
 
     assertThat(currentTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
-  }
-
-  @Test
-  fun `a navigation destination drops its spans when no transaction is bound once it resumes`() {
-    val outgoingTx = initSentryAndStartTransaction("outgoing-tx")
-    val backStart = now()
-    val destination = TestLifecycleOwner(Lifecycle.State.STARTED)
-    rule.setContent { TracedDestination(destination) }
-    rule.waitForIdle()
-    drawContent()
-    rule.runOnUiThread { Sentry.configureScope { it.clearTransaction() } }
-
-    rule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.RESUMED }
-    rule.waitForIdle()
-    lateinit var laterTx: ITransaction
-    rule.runOnUiThread {
-      laterTx = startBoundTransaction("later-tx") { it.startTimestamp = backStart }
-    }
-    drawContent()
-    rule.waitForIdle()
-
-    assertThat(laterTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
-    assertThat(outgoingTx.tracedSpanCounts()).isEqualTo(NO_SPANS)
   }
 
   @Test

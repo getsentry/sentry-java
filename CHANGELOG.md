@@ -11,7 +11,7 @@
 
 - Nav3: A back navigation no longer puts the destination's `SentryTraced` spans into the transaction of the screen being left, or drops the destination's transaction because it has no spans. This happened with predictive back gestures, including cancelled ones, and with back button presses ([#6848](https://github.com/getsentry/sentry-java/issues/6848), [#PR_NUMBER](https://github.com/getsentry/sentry-java/pull/PR_NUMBER))
   - The destination's transaction now starts when the back navigation started, since `NavDisplay` shows the destination from then on
-  - `SentryTraced` in a navigation destination that composes before it's resumed now records its spans once the destination is resumed, under the transaction that's current then. If the destination leaves without being resumed (e.g., after a cancelled back gesture), it records none
+  - `SentryTraced` in a navigation destination that composes before it's resumed now records its spans once the destination is resumed, under the transaction that's current then if it started by the time the destination composed, and otherwise under the transaction it would have used before. If the destination leaves without being resumed (e.g., after a cancelled back gesture), it records none
   - A span that your own code starts from `Sentry.getSpan()` while the destination composes is still parented under the transaction of the screen being left. Start it once the destination is resumed instead
 
 ## 8.67.0
