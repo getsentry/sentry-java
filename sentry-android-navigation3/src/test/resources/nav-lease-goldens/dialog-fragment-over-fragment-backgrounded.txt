@@ -1,0 +1,69 @@
+# A DialogFragment with a nav root shows over a Fragment with one. The app goes to the background and returns, then the user dismisses the dialog. The Fragments pause, stop, start, and resume in the order two-fragment-roots-backgrounded uses; not yet checked against a device with a dialog.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates MainFragment
+▶ Android starts MainFragment
+▶ Android resumes MainFragment
+▶ MainFragment's content composes, showing Main
+    saw MainFragment#1 registered (RESUMED, in HomeActivity)
+    saw MainFragment#1 applied its first back stack update
+      lease: none → MainFragment#1
+      publish MainFragment#1
+    saw MainFragment#1 started
+    saw MainFragment#1 resumed
+    = lease: MainFragment#1; published: MainFragment#1
+▶ Android creates PickerDialog
+▶ Android starts PickerDialog
+▶ Android resumes PickerDialog
+▶ PickerDialog's content composes, showing Picker
+    saw PickerDialog#1 registered (RESUMED, in HomeActivity)
+    saw PickerDialog#1 applied its first back stack update
+      lease: MainFragment#1 → PickerDialog#1
+      unpublish MainFragment#1
+      publish PickerDialog#1
+    saw PickerDialog#1 started
+    saw PickerDialog#1 resumed
+    = lease: PickerDialog#1; published: PickerDialog#1
+▶ Android pauses HomeActivity
+▶ Android pauses PickerDialog
+    saw PickerDialog#1 paused
+      lease kept: PickerDialog#1 (no other nav root is resumed, and HomeActivity paused)
+▶ Android pauses MainFragment
+    saw MainFragment#1 paused
+▶ Android stops HomeActivity
+▶ Android stops PickerDialog
+    saw PickerDialog#1 stopped
+      lease kept: PickerDialog#1 (no other nav root is resumed)
+▶ Android stops MainFragment
+    saw MainFragment#1 stopped
+▶ Android starts HomeActivity
+▶ Android starts MainFragment
+    saw MainFragment#1 started
+▶ Android starts PickerDialog
+    saw PickerDialog#1 started
+▶ Android resumes HomeActivity
+▶ Android resumes MainFragment
+    saw MainFragment#1 resumed
+      lease: PickerDialog#1 → MainFragment#1
+      unpublish PickerDialog#1
+      publish MainFragment#1
+    = lease: MainFragment#1; published: MainFragment#1
+▶ Android resumes PickerDialog
+    saw PickerDialog#1 resumed
+      lease: MainFragment#1 → PickerDialog#1
+      unpublish MainFragment#1
+      publish PickerDialog#1
+    = lease: PickerDialog#1; published: PickerDialog#1
+▶ Android pauses PickerDialog
+    saw PickerDialog#1 paused
+      lease: PickerDialog#1 → MainFragment#1 (MainFragment#1 is resumed)
+      unpublish PickerDialog#1
+      publish MainFragment#1
+    = lease: MainFragment#1; published: MainFragment#1
+▶ Android stops PickerDialog
+    saw PickerDialog#1 stopped
+▶ Android destroys PickerDialog
+    saw PickerDialog#1 destroyed

@@ -314,6 +314,50 @@ class NavLeaseGoldenTest {
     }
 
   @Test
+  fun `dialog fragment over a fragment goes to the background and returns`() =
+    leaseScenario(
+      "dialog-fragment-over-fragment-backgrounded",
+      "A DialogFragment with a nav root shows over a Fragment with one. The app goes to the " +
+        "background and returns, then the user dismisses the dialog. The Fragments pause, stop, " +
+        "start, and resume in the order two-fragment-roots-backgrounded uses; not yet checked " +
+        "against a device with a dialog.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      val main = home.fragment("MainFragment")
+      main.create()
+      main.start()
+      main.resume()
+      main.compose("Main")
+
+      val dialog = home.fragment("PickerDialog")
+      dialog.create()
+      dialog.start()
+      dialog.resume()
+      dialog.compose("Picker")
+
+      home.pause()
+      dialog.pause()
+      main.pause()
+      home.stop()
+      dialog.stop()
+      main.stop()
+
+      home.start()
+      main.start()
+      dialog.start()
+      home.resume()
+      main.resume()
+      dialog.resume()
+
+      dialog.pause()
+      dialog.stop()
+      dialog.destroy()
+    }
+
+  @Test
   fun `activity with two fragment nav roots goes to the background`() =
     leaseScenario(
       "two-fragment-roots-backgrounded",
