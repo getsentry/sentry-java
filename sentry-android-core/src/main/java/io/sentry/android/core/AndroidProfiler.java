@@ -79,6 +79,9 @@ public final class AndroidProfiler {
 
   private static final int PROFILING_TIMEOUT_MILLIS = 30_000;
   private long profileStartNanos = 0;
+  // Wall-clock time read alongside profileStartNanos. CPU and memory samples get their timestamps
+  // by adding their elapsed time to it, so a clock change during the profile cannot move them.
+  private long profileStartEpochNanos = 0;
   private final @NotNull File traceFilesDir;
   private final int intervalUs;
   private @Nullable Future<?> scheduledFinish = null;
@@ -201,7 +204,9 @@ public final class AndroidProfiler {
       }
 
       profileStartNanos = SystemClock.elapsedRealtimeNanos();
-      final @NotNull Date profileStartTimestamp = DateUtils.getCurrentDateTime();
+      final long profileStartMillis = System.currentTimeMillis();
+      final @NotNull Date profileStartTimestamp = DateUtils.getDateTime(profileStartMillis);
+      profileStartEpochNanos = DateUtils.millisToNanos(profileStartMillis);
       long profileStartCpuMillis = Process.getElapsedCpuTime();
 
       // We don't make any check on the file existence or writeable state, because we don't want to
@@ -312,10 +317,10 @@ public final class AndroidProfiler {
 
       synchronized (performanceCollectionData) {
         for (final @NotNull PerformanceCollectionData data : performanceCollectionData) {
-          final long nanoTimestamp = data.getNanoTimestamp();
           // The tick comes from options.getMonotonicTicker(), which on Android is
           // SystemClock.elapsedRealtimeNanos(), the clock profileStartNanos was read from.
           final long relativeStartNs = data.getTickNanos() - profileStartNanos;
+          final long nanoTimestamp = profileStartEpochNanos + relativeStartNs;
 
           if (data.hasCpuUsagePercentage()) {
             cpuUsageMeasurements.add(
