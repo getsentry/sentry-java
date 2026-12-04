@@ -279,6 +279,8 @@ Each decision takes one of these forms:
 - `no lease for B (reason)`: the event's subject could have taken the lease, and didn't.
 - `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
 - `unpublish skipped: A (reason)`: a nav root's nav state stays published, e.g., without a scope.
+- `A may retry its nav transaction, …` and `A doesn't retry its nav transaction (reason)`: when another Activity is destroyed, whether
+  the leaseholder may retry a nav transaction that Activity's `ui.load` transaction blocked.
 
 A reason names its subject rather than saying "it", so a line reads correctly on its own.
 
