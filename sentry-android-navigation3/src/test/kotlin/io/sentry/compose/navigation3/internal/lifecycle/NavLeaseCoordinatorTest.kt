@@ -790,8 +790,8 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.trace)
       .containsExactly(
         "${fixture.coveringActivity.debugName} was created",
-        "  lease withdrawn: owner#1 → none, as it isn't resumed, so the Activity is taken to " +
-          "cover it",
+        "  lease withdrawn: owner#1 → none, as it isn't resumed, so " +
+          "${fixture.coveringActivity.debugName} is taken to cover it",
         "  unpublish owner#1",
       )
       .inOrder()
@@ -848,8 +848,8 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.trace)
       .containsAtLeast(
         "${fixture.coveringActivity.debugName} was resumed",
-        "  lease withdrawn: owner#1 → none, as it isn't resumed, so the Activity is taken to " +
-          "cover it",
+        "  lease withdrawn: owner#1 → none, as it isn't resumed, so " +
+          "${fixture.coveringActivity.debugName} is taken to cover it",
       )
       .inOrder()
   }
@@ -886,7 +886,8 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.unpublished).containsExactly("returnedTo")
     assertThat(fixture.trace)
       .contains(
-        "  lease stays with owner#1: this nav root takes it when it resumes",
+        "  lease stays with owner#1: ${returnedToActivity.debugName} is a nav root that takes it " +
+          "when it resumes",
       )
 
     returnedTo.lifecycle.currentState = RESUMED
