@@ -62,6 +62,7 @@ kotlin {
 
         compileOnly(libs.androidx.compose.material3)
         compileOnly(libs.androidx.navigation.compose)
+        compileOnly(libs.androidx.navigationevent.compose)
         implementation(libs.androidx.lifecycle.common.java8)
       }
     }
@@ -69,6 +70,7 @@ kotlin {
       dependencies {
         implementation(libs.androidx.compose.ui.test.junit4)
         implementation(libs.androidx.navigation.compose)
+        implementation(libs.androidx.navigationevent.compose)
         implementation(libs.androidx.test.ext.junit)
         implementation(libs.androidx.test.rules)
         implementation(libs.androidx.test.runner)

@@ -52,13 +52,15 @@ private const val OP_TRACE_ORIGIN = "auto.ui.jetpack_compose"
  * navigation library may compose a destination before it becomes the current screen, while the
  * current transaction still belongs to the screen being left. For example, Navigation 3 shows the
  * destination of a predictive back gesture behind the screen being left. To keep such spans out of
- * the wrong transaction, a destination whose lifecycle isn't resumed yet when it first composes
- * waits: once the lifecycle reaches `RESUMED`, its spans are recorded with their original timings
- * under the transaction that's current then, if that transaction started by the time the
- * destination first composed (as Navigation 3's transaction for a back navigation does). Otherwise,
- * they're recorded under the transaction that was current when the destination first composed, as
- * they would be without waiting. A destination that leaves the composition before it's resumed
- * (e.g., when the user cancels the back gesture) records no spans.
+ * the wrong transaction, a destination waits if its lifecycle isn't resumed yet when it first
+ * composes, and either a back navigation is in progress (as reported by the composition's
+ * `NavigationEventDispatcher`, from `androidx.navigationevent`) or no transaction is current. Once
+ * the lifecycle reaches `RESUMED`, its spans are recorded with their original timings under the
+ * transaction that's current then, if that transaction started by the time the destination first
+ * composed (as Navigation 3's transaction for a back navigation does). Otherwise, they're recorded
+ * under the transaction that was current when the destination first composed, as they would be
+ * without waiting. A destination that leaves the composition before it's resumed (e.g., when the
+ * user cancels the back gesture) records no spans.
  *
  * This applies when the destination's `LocalLifecycleOwner` is its own, i.e., not the lifecycle of
  * the View hosting the composition, as with destinations of Navigation 3's `NavDisplay`.
@@ -105,11 +107,15 @@ public fun SentryTraced(
   val view = LocalView.current
   val recorder = remember { TracedSpanRecorder() }
 
+  // The availability check never changes, so the composable call it guards is stable.
+  val isBackInProgress = isNavigationEventAvailable && isBackNavigationInProgress()
+
   val waitForResume =
     recorder.isWaitingForResume ||
       (recorder.canWaitForResume &&
         providedSpan.isUnset() &&
-        lifecycleOwner.isNavigationDestinationBeforeResume(view))
+        lifecycleOwner.isNavigationDestinationBeforeResume(view) &&
+        (isBackInProgress || Sentry.getCurrentScopes().transaction == null))
 
   val ownerSpan = if (waitForResume) null else providedSpan.orBootstrapCurrentTransaction()
 
@@ -182,6 +188,12 @@ private fun LifecycleOwner.isNavigationDestinationBeforeResume(view: View): Bool
  * composition, as a back navigation's transaction does. Otherwise, it records them under the
  * transaction that was current at the first composition, as if it hadn't waited, so that waiting
  * never attributes spans worse than not waiting would.
+ *
+ * `SentryTraced` waits only when the first composition happens during a back navigation, or while
+ * no transaction is current. Every Navigation 3 destination composes below `RESUMED`, including the
+ * destination of a forward navigation, whose transaction is already current. Waiting there would
+ * gain nothing and would lose the spans if the user left the destination before it resumed: its
+ * transaction would finish without them.
  *
  * Timings that start before the chosen transaction did are dropped rather than recorded. If the
  * composable leaves the composition before its lifecycle resumes (e.g., when the user cancels the

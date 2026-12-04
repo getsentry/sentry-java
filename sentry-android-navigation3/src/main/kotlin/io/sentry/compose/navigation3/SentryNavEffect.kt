@@ -79,7 +79,10 @@ import org.jetbrains.annotations.ApiStatus
  * go through the `NavigationEventDispatcher` of your composition, as `NavDisplay`'s does. A
  * `SentryTraced` composable in the destination records its spans under that transaction once the
  * destination is resumed (see `SentryTraced`), and records none if the back navigation is
- * cancelled. However, a span your own code starts from `Sentry.getSpan()` while the destination
+ * cancelled. After a quick press of the back button, the destination may only compose once the back
+ * navigation has completed, before the back stack change reaches `SentryNavEffect`. Its
+ * `SentryTraced` spans then go to the transaction of the screen being left if that transaction is
+ * still running. However, a span your own code starts from `Sentry.getSpan()` while the destination
  * composes is still parented under the transaction of the screen being left, which is the current
  * transaction until the back stack changes. To attribute such a span to the destination, start it
  * once the destination is resumed (e.g., in a `LifecycleResumeEffect`).
