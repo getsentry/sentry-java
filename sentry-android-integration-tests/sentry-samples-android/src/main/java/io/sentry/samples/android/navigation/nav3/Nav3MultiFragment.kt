@@ -52,7 +52,8 @@ import io.sentry.samples.android.navigation.common.applyToCurrentOptions
  * exercise how separate effects hand off in three independently selectable scenarios:
  *
  * - `replace` + back stack (Products → Checkout), optionally with a slow enter animation;
- * - a full-screen `DialogFragment` overlay whose host Fragment stays resumed;
+ * - a full-screen `DialogFragment` overlay whose host stays resumed. It's shown at launch over a
+ *   Fragment root or over the Activity's own root, and Products' Checkout opens it again later;
  * - a `ViewPager2` with three Nav3 Fragments and one plain Fragment, where neighbors preload at
  *   STARTED.
  */
@@ -95,7 +96,14 @@ class Nav3FragmentsActivity : FragmentActivity() {
           }
         }
       }
-    val container = FragmentContainerView(this).apply { id = R.id.nav3_multi_fragment_container }
+    // With an Activity root, the Activity's own content observes the back stack instead of a
+    // Fragment's, so a dialog shows over a nav root whose lifecycle is the Activity's.
+    val container =
+      if (mode == Nav3FragmentMode.DIALOG_OVER_ACTIVITY) {
+        activityRootComposeView()
+      } else {
+        FragmentContainerView(this).apply { id = R.id.nav3_multi_fragment_container }
+      }
     // The controls above already pad for the status bar; keep Fragments from padding for it again.
     ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
       WindowInsetsCompat.Builder(insets)
@@ -112,25 +120,52 @@ class Nav3FragmentsActivity : FragmentActivity() {
     )
 
     if (savedInstanceState == null) {
-      if (mode == Nav3FragmentMode.REPLACE) {
-        supportFragmentManager.commit {
-          setReorderingAllowed(true)
-          add(R.id.nav3_multi_fragment_container, Nav3RootFragment.products())
+      when (mode) {
+        Nav3FragmentMode.REPLACE ->
+          supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            add(R.id.nav3_multi_fragment_container, Nav3RootFragment.products())
+          }
+        Nav3FragmentMode.DIALOG -> {
+          addProductsBeneath()
+          openCheckoutSheet(DEFAULT_CHECKOUT_PRODUCT_ID)
         }
-      } else {
-        // Keep Products beneath the overlay or pager for dismissal and Back handoffs.
-        supportFragmentManager.commitNow {
-          setReorderingAllowed(true)
-          add(R.id.nav3_multi_fragment_container, Nav3RootFragment.products())
-        }
-        if (mode == Nav3FragmentMode.DIALOG) {
-          openCheckoutSheet()
-        } else {
+        Nav3FragmentMode.DIALOG_OVER_ACTIVITY -> openCheckoutSheet(DEFAULT_CHECKOUT_PRODUCT_ID)
+        Nav3FragmentMode.PAGER -> {
+          addProductsBeneath()
           openPager()
         }
       }
     }
   }
+
+  /** Keeps Products beneath the overlay or pager for dismissal and Back handoffs. */
+  private fun addProductsBeneath() {
+    supportFragmentManager.commitNow {
+      setReorderingAllowed(true)
+      add(R.id.nav3_multi_fragment_container, Nav3RootFragment.products())
+    }
+  }
+
+  /** The Activity's own Products nav root, for [Nav3FragmentMode.DIALOG_OVER_ACTIVITY]. */
+  private fun activityRootComposeView(): ComposeView =
+    ComposeView(this).apply {
+      setContent {
+        Nav3SampleTheme {
+          CompositionLocalProvider(LocalNav3SampleHost provides "ProductsActivityRoot") {
+            MultiRootNavDisplay(
+              activity = this@Nav3FragmentsActivity,
+              title = "Products (Activity root)",
+              initialRoute = Nav3Route.ProductList,
+              scenario = mode.scenario,
+              configuration = configuration,
+              onFinish = ::finishRoot,
+              onCheckout = ::openCheckoutSheet,
+            )
+          }
+        }
+      }
+    }
 
   internal fun openCheckoutFragment(productId: String) {
     supportFragmentManager.commit {
@@ -163,8 +198,9 @@ class Nav3FragmentsActivity : FragmentActivity() {
     }
   }
 
-  private fun openCheckoutSheet() {
-    Nav3CheckoutSheetFragment().show(supportFragmentManager, "checkout_sheet")
+  /** Shows the Checkout dialog, at launch or later over a running Products nav root. */
+  internal fun openCheckoutSheet(productId: String) {
+    Nav3CheckoutSheetFragment.forProduct(productId).show(supportFragmentManager, "checkout_sheet")
   }
 
   /** Pops this Activity's Fragment back stack, or finishes the Activity when it's empty. */
@@ -179,9 +215,14 @@ class Nav3FragmentsActivity : FragmentActivity() {
 
 internal enum class Nav3FragmentMode(val scenario: Nav3Scenario) {
   REPLACE(Nav3Scenario.MULTI_FRAGMENT),
+  /** The Checkout dialog over a Products Fragment. */
   DIALOG(Nav3Scenario.FRAGMENT_OVERLAY),
+  /** The Checkout dialog over Products in the Activity's own content, without a Fragment. */
+  DIALOG_OVER_ACTIVITY(Nav3Scenario.FRAGMENT_OVERLAY),
   PAGER(Nav3Scenario.VIEW_PAGER2),
 }
+
+private const val DEFAULT_CHECKOUT_PRODUCT_ID = "42"
 
 /** A Fragment that owns one Nav3 root. Pager pages are child Fragments of [Nav3PagerFragment]. */
 class Nav3RootFragment : Fragment() {
@@ -200,8 +241,14 @@ class Nav3RootFragment : Fragment() {
         KIND_PAGE -> pageRoots[args.getInt(ARG_PAGE)]
         else -> Nav3Route.ProductList
       }
-    val opensCheckoutFragment =
-      args.getString(ARG_KIND) == KIND_PRODUCTS && activity.mode == Nav3FragmentMode.REPLACE
+    val isProducts = args.getString(ARG_KIND) == KIND_PRODUCTS
+    val onCheckout: ((String) -> Unit)? =
+      when {
+        !isProducts -> null
+        activity.mode == Nav3FragmentMode.REPLACE -> activity::openCheckoutFragment
+        activity.mode == Nav3FragmentMode.DIALOG -> activity::openCheckoutSheet
+        else -> null
+      }
 
     return nav3RootComposeView(
       activity = activity,
@@ -209,7 +256,7 @@ class Nav3RootFragment : Fragment() {
       initialRoute = initialRoute,
       configuration = activity.configuration,
       onFinish = activity::finishRoot,
-      onCheckout = if (opensCheckoutFragment) activity::openCheckoutFragment else null,
+      onCheckout = onCheckout,
     )
   }
 
@@ -265,7 +312,7 @@ class Nav3CheckoutSheetFragment : DialogFragment() {
       activity = activity,
       host = "CheckoutSheet",
       title = "Checkout dialog",
-      initialRoute = Nav3Route.Checkout("42"),
+      initialRoute = Nav3Route.Checkout(requireArguments().getString(ARG_PRODUCT_ID).orEmpty()),
       configuration = activity.configuration,
       onFinish = ::dismiss,
       onCheckout = null,
@@ -275,6 +322,13 @@ class Nav3CheckoutSheetFragment : DialogFragment() {
   override fun onStart() {
     super.onStart()
     dialog?.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+  }
+
+  internal companion object {
+    private const val ARG_PRODUCT_ID = "product_id"
+
+    fun forProduct(productId: String) =
+      Nav3CheckoutSheetFragment().apply { arguments = bundleOf(ARG_PRODUCT_ID to productId) }
   }
 }
 
@@ -354,6 +408,7 @@ internal fun FragmentScenarioRoute(
         when (mode) {
           Nav3FragmentMode.REPLACE -> "Open Products Fragment"
           Nav3FragmentMode.DIALOG -> "Open Checkout dialog"
+          Nav3FragmentMode.DIALOG_OVER_ACTIVITY -> "Open Checkout dialog over an Activity root"
           Nav3FragmentMode.PAGER -> "Open ViewPager2"
         },
         onClick = { onOpenFragments(mode) },
@@ -363,6 +418,13 @@ internal fun FragmentScenarioRoute(
             else "${mode.name.lowercase()}_open_fragments",
           ),
       )
+      if (mode == Nav3FragmentMode.DIALOG) {
+        RouteButton(
+          "Open Checkout dialog over an Activity root",
+          onClick = { onOpenFragments(Nav3FragmentMode.DIALOG_OVER_ACTIVITY) },
+          testTag = nav3TestTag("dialog_over_activity_open_fragments"),
+        )
+      }
     },
   )
 }
@@ -422,6 +484,7 @@ private fun MultiFragmentControls(
           }
         }
         Nav3FragmentMode.DIALOG,
+        Nav3FragmentMode.DIALOG_OVER_ACTIVITY,
         Nav3FragmentMode.PAGER -> Unit
       }
     }

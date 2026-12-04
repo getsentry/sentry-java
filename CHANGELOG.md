@@ -5,6 +5,12 @@
 > - Java 8 support will be dropped. SDK 9.0.0 requires Java 11+. See [#6469](https://github.com/getsentry/sentry-java/issues/6469).
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 
+## Unreleased
+
+### Fixes
+
+- Nav3: Errors and spans in a `DialogFragment` with its own `SentryNavEffect` are no longer attributed to the screen beneath it when the dialog is shown at launch or restored with that screen (e.g., after a configuration change or process death) ([#XXXX](https://github.com/getsentry/sentry-java/pull/XXXX))
+
 ## 8.67.0
 
 ### Improvements

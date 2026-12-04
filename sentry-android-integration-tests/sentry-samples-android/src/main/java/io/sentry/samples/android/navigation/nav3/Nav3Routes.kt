@@ -49,7 +49,9 @@ internal fun Nav3Route.routeSpec(): RouteSpec =
         description =
           "Open a full-screen Checkout DialogFragment over a Products Fragment. Both own a " +
             "SentryNavEffect and NavDisplay, and Products stays resumed underneath. Back dismisses " +
-            "the dialog and reveals Products.",
+            "the dialog and reveals Products, whose Checkout opens the dialog again over it. The " +
+            "second button shows the dialog over Products in the Activity's own content instead " +
+            "of a Fragment.",
       )
     Nav3Route.ViewPager2 ->
       RouteSpec(
