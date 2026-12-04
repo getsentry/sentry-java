@@ -123,14 +123,27 @@ def settle(quiet=1.5, timeout=15.0):
         time.sleep(quiet)
 
 
+MARK = "nav3-lease-check mark"
+marks = 0
+
+
 def mark():
-    """Starts collecting the trace from now on."""
-    adb("logcat", "-c")
+    """Starts collecting the trace from now on, by logging a mark that the trace starts after.
+
+    Logs a mark rather than clearing logcat, because `logcat -c` doesn't reliably clear every device's log.
+    """
+    global marks
+    marks += 1
+    shell("log", "-t", "Sentry", "-p", "d", "'%s %d'" % (MARK, marks))
 
 
 def device_trace():
-    output = adb("logcat", "-d", "-s", "Sentry:D", "-v", "raw")
-    return [line[len(TRACE_PREFIX):] for line in output.splitlines() if line.startswith(TRACE_PREFIX)]
+    output = adb("logcat", "-d", "-s", "Sentry:D", "-v", "raw").splitlines()
+    current = "%s %d" % (MARK, marks)
+    start = max((i for i, line in enumerate(output) if line.strip() == current), default=None)
+    if start is None:
+        raise RuntimeError("couldn't find the trace's start mark in logcat")
+    return [line[len(TRACE_PREFIX):] for line in output[start + 1 :] if line.startswith(TRACE_PREFIX)]
 
 
 # endregion
@@ -337,8 +350,12 @@ def flow_predictive_back():
 
 
 class Check:
-    def __init__(self, golden, flow, renames, ignore=(), golden_from=None, device_from=None, note=None):
+    def __init__(
+        self, golden, flow, renames, ignore=(), golden_from=None, device_from=None, note=None, min_api=1
+    ):
         self.golden = golden
+        # The lowest API level whose devices can run the flow.
+        self.min_api = min_api
         self.flow = flow
         # Golden name -> sample name.
         self.renames = renames
@@ -415,7 +432,8 @@ CHECKS = [
         device_from=r"^Nav3CheckoutSheetFragment#\d+ registered",
         note="Compares the restore only: the sample can only show the dialog at launch, not after its host.",
     ),
-    Check("predictive-back-between-activities", flow_predictive_back, ACTIVITY_FLOWS),
+    # Predictive back gestures need API 33+.
+    Check("predictive-back-between-activities", flow_predictive_back, ACTIVITY_FLOWS, min_api=33),
 ]
 
 # endregion
@@ -547,6 +565,9 @@ def main():
     failures = 0
     try:
         for check in checks:
+            if api < check.min_api:
+                print("%-48s skipped (needs API %d+)" % (check.golden, check.min_api))
+                continue
             try:
                 diff = run(check, api)
             except RuntimeError as error:
@@ -561,7 +582,8 @@ def main():
     finally:
         shell("cmd", "uimode", "night", "no")
 
-    print("\n%d of %d golden(s) match the device." % (len(checks) - failures, len(checks)))
+    run_checks = [check for check in checks if api >= check.min_api]
+    print("\n%d of %d golden(s) match the device." % (len(run_checks) - failures, len(run_checks)))
     sys.exit(1 if failures else 0)
 
 
