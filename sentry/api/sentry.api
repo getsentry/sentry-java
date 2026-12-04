@@ -5361,6 +5361,9 @@ public abstract interface class io/sentry/hints/NativeCrashExit {
 	public abstract fun timestamp ()Ljava/lang/Long;
 }
 
+public abstract interface class io/sentry/hints/NonErrored {
+}
+
 public abstract interface class io/sentry/hints/Resettable {
 	public abstract fun reset ()V
 }
