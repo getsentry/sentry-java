@@ -1,4 +1,5 @@
 # An Activity without a nav root opens over the leaseholder, which withdraws the lease, then closes, which lets the leaseholder retry a blocked nav transaction.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

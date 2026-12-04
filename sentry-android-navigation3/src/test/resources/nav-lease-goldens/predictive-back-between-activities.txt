@@ -1,4 +1,5 @@
 # The user starts a back gesture from an Activity with a nav root to another, which starts the Activity beneath without resuming it, cancels the gesture, which stops it again, then goes back.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

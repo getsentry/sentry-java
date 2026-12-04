@@ -1,4 +1,5 @@
 # One Activity with a nav root launches, navigates, and goes to the background and back.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

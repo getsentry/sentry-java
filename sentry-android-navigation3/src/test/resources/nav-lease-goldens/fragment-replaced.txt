@@ -1,4 +1,5 @@
 # A Fragment with a nav root replaces another in the same Activity, then is popped. The replaced Fragment's view is destroyed, so popping back creates a new one.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

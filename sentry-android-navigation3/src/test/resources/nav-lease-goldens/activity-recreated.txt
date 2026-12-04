@@ -1,4 +1,5 @@
 # The leaseholder's Activity is destroyed and recreated, e.g., on a configuration change.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity

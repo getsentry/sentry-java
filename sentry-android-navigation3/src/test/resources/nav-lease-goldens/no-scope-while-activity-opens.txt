@@ -1,4 +1,5 @@
 # The SDK provides no scope (e.g., it's closed) while an Activity with a nav root opens over the leaseholder, then provides one again before the user goes back.
+# Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
