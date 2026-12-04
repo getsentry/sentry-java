@@ -18,6 +18,7 @@ import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntry
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.defaultNavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 
@@ -39,7 +40,8 @@ internal fun <T : Any> CoordinatedNavEffect(
   gate: NavEffectGate = defaultNavEffectGate,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
-  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val lifecycle = lifecycleOwner.lifecycle
   val context = LocalContext.current
   // The gate groups effects by the View tree's owner, as auto-instrumented effects use it, so a
   // LocalLifecycleOwner provided above this effect can't hide it from the auto effect in its root.
@@ -68,7 +70,7 @@ internal fun <T : Any> CoordinatedNavEffect(
   // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
   // needlessly finish the nav transaction.
   DisposableEffect(observer) {
-    observer.attach(NavRootInfo(lifecycle, context.findActivity()))
+    observer.attach(NavRootInfo(lifecycle, context.findActivity(), lifecycleOwner.debugName))
     onDispose { observer.dispose() }
   }
 

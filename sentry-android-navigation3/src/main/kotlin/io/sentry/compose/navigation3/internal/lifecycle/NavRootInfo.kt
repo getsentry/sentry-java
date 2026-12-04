@@ -21,6 +21,10 @@ internal class NavRootInfo(
    * this is the Activity that hosts the Fragment.
    */
   val activity: Activity?,
+  /**
+   * A short name for the nav root in debug output, e.g., its class name, or `null` if it has none.
+   */
+  val name: String? = null,
 )
 
 /**
