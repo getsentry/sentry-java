@@ -9,6 +9,8 @@
     saw HomeActivity#1 applied its first back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
+    saw HomeActivity's auto-instrumented effect #1 registered with the gate
+      gate keeps HomeActivity's auto-instrumented effect #1 dormant (a manual effect is present in its nav root)
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
     = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
@@ -17,7 +19,8 @@
     saw HomeActivity#1 left the composition
       unpublish HomeActivity#1
       lease: HomeActivity#1 → none (no other nav root can take it)
-    saw the gate activate HomeActivity's auto effect
+    saw HomeActivity's manual effect left the gate
+      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
     saw HomeActivity#2 registered (RESUMED, in HomeActivity)
     saw HomeActivity#2 started
     saw HomeActivity#2 resumed

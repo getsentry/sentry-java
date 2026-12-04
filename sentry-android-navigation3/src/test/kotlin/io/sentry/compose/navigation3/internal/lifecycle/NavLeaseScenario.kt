@@ -156,17 +156,16 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val coordinator =
-    NavLeaseCoordinator(
-      apiLevel = apiLevel,
-      tracer = { _, line ->
-        val traced = line()
-        // The coordinator indents its decisions under the event they respond to.
-        lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
-      },
-    )
+  /** Records what the coordinator and the gate trace, nested under the current step. */
+  private val tracer = NavLeaseTracer { _, line ->
+    val traced = line()
+    // The coordinator and the gate indent their decisions under the event they respond to.
+    lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
+  }
 
-  private val gate = NavEffectGate(logger = { options.logger })
+  private val coordinator = NavLeaseCoordinator(apiLevel = apiLevel, tracer = tracer)
+
+  private val gate = NavEffectGate(tracer = tracer, options = { options })
 
   private val application = mock<Application>()
   private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
@@ -422,10 +421,10 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     fun attach() {
       when (kind) {
         EffectKind.MANUAL -> {
-          gateRegistration = gate.registerManual(lifecycle)
+          gateRegistration = gate.registerManual(lifecycle, rootName = name)
           register()
         }
-        EffectKind.AUTO -> gateRegistration = gate.registerAuto(lifecycle, this)
+        EffectKind.AUTO -> gateRegistration = gate.registerAuto(lifecycle, this, rootName = name)
       }
     }
 
@@ -436,12 +435,10 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
 
     override fun onActivated() {
-      lines += "    saw the gate activate $label"
       register()
     }
 
     override fun onDeactivated() {
-      lines += "    saw the gate deactivate $label"
       registration?.dispose()
       registration = null
     }

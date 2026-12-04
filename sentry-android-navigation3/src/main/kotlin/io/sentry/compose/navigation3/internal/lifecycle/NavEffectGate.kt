@@ -1,8 +1,8 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
-import io.sentry.ILogger
 import io.sentry.ScopesAdapter
-import io.sentry.SentryLevel
+import io.sentry.SentryOptions
+import io.sentry.util.ExceptionUtils
 
 /**
  * Decides which auto-instrumented `SentryNavEffect`s may observe their back stack, before any of
@@ -36,11 +36,17 @@ import io.sentry.SentryLevel
  * their effects.
  */
 internal class NavEffectGate(
-  private val logger: () -> ILogger = { ScopesAdapter.getInstance().options.logger },
+  /** Records each effect that registers or leaves, and the gate's decisions about it. */
+  private val tracer: NavLeaseTracer = LoggerNavLeaseTracer,
+  /** The options whose logger [tracer] uses. */
+  private val options: () -> SentryOptions = { ScopesAdapter.getInstance().options },
 ) {
 
   /** Registered effects, in registration order. */
   private val members = mutableListOf<Member>()
+
+  /** How many auto-instrumented effects have registered in each nav root, to number them. */
+  private val autoEffectsByRootName = mutableMapOf<String, Int>()
 
   /**
    * Registers the presence of a manual effect in [root], which keeps every auto-instrumented effect
@@ -59,16 +65,20 @@ internal class NavEffectGate(
    *
    * [root] is the View tree's `LifecycleOwner`, compared by identity.
    */
-  fun registerManual(root: Any): NavEffectGateRegistration {
-    val member = Member(root, listener = null)
+  fun registerManual(root: Any, rootName: String = root.debugName): NavEffectGateRegistration {
+    val member = Member(root, listener = null, label = "$rootName's manual effect")
     members += member
-    log(
-      "Manual SentryNavEffect registered; auto-instrumented effects in its nav root stay dormant " +
-        "(%d effects registered).",
-    )
+    // A manual effect only affects auto-instrumented effects in its nav root, so it's traced only
+    // beside one.
+    if (hasAutoEffectIn(root)) {
+      trace { "${member.label} registered with the gate" }
+    }
     update()
     return member
   }
+
+  /** Whether an auto-instrumented effect in [root] is registered. */
+  private fun hasAutoEffectIn(root: Any): Boolean = members.any { it.isAuto && it.root === root }
 
   /**
    * Registers an auto-instrumented effect in [root], and activates or deactivates registered
@@ -82,11 +92,30 @@ internal class NavEffectGate(
    *
    * [root] is the View tree's `LifecycleOwner`, compared by identity.
    */
-  fun registerAuto(root: Any, listener: NavEffectGateListener): NavEffectGateRegistration {
-    val member = Member(root, listener)
+  fun registerAuto(
+    root: Any,
+    listener: NavEffectGateListener,
+    rootName: String = root.debugName,
+  ): NavEffectGateRegistration {
+    val number = (autoEffectsByRootName[rootName] ?: 0) + 1
+    autoEffectsByRootName[rootName] = number
+    val member = Member(root, listener, label = "$rootName's auto-instrumented effect #$number")
     members += member
+    trace { "${member.label} registered with the gate" }
     update()
+    if (!member.isActive) {
+      trace { "  gate keeps ${member.label} dormant (${dormancyReason(member)})" }
+    }
     return member
+  }
+
+  /** Why [member], an auto-instrumented effect, isn't one of the [winners], for traces. */
+  private fun dormancyReason(member: Member): String {
+    if (members.any { it.isManual && it.root === member.root }) {
+      return "a manual effect is present in its nav root"
+    }
+    val first = members.first { it.isAuto && it.root === member.root }
+    return "${first.label} registered first"
   }
 
   private fun update() {
@@ -95,10 +124,7 @@ internal class NavEffectGate(
       val listener = member.listener ?: continue
       if (member.isActive && member !in winners) {
         member.isActive = false
-        log(
-          "Auto-instrumented SentryNavEffect is now dormant because a manual SentryNavEffect is " +
-            "present in its nav root (%d effects registered).",
-        )
+        trace { "  gate deactivates ${member.label} (${dormancyReason(member)})" }
         listener.onDeactivated()
       }
     }
@@ -106,7 +132,10 @@ internal class NavEffectGate(
       val listener = member.listener ?: continue
       if (!member.isActive && member in winners && member in members) {
         member.isActive = true
-        log("Auto-instrumented SentryNavEffect is now active (%d effects registered).")
+        trace {
+          "  gate activates ${member.label} (no manual effect or earlier auto-instrumented effect " +
+            "is in its nav root)"
+        }
         listener.onActivated()
       }
     }
@@ -121,13 +150,26 @@ internal class NavEffectGate(
       }
       .toSet()
 
-  private fun log(message: String) {
-    logger().log(SentryLevel.DEBUG, message, members.size)
+  /**
+   * Traces the line [line] builds. Ignores what tracing throws, as the trace calls the host app's
+   * logger, and the gate's decisions must still complete.
+   */
+  @Suppress("TooGenericExceptionCaught")
+  private fun trace(line: () -> String) {
+    try {
+      tracer.trace(options(), line)
+    } catch (t: Throwable) {
+      ExceptionUtils.rethrowIfFatal(t)
+    }
   }
 
   /** A registered effect. Manual effects have no [listener], since they're never deactivated. */
-  private inner class Member(val root: Any, val listener: NavEffectGateListener?) :
-    NavEffectGateRegistration {
+  private inner class Member(
+    val root: Any,
+    val listener: NavEffectGateListener?,
+    /** This effect's name in traces. */
+    val label: String,
+  ) : NavEffectGateRegistration {
 
     val isManual: Boolean
       get() = listener == null
@@ -141,9 +183,10 @@ internal class NavEffectGate(
       if (!members.remove(this)) {
         return
       }
-      if (isManual) {
-        log("Manual SentryNavEffect unregistered (%d effects registered).")
-      } else if (isActive) {
+      if (isAuto || hasAutoEffectIn(root)) {
+        trace { "$label left the gate" + if (isAuto && !isActive) " (it was dormant)" else "" }
+      }
+      if (isAuto && isActive) {
         isActive = false
         listener?.onDeactivated()
       }

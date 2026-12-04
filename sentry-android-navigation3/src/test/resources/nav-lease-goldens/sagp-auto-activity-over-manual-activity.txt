@@ -23,7 +23,8 @@
 ▶ Android starts DetailActivity
 ▶ Android resumes DetailActivity
 ▶ DetailActivity's content composes, showing Detail, with an auto-instrumented effect
-    saw the gate activate DetailActivity's auto effect
+    saw DetailActivity's auto-instrumented effect #1 registered with the gate
+      gate activates DetailActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
     saw DetailActivity#1 registered (RESUMED, in DetailActivity)
     saw DetailActivity#1 applied its first back stack update
       lease: none → DetailActivity#1
@@ -50,6 +51,6 @@
     saw DetailActivity#1 stopped
 ▶ Android destroys DetailActivity
     saw DetailActivity#1 destroyed
-    saw the gate deactivate DetailActivity's auto effect
+    saw DetailActivity's auto-instrumented effect #1 left the gate
     saw DetailActivity destroyed
       HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
