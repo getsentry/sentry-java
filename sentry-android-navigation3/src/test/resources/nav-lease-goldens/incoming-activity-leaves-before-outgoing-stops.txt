@@ -1,47 +1,44 @@
 # An incoming Activity takes the lease, then its effect leaves while the outgoing Activity is still visible, which rolls the lease back.
 
-▶ HomeActivity created
-▶ HomeActivity started
-▶ HomeActivity resumed
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-HomeActivity#1 registered: RESUMED, hosted by HomeActivity
-HomeActivity#1 applied its first back stack update
-  lease: none → HomeActivity#1
-  publish HomeActivity#1
-HomeActivity#1 started
-HomeActivity#1 resumed
-  keeps the lease
-= lease: HomeActivity#1; published: HomeActivity#1
-▶ HomeActivity paused
-HomeActivity#1 paused
-  keeps the lease: no other nav root is resumed
-▶ DetailActivity created
-DetailActivity was created
-  lease withdrawn: HomeActivity#1 → none, as it isn't resumed, so DetailActivity is taken to cover it
-  unpublish HomeActivity#1
-= lease: none; published: none
-▶ DetailActivity started
-▶ DetailActivity resumed
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android creates DetailActivity
+    saw DetailActivity created
+      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
+      unpublish HomeActivity#1
+    = lease: none; published: none
+▶ Android starts DetailActivity
+▶ Android resumes DetailActivity
 ▶ DetailActivity's content composes, showing Detail
-DetailActivity#1 registered: RESUMED, hosted by DetailActivity
-DetailActivity#1 applied its first back stack update
-  lease: none → DetailActivity#1
-  publish DetailActivity#1
-DetailActivity#1 started
-DetailActivity#1 resumed
-  keeps the lease
-= lease: DetailActivity#1; published: DetailActivity#1
+    saw DetailActivity#1 registered (RESUMED, in DetailActivity)
+    saw DetailActivity#1 applied its first back stack update
+      lease: none → DetailActivity#1
+      publish DetailActivity#1
+    saw DetailActivity#1 started
+    saw DetailActivity#1 resumed
+    = lease: DetailActivity#1; published: DetailActivity#1
 ▶ DetailActivity#1's effect leaves the composition
-DetailActivity#1 left the composition
-  unpublish DetailActivity#1
-  lease: DetailActivity#1 → HomeActivity#1
-  publish HomeActivity#1
-= lease: HomeActivity#1; published: HomeActivity#1
-▶ DetailActivity paused
-▶ HomeActivity resumed
-HomeActivity#1 resumed
-  keeps the lease
-▶ DetailActivity stopped
-▶ DetailActivity destroyed
-DetailActivity was destroyed
-  HomeActivity#1 may retry a nav transaction a ui.load blocked
+    saw DetailActivity#1 left the composition
+      unpublish DetailActivity#1
+      lease: DetailActivity#1 → HomeActivity#1 (HomeActivity#1 is the nav root that resumed most recently)
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses DetailActivity
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed
+▶ Android stops DetailActivity
+▶ Android destroys DetailActivity
+    saw DetailActivity destroyed
+      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
