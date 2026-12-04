@@ -789,9 +789,9 @@ class NavLeaseCoordinatorTest {
 
     assertThat(fixture.trace)
       .containsExactly(
-        "${fixture.coveringActivity.debugName} was created",
-        "  lease withdrawn: owner#1 → none, as it isn't resumed, so " +
-          "${fixture.coveringActivity.debugName} is taken to cover it",
+        "${fixture.coveringActivity.debugName} created",
+        "  lease: owner#1 → none (owner#1 isn't resumed, and " +
+          "${fixture.coveringActivity.debugName} is taken to cover it)",
         "  unpublish owner#1",
       )
       .inOrder()
@@ -847,9 +847,9 @@ class NavLeaseCoordinatorTest {
 
     assertThat(fixture.trace)
       .containsAtLeast(
-        "${fixture.coveringActivity.debugName} was resumed",
-        "  lease withdrawn: owner#1 → none, as it isn't resumed, so " +
-          "${fixture.coveringActivity.debugName} is taken to cover it",
+        "${fixture.coveringActivity.debugName} resumed",
+        "  lease: owner#1 → none (owner#1 isn't resumed, and " +
+          "${fixture.coveringActivity.debugName} is taken to cover it)",
       )
       .inOrder()
   }
@@ -886,8 +886,8 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.unpublished).containsExactly("returnedTo")
     assertThat(fixture.trace)
       .contains(
-        "  lease stays with owner#1: ${returnedToActivity.debugName} is a nav root that takes it " +
-          "when it resumes",
+        "  lease kept: owner#1 (${returnedToActivity.debugName} hosts a nav root, which takes " +
+          "the lease when it resumes)",
       )
 
     returnedTo.lifecycle.currentState = RESUMED
@@ -1172,7 +1172,7 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.trace)
       .containsExactly(
         "owner#1 paused",
-        "  lease withdrawn: owner#1 → none, as its host Activity stayed resumed",
+        "  lease: owner#1 → none (owner#1 paused while ${host.debugName} stays resumed)",
         "  unpublish owner#1",
       )
       .inOrder()
@@ -1193,7 +1193,7 @@ class NavLeaseCoordinatorTest {
     assertThat(fixture.trace)
       .containsExactly(
         "owner#1 paused",
-        "  keeps the lease: no other nav root is resumed, and its host Activity paused",
+        "  lease kept: owner#1 (no other nav root is resumed, and ${host.debugName} paused)",
       )
       .inOrder()
   }
@@ -1525,7 +1525,7 @@ class NavLeaseCoordinatorTest {
 
     assertThat(fixture.trace)
       .containsExactly(
-        "second#1 registered: CREATED, hosted by an unknown Activity",
+        "second#1 registered (CREATED, in an unknown Activity)",
         "second#1 applied its first back stack update",
         "  lease: first#1 → second#1",
         "  unpublish first#1",
@@ -1544,7 +1544,8 @@ class NavLeaseCoordinatorTest {
 
     assertThat(fixture.trace)
       .contains(
-        "  no lease until it resumes: not resumed, while the leaseholder, current#1, is",
+        "  no lease for preloaded#1 (it isn't resumed, while the leaseholder, current#1, is; it " +
+          "takes the lease when it resumes)",
       )
   }
 
@@ -1561,7 +1562,7 @@ class NavLeaseCoordinatorTest {
       .containsExactly(
         "owner#1 started",
         "owner#1 resumed",
-        "  no lease: no back stack update applied yet",
+        "  no lease for owner#1 (it hasn't applied its first back stack update)",
       )
       .inOrder()
   }
@@ -1579,7 +1580,7 @@ class NavLeaseCoordinatorTest {
       .containsExactly(
         "owner#1 left the composition",
         "  unpublish owner#1",
-        "  lease: owner#1 → other#1",
+        "  lease: owner#1 → other#1 (other#1 is the nav root that resumed most recently)",
         "  publish other#1",
       )
       .inOrder()
@@ -1598,7 +1599,7 @@ class NavLeaseCoordinatorTest {
       .containsAtLeast(
         "owner#1 destroyed",
         "  unpublish owner#1",
-        "  lease: owner#1 → none: no other nav root can take it",
+        "  lease: owner#1 → none (no other nav root can take it)",
       )
       .inOrder()
   }
@@ -1658,7 +1659,7 @@ class NavLeaseCoordinatorTest {
     )
 
     assertThat(fixture.trace)
-      .containsExactly("owner isn't registered: its lifecycle is already destroyed")
+      .containsExactly("nav root owner not registered (its lifecycle is already destroyed)")
   }
 
   @Test
@@ -1675,9 +1676,9 @@ class NavLeaseCoordinatorTest {
 
     assertThat(fixture.trace)
       .containsExactly(
-        "owner#1 registered: CREATED, hosted by an unknown Activity",
-        "owner#2 registered: CREATED, hosted by an unknown Activity",
-        "NavRoot#1 registered: CREATED, hosted by an unknown Activity",
+        "owner#1 registered (CREATED, in an unknown Activity)",
+        "owner#2 registered (CREATED, in an unknown Activity)",
+        "NavRoot#1 registered (CREATED, in an unknown Activity)",
       )
       .inOrder()
   }
