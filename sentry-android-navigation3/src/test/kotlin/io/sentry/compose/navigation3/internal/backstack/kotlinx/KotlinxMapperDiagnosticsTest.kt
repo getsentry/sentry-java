@@ -89,7 +89,11 @@ class KotlinxMapperDiagnosticsTest {
 
   @Test
   fun `propertyFailure() - logs an over-limits warning with the type and drop reason for a DropArgumentsException`() {
-    val error = DropArgumentsException(ArgumentDropReason.CHARACTER_LIMIT, warning = null)
+    val error =
+      DropArgumentsException(
+        ArgumentDropReason.CHARACTER_LIMIT,
+        DropArgumentsException.MAX_CHARACTER_WARNING,
+      )
 
     diagnostics.propertyFailure(type, error)
 
@@ -156,7 +160,10 @@ class KotlinxMapperDiagnosticsTest {
   fun `propertyFailure() - logs each kind of failure once per type`() {
     val failures =
       listOf(
-        DropArgumentsException(ArgumentDropReason.MAX_COUNT, warning = null),
+        DropArgumentsException(
+          ArgumentDropReason.MAX_COUNT,
+          DropArgumentsException.MAX_COUNT_WARNING,
+        ),
         SerializationException("unencodable"),
         AbstractMethodError(),
         IllegalStateException("thrown"),

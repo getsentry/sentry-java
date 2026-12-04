@@ -32,7 +32,7 @@ class KotlinxBackStackEntryMapperEncoderCheckTest {
     val fixture = KotlinxMapperFixture.create(includeProperties = true, encoderCheck = encoderCheck)
     val mapper = fixture.mapper
 
-    repeat(3) { mapper.mapAndReadArguments(Detail("$it")) }
+    repeat(3) { mapper.map(Detail("$it")) }
 
     assertThat(encoderCheck.checks).isEqualTo(1)
   }
@@ -103,8 +103,8 @@ class KotlinxBackStackEntryMapperEncoderCheckTest {
     val fixture = KotlinxMapperFixture.create(includeProperties = true, encoderCheck = encoderCheck)
     val mapper = fixture.mapper
 
-    mapper.mapAndReadArguments(Detail("1"))
-    mapper.mapAndWriteArguments(Detail("2"))
+    mapper.map(Detail("1"))
+    mapper.map(Detail("2"))
 
     assertThat(fixture.detailSerializer.serialized).isEmpty()
   }
@@ -128,8 +128,8 @@ class KotlinxBackStackEntryMapperEncoderCheckTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.mapAndReadArguments(Detail("$it"))
-      mapper.mapAndWriteArguments(Search("$it"))
+      mapper.map(Detail("$it"))
+      mapper.map(Search("$it"))
     }
 
     verify(fixture.logger, times(1)).log(eq(SentryLevel.WARNING), any<String>(), eq(error))

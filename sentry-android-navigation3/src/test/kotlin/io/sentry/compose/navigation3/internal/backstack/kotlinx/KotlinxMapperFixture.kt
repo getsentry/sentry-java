@@ -1,11 +1,6 @@
 package io.sentry.compose.navigation3.internal.backstack.kotlinx
 
 import io.sentry.ILogger
-import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.internal.common.ArgumentBudget
-import io.sentry.compose.navigation3.internal.common.ArgumentSource
-import io.sentry.compose.navigation3.internal.common.DropArgumentsException
-import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -128,20 +123,4 @@ private constructor(
       encoderCheck: FakeEncoderCheck = FakeEncoderCheck(),
     ) = KotlinxMapperFixture(includeProperties, useDefaultLookUp, encoderCheck)
   }
-}
-
-/** Maps [entry] and reads its arguments, which encodes its properties. */
-internal fun KotlinxBackStackEntryMapper.mapAndReadArguments(entry: Any): SentryBackStackEntry? =
-  map(entry)?.also { it.arguments?.size }
-
-/**
- * Maps [entry] and writes its arguments to a sink with a budget of its own, as the argument
- * sanitizer does, which encodes its properties. Ignores the [DropArgumentsException] a failure
- * throws.
- */
-internal fun KotlinxBackStackEntryMapper.mapAndWriteArguments(entry: Any) {
-  val arguments = map(entry)?.arguments as ArgumentSource
-  try {
-    arguments.writeTo(TreeArgumentSink(ArgumentBudget()))
-  } catch (_: DropArgumentsException) {}
 }

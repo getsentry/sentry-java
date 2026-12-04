@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.droppedBy
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import kotlinx.serialization.KSerializer
@@ -76,20 +77,11 @@ class SerialNameAndPropertiesArgumentLimitsTest {
 
   @Serializable @SerialName("Cart") private data class CartRoute(val cartId: String)
 
-  /**
-   * Wraps `SerialNameAndProperties` and reads each entry's arguments before returning them
-   * unchanged.
-   */
-  private val argumentReadingMapper =
-    BackStackEntryMapper<Any> { entry ->
-      BackStackEntryMapper.SerialNameAndProperties.map(entry)?.also { it.arguments?.size }
-    }
-
   private val logger = mock<ILogger>()
 
   @Test
-  fun `an entry whose serializer replaces the character limit failure drops its own and older entries' arguments`() {
-    // The body alone is one character over the limit of MAX_ARGUMENT_CHARACTERS per update.
+  fun `an entry whose serializer replaces the character limit failure drops only its own arguments`() {
+    // The body alone is one character over the limit of MAX_ARGUMENT_CHARACTERS per entry.
     val report = ReportRoute(body = "b".repeat(MAX_ARGUMENT_CHARACTERS + 1))
     val backStack = listOf(report, CartRoute(cartId = "c-1"))
 
@@ -97,47 +89,28 @@ class SerialNameAndPropertiesArgumentLimitsTest {
 
     assertThat(converted)
       .containsExactly(
-        NormalizedSentryBackStackEntry(
-          "/Report",
-          argumentDropReason = ArgumentDropReason.CHARACTER_LIMIT,
-        ),
-        NormalizedSentryBackStackEntry(
-          "/Cart",
-          argumentDropReason = ArgumentDropReason.CHARACTER_LIMIT,
-        ),
+        NormalizedSentryBackStackEntry("/Report", droppedBy(ArgumentDropReason.CHARACTER_LIMIT)),
+        NormalizedSentryBackStackEntry("/Cart", mapOf("cartId" to "c-1")),
       )
       .inOrder()
   }
 
   @Test
-  fun `a serializer throwing after overflowing the value budget drops older entries' arguments unless read first`() {
+  fun `a serializer throwing after writing part of an entry drops only that entry's arguments`() {
     // The catalog spends 151 of the MAX_ARGUMENT_VALUES = 200 values per update: its list and 150
-    // items. The draft's list and 59 items are 60 more, which fit in a budget of their own but
-    // overflow what the catalog left, before the draft's serializer throws. Read first, the draft
-    // failed to encode with a budget of its own and spends none of the update's.
+    // items. The draft's list and 59 items are 60 more, which would overflow what the catalog
+    // left, but each entry is encoded with a budget of its own, so the draft's serializer throws
+    // first and only the draft's arguments are dropped.
     val catalog = CatalogRoute(itemIds = List(150) { it })
     val draft = DraftRoute(lineIds = List(59) { it })
     val backStack = listOf(catalog, draft, CartRoute(cartId = "c-1"))
 
-    val written = convert(backStack, BackStackEntryMapper.SerialNameAndProperties)
-    val readFirst = convert(backStack, argumentReadingMapper)
+    val converted = convert(backStack, BackStackEntryMapper.SerialNameAndProperties)
 
-    val recordedCatalog =
-      NormalizedSentryBackStackEntry("/Catalog", mapOf("itemIds" to List(150) { it }))
-    assertThat(written)
+    assertThat(converted)
       .containsExactly(
-        recordedCatalog,
-        NormalizedSentryBackStackEntry("/Draft", argumentDropReason = ArgumentDropReason.MAX_COUNT),
-        NormalizedSentryBackStackEntry("/Cart", argumentDropReason = ArgumentDropReason.MAX_COUNT),
-      )
-      .inOrder()
-    assertThat(readFirst)
-      .containsExactly(
-        recordedCatalog,
-        NormalizedSentryBackStackEntry(
-          "/Draft",
-          argumentDropReason = ArgumentDropReason.ENCODING_FAILED,
-        ),
+        NormalizedSentryBackStackEntry("/Catalog", mapOf("itemIds" to List(150) { it })),
+        NormalizedSentryBackStackEntry("/Draft", droppedBy(ArgumentDropReason.ENCODING_FAILED)),
         NormalizedSentryBackStackEntry("/Cart", mapOf("cartId" to "c-1")),
       )
       .inOrder()

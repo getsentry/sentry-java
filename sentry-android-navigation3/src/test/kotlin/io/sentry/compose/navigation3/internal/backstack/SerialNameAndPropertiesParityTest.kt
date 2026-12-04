@@ -25,13 +25,12 @@ import org.mockito.kotlin.mock
  * `SerialNameAndProperties`' arguments to Sentry, and checks that all of them record the same
  * arguments and drop reasons.
  *
- * The paths differ in how they spend the update's argument budget: the built-in mapper's arguments
- * encode straight into the update's budget, or replay a copy cached by an earlier read, while a
- * wrapper's copy is encoded with a budget of its own. Each scenario runs along all of them, so a
- * new scenario can't cover one path and miss another. The intended differences are stated in the
- * scenario: an entry over an update-wide limit seen through a wrapper, as
- * [Scenario.expectedWrapped], and an entry whose encoding failed after a read, which spends none of
- * the update's budget, as [Scenario.expectedReadFirst].
+ * The paths differ in how they spend the update's argument budget: the built-in mapper encodes each
+ * entry with a budget of its own, so its arguments and a wrapper's copy of them hold only a drop
+ * reason for an entry over a limit, while a plain map spends the update's budget directly. Each
+ * scenario runs along all of them, so a new scenario can't cover one path and miss another. The
+ * intended difference is stated in the scenario: an entry over an update-wide limit given as a
+ * plain map, as [Scenario.expectedPlain].
  *
  * Limits are covered by one that drops older entries' arguments and one that doesn't. Their
  * enforcement is covered by `TreeArgumentSinkTest` and the encoder suites.
@@ -110,14 +109,8 @@ class SerialNameAndPropertiesParityTest {
 
   /** One way a host app can hand `SerialNameAndProperties`' arguments to Sentry. */
   private enum class ArgumentPath {
-    /** Returns the built-in mapper's entry, whose arguments encode as Sentry writes them. */
+    /** Returns the built-in mapper's entry. */
     BUILT_IN,
-
-    /**
-     * Reads the built-in mapper's arguments, then returns its entry, which replays that read, or
-     * drops the arguments without spending the budget if the read failed to encode.
-     */
-    READ_FIRST,
 
     /** Returns a copy of the built-in mapper's arguments, with one key filtered out. */
     WRAPPED,
@@ -136,8 +129,7 @@ class SerialNameAndPropertiesParityTest {
     val backStack: List<Any>,
     val plainEntries: Map<Any, SentryBackStackEntry>?,
     val expected: List<Map<String, Any?>>,
-    val expectedWrapped: List<Map<String, Any?>> = expected,
-    val expectedReadFirst: List<Map<String, Any?>> = expected,
+    val expectedPlain: List<Map<String, Any?>> = expected,
   )
 
   private val cart = CartRoute(cartId = "c-1")
@@ -199,7 +191,7 @@ class SerialNameAndPropertiesParityTest {
   }
 
   @Test
-  fun `every path drops an entry's arguments over the value limit, and only a wrapper keeps older entries'`() {
+  fun `every path drops an entry's arguments over the value limit, and only a plain map drops older entries'`() {
     // The prices map and its MAX_ARGUMENT_VALUES + 1 entries are MAX_ARGUMENT_VALUES + 2 values,
     // over the limit of MAX_ARGUMENT_VALUES per update.
     val prices = (0..MAX_ARGUMENT_VALUES).associate { "item$it" to it }
@@ -218,7 +210,11 @@ class SerialNameAndPropertiesParityTest {
             catalog to SentryBackStackEntry("Catalog", mapOf("prices" to prices)),
             cart to plainCart,
           ),
-        expected =
+        // The built-in mapper encodes each entry with its own budget, so Sentry receives the drop
+        // reason as an ordinary argument and older entries keep theirs.
+        expected = listOf(droppedCatalog, recordedCart),
+        // A plain map spends the update's budget, which it exhausts for older entries too.
+        expectedPlain =
           listOf(
             droppedCatalog,
             mapOf(
@@ -226,9 +222,6 @@ class SerialNameAndPropertiesParityTest {
               "entry_arguments" to mapOf("dropped_by_sentry" to "max_argument_count_exceeded"),
             ),
           ),
-        // The wrapper's copy was encoded with its own budget, so Sentry receives the drop reason
-        // as an ordinary argument and older entries keep theirs.
-        expectedWrapped = listOf(droppedCatalog, recordedCart),
       ),
     )
   }
@@ -278,7 +271,7 @@ class SerialNameAndPropertiesParityTest {
   }
 
   @Test
-  fun `only the built-in path spends the budget an entry wrote before its encoding failed`() {
+  fun `no path spends the budget an entry wrote before its encoding failed`() {
     // The late-failing entry writes its list and MAX_ARGUMENT_VALUES - 2 elements before it throws,
     // which leaves one value, too few for the catalog's map and its one price.
     val lateFailing = LateFailingRoute(values = List(MAX_ARGUMENT_VALUES - 2) { it })
@@ -298,19 +291,9 @@ class SerialNameAndPropertiesParityTest {
       Scenario(
         backStack = listOf(lateFailing, catalog),
         plainEntries = null,
-        expected =
-          listOf(
-            failedLateFailing,
-            mapOf(
-              "entry" to "/Catalog",
-              "entry_arguments" to mapOf("dropped_by_sentry" to "max_argument_count_exceeded"),
-            ),
-          ),
-        // The wrapper's copy was encoded with its own budget, so Sentry receives only the drop
-        // reason, as an ordinary argument.
-        expectedWrapped = catalogKeepsItsPrices,
-        // A copy that failed to encode when read spends none of the update's budget.
-        expectedReadFirst = catalogKeepsItsPrices,
+        // The entry was encoded with its own budget, so Sentry receives only the drop reason, as an
+        // ordinary argument.
+        expected = catalogKeepsItsPrices,
       ),
     )
   }
@@ -349,12 +332,7 @@ class SerialNameAndPropertiesParityTest {
   private fun assertEveryPathRecords(scenario: Scenario) {
     for (path in ArgumentPath.entries) {
       val mapper = mapperFor(path, scenario) ?: continue
-      val expected =
-        when (path) {
-          ArgumentPath.WRAPPED -> scenario.expectedWrapped
-          ArgumentPath.READ_FIRST -> scenario.expectedReadFirst
-          else -> scenario.expected
-        }
+      val expected = if (path == ArgumentPath.PLAIN) scenario.expectedPlain else scenario.expected
 
       val recorded = convert(scenario.backStack, mapper).serialize()
 
@@ -367,8 +345,6 @@ class SerialNameAndPropertiesParityTest {
     val builtIn = BackStackEntryMapper.SerialNameAndProperties
     return when (path) {
       ArgumentPath.BUILT_IN -> builtIn
-      ArgumentPath.READ_FIRST ->
-        BackStackEntryMapper { entry -> builtIn.map(entry)?.also { it.arguments?.size } }
       // Removes the `email` argument, as the mapper's KDoc documents.
       ArgumentPath.WRAPPED ->
         BackStackEntryMapper { entry ->

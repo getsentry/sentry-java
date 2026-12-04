@@ -3,11 +3,7 @@ package io.sentry.compose.navigation3.internal.backstack.kotlinx
 import com.google.common.truth.Truth.assertThat
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.internal.common.ArgumentBudget
 import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
-import io.sentry.compose.navigation3.internal.common.ArgumentSource
-import io.sentry.compose.navigation3.internal.common.DropArgumentsException
-import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import kotlin.test.assertFailsWith
@@ -31,7 +27,6 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
@@ -150,7 +145,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     fixture.lookUp = { null }
     val mapper = fixture.mapper
 
-    val mapped = mapper.mapAndReadArguments(Detail("1"))
+    val mapped = mapper.map(Detail("1"))
 
     assertThat(mapped).isNull()
     assertThat(fixture.detailSerializer.serialized).isEmpty()
@@ -190,7 +185,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val fixture = KotlinxMapperFixture.create(includeProperties = true)
     fixture.detailSerializer.error = SerializationException("unencodable")
     val mapper = fixture.mapper
-    mapper.mapAndReadArguments(Detail("1"))
+    mapper.map(Detail("1"))
     fixture.detailSerializer.error = null
 
     val mapped = mapper.map(Detail("2"))
@@ -206,8 +201,8 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.mapAndReadArguments(Detail("$it"))
-      mapper.mapAndReadArguments(Search("$it"))
+      mapper.map(Detail("$it"))
+      mapper.map(Search("$it"))
     }
 
     verify(fixture.logger, times(1))
@@ -228,14 +223,14 @@ class KotlinxBackStackEntryMapperPropertiesTest {
   }
 
   @Test
-  fun `doesn't log that a type's properties can't be encoded until its arguments are read`() {
+  fun `encodes an entry's properties once, when it's mapped`() {
     val fixture = KotlinxMapperFixture.create(includeProperties = true)
-    fixture.detailSerializer.error = SerializationException("unencodable")
-    val mapper = fixture.mapper
 
-    mapper.map(Detail("1"))
+    val mapped = fixture.mapper.map(Detail("1"))
 
-    verifyNoInteractions(fixture.logger)
+    assertThat(fixture.detailSerializer.serialized).containsExactly(Detail("1"))
+    assertThat(mapped?.arguments).isEqualTo(mapOf("id" to "1"))
+    assertThat(fixture.detailSerializer.serialized).containsExactly(Detail("1"))
   }
 
   // Properties over the argument limits
@@ -246,8 +241,8 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.mapAndReadArguments(Detail(overLimitId))
-      mapper.mapAndReadArguments(Search(overLimitId))
+      mapper.map(Detail(overLimitId))
+      mapper.map(Search(overLimitId))
     }
 
     verify(fixture.logger, times(1))
@@ -280,9 +275,9 @@ class KotlinxBackStackEntryMapperPropertiesTest {
 
     val mapped =
       listOf(
-        mapper.mapAndReadArguments(Detail("unlinkable")),
-        mapper.mapAndReadArguments(Search("shoes")),
-        mapper.mapAndReadArguments(Detail("2")),
+        mapper.map(Detail("unlinkable")),
+        mapper.map(Search("shoes")),
+        mapper.map(Detail("2")),
       )
 
     assertThat(mapped)
@@ -303,8 +298,8 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.mapAndReadArguments(Detail("$it"))
-      mapper.mapAndReadArguments(Search("$it"))
+      mapper.map(Detail("$it"))
+      mapper.map(Search("$it"))
     }
 
     // Each entry's encoding threw, yet each type's warning was logged once.
@@ -329,8 +324,8 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.mapAndReadArguments(Detail("$it"))
-      mapper.mapAndReadArguments(Search("$it"))
+      mapper.map(Detail("$it"))
+      mapper.map(Search("$it"))
     }
 
     verify(fixture.logger, times(1))
@@ -350,28 +345,6 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     verifyNoMoreInteractions(fixture.logger)
   }
 
-  @Test
-  fun `logs a serializer-threw warning once for an entry whose arguments are read and then written`() {
-    val fixture = KotlinxMapperFixture.create(includeProperties = true)
-    fixture.detailSerializer.error = IllegalArgumentException("invalid id")
-    val arguments = fixture.mapper.map(Detail("1"))?.arguments!!
-    arguments.size
-
-    assertFailsWith<DropArgumentsException> {
-      (arguments as ArgumentSource).writeTo(TreeArgumentSink(ArgumentBudget()))
-    }
-
-    assertThat(fixture.detailSerializer.serialized).containsExactly(Detail("1"))
-    verify(fixture.logger, times(1))
-      .log(
-        eq(SentryLevel.WARNING),
-        any<Throwable>(),
-        argThat<String> { contains(SERIALIZER_THREW) },
-        eq(Detail::class.java.name),
-      )
-    verifyNoMoreInteractions(fixture.logger)
-  }
-
   // Serializers that write outside the encoder's protocol
 
   @Test
@@ -379,7 +352,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val fixture = KotlinxMapperFixture.create(includeProperties = true)
     fixture.lookUp = { KeylessDetailSerializer }
 
-    val mapped = fixture.mapper.mapAndReadArguments(Detail("1"))
+    val mapped = fixture.mapper.map(Detail("1"))
 
     assertThat(mapped)
       .isEqualTo(SentryBackStackEntry("Detail", droppedBy(ArgumentDropReason.ENCODING_FAILED)))
@@ -390,7 +363,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     val fixture = KotlinxMapperFixture.create(includeProperties = true)
     fixture.lookUp = { KeylessDetailSerializer }
 
-    fixture.mapper.mapAndReadArguments(Detail("1"))
+    fixture.mapper.map(Detail("1"))
 
     verify(fixture.logger)
       .log(
@@ -451,7 +424,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     fixture.lookUp = { ShapeThrowingDetailSerializer(kindError = error) }
     val mapper = fixture.mapper
 
-    repeat(3) { mapper.mapAndReadArguments(Detail("$it")) }
+    repeat(3) { mapper.map(Detail("$it")) }
 
     verify(fixture.logger, times(1))
       .log(eq(SentryLevel.WARNING), eq(error), any<String>(), eq(Detail::class.java.name))

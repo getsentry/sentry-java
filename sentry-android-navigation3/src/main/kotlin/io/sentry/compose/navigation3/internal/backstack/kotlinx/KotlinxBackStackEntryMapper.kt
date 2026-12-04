@@ -269,7 +269,7 @@ internal class KotlinxBackStackEntryMapper(
     }
 
   /**
-   * Returns lazily encoded arguments derived from [backStackEntry]'s properties, or `null` if its
+   * Returns the encoded arguments derived from [backStackEntry]'s properties, or `null` if its
    * [type] has no properties.
    */
   private fun argumentsOf(
@@ -281,10 +281,10 @@ internal class KotlinxBackStackEntryMapper(
       return null
     }
     if (isEncodingIncompatible) {
-      return KotlinxUnencodableArguments
+      return KotlinxArguments.UNENCODABLE
     }
     @Suppress("UNCHECKED_CAST")
-    return KotlinxArgumentSource(backStackEntry, cached.serializer as KSerializer<Any>) { error ->
+    return KotlinxArguments.encode(backStackEntry, cached.serializer as KSerializer<Any>) { error ->
       diagnostics.propertyFailure(type, error)
     }
   }
