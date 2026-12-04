@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Verifies BackStackEntryMapper.SerialName in R8-minified builds on a booted emulator or device.
+# Verifies BackStackEntryMapper.SerialName and SerialNameAndProperties in R8-minified builds on a
+# booted emulator or device. Each APK is launched once per mapper.
 # See sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check/README.md.
 #
 # Usage:
@@ -12,6 +13,7 @@ module="nav3-built-in-back-stack-mappers-r8-check"
 moduleDir="sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check"
 appId="io.sentry.tests.nav3.r8"
 tag="NAV3_R8_CHECK"
+mappers=(SerialName SerialNameAndProperties)
 
 copyApk() {
   cp "${moduleDir}/build/outputs/apk/release/nav3-built-in-back-stack-mappers-r8-check-release.apk" "$1"
@@ -47,9 +49,11 @@ build() {
   done
 }
 
-# Installs and launches APK $1, prints its check's output, and fails unless the check passed.
+# Installs and launches APK $1 to check mapper $2, prints its check's output, and fails unless the
+# check passed.
 runApk() {
   local apk="$1"
+  local mapper="$2"
   adb uninstall "$appId" > /dev/null 2>&1 || true
   adb install "$apk" > /dev/null || return 1
   # Reads only this launch's lines, so the previous APK's RESULT=PASS can't hide a failure. The
@@ -57,7 +61,8 @@ runApk() {
   local since
   sleep 1
   since="$(adb shell "date +'%m-%d %H:%M:%S.000'" | tr -d '\r')" || return 1
-  adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" > /dev/null || return 1
+  adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" --es mapper "$mapper" \
+    > /dev/null || return 1
 
   local output=""
   for _ in $(seq 1 60); do
@@ -78,6 +83,12 @@ runApk() {
     adb logcat -d -T "$since" -b crash | grep -A 20 "$appId" || true
     return 1
   fi
+  # The Activity checks SerialName if the extra is missing, so a launch that passed for the wrong
+  # mapper would otherwise go unnoticed.
+  if ! sed -E "s/^.*${tag}: //" <<< "$output" | tr -d '\r' | grep -qx "MAPPER=${mapper}"; then
+    echo "Expected MAPPER=${mapper}, but the Activity checked another mapper."
+    return 1
+  fi
 }
 
 run() {
@@ -94,11 +105,13 @@ run() {
   for apk in "${apks[@]}"; do
     local name
     name="$(basename "$apk" .apk)"
-    echo "=== $name"
-    if ! runApk "$apk"; then
-      echo "FAILED: $name"
-      failed=1
-    fi
+    for mapper in "${mappers[@]}"; do
+      echo "=== $name ($mapper)"
+      if ! runApk "$apk" "$mapper"; then
+        echo "FAILED: $name ($mapper)"
+        failed=1
+      fi
+    done
   done
 
   if [[ $failed -ne 0 ]]; then
