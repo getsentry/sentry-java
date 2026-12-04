@@ -389,7 +389,9 @@ final class AndroidOptionsInitializer {
                   () -> options.getExecutorService(),
                   () ->
                       new PerfettoProfiler(
-                          appContext, options.getLogger(), options.getExecutorService())));
+                          appContext, options.getLogger(), options.getExecutorService()),
+                  options.getEpochClock(),
+                  options.getMonotonicTicker()));
           // Report adoption of the Perfetto continuous profiling backend (API 35+).
           addIntegrationToSdkVersion("PerfettoContinuousProfiling");
         } else if (options.isEnableLegacyProfiling()) {
@@ -400,7 +402,9 @@ final class AndroidOptionsInitializer {
                   options.getLogger(),
                   options.getProfilingTracesDirPath(),
                   options.getProfilingTracesHz(),
-                  () -> options.getExecutorService()));
+                  () -> options.getExecutorService(),
+                  options.getEpochClock(),
+                  options.getMonotonicTicker()));
         } else {
           options
               .getLogger()
