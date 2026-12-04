@@ -31,10 +31,10 @@ class DependencyMatrixPlugin : Plugin<Project> {
 /**
  * A version from a versions file, and the version each dependency group is forced to for it.
  *
- * An entry in the file is either a version string or an object such as `{"version": "1.8.3",
- * "pin": {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group of the
- * matrix, and `pin` forces each of its groups to its own version, for test dependencies whose
- * current version needs a newer version of the matrix's groups.
+ * An entry in the file is either a version string or an object such as `{"version": "1.8.3", "pin":
+ * {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group of the matrix, and
+ * `pin` forces each of its groups to its own version, for test dependencies whose current version
+ * needs a newer version of the matrix's groups.
  */
 internal class MatrixVersion(val version: String, val forced: Map<String, String>) {
   val suffix = version.replace('.', '_').replace('-', '_')
@@ -201,7 +201,7 @@ internal constructor(
               configurations.getByName(sources.runtimeOnlyConfigurationName),
             )
             attributes.addAllLater(
-              configurations.getByName(sources.runtimeClasspathConfigurationName).attributes
+              configurations.getByName(sources.runtimeClasspathConfigurationName).attributes,
             )
             force(version.forced)
           }

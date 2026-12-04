@@ -48,7 +48,10 @@ import io.sentry.cache.tape.QueueFile
 import io.sentry.protocol.Contexts
 import io.sentry.spotlight.SpotlightIntegration
 import io.sentry.test.applyTestOptions
+import io.sentry.time.Stopwatch
+import io.sentry.time.TestMonotonicTicker
 import io.sentry.transport.NoOpEnvelopeCache
+import io.sentry.util.LoadClass
 import io.sentry.util.StringUtils
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -64,6 +67,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.withAlias
@@ -72,6 +76,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -530,12 +535,15 @@ class SentryAndroidTest {
     }
     assertEquals(42, AppStartMetrics.getInstance().appStartTimeSpan.startUptimeMs)
     assertTrue(AppStartMetrics.getInstance().sdkInitTimeSpan.hasStarted())
+    assertNotNull(AppStartMetrics.getInstance().sdkInitStopwatch)
   }
 
   @Test
   fun `init does not backfill sdk init and app start times if already set`() {
     AppStartMetrics.getInstance().clear()
     AppStartMetrics.getInstance().sdkInitTimeSpan.setStartedAt(99)
+    val sdkInitStopwatch = Stopwatch.started(TestMonotonicTicker())
+    AppStartMetrics.getInstance().setSdkInitStopwatch(sdkInitStopwatch)
     AppStartMetrics.getInstance().appStartTimeSpan.setStartedAt(99)
 
     SentryShadowProcess.setStartUptimeMillis(42)
@@ -545,6 +553,7 @@ class SentryAndroidTest {
     }
 
     assertEquals(99, AppStartMetrics.getInstance().sdkInitTimeSpan.startUptimeMs)
+    assertSame(sdkInitStopwatch, AppStartMetrics.getInstance().sdkInitStopwatch)
     assertEquals(99, AppStartMetrics.getInstance().appStartTimeSpan.startUptimeMs)
   }
 
@@ -580,10 +589,33 @@ class SentryAndroidTest {
     ShadowApplication.setProcessName("${context.packageName}.sentry_ndk_crash")
     var configured = false
 
-    fixture.initSut { configured = true }
+    Mockito.mockConstruction(LoadClass::class.java) { loadClass, _ ->
+        whenever(
+            loadClass.isClassAvailable(
+              eq(NdkIntegration.SENTRY_NDK_OUTPROC_CLASS_NAME),
+              anyOrNull<ILogger>(),
+            ),
+          )
+          .thenReturn(true)
+      }
+      .use { fixture.initSut { configured = true } }
 
     assertFalse(configured)
     assertFalse(Sentry.isEnabled())
+  }
+
+  @Test
+  @Config(sdk = [30])
+  fun `init runs in a process named like the NDK crash service without outproc`() {
+    ShadowApplication.setProcessName("${context.packageName}.sentry_ndk_crash")
+    var configured = false
+
+    fixture.initSut {
+      it.dsn = "https://key@sentry.io/123"
+      configured = true
+    }
+
+    assertTrue(configured)
   }
 
   private fun prefillScopeCache(options: SentryOptions, cacheDir: String) {
