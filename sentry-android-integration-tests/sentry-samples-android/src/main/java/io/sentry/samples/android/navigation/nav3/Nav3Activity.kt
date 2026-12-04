@@ -243,10 +243,19 @@ private fun Nav3SampleApp(
       integrationMode.includeArguments,
     ) {
       if (!isPerformanceScenario) {
-        // Names each route after its serial name, and adds the arguments the route selects.
+        BackStackEntryMapper.SerialNameAndProperties
+      } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME_AND_PROPERTIES) {
+        // Times the duration of each call to the built-in mapper, which includes encoding the
+        // route's properties.
+        val mapper =
+          if (integrationMode.includeArguments) {
+            BackStackEntryMapper.SerialNameAndProperties
+          } else {
+            BackStackEntryMapper.SerialName
+          }
         BackStackEntryMapper { route ->
-          BackStackEntryMapper.SerialName.map(route)?.let { entry ->
-            SentryBackStackEntry(name = entry.name, arguments = route.arguments)
+          performanceState.recordNameExtraction("Nav3Stress.serialNameAndPropertiesMapping") {
+            mapper.map(route)
           }
         }
       } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME) {

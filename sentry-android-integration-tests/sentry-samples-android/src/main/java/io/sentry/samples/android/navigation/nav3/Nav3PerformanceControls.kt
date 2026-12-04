@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.sentry.samples.android.navigation.common.MAX_CAPTURED_BACK_STACK_ENTRIES
 import java.util.Locale
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
@@ -524,15 +525,26 @@ internal enum class Nav3PerformanceArgumentMode(val label: String) {
   LARGE("Large"),
 }
 
-/**
- * Selects the performance scenario's mapper.
- *
- * [CUSTOM] provides synthetic arguments and separate extractor timings. [SERIAL_NAME] uses the
- * built-in mapper, which extracts names only; each of its calls is timed as name extraction.
- */
+/** Selects the performance scenario's mapper. */
 internal enum class Nav3PerformanceMapperMode(val label: String) {
+
+  /** Provides synthetic arguments and separate extractor timings. */
   CUSTOM("Custom"),
+
+  /**
+   * Uses the built-in mapper, which extracts names only.
+   *
+   * Each of its calls is timed as a name extraction.
+   */
   SERIAL_NAME("SerialName"),
+
+  /**
+   * Uses the built-in mapper that also records each route's properties.
+   *
+   * It records the route's real properties rather than the synthetic arguments that the "Argument
+   * shape" control selects, so that control is disabled in this mode.
+   */
+  SERIAL_NAME_AND_PROPERTIES("SerialNameAndProperties"),
 }
 
 internal enum class Nav3PerformanceIntegrationMode(
@@ -597,10 +609,10 @@ internal enum class Nav3PerformancePreset(
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
   ),
-  CAPTURE_100_OF_100(
-    "Capture 100 of 100",
+  CAPTURE_25_OF_100(
+    "Capture 25 of 100",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -608,7 +620,7 @@ internal enum class Nav3PerformancePreset(
   HEAVY(
     "Heavy",
     50,
-    50,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.NESTED,
@@ -616,7 +628,7 @@ internal enum class Nav3PerformancePreset(
   SUPER_HEAVY(
     "Super heavy",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -624,7 +636,7 @@ internal enum class Nav3PerformancePreset(
   NO_ARGUMENTS(
     "No arguments",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK_WITHOUT_ARGUMENTS,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -632,7 +644,7 @@ internal enum class Nav3PerformancePreset(
   TOP_ONLY(
     "Top only",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.TOP_ONLY,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -640,7 +652,7 @@ internal enum class Nav3PerformancePreset(
   DISABLED_CONTROL(
     "Disabled control",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.DISABLED,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.EMPTY,
@@ -808,7 +820,9 @@ internal fun Nav3PerformancePanel(
           },
           onIncrement = {
             controls.onMaxCapturedBackStackEntriesChange(
-              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(100),
+              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(
+                MAX_CAPTURED_BACK_STACK_ENTRIES,
+              ),
             )
           },
         )
