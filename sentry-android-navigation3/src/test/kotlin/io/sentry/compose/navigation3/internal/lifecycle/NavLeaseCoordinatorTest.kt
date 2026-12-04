@@ -1672,12 +1672,10 @@ class NavLeaseCoordinatorTest {
 
     assertThat(auto.hasLease).isTrue()
     assertThat(fixture.published).containsExactly("auto")
-    verify(fixture.logger)
-      .log(
-        SentryLevel.DEBUG,
-        "Made the %s Nav3 effect the active one of a nav root hosted by %s.",
-        ContributorKind.AUTO,
-        null,
+    assertThat(fixture.trace)
+      .contains(
+        "  auto#1 elects its auto-instrumented effect (its active effect left, and it's the " +
+          "only one left)",
       )
   }
 

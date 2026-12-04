@@ -137,6 +137,9 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
   private val lines = mutableListOf<String>()
 
+  /** Reelections the coordinator posted during the current step, run when it ends. */
+  private val pendingReelections = ArrayDeque<Runnable>()
+
   /** Whether [scopes] runs `configureScope` callbacks; when false, it skips them. */
   private var providesScope = true
 
@@ -158,8 +161,8 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
   private val coordinator =
     NavLeaseCoordinator(
-      // Runs reelections synchronously, as the coordinator does without a main Looper.
-      scheduler = { it.run() },
+      // Defers reelections to the end of the step, as posting them to the main thread does.
+      scheduler = { pendingReelections += it },
       apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
@@ -206,6 +209,12 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   private fun step(description: String, action: () -> Unit) {
     lines += "▶ $description"
     action()
+    if (pendingReelections.isNotEmpty()) {
+      lines += "    saw the main thread run a posted reelection"
+      while (pendingReelections.isNotEmpty()) {
+        pendingReelections.removeFirst().run()
+      }
+    }
     val state = describeState()
     if (state != lastState) {
       lines += "    = $state"
@@ -251,18 +260,51 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
-      val root = NavRoot(name, lifecycle, activity)
+      val number = (registrationsByName[name] ?: 0) + 1
+      registrationsByName[name] = number
+      return compose(
+          listOf(EffectKind.MANUAL to "$name#$number"),
+          "$name's content composes, showing $destination",
+        )
+        .single()
+    }
+
+    /**
+     * Composes this handle's content, which shows [destination] and has one effect of each of
+     * [kinds], attached in that order, and returns the effects. See [compose] for when content
+     * composes; the composition disposes its effects in reverse order, as Compose does.
+     */
+    fun composeWith(destination: String, vararg kinds: EffectKind): List<NavRoot> {
+      val labeled = kinds.map { kind ->
+        val key = "$name's ${kind.label}"
+        val number = (registrationsByName[key] ?: 0) + 1
+        registrationsByName[key] = number
+        kind to if (number == 1) key else "$key $number"
+      }
+      val effects = kinds.joinToString(" and ") { it.description }
+      return compose(labeled, "$name's content composes, showing $destination, with $effects")
+    }
+
+    /** A back stack update that each of [effects] applies, in order, as the app navigates. */
+    fun navigate(effects: List<NavRoot>, destination: String) =
+      step("$name navigates to $destination") { effects.forEach { it.applyBackStackUpdate() } }
+
+    private fun compose(
+      labeledKinds: List<Pair<EffectKind, String>>,
+      description: String,
+    ): List<NavRoot> {
+      val effects = labeledKinds.map { (kind, label) ->
+        NavRoot(name, label, lifecycle, activity, kind)
+      }
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
-          Lifecycle.Event.ON_CREATE -> root.attach()
-          Lifecycle.Event.ON_DESTROY -> root.dispose()
+          Lifecycle.Event.ON_CREATE -> effects.forEach { it.attach() }
+          Lifecycle.Event.ON_DESTROY -> effects.asReversed().forEach { it.dispose() }
           else -> Unit
         }
       }
-      step("$name's content composes, showing $destination") {
-        lifecycle.addObserver(composition)
-      }
-      return root
+      step(description) { lifecycle.addObserver(composition) }
+      return effects
     }
 
     /**
@@ -343,14 +385,36 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     override val activity: Activity = host.activity
   }
 
-  /** A nav root and the `SentryNavEffect` in its content, which records its navigation. */
+  /** How an effect came to be in a nav root's content. */
+  enum class EffectKind(
+    val label: String,
+    val description: String,
+    val contributorKind: ContributorKind,
+  ) {
+    /** The host app calls `SentryNavEffect`. */
+    MANUAL("manual effect", "a manual effect", ContributorKind.MANUAL),
+
+    /** The Sentry Android Gradle Plugin's auto-instrumentation adds it to a `NavDisplay`. */
+    AUTO("auto effect", "an auto-instrumented effect", ContributorKind.AUTO),
+  }
+
+  /**
+   * A `SentryNavEffect` of [kind] in a nav root's content, which records its navigation.
+   *
+   * Models this branch's two-level lease: every effect joins its nav root as a contributor of
+   * [kind], and the coordinator elects the one that speaks for the nav root.
+   */
   inner class NavRoot(
     private val name: String,
+    /**
+     * The effect's name in steps and state lines. A lone manual effect is named like the nav root
+     * the coordinator registers for it; effects composed together are named after their kind.
+     */
+    val label: String,
     private val lifecycle: Lifecycle,
     private val activity: Activity,
+    private val kind: EffectKind,
   ) {
-
-    val label: String
 
     private var registration: NavLeaseRegistration? = null
 
@@ -358,9 +422,6 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
       get() = registration?.hasLease == true
 
     init {
-      val number = (registrationsByName[name] ?: 0) + 1
-      registrationsByName[name] = number
-      label = "$name#$number"
       roots += this
     }
 
@@ -372,7 +433,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
         coordinator.join(
           scopes,
           NavRootInfo(lifecycle, activity, name),
-          ContributorKind.MANUAL,
+          kind.contributorKind,
           Publisher(label),
         )
       registration?.onBackStackUpdate()
@@ -380,10 +441,19 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     /** A back stack update, as the effect applies one when the app navigates. */
     fun navigate(destination: String) =
-      step("$label navigates to $destination") { registration?.onBackStackUpdate() }
+      step("$label navigates to $destination") { applyBackStackUpdate() }
+
+    /** Applies a back stack update, which a shadowed contributor only notes. */
+    fun applyBackStackUpdate() {
+      registration?.onBackStackUpdate()
+    }
 
     /** Removes the effect from the composition while its host stays, e.g., behind a condition. */
-    fun leave() = step("$label's effect leaves the composition") { dispose() }
+    fun leave() {
+      val description =
+        if (kind == EffectKind.MANUAL && label.contains('#')) "$label's effect" else label
+      step("$description leaves the composition") { dispose() }
+    }
 
     /** Disposes the effect, as disposing its composition does. */
     fun dispose() {

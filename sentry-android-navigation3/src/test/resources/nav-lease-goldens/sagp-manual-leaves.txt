@@ -1,0 +1,25 @@
+# One Activity calls SentryNavEffect before its auto-instrumented NavDisplay, then stops calling it, e.g., behind a condition, and navigates.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home, with a manual effect and an auto-instrumented effect
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 joined by auto-instrumented effect
+      HomeActivity#1 keeps its manual effect active (a manual effect outranks an auto-instrumented one)
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
+▶ HomeActivity navigates to Detail
+▶ HomeActivity's manual effect leaves the composition
+    saw HomeActivity#1's manual effect left the composition
+      unpublish HomeActivity#1's manual effect
+    saw the main thread run a posted reelection
+      HomeActivity#1 elects its auto-instrumented effect (its active effect left, and it's the only one left)
+      publish HomeActivity#1's auto-instrumented effect
+    = lease: HomeActivity's auto effect; published: HomeActivity's auto effect
+▶ HomeActivity navigates to Settings

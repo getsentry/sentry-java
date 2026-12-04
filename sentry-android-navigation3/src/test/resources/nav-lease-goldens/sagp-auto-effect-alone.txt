@@ -1,0 +1,25 @@
+# One Activity whose NavDisplay is auto-instrumented, and which calls no SentryNavEffect, launches, navigates, and goes to the background and back.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+    = lease: HomeActivity's auto effect; published: HomeActivity's auto effect
+▶ HomeActivity navigates to Detail
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android starts HomeActivity
+    saw HomeActivity#1 started
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed

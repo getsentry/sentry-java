@@ -114,13 +114,22 @@ internal class NavLeaseCoordinator(
       return null
     }
 
-    val root =
+    val existingRoot =
       candidates.firstOrNull { it.lifecycle === lifecycle }?.also { it.checkActivity(rootInfo) }
-        ?: registerRoot(scopes, rootInfo, lifecycleState)
+    val root = existingRoot ?: registerRoot(scopes, rootInfo, lifecycleState)
 
     val contributor = Contributor(root, kind, ++joinOrder, publisher, scopes)
     root.contributors += contributor
+    if (existingRoot != null) {
+      root.trace { "${root.label} joined by ${kind.traceName}" }
+    }
     reelect(root)
+    val active = root.active
+    if (existingRoot != null && active != null && active !== contributor) {
+      root.trace {
+        "  ${root.label} keeps its ${active.kind.traceName} active (${active.outranks(contributor)})"
+      }
+    }
     return contributor
   }
 
@@ -164,13 +173,16 @@ internal class NavLeaseCoordinator(
     }
 
     root.active = next
-    if (root.hasHadActiveContributor) {
-      root.scopes.options.logger.log(
-        SentryLevel.DEBUG,
-        "Made the %s Nav3 effect the active one of a nav root hosted by %s.",
-        next.kind,
-        root.hostActivity?.javaClass?.name,
-      )
+    if (previous != null) {
+      root.trace {
+        "  ${root.label} switches from its ${previous.kind.traceName} to its " +
+          "${next.kind.traceName} (${next.outranks(previous)})"
+      }
+    } else if (root.hasHadActiveContributor) {
+      root.trace {
+        "  ${root.label} elects its ${next.kind.traceName} (its active effect left, and " +
+          "${next.outranksOthers(root)})"
+      }
     }
     root.hasHadActiveContributor = true
 
@@ -188,10 +200,14 @@ internal class NavLeaseCoordinator(
       // reaches a shadowed contributor. Demotion only clears scope state this contributor still
       // owns, so it leaves another nav root's published state alone.
       if (previous != null && !previous.isDetached) {
+        root.trace {
+          "  demote ${root.label}'s ${previous.kind.traceName}, which finishes its nav transaction"
+        }
         root.scopes.configureScope { previous.publisher.demoteFrom(it) }
       }
     } finally {
       if (lastPublisher === root) {
+        root.trace { "  publish ${root.label}'s ${next.kind.traceName}" }
         root.scopes.configureScope { next.publisher.publishTo(it) }
       }
     }
@@ -889,6 +905,10 @@ internal class NavLeaseCoordinator(
       }
 
       val wasPublished = wasActive && lastPublisher === root
+      root.trace {
+        "${root.label}'s ${kind.traceName} left the composition" +
+          if (wasActive) "" else " (it wasn't active)"
+      }
       isDetached = true
       root.contributors.remove(this)
       if (wasActive) {
@@ -899,6 +919,7 @@ internal class NavLeaseCoordinator(
         root.withScopeOrNull { scope ->
           try {
             if (scope != null && wasPublished) {
+              root.trace { "  unpublish ${root.label}'s ${kind.traceName}" }
               publisher.unpublishFrom(scope)
             }
           } finally {
@@ -919,7 +940,32 @@ internal class NavLeaseCoordinator(
 
   /** Ranks contributors best first: [MANUAL][ContributorKind.MANUAL] first, then by join order. */
   private val contributorRanking = compareBy<Contributor>({ it.kind }, { it.joinOrder })
+
+  /** Why this contributor ranks above [other], for traces. */
+  private fun Contributor.outranks(other: Contributor): String =
+    if (kind != other.kind) MANUAL_OUTRANKS_AUTO else "it joined first"
+
+  /** Why this contributor ranks above the other contributors of [root], for traces. */
+  private fun Contributor.outranksOthers(root: RootCandidate): String {
+    val others = root.contributors.filter { it !== this }
+    return when {
+      others.isEmpty() -> "it's the only one left"
+      others.all { it.kind != kind } -> MANUAL_OUTRANKS_AUTO
+      else -> "it joined first"
+    }
+  }
+
+  /** How traces name an effect of this kind. */
+  private val ContributorKind.traceName: String
+    get() =
+      when (this) {
+        ContributorKind.MANUAL -> "manual effect"
+        ContributorKind.AUTO -> "auto-instrumented effect"
+      }
 }
+
+/** Why a manual effect speaks for its nav root over an auto-instrumented one, for traces. */
+private const val MANUAL_OUTRANKS_AUTO = "a manual effect outranks an auto-instrumented one"
 
 /**
  * The [NavLeaseCoordinator] shared by every `SentryNavEffect` and auto-instrumented `NavDisplay` in
