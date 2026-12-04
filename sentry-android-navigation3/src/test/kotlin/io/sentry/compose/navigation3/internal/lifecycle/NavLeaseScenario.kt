@@ -1,0 +1,313 @@
+package io.sentry.compose.navigation3.internal.lifecycle
+
+import android.app.Activity
+import android.app.Application
+import android.app.Application.ActivityLifecycleCallbacks
+import android.os.Build
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.Lifecycle.State.CREATED
+import androidx.lifecycle.Lifecycle.State.DESTROYED
+import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import com.google.common.truth.Truth.assertWithMessage
+import io.sentry.IScope
+import io.sentry.IScopes
+import io.sentry.Scope
+import io.sentry.ScopeCallback
+import io.sentry.SentryOptions
+import java.io.File
+import kotlin.reflect.KClass
+import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+
+/**
+ * Runs [block] as a scenario against a new [NavLeaseCoordinator] and checks its transcript against
+ * the golden file named [name].
+ *
+ * The transcript lists each step, the lines the coordinator traced in response (see
+ * [NavLeaseTracer]), and the leaseholder and published nav state whenever they change.
+ *
+ * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
+ * then review the diff.
+ */
+internal fun leaseScenario(name: String, description: String, block: NavLeaseScenario.() -> Unit) {
+  val scenario = NavLeaseScenario()
+  scenario.block()
+  val transcript = "# $description\n\n" + scenario.transcript
+  val file = File(GOLDEN_DIRECTORY, "$name.txt")
+
+  if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
+    file.parentFile.mkdirs()
+    file.writeText(transcript)
+    return
+  }
+
+  check(file.exists()) {
+    "No golden file at ${file.path}. Run the tests with -P$UPDATE_GOLDENS_PROPERTY to create it."
+  }
+  assertWithMessage(
+      "The transcript differs from ${file.path}. If the change is intended, run the tests with " +
+        "-P$UPDATE_GOLDENS_PROPERTY and review the diff.",
+    )
+    .that(transcript)
+    .isEqualTo(file.readText())
+}
+
+/** Relative to the module's directory, the working directory of its unit tests. */
+private const val GOLDEN_DIRECTORY = "src/test/resources/nav-lease-goldens"
+
+private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
+
+private val isApi29OrAbove: Boolean
+  get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+/**
+ * A sequence of Activity, Fragment, and nav root events run against a [NavLeaseCoordinator].
+ *
+ * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
+ * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
+ * pause its Fragments), so a scenario states the order in which Android dispatches them, and the
+ * transcript shows it. Where an Activity step fires both an `ActivityLifecycleCallbacks` call and a
+ * lifecycle event, it fires them in the order the package README's "Android ordering assumptions"
+ * describe.
+ *
+ * Activity steps fire only the callbacks Android fires at `Build.VERSION.SDK_INT`. On the plain
+ * JVM, that's 0, so scenarios run as below API 29: an Activity's creation reaches the coordinator
+ * after `onActivityCreated` rather than `onActivityPreCreated`. At the coordinator's level, without
+ * `ActivityLifecycleIntegration`, both report the same event in the same step.
+ */
+internal class NavLeaseScenario {
+
+  private val lines = mutableListOf<String>()
+
+  /** Whether [scopes] runs `configureScope` callbacks; when false, it skips them. */
+  private var providesScope = true
+
+  private val options = SentryOptions()
+  private val scope: IScope = Scope(options)
+
+  private val scopes =
+    mock<IScopes>().also { scopes ->
+      whenever(scopes.options).thenReturn(options)
+      doAnswer {
+          if (providesScope) {
+            (it.arguments[0] as ScopeCallback).run(scope)
+          }
+          null
+        }
+        .whenever(scopes)
+        .configureScope(any())
+    }
+
+  private val coordinator = NavLeaseCoordinator(tracer = { _, line -> lines += line() })
+
+  private val application = mock<Application>()
+  private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
+
+  /** Labels of the nav roots whose nav state is published, in publication order. */
+  private val published = linkedSetOf<String>()
+
+  private val roots = mutableListOf<NavRoot>()
+  private val registrationsByName = mutableMapOf<String, Int>()
+  private var lastState = describeState()
+
+  init {
+    doAnswer {
+        callbacks += it.arguments[0] as ActivityLifecycleCallbacks
+        null
+      }
+      .whenever(application)
+      .registerActivityLifecycleCallbacks(any())
+  }
+
+  val transcript: String
+    get() = lines.joinToString(separator = "\n", postfix = "\n")
+
+  /** An Activity of [type], named after it, in the INITIALIZED state. */
+  fun activity(type: KClass<out ScenarioActivity>): ActivityHandle = ActivityHandle(type)
+
+  /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */
+  fun withoutScope(block: () -> Unit) {
+    step("the SDK stops providing a scope") { providesScope = false }
+    try {
+      block()
+    } finally {
+      step("the SDK provides a scope again") { providesScope = true }
+    }
+  }
+
+  private fun step(description: String, action: () -> Unit) {
+    lines += "▶ $description"
+    action()
+    val state = describeState()
+    if (state != lastState) {
+      lines += "= $state"
+      lastState = state
+    }
+  }
+
+  private fun describeState(): String {
+    val holder = roots.firstOrNull { it.hasLease }?.label ?: "none"
+    val publishedLabels = published.joinToString().ifEmpty { "none" }
+    return "lease: $holder; published: $publishedLabels"
+  }
+
+  /** Something with a lifecycle that a scenario moves through states one step at a time. */
+  abstract inner class LifecycleHandle(val name: String) {
+
+    abstract val lifecycle: LifecycleRegistry
+
+    /** The Activity that displays this handle's content. */
+    abstract val activity: Activity
+
+    open fun create() = move("created", CREATED)
+
+    open fun start() = move("started", STARTED)
+
+    open fun resume() = move("resumed", RESUMED)
+
+    open fun pause() = move("paused", STARTED)
+
+    open fun stop() = move("stopped", CREATED)
+
+    open fun destroy() = move("destroyed", DESTROYED)
+
+    /**
+     * Registers this handle as a nav root, as a `SentryNavEffect` attaching in its content does.
+     */
+    fun navRoot(): NavRoot = NavRoot(name, lifecycle, activity)
+
+    protected fun move(event: String, state: Lifecycle.State, alongside: () -> Unit = {}) =
+      step("$name $event") {
+        alongside()
+        lifecycle.currentState = state
+      }
+  }
+
+  /**
+   * An Activity whose `ActivityLifecycleCallbacks` reach the coordinator's [NavActivityWatcher].
+   */
+  inner class ActivityHandle(type: KClass<out ScenarioActivity>) :
+    LifecycleHandle(type.java.simpleName) {
+
+    private val owner: ScenarioActivity = Mockito.mock(type.java)
+
+    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(owner)
+
+    override val activity: Activity = owner
+
+    init {
+      whenever(owner.application).thenReturn(application)
+      whenever(owner.lifecycle).thenReturn(lifecycle)
+    }
+
+    /** Pre-created (API 29+) and created callbacks, then ON_CREATE. */
+    override fun create() =
+      move("created", CREATED) {
+        if (isApi29OrAbove) {
+          callbacks.toList().forEach { it.onActivityPreCreated(activity, null) }
+        }
+        callbacks.toList().forEach { it.onActivityCreated(activity, null) }
+      }
+
+    /** Resumed callbacks, then ON_RESUME. */
+    override fun resume() =
+      move("resumed", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
+
+    /** ON_DESTROY, then destroyed and post-destroyed (API 29+) callbacks. */
+    override fun destroy() =
+      step("$name destroyed") {
+        lifecycle.currentState = DESTROYED
+        callbacks.toList().forEach { it.onActivityDestroyed(activity) }
+        if (isApi29OrAbove) {
+          callbacks.toList().forEach { it.onActivityPostDestroyed(activity) }
+        }
+      }
+
+    /** A Fragment named [name] that this Activity hosts, in the INITIALIZED state. */
+    fun fragment(name: String): FragmentHandle = FragmentHandle(name, this)
+  }
+
+  /** A Fragment, whose lifecycle a scenario moves on its own, apart from its host Activity's. */
+  inner class FragmentHandle(name: String, host: ActivityHandle) : LifecycleHandle(name) {
+
+    private val owner =
+      object : LifecycleOwner {
+        override val lifecycle: Lifecycle
+          get() = this@FragmentHandle.lifecycle
+      }
+
+    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(owner)
+
+    override val activity: Activity = host.activity
+  }
+
+  /** A nav root and the `SentryNavEffect` in its content, which records its navigation. */
+  inner class NavRoot(name: String, lifecycle: Lifecycle, activity: Activity) {
+
+    val label: String
+
+    private val registration: NavLeaseRegistration?
+
+    val hasLease: Boolean
+      get() = registration?.hasLease == true
+
+    init {
+      val number = (registrationsByName[name] ?: 0) + 1
+      registrationsByName[name] = number
+      label = "$name#$number"
+      roots += this
+      var registered: NavLeaseRegistration? = null
+      step("$label's effect attaches") {
+        registered =
+          coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+      }
+      registration = registered
+    }
+
+    /** A back stack update, as the effect applies one on its first composition or a navigation. */
+    fun navigate(destination: String) =
+      step("$label navigates to $destination") { registration?.onBackStackUpdate() }
+
+    /** Disposes the effect, as when it leaves the composition. */
+    fun leave() = step("$label's effect leaves the composition") { registration?.dispose() }
+  }
+
+  /** Tracks which nav roots' nav state is published. */
+  private inner class Publisher(private val label: String) : INavStatePublisher {
+
+    override fun publishTo(scope: IScope) {
+      published += label
+    }
+
+    override fun retryTransactionPublication(scope: IScope) = Unit
+
+    override fun unpublishFrom(scope: IScope) {
+      published -= label
+    }
+
+    override fun onUnregistered(scope: IScope?) = Unit
+  }
+}
+
+/**
+ * Base class of the Activities scenarios mock, named after their class in traces. Its lifecycle is
+ * stubbed with the scenario's [LifecycleRegistry].
+ */
+internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
+  override val lifecycle: Lifecycle
+    get() = error("Stubbed by NavLeaseScenario")
+}
+
+internal class HomeActivity : ScenarioActivity()
+
+internal class DetailActivity : ScenarioActivity()
+
+internal class SettingsActivity : ScenarioActivity()
+
+internal class PagerActivity : ScenarioActivity()

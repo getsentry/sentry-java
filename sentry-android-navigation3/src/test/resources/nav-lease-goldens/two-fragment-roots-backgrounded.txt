@@ -1,0 +1,62 @@
+# An Activity shows two Fragments with nav roots side by side and goes to the background. The Activity pauses before its Fragments.
+
+▶ HomeActivity created
+▶ HomeActivity started
+▶ HomeActivity resumed
+▶ ListPane created
+▶ ListPane started
+▶ ListPane#1's effect attaches
+ListPane#1 registered: STARTED, hosted by HomeActivity
+ListPane#1 started
+▶ ListPane#1 navigates to List
+ListPane#1 applied its first back stack update
+  no lease until it resumes: not resumed, while its host Activity is
+▶ ListPane resumed
+ListPane#1 resumed
+  lease: none → ListPane#1
+  publish ListPane#1
+= lease: ListPane#1; published: ListPane#1
+▶ DetailPane created
+▶ DetailPane started
+▶ DetailPane#1's effect attaches
+DetailPane#1 registered: STARTED, hosted by HomeActivity
+DetailPane#1 started
+▶ DetailPane#1 navigates to Detail
+DetailPane#1 applied its first back stack update
+  no lease until it resumes: not resumed, while the leaseholder, ListPane#1, is
+▶ DetailPane resumed
+DetailPane#1 resumed
+  lease: ListPane#1 → DetailPane#1
+  unpublish ListPane#1
+  publish DetailPane#1
+= lease: DetailPane#1; published: DetailPane#1
+▶ HomeActivity paused
+▶ DetailPane paused
+DetailPane#1 paused
+  keeps the lease: no other nav root is resumed, and its host Activity paused
+▶ ListPane paused
+ListPane#1 paused
+▶ HomeActivity stopped
+▶ DetailPane stopped
+DetailPane#1 stopped
+  keeps the lease: no other nav root is resumed
+▶ ListPane stopped
+ListPane#1 stopped
+▶ HomeActivity started
+▶ ListPane started
+ListPane#1 started
+▶ DetailPane started
+DetailPane#1 started
+▶ HomeActivity resumed
+▶ ListPane resumed
+ListPane#1 resumed
+  lease: DetailPane#1 → ListPane#1
+  unpublish DetailPane#1
+  publish ListPane#1
+= lease: ListPane#1; published: ListPane#1
+▶ DetailPane resumed
+DetailPane#1 resumed
+  lease: ListPane#1 → DetailPane#1
+  unpublish ListPane#1
+  publish DetailPane#1
+= lease: DetailPane#1; published: DetailPane#1

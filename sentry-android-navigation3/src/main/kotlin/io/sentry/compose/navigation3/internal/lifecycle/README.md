@@ -258,3 +258,15 @@ An unindented line is an event; the indented lines below it are what the coordin
 
 When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
 nav transaction or nav state without reading the code.
+
+`NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
+against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease
+policy fails these tests with a diff of the decisions it changes. If the change is intended, regenerate the transcripts and review their
+diff as part of the change:
+
+```
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavLeaseGoldenTest*" -Pnav3.updateGoldens
+```
+
+Each scenario spells out the order of its lifecycle events, which follows the assumptions in
+[Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
