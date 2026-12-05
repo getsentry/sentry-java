@@ -172,6 +172,7 @@ TABS = [
     "Multi-Fragment",
     "Fragment: Overlay",
     "ViewPager2",
+    "Multi-NavDisplay",
     "Custom",
     "Performance",
 ]
@@ -275,6 +276,21 @@ def flow_products_then(button):
     return flow
 
 
+def flow_panes(*taps):
+    """Opens the Multi-NavDisplay panes, then taps each of [taps] in turn."""
+
+    def flow():
+        launch_sample()
+        open_tab("Multi-NavDisplay")
+        tap("Open panes")
+        settle()
+        for text in taps:
+            tap(text)
+            settle()
+
+    return flow
+
+
 def flow_single_activity():
     launch_sample()
     open_tab("Single Stack")
@@ -366,11 +382,22 @@ def flow_predictive_back():
 
 class Check:
     def __init__(
-        self, golden, flow, renames, ignore=(), golden_from=None, device_from=None, note=None, min_api=1
+        self,
+        golden,
+        flow,
+        renames,
+        ignore=(),
+        golden_from=None,
+        device_from=None,
+        note=None,
+        min_api=1,
+        sagp_only=False,
     ):
         self.golden = golden
         # The lowest API level whose devices can run the flow.
         self.min_api = min_api
+        # Only a SAGP build shows the sample screen the check needs.
+        self.sagp_only = sagp_only
         self.flow = flow
         # Golden name -> sample name.
         self.renames = renames
@@ -386,6 +413,7 @@ class Check:
 ACTIVITY_FLOWS = {"HomeActivity": "Nav3Activity", "DetailActivity": "Nav3ProductsActivity"}
 FROM_PRODUCTS = {"HomeActivity": "Nav3ProductsActivity"}
 FRAGMENTS = {"HomeActivity": "Nav3FragmentsActivity"}
+PANES = dict(FRAGMENTS, ListPane="Nav3ListPaneFragment", DetailPane="Nav3DetailPaneFragment")
 
 CHECKS = [
     Check("single-activity", flow_single_activity, {"HomeActivity": "Nav3Activity"}),
@@ -447,6 +475,22 @@ CHECKS = [
         device_from=r"^Nav3CheckoutSheetFragment#\d+ registered",
         note="Compares the restore only: the sample can only show the dialog at launch, not after its host.",
     ),
+    Check(
+        "sagp-manual-effect-in-pane-beside-leaseholder",
+        flow_panes("App calls SentryNavEffect", "Navigate list 1", "App calls SentryNavEffect", "Navigate list 1"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
+        "sagp-sibling-nav-display-in-pane-beside-leaseholder",
+        flow_panes("NavDisplay 2", "Navigate list 2", "NavDisplay 1", "Navigate list 2"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
     # Predictive back gestures need API 33+.
     Check("predictive-back-between-activities", flow_predictive_back, ACTIVITY_FLOWS, min_api=33),
 ]
@@ -483,6 +527,9 @@ def golden_lines(check, api):
 
     traced = []
     for line in lines:
+        if line == "    saw the main thread run a posted reelection":
+            # The harness marks when it runs a posted reelection; the SDK doesn't log it.
+            continue
         if line.startswith("    saw "):
             traced.append(line[len("    saw ") :])
         elif line.startswith("      "):
@@ -621,6 +668,9 @@ def main():
             if api < check.min_api:
                 print("%-48s skipped (needs API %d+)" % (check.golden, check.min_api))
                 continue
+            if check.sagp_only and not sagp:
+                print("%-48s skipped (needs a SAGP build)" % check.golden)
+                continue
             try:
                 diff = run(check, api)
             except RuntimeError as error:
@@ -635,7 +685,7 @@ def main():
     finally:
         shell("cmd", "uimode", "night", "no")
 
-    run_checks = [check for check in checks if api >= check.min_api]
+    run_checks = [check for check in checks if api >= check.min_api and (sagp or not check.sagp_only)]
     print("\n%d of %d golden(s) match the device." % (len(run_checks) - failures, len(run_checks)))
     sys.exit(1 if failures else 0)
 
