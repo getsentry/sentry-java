@@ -15,6 +15,7 @@
   - Opt in with `tracingInstrumentation { navigation3 { enabled = true } }` in a Sentry Android Gradle Plugin version that supports it
   - Auto-instrumented `NavDisplay`s name back stack entries with `BackStackEntryMapper.SerialName` and don't record arguments
   - When several `NavDisplay`s are on screen, only one records: your own `SentryNavEffect` takes priority, then the outermost auto-instrumented `NavDisplay` in each Activity or Fragment
+  - To record an inner back stack instead, hoist it and call one `SentryNavEffect` on it outside any `NavDisplay`
 
 ### Improvements
 

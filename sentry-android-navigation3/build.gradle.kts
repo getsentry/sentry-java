@@ -92,6 +92,8 @@ dependencies {
   compileOnly(libs.androidx.compose.runtime)
   compileOnly(libs.androidx.compose.ui)
   compileOnly(libs.androidx.lifecycle.runtime.compose)
+  // Only SentryNavAutoInstrumentation uses navigation3-runtime. It's called from navigation3-ui's
+  // NavDisplay, so apps that reach it always have it.
   compileOnly(libs.androidx.navigation3.runtime)
   compileOnly(matrixLibs.kotlinxSerialization.core) {
     version { strictly(kotlinxSerializationFloor) }

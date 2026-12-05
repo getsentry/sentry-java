@@ -29,11 +29,16 @@ The plugin modifies `NavDisplay` inside `androidx.navigation3:navigation3-ui` so
 stack and names entries with `BackStackEntryMapper.SerialName`. Arguments aren't recorded. `NavDisplay(entries = ...)` and
 `NavDisplay(sceneState = ...)` aren't covered; call `SentryNavEffect` for those, passing it the back stack the entries are built from.
 
-If a screen has more than one `NavDisplay`, only one of them records:
+If an Activity or Fragment has more than one `NavDisplay`, only one of them records:
 
 - a `SentryNavEffect` you call yourself takes priority over every auto-instrumented `NavDisplay` in the same Activity or Fragment,
   including the one it observes;
-- otherwise, the first auto-instrumented `NavDisplay` in an Activity or Fragment records, which is usually the outermost one.
+- otherwise, the first auto-instrumented `NavDisplay` composed in the Activity or Fragment records, which is usually the outermost one.
+  A `NavDisplay` inside an auto-instrumented `NavDisplay`'s entries never records.
+
+If the one that records leaves the screen, the next one takes over and starts a new transaction for its current screen.
+
+To record an inner `NavDisplay`'s back stack instead, hoist the back stack and call one `SentryNavEffect` on it, outside any `NavDisplay`.
 
 Call your own `SentryNavEffect` before its `NavDisplay`, in the same composable or an enclosing one. If it's called after the `NavDisplay`,
 inside one of its entries, or inside a subcomposition the `NavDisplay` isn't in (e.g., `BoxWithConstraints` or a lazy list item), the first
