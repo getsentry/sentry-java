@@ -23,12 +23,14 @@
 ▶ Android starts DetailActivity
 ▶ Android resumes DetailActivity
 ▶ DetailActivity's content composes, showing Detail, with an auto-instrumented effect
+▶ DetailActivity's NavDisplay composes its entries
     saw DetailActivity#1 registered (RESUMED, in DetailActivity)
+    saw DetailActivity#1 started
+    saw DetailActivity#1 resumed
+      no lease for DetailActivity#1 (it hasn't applied its first back stack update)
     saw DetailActivity#1 applied its first back stack update
       lease: none → DetailActivity#1
       publish DetailActivity#1
-    saw DetailActivity#1 started
-    saw DetailActivity#1 resumed
     = lease: DetailActivity's auto effect; published: DetailActivity's auto effect
 ▶ Android stops HomeActivity
     saw HomeActivity#1 stopped

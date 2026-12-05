@@ -47,7 +47,7 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
   }
 
   val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavLeaseScenario(apiLevel).apply(block).transcript
+    NavLeaseScenario(apiLevel).apply(block).apply { finish() }.transcript
   }
   val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
   val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
@@ -193,6 +193,28 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   val transcript: String
     get() = lines.joinToString(separator = "\n", postfix = "\n")
 
+  /**
+   * Auto-instrumented effects whose content has composed but whose `NavDisplay` hasn't composed its
+   * entries yet, by the handle whose content they're in.
+   */
+  private val pendingAutoEffects = linkedMapOf<LifecycleHandle, List<NavRoot>>()
+
+  /** Ends the scenario, composing the entries of any `NavDisplay` that hasn't composed them. */
+  fun finish() {
+    attachPendingAutoEffects(except = null)
+  }
+
+  /**
+   * Attaches the auto-instrumented effects pending in handles other than [except], each handle's in
+   * a step of its own, as their `NavDisplay`s compose their entries.
+   */
+  private fun attachPendingAutoEffects(except: LifecycleHandle?) {
+    for (handle in pendingAutoEffects.keys.filter { it !== except }) {
+      val effects = pendingAutoEffects.remove(handle) ?: continue
+      step("${handle.name}'s NavDisplay composes its entries") { effects.forEach { it.attach() } }
+    }
+  }
+
   /** An Activity of [type], named after it, in the INITIALIZED state. */
   fun activity(type: KClass<out ScenarioActivity>): ActivityHandle = ActivityHandle(type)
 
@@ -206,7 +228,21 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
   }
 
-  private fun step(description: String, action: () -> Unit) {
+  /**
+   * Runs [action] as a step described by [description].
+   *
+   * An auto-instrumented effect's `NavDisplay` composes its entries, and the effect attaches, once
+   * its host's lifecycle settles, as on a device: before any step but one that moves its host,
+   * [advancing], further toward RESUMED. So unlike a manual effect, it attaches outside a lifecycle
+   * dispatch, its nav root's lifecycle replays its earlier events at once, and its first back stack
+   * update comes after them.
+   */
+  private fun step(
+    description: String,
+    advancing: LifecycleHandle? = null,
+    action: () -> Unit,
+  ) {
+    attachPendingAutoEffects(except = advancing)
     lines += "▶ $description"
     action()
     if (pendingReelections.isNotEmpty()) {
@@ -296,14 +332,23 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
       val effects = labeledKinds.map { (kind, label) ->
         NavRoot(name, label, lifecycle, activity, kind)
       }
+      val (autoEffects, manualEffects) = effects.partition { it.kind == EffectKind.AUTO }
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
-          Lifecycle.Event.ON_CREATE -> effects.forEach { it.attach() }
-          Lifecycle.Event.ON_DESTROY -> effects.asReversed().forEach { it.dispose() }
+          Lifecycle.Event.ON_CREATE -> manualEffects.forEach { it.attach() }
+          Lifecycle.Event.ON_DESTROY -> {
+            pendingAutoEffects.remove(this)
+            effects.asReversed().forEach { it.dispose() }
+          }
           else -> Unit
         }
       }
-      step(description) { lifecycle.addObserver(composition) }
+      step(description) {
+        lifecycle.addObserver(composition)
+        if (autoEffects.isNotEmpty()) {
+          pendingAutoEffects[this] = pendingAutoEffects[this].orEmpty() + autoEffects
+        }
+      }
       return effects
     }
 
@@ -311,7 +356,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * Moves this handle's lifecycle to [state], as Android does, described as "Android [verb] …".
      */
     protected fun move(verb: String, state: Lifecycle.State, alongside: () -> Unit = {}) =
-      step("Android $verb $name") {
+      step("Android $verb $name", advancing = this.takeIf { state > lifecycle.currentState }) {
         alongside()
         lifecycle.currentState = state
       }
@@ -413,7 +458,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     val label: String,
     private val lifecycle: Lifecycle,
     private val activity: Activity,
-    private val kind: EffectKind,
+    val kind: EffectKind,
   ) {
 
     private var registration: NavLeaseRegistration? = null

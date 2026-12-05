@@ -1,4 +1,4 @@
-# One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same back stack, then navigates.
+# One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same back stack, then navigates. The NavDisplay composes its entries, which attaches its effect, only after the Activity's content, so the manual effect still attaches first.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
@@ -9,11 +9,10 @@
     saw HomeActivity#1 applied its first back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
-    saw HomeActivity#1 joined by manual effect
-      HomeActivity#1 switches from its auto-instrumented effect to its manual effect (a manual effect outranks an auto-instrumented one)
-      demote HomeActivity#1's auto-instrumented effect, which finishes its nav transaction
-      publish HomeActivity#1's manual effect
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
     = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity#1 joined by auto-instrumented effect
+      HomeActivity#1 keeps its manual effect active (a manual effect outranks an auto-instrumented one)
 ▶ HomeActivity navigates to Detail

@@ -9,11 +9,12 @@
     saw HomeActivity#1 applied its first back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
-    saw HomeActivity#1 joined by auto-instrumented effect
-      HomeActivity#1 keeps its manual effect active (a manual effect outranks an auto-instrumented one)
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
     = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity#1 joined by auto-instrumented effect
+      HomeActivity#1 keeps its manual effect active (a manual effect outranks an auto-instrumented one)
 ▶ HomeActivity navigates to Detail
 ▶ HomeActivity's manual effect leaves the composition
     saw HomeActivity#1's manual effect left the composition
