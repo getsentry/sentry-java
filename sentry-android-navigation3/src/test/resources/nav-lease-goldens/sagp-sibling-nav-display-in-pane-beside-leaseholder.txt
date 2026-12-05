@@ -1,0 +1,38 @@
+# Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. The detail pane composes last and holds the lease. The list pane shows a second NavDisplay, which navigates, then stops showing its first, and the second navigates again.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
+▶ ListPane's content composes, showing List, with an auto-instrumented effect
+    saw ListPane#1 registered (RESUMED, in HomeActivity)
+    saw ListPane#1 applied its first back stack update
+      lease: none → ListPane#1
+      publish ListPane#1
+    saw ListPane#1 started
+    saw ListPane#1 resumed
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
+    saw DetailPane#1 registered (RESUMED, in HomeActivity)
+    saw DetailPane#1 applied its first back stack update
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    saw DetailPane#1 started
+    saw DetailPane#1 resumed
+    = lease: DetailPane's auto effect; published: DetailPane's auto effect
+▶ ListPane shows a second NavDisplay
+    saw ListPane#1 joined by auto-instrumented effect
+      ListPane#1 keeps its auto-instrumented effect active (it joined first)
+▶ ListPane navigates to Item
+▶ ListPane's auto effect leaves the composition
+    saw ListPane#1's auto-instrumented effect left the composition
+    saw the main thread run a posted reelection
+      ListPane#1 elects its auto-instrumented effect (its active effect left, and it's the only one left)
+▶ ListPane navigates to Item 2

@@ -317,8 +317,8 @@ internal class NavLeaseScenario(
      * after it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
      * composition is disposed on ON_DESTROY, which disposes the effect.
      *
-     * In a scenario's SAGP run, the effect is auto-instrumented instead, and attaches as [step]
-     * describes.
+     * In a scenario's SAGP run, the effect is auto-instrumented instead, in a `NavDisplay` in a
+     * subcomposition, as in the sample's screens, so it attaches as [step] describes.
      */
     fun compose(destination: String): NavRoot {
       val number = (registrationsByName[name] ?: 0) + 1
@@ -326,6 +326,7 @@ internal class NavLeaseScenario(
       return compose(
           listOf(composedKind to "$name#$number"),
           "$name's content composes, showing $destination",
+          navDisplaysSubcomposed = true,
         )
         .single()
     }
@@ -334,8 +335,17 @@ internal class NavLeaseScenario(
      * Composes this handle's content, which shows [destination] and has one effect of each of
      * [kinds], attached in that order, and returns the effects. See [compose] for when content
      * composes; the composition disposes its effects in reverse order, as Compose does.
+     *
+     * If [navDisplaysSubcomposed], each auto-instrumented effect's `NavDisplay` is in a
+     * subcomposition, e.g., a `Scaffold`'s content, which composes later, as [step] describes.
+     * Otherwise, it composes with the rest of the content, and its effect attaches with the manual
+     * effects, in order.
      */
-    fun composeWith(destination: String, vararg kinds: EffectKind): List<NavRoot> {
+    fun composeWith(
+      destination: String,
+      vararg kinds: EffectKind,
+      navDisplaysSubcomposed: Boolean = true,
+    ): List<NavRoot> {
       val labeled = kinds.map { kind ->
         val key = "$name's ${kind.label}"
         val number = (registrationsByName[key] ?: 0) + 1
@@ -343,7 +353,30 @@ internal class NavLeaseScenario(
         kind to if (number == 1) key else "$key $number"
       }
       val effects = kinds.joinToString(" and ") { it.description }
-      return compose(labeled, "$name's content composes, showing $destination, with $effects")
+      return compose(
+        labeled,
+        "$name's content composes, showing $destination, with $effects",
+        navDisplaysSubcomposed,
+      )
+    }
+
+    /**
+     * Adds an effect of [kind] to this handle's composed content, as when the app starts calling
+     * `SentryNavEffect` or shows another `NavDisplay`, in a step described by [description], and
+     * returns it.
+     *
+     * A recomposition runs outside any lifecycle dispatch, so unlike in the content's first
+     * composition, the nav root's lifecycle replays its earlier events at once, before the effect's
+     * first back stack update.
+     */
+    fun join(kind: EffectKind, description: String): NavRoot {
+      val key = "$name's ${kind.label}"
+      val number = (registrationsByName[key] ?: 0) + 1
+      registrationsByName[key] = number
+      val effect =
+        NavRoot(name, if (number == 1) key else "$key $number", lifecycle, activity, kind)
+      step(description) { effect.attach() }
+      return effect
     }
 
     /** A back stack update that each of [effects] applies, in order, as the app navigates. */
@@ -353,11 +386,13 @@ internal class NavLeaseScenario(
     private fun compose(
       labeledKinds: List<Pair<EffectKind, String>>,
       description: String,
+      navDisplaysSubcomposed: Boolean,
     ): List<NavRoot> {
       val effects = labeledKinds.map { (kind, label) ->
         NavRoot(name, label, lifecycle, activity, kind)
       }
-      val (autoEffects, manualEffects) = effects.partition { it.kind == EffectKind.AUTO }
+      val (autoEffects, manualEffects) =
+        effects.partition { navDisplaysSubcomposed && it.kind == EffectKind.AUTO }
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
           Lifecycle.Event.ON_CREATE -> manualEffects.forEach { it.attach() }

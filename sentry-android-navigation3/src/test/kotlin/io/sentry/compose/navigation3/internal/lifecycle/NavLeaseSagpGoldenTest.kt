@@ -13,9 +13,13 @@ import org.junit.Test
  * stack. A manual effect the app calls for the same back stack sees the same navigation, so
  * scenarios navigate both.
  *
- * As on a device, an auto-instrumented effect attaches when its `NavDisplay` composes its entries,
- * after its host's lifecycle settles, so after any manual effect beside the `NavDisplay` (see
- * `NavLeaseScenario.step`). A manual effect called inside a `NavDisplay` entry isn't modeled.
+ * As on a device, an auto-instrumented effect attaches when its `NavDisplay` composes its entries.
+ * A `NavDisplay` in a subcomposition, e.g., a `Scaffold`'s content, composes after its host's
+ * lifecycle settles, so after any manual effect beside it (see `NavLeaseScenario.step`). A manual
+ * effect called inside a `NavDisplay` entry isn't modeled.
+ *
+ * The pane scenarios match the sample's Multi-NavDisplay screen in a SAGP build, whose panes have
+ * their `NavDisplay`s in a `Column`, not a subcomposition.
  */
 class NavLeaseSagpGoldenTest {
 
@@ -102,6 +106,59 @@ class NavLeaseSagpGoldenTest {
       inner.leave()
       home.navigate(listOf(outer), "Detail")
     }
+
+  @Test
+  fun `manual effect joins and leaves a pane beside a resumed pane`() =
+    leaseScenario(
+      "sagp-manual-effect-in-pane-beside-leaseholder",
+      "Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. " +
+        "The detail pane composes last and holds the lease. The list pane's app starts calling " +
+        "SentryNavEffect for its NavDisplay's back stack, navigates, stops calling it, and " +
+        "navigates again. Nothing the user sees changes the list pane's place on screen.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (auto) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      val manual = list.join(MANUAL, "ListPane's app starts calling SentryNavEffect")
+      list.navigate(listOf(manual, auto), "Item")
+      manual.leave()
+      list.navigate(listOf(auto), "Item 2")
+    }
+
+  @Test
+  fun `sibling NavDisplay outlives the first in a pane beside a resumed pane`() =
+    leaseScenario(
+      "sagp-sibling-nav-display-in-pane-beside-leaseholder",
+      "Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. " +
+        "The detail pane composes last and holds the lease. The list pane shows a second " +
+        "NavDisplay, which navigates, then stops showing its first, and the second navigates " +
+        "again.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (first) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      val second = list.join(AUTO, "ListPane shows a second NavDisplay")
+      list.navigate(listOf(second), "Item")
+      first.leave()
+      list.navigate(listOf(second), "Item 2")
+    }
+
+  /** An Activity that shows two Fragment panes, both resumed, as the sample adds them at launch. */
+  private fun NavLeaseScenario.paneScenario(): List<NavLeaseScenario.FragmentHandle> {
+    val home = activity(HomeActivity::class)
+    home.create()
+    home.start()
+    home.resume()
+    val list = home.fragment("ListPane")
+    val detail = home.fragment("DetailPane")
+    list.create()
+    detail.create()
+    list.start()
+    detail.start()
+    list.resume()
+    detail.resume()
+    return listOf(list, detail)
+  }
 
   @Test
   fun `auto-instrumented activity over a manual one`() =
