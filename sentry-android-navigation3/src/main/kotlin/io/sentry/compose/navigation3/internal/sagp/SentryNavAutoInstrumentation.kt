@@ -1,6 +1,9 @@
 package io.sentry.compose.navigation3.internal.sagp
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -80,8 +83,15 @@ public object SentryNavAutoInstrumentation {
   ): List<NavEntry<T>> {
     // Observe before the entries are built, as SentryNavEffect asks apps to, so the initial
     // destination's work lands in its navigation transaction.
-    AutoNavEffect(backStack, scopes, coordinator, gate)
-    return rememberDecoratedNavEntries(backStack, entryDecorators, entryProvider)
+    AutoNavEffect(backStack, scopes, coordinator, gate, LocalInstrumentedNavDisplay.current)
+    // Tell NavDisplays nested in the entries that an ancestor is instrumented.
+    val ancestorSignal = remember {
+      NavEntryDecorator<T> { entry ->
+        CompositionLocalProvider(LocalInstrumentedNavDisplay provides true) { entry.Content() }
+      }
+    }
+    val decorators = remember(entryDecorators, ancestorSignal) { entryDecorators + ancestorSignal }
+    return rememberDecoratedNavEntries(backStack, decorators, entryProvider)
   }
 }
 
@@ -105,6 +115,7 @@ private fun <T : Any> AutoNavEffect(
   scopes: IScopes,
   coordinator: NavLeaseCoordinator,
   gate: NavEffectGate,
+  hasInstrumentedAncestor: Boolean,
 ) {
   val navRoot = LocalView.current.findViewTreeLifecycleOwner()
   if (navRoot == null) {
@@ -126,8 +137,18 @@ private fun <T : Any> AutoNavEffect(
     coordinator = coordinator,
     gate = gate,
     navRoot = navRoot,
+    hasInstrumentedAncestor = hasInstrumentedAncestor,
   )
 }
+
+/**
+ * Whether an ancestor in the composition is an entry of an auto-instrumented `NavDisplay`. An
+ * auto-instrumented `NavDisplay` provides `true` to its entries, so a `NavDisplay` nested in one of
+ * them knows its nav root is already recorded, whatever order Compose composes or disposes them in.
+ * Composition locals reach a `Dialog` or `Popup` shown from an entry, so a `NavDisplay` there
+ * counts as nested too, as it does for the gate, which groups by the same View tree owner.
+ */
+private val LocalInstrumentedNavDisplay = staticCompositionLocalOf { false }
 
 /**
  * Chooses how auto-instrumented back stack entries are named. The only place that decides what

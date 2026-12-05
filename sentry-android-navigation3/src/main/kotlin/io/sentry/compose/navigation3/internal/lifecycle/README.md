@@ -6,7 +6,8 @@ during Activity or Fragment transitions) don't clobber one another's screen name
 Before effects compete for the nav lease, `NavEffectGate` decides which auto-instrumented effects may observe their back stack. It groups
 effects by Activity or Fragment, keyed by the View tree's `LifecycleOwner`. The host app's own effects are never suppressed; they only
 register their presence. While one is present, every auto-instrumented effect in the same Activity or Fragment is dormant. Otherwise, the
-first auto-instrumented effect registered there records. That keeps the lease policy's assumption of one effect per Activity or Fragment
+first auto-instrumented effect registered there records. An auto-instrumented `NavDisplay` tells the `NavDisplay`s nested in its entries,
+through a composition local, and the gate ignores their effects. That keeps the lease policy's assumption of one effect per Activity or Fragment
 true when auto-instrumentation instruments nested `NavDisplay`s or a `NavDisplay` the host app also observes. See the `NavEffectGate` KDoc
 for details.
 
@@ -59,6 +60,7 @@ nav root leave and a new one arrive, and the [lease policy](#lease-policy) appli
 | The active auto-instrumented effect leaves, so a dormant one takes over            | A nav root leaves, then a new one arrives                                        |
 | The active auto-instrumented effect leaves, with none left                         | A nav root leaves                                                                |
 | A dormant auto-instrumented effect leaves                                          | Nothing                                                                          |
+| An auto-instrumented effect in a nested `NavDisplay` registers or leaves           | Nothing                                                                          |
 
 To predict what a switch does to the lease, apply the lease policy to "a nav root left, and a new one arrived". The arrival is a new
 registration with none of its predecessor's history. In particular, its first back stack update acquires the lease preemptively, as
@@ -69,6 +71,11 @@ described in [Lease handoff policy](#lease-handoff-policy). So:
   the lease is away, the policy may hand it to a displaced nav root that's still visible, which then loses it again.
 - **If another resumed nav root holds the lease,** the arrival takes it, though nothing the user sees has changed. That needs two nav roots
   the user can interact with at once, which rule 4 of [Limitations](#limitations) excludes.
+- **Effects that leave the composition together leave the gate one at a time,** and the gate switches after each. So if an active effect
+  leaves before a dormant one in the same frame, the gate activates the dormant one, which registers, takes the lease, and publishes a
+  visit to a `NavDisplay` that's leaving. That's why the gate ignores nested `NavDisplay`s' effects rather than keeping them dormant: when
+  content holding a `NavDisplay` and a nested one leaves, Compose disposes the outer one's effect first (seen on API 28 and 37). Sibling
+  `NavDisplay`s that leave together could still do this.
 
 ## Lease policy
 

@@ -20,6 +20,9 @@ import io.sentry.SentryLevel
  * - While any manual effect is present, every auto-instrumented effect is dormant.
  * - Otherwise, the first auto-instrumented effect registered with [registerAuto] is active, and the
  *   others are dormant.
+ * - An auto-instrumented effect whose `NavDisplay` is nested in an entry of another
+ *   auto-instrumented `NavDisplay` registers with [registerNested] and is ignored: it's never
+ *   active, and it isn't counted among the auto-instrumented effects above.
  *
  * An active auto-instrumented effect may observe its back stack, and a dormant one may not. Effects
  * in different nav roots don't affect each other.
@@ -87,10 +90,11 @@ internal class NavEffectGate(
    * auto-instrumented effects as the gate's rule requires. [listener] is told when the effect
    * becomes active or dormant, possibly before this method returns.
    *
-   * The first auto-instrumented effect registered in a nav root wins. Parents compose before
-   * children, so that's usually the outermost `NavDisplay`. Recording the innermost or most recent
-   * `NavDisplay` instead would need a two-level nav lease that can switch effects without finishing
-   * their transactions, not a change to this ordering.
+   * The first auto-instrumented effect registered in a nav root wins. A `NavDisplay` nested in
+   * another's entry registers with [registerNested] instead, so this order only decides between
+   * `NavDisplay`s that aren't nested in one another, e.g., siblings. Recording the innermost or
+   * most recent `NavDisplay` instead would need a two-level nav lease that can switch effects
+   * without finishing their transactions, not a change to this ordering.
    *
    * [root] is the View tree's `LifecycleOwner`, compared by identity.
    */
@@ -99,6 +103,28 @@ internal class NavEffectGate(
     members += member
     update()
     return member
+  }
+
+  /**
+   * Registers an auto-instrumented effect in [root] whose `NavDisplay` is nested in an entry of
+   * another auto-instrumented `NavDisplay`, and ignores it: it's never activated, and it doesn't
+   * count as an auto-instrumented effect of [root].
+   *
+   * The outer `NavDisplay`'s effect records for [root], or the manual effect that outranks it, so
+   * the nested one would only ever be dormant. Unlike a dormant effect, an ignored one can't be
+   * activated when the effect ahead of it leaves. That matters when both leave the composition in
+   * one frame: Compose may dispose the outer one's effect first (it does on API 28 and 37 devices),
+   * and activating the nested one in between would record a visit to a `NavDisplay` that's leaving.
+   *
+   * [root] is the View tree's `LifecycleOwner`, compared by identity.
+   */
+  @Suppress("UNUSED_PARAMETER")
+  fun registerNested(root: Any): NavEffectGateRegistration {
+    log(
+      "Auto-instrumented SentryNavEffect in a nested NavDisplay is ignored, as an ancestor " +
+        "NavDisplay is auto-instrumented (%d effects registered).",
+    )
+    return IgnoredMember()
   }
 
   private fun update() {
@@ -135,6 +161,11 @@ internal class NavEffectGate(
 
   private fun log(message: String) {
     logger().log(SentryLevel.DEBUG, message, members.size)
+  }
+
+  /** An ignored effect, which [registerNested] registered. Disposing it changes nothing. */
+  private class IgnoredMember : NavEffectGateRegistration {
+    override fun dispose() = Unit
   }
 
   /** A registered effect. Manual effects have no [listener], since they're never deactivated. */

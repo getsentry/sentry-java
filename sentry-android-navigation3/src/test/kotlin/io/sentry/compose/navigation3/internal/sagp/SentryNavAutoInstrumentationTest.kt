@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -15,6 +16,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -274,6 +276,38 @@ class SentryNavAutoInstrumentationTest {
     composeRule.waitForIdle()
 
     composeRule.runOnIdle { innerBackStack += TabDetail }
+    composeRule.waitForIdle()
+
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/home")
+    assertThat(fixture.transactions.map { it.name }).containsExactly("/home")
+  }
+
+  @Test
+  fun `a NavDisplay in an instrumented one's entry records nothing, even when both leave together`() {
+    val fixture = Fixture.create()
+    val innerBackStack = mutableStateListOf<Any>(Tab)
+    val isShown = mutableStateOf(true)
+    composeRule.setContent {
+      if (isShown.value) {
+        NavDisplay(
+          entries =
+            fixture.rememberAutoNavEntries(listOf(Home)) { key ->
+              NavEntry(key) {
+                NavDisplay(
+                  entries = fixture.rememberAutoNavEntries(innerBackStack),
+                  onBack = {},
+                )
+              }
+            },
+          onBack = {},
+        )
+      }
+    }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { innerBackStack += TabDetail }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { isShown.value = false }
     composeRule.waitForIdle()
 
     assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/home")

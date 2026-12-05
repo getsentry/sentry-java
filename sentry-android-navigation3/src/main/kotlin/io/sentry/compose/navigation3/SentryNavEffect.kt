@@ -175,7 +175,18 @@ internal fun <T : Any> AutoSentryNavEffect(
   coordinator: NavLeaseCoordinator,
   gate: NavEffectGate,
   navRoot: LifecycleOwner,
+  hasInstrumentedAncestor: Boolean = false,
 ) {
+  // An ancestor NavDisplay's effect records for this nav root, so this one only tells the gate it's
+  // there (see NavEffectGate.registerNested).
+  if (hasInstrumentedAncestor) {
+    DisposableEffect(gate, navRoot) {
+      val registration = gate.registerNested(navRoot)
+      onDispose { registration.dispose() }
+    }
+    return
+  }
+
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val context = LocalContext.current
 

@@ -166,6 +166,28 @@ class NavEffectGateTest {
   }
 
   @Test
+  fun `registerNested() - a nested effect never takes over when the active effect leaves first`() {
+    val fixture = Fixture.create()
+    val outer = fixture.registerAuto("outer", navRoot)
+    val nested = fixture.gate.registerNested(navRoot)
+
+    outer.registration.dispose()
+    nested.dispose()
+
+    assertThat(fixture.events).containsExactly("outer activated", "outer deactivated").inOrder()
+  }
+
+  @Test
+  fun `registerNested() - a nested effect doesn't keep a later auto effect dormant`() {
+    val fixture = Fixture.create()
+    fixture.gate.registerNested(navRoot)
+
+    val auto = fixture.registerAuto("auto", navRoot)
+
+    assertThat(auto.isActive).isTrue()
+  }
+
+  @Test
   fun `dispose() - does nothing once disposed`() {
     val fixture = Fixture.create()
     val outer = fixture.registerAuto("outer", navRoot)
