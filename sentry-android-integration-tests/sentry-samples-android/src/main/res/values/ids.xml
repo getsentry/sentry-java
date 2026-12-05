@@ -26,4 +26,6 @@
   <!-- Nav3 Multi-Fragment sample. Stable IDs let FragmentManager and ViewPager2 restore state. -->
   <item name="nav3_multi_fragment_container" type="id" />
   <item name="nav3_multi_fragment_pager" type="id" />
+  <item name="nav3_list_pane_container" type="id" />
+  <item name="nav3_detail_pane_container" type="id" />
 </resources>

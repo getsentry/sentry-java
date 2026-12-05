@@ -54,7 +54,8 @@ import io.sentry.samples.android.navigation.common.applyToCurrentOptions
  * - `replace` + back stack (Products → Checkout), optionally with a slow enter animation;
  * - a full-screen `DialogFragment` overlay whose host Fragment stays resumed;
  * - a `ViewPager2` with three Nav3 Fragments and one plain Fragment, where neighbors preload at
- *   STARTED.
+ *   STARTED;
+ * - two panes side by side, one with several NavDisplays (see `Nav3ListPaneFragment`).
  */
 // FragmentActivity rather than AppCompatActivity: AppCompatActivity.setContentView doesn't install
 // the NavigationEventDispatcherOwner that NavDisplay needs on the view tree.
@@ -95,7 +96,22 @@ class Nav3FragmentsActivity : FragmentActivity() {
           }
         }
       }
-    val container = FragmentContainerView(this).apply { id = R.id.nav3_multi_fragment_container }
+    val container =
+      if (mode == Nav3FragmentMode.PANES) {
+        LinearLayout(this).apply {
+          orientation = LinearLayout.HORIZONTAL
+          addView(
+            FragmentContainerView(context).apply { id = R.id.nav3_list_pane_container },
+            LinearLayout.LayoutParams(0, MATCH_PARENT, 1f),
+          )
+          addView(
+            FragmentContainerView(context).apply { id = R.id.nav3_detail_pane_container },
+            LinearLayout.LayoutParams(0, MATCH_PARENT, 1f),
+          )
+        }
+      } else {
+        FragmentContainerView(this).apply { id = R.id.nav3_multi_fragment_container }
+      }
     // The controls above already pad for the status bar; keep Fragments from padding for it again.
     ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
       WindowInsetsCompat.Builder(insets)
@@ -112,7 +128,13 @@ class Nav3FragmentsActivity : FragmentActivity() {
     )
 
     if (savedInstanceState == null) {
-      if (mode == Nav3FragmentMode.REPLACE) {
+      if (mode == Nav3FragmentMode.PANES) {
+        supportFragmentManager.commit {
+          setReorderingAllowed(true)
+          add(R.id.nav3_list_pane_container, Nav3ListPaneFragment())
+          add(R.id.nav3_detail_pane_container, Nav3DetailPaneFragment())
+        }
+      } else if (mode == Nav3FragmentMode.REPLACE) {
         supportFragmentManager.commit {
           setReorderingAllowed(true)
           add(R.id.nav3_multi_fragment_container, Nav3RootFragment.products())
@@ -181,6 +203,7 @@ internal enum class Nav3FragmentMode(val scenario: Nav3Scenario) {
   REPLACE(Nav3Scenario.MULTI_FRAGMENT),
   DIALOG(Nav3Scenario.FRAGMENT_OVERLAY),
   PAGER(Nav3Scenario.VIEW_PAGER2),
+  PANES(Nav3Scenario.MULTI_NAV_DISPLAY),
 }
 
 /** A Fragment that owns one Nav3 root. Pager pages are child Fragments of [Nav3PagerFragment]. */
@@ -355,6 +378,7 @@ internal fun FragmentScenarioRoute(
           Nav3FragmentMode.REPLACE -> "Open Products Fragment"
           Nav3FragmentMode.DIALOG -> "Open Checkout dialog"
           Nav3FragmentMode.PAGER -> "Open ViewPager2"
+          Nav3FragmentMode.PANES -> "Open panes"
         },
         onClick = { onOpenFragments(mode) },
         testTag =
@@ -422,7 +446,8 @@ private fun MultiFragmentControls(
           }
         }
         Nav3FragmentMode.DIALOG,
-        Nav3FragmentMode.PAGER -> Unit
+        Nav3FragmentMode.PAGER,
+        Nav3FragmentMode.PANES -> Unit
       }
     }
   }

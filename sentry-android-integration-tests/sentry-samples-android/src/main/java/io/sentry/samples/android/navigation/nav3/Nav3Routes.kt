@@ -12,6 +12,7 @@ import io.sentry.samples.android.navigation.common.RouteSpec
 import io.sentry.samples.android.navigation.common.RouteSpecs
 import io.sentry.samples.android.navigation.common.displayRoute
 import kotlinx.serialization.EncodeDefault
+import io.sentry.samples.android.BuildConfig
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,6 +60,15 @@ internal fun Nav3Route.routeSpec(): RouteSpec =
           "Open a full-screen Checkout DialogFragment over a Products Fragment. Both own a " +
             "SentryNavEffect and NavDisplay, and Products stays resumed underneath. Back dismisses " +
             "the dialog and reveals Products.",
+      )
+    Nav3Route.MultiNavDisplay ->
+      RouteSpec(
+        routeName = Nav3Route.MultiNavDisplay.routeName,
+        title = "Multi-NavDisplay",
+        description =
+          "Two panes side by side, each a Fragment with its own nav root. The list pane has two " +
+            "auto-instrumented NavDisplays, and switches to add or remove each of them and the " +
+            "app's own SentryNavEffect.",
       )
     Nav3Route.ViewPager2 ->
       RouteSpec(
@@ -113,6 +123,7 @@ private fun Nav3Route.toSavedState(): Bundle =
       Nav3Route.MultiFragment -> putString("type", "multi_fragment")
       Nav3Route.FragmentOverlay -> putString("type", "fragment_overlay")
       Nav3Route.ViewPager2 -> putString("type", "view_pager2")
+      Nav3Route.MultiNavDisplay -> putString("type", "multi_nav_display")
       Nav3Route.DeepLink -> putString("type", "deep_link")
       Nav3Route.ProductList -> putString("type", "product_list")
       is Nav3Route.ProductDetail -> {
@@ -157,6 +168,7 @@ private fun Bundle.toNav3Route(): Nav3Route {
     "fragment_overlay" -> Nav3Route.FragmentOverlay
     "view_pager_pages",
     "view_pager2" -> Nav3Route.ViewPager2
+    "multi_nav_display" -> Nav3Route.MultiNavDisplay
     "deep_link" -> Nav3Route.DeepLink
     "product_list" -> Nav3Route.ProductList
     "product_detail" -> {
@@ -198,6 +210,7 @@ internal fun SnapshotStateList<Nav3Route>.openScenario(scenario: Nav3Scenario) {
     Nav3Scenario.MULTI_FRAGMENT -> resetTo(Nav3Route.MultiFragment)
     Nav3Scenario.FRAGMENT_OVERLAY -> resetTo(Nav3Route.FragmentOverlay)
     Nav3Scenario.VIEW_PAGER2 -> resetTo(Nav3Route.ViewPager2)
+    Nav3Scenario.MULTI_NAV_DISPLAY -> resetTo(Nav3Route.MultiNavDisplay)
     Nav3Scenario.DEEP_LINK -> resetTo(Nav3Route.DeepLink)
     Nav3Scenario.CUSTOM -> resetTo(Nav3Route.Custom)
     Nav3Scenario.PERFORMANCE -> resetTo(Nav3Route.Performance(index = 0, generation = 0))
@@ -327,6 +340,15 @@ internal sealed interface Nav3Route {
   }
 
   @Serializable
+  @SerialName(MultiNavDisplay.NAME)
+  data object MultiNavDisplay : Nav3Route {
+    const val NAME = "MultiNavDisplay"
+
+    override val routeName: String
+      get() = NAME
+  }
+
+  @Serializable
   @SerialName(RouteNames.DEEP_LINK)
   data object DeepLink : Nav3Route {
     override val routeName: String
@@ -446,6 +468,8 @@ internal enum class Nav3Scenario(val label: String, val showTab: Boolean = true)
   MULTI_FRAGMENT("Multi-Fragment"),
   FRAGMENT_OVERLAY("Fragment: Overlay"),
   VIEW_PAGER2("ViewPager2"),
+  // Only a SAGP build has more than one effect per nav root to coordinate.
+  MULTI_NAV_DISPLAY("Multi-NavDisplay", showTab = BuildConfig.USE_SAGP),
   CUSTOM("Custom"),
   PERFORMANCE("Performance"),
 }
@@ -459,6 +483,7 @@ internal val Nav3Scenario.initialRoute: Nav3Route
       Nav3Scenario.MULTI_FRAGMENT -> Nav3Route.MultiFragment
       Nav3Scenario.FRAGMENT_OVERLAY -> Nav3Route.FragmentOverlay
       Nav3Scenario.VIEW_PAGER2 -> Nav3Route.ViewPager2
+      Nav3Scenario.MULTI_NAV_DISPLAY -> Nav3Route.MultiNavDisplay
       Nav3Scenario.DEEP_LINK -> Nav3Route.DeepLink
       Nav3Scenario.CUSTOM -> Nav3Route.Custom
       Nav3Scenario.PERFORMANCE -> Nav3Route.Performance(index = 0, generation = 0)
