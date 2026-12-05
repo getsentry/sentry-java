@@ -1,26 +1,18 @@
-# One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same back stack, then navigates.
+# One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same back stack, then navigates. The NavDisplay composes its entries, which attaches its effect, only after the Activity's content, so the manual effect still attaches first.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect and a manual effect
-    saw HomeActivity's auto-instrumented effect #1 registered with the gate
-      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
     saw HomeActivity#1 applied its first back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
-    saw HomeActivity's manual effect registered with the gate
-      gate deactivates HomeActivity's auto-instrumented effect #1 (a manual effect is present in its nav root)
-    saw HomeActivity#1 left the composition
-      unpublish HomeActivity#1
-      lease: HomeActivity#1 → none (no other nav root can take it)
-    saw HomeActivity#2 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#2 applied its first back stack update
-      lease: none → HomeActivity#2
-      publish HomeActivity#2
-    saw HomeActivity#2 started
-    saw HomeActivity#2 resumed
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
     = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity's auto-instrumented effect #1 registered with the gate
+      gate keeps HomeActivity's auto-instrumented effect #1 dormant (a manual effect is present in its nav root)
 ▶ HomeActivity navigates to Detail
