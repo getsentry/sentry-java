@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3
+package io.sentry.compose.navigation3.internal
 
 import android.app.Activity
 import android.app.Application
@@ -37,7 +37,8 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.sagp.SentryNavAutoInstrumentation
@@ -62,7 +63,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
-class SentryNavEffectRootGroupingIntegrationTest {
+class CoordinatedNavEffectRootGroupingIntegrationTest {
 
   @Serializable @SerialName("home") private data object Home
 

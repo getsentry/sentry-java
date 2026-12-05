@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3
+package io.sentry.compose.navigation3.internal
 
 import android.app.Application
 import android.content.ComponentName
@@ -35,7 +35,9 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -60,7 +62,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class SentryNavEffectTest {
+class CoordinatedNavEffectTest {
 
   private val defaultEntryMapper =
     BackStackEntryMapper<Any> { entry ->
@@ -412,7 +414,8 @@ class SentryNavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val profileName = "/io.sentry.compose.navigation3.SentryNavEffectTest.SerializableProfileRoute"
+    val profileName =
+      "/io.sentry.compose.navigation3.internal.CoordinatedNavEffectTest.SerializableProfileRoute"
     assertThat(fixture.breadcrumbs.first().data["to"]).isEqualTo("/SerializableHome")
     assertThat(fixture.transactions.first().name).isEqualTo("/SerializableHome")
     assertThat(fixture.scope.screen).isEqualTo("/unknown")
