@@ -26,6 +26,8 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.CoordinatedNavEffect
+import io.sentry.compose.navigation3.internal.GatedNavEffect
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGateListener
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
@@ -332,13 +334,13 @@ class SentryNavEffectGateIntegrationTest {
 
     @Composable
     fun ManualNavEffect(backStack: List<String>) {
-      SentryNavEffect(backStack, mapper, navOptions, scopes, coordinator, gate)
+      CoordinatedNavEffect(backStack, mapper, navOptions, scopes, coordinator, gate)
     }
 
     /** Defaults to the [activity] as nav root, the View tree owner its compositions see. */
     @Composable
     fun AutoNavEffect(backStack: List<String>, navRoot: LifecycleOwner = activity) {
-      AutoSentryNavEffect(backStack, mapper, navOptions, scopes, coordinator, gate, navRoot)
+      GatedNavEffect(backStack, mapper, navOptions, scopes, coordinator, gate, navRoot)
     }
 
     companion object {

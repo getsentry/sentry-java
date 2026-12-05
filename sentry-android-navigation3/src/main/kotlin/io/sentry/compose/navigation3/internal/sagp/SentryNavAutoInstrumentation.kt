@@ -13,14 +13,14 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import io.sentry.IScopes
 import io.sentry.ScopesAdapter
 import io.sentry.SentryLevel
-import io.sentry.compose.navigation3.AutoSentryNavEffect
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.backstack.defaultNavEffectGate
-import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.GatedNavEffect
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.defaultNavEffectGate
+import io.sentry.compose.navigation3.internal.lifecycle.defaultNavLeaseCoordinator
 import java.util.concurrent.atomic.AtomicBoolean
 import org.jetbrains.annotations.ApiStatus
 
@@ -129,7 +129,7 @@ private fun <T : Any> AutoNavEffect(
     return
   }
 
-  AutoSentryNavEffect(
+  GatedNavEffect(
     backStack = backStack,
     backStackEntryMapper = autoBackStackEntryMapper(),
     options = autoNavOptions,

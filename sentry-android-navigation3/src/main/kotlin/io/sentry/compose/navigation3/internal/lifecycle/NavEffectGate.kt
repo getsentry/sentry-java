@@ -214,3 +214,9 @@ internal interface NavEffectGateRegistration {
    */
   fun dispose()
 }
+
+/**
+ * The [NavEffectGate] shared by every `SentryNavEffect` and auto-instrumented `NavDisplay` in the
+ * process, so manual effects can keep auto-instrumented ones in the same nav root dormant.
+ */
+internal val defaultNavEffectGate: NavEffectGate = NavEffectGate()

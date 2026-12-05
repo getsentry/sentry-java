@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3.internal.backstack
+package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat

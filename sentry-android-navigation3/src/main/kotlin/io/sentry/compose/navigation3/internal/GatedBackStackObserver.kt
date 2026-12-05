@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3.internal.backstack
+package io.sentry.compose.navigation3.internal
 
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGate
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectGateListener
@@ -73,9 +73,3 @@ internal class GatedBackStackObserver<T : Any>(
     observer = null
   }
 }
-
-/**
- * The [NavEffectGate] shared by default by all `SentryNavEffect`s, manual and auto-instrumented, so
- * manual effects can keep auto-instrumented ones in the same nav root dormant.
- */
-internal val defaultNavEffectGate: NavEffectGate = NavEffectGate()
