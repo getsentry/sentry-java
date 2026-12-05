@@ -166,7 +166,7 @@ class NavEffectGateTest {
   fun `registerNested() - a nested effect never takes over when the active effect leaves first`() {
     val fixture = Fixture.create()
     val outer = fixture.registerAuto("outer", navRoot)
-    val nested = fixture.gate.registerNested(navRoot)
+    val nested = fixture.gate.registerNested(navRoot, rootName = "Home")
 
     outer.registration.dispose()
     nested.dispose()
@@ -177,11 +177,28 @@ class NavEffectGateTest {
   @Test
   fun `registerNested() - a nested effect doesn't keep a later auto effect dormant`() {
     val fixture = Fixture.create()
-    fixture.gate.registerNested(navRoot)
+    fixture.gate.registerNested(navRoot, rootName = "Home")
 
     val auto = fixture.registerAuto("auto", navRoot)
 
     assertThat(auto.isActive).isTrue()
+  }
+
+  @Test
+  fun `registerNested() - traces the effect as ignored, and its departure once`() {
+    val fixture = Fixture.create()
+    val nested = fixture.gate.registerNested(navRoot, rootName = "Home")
+    nested.dispose()
+    nested.dispose()
+
+    assertThat(fixture.trace)
+      .containsExactly(
+        "Home's auto-instrumented effect #1 registered with the gate",
+        "  gate ignores Home's auto-instrumented effect #1 (an ancestor NavDisplay is " +
+          "auto-instrumented), so the lease doesn't see it",
+        "Home's auto-instrumented effect #1 left the gate (it was ignored)",
+      )
+      .inOrder()
   }
 
   @Test

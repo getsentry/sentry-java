@@ -417,7 +417,7 @@ internal class NavLeaseScenario(
         NavRoot(name, label, lifecycle, activity, kind)
       }
       val (autoEffects, manualEffects) =
-        effects.partition { navDisplaysSubcomposed && it.kind == EffectKind.AUTO }
+        effects.partition { navDisplaysSubcomposed && it.kind != EffectKind.MANUAL }
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
           Lifecycle.Event.ON_CREATE -> manualEffects.forEach { it.attach() }
@@ -523,6 +523,12 @@ internal class NavLeaseScenario(
 
     /** The Sentry Android Gradle Plugin's auto-instrumentation adds it to a `NavDisplay`. */
     AUTO("auto effect", "an auto-instrumented effect"),
+
+    /**
+     * Auto-instrumentation adds it to a `NavDisplay` nested in an entry of an auto-instrumented
+     * `NavDisplay`, so the gate ignores it.
+     */
+    NESTED_AUTO("auto effect", "an auto-instrumented effect in a nested NavDisplay"),
   }
 
   /**
@@ -566,6 +572,7 @@ internal class NavLeaseScenario(
           register()
         }
         EffectKind.AUTO -> gateRegistration = gate.registerAuto(lifecycle, this, rootName = name)
+        EffectKind.NESTED_AUTO -> gateRegistration = gate.registerNested(lifecycle, rootName = name)
       }
     }
 

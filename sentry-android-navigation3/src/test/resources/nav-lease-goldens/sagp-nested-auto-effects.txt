@@ -4,7 +4,7 @@
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
-▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect and an auto-instrumented effect
+▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect and an auto-instrumented effect in a nested NavDisplay
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #1 registered with the gate
       gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
@@ -16,9 +16,9 @@
       lease: none → HomeActivity#1
       publish HomeActivity#1
     saw HomeActivity's auto-instrumented effect #2 registered with the gate
-      gate keeps HomeActivity's auto-instrumented effect #2 dormant (HomeActivity's auto-instrumented effect #1 registered first), so the lease doesn't see it
+      gate ignores HomeActivity's auto-instrumented effect #2 (an ancestor NavDisplay is auto-instrumented), so the lease doesn't see it
     = lease: HomeActivity's auto effect; published: HomeActivity's auto effect
 ▶ HomeActivity navigates to Tab2
 ▶ HomeActivity's auto effect 2 leaves the composition
-    saw HomeActivity's auto-instrumented effect #2 left the gate (it was dormant)
+    saw HomeActivity's auto-instrumented effect #2 left the gate (it was ignored)
 ▶ HomeActivity navigates to Detail

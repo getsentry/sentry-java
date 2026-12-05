@@ -2,6 +2,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseScenario.EffectKind.AUTO
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseScenario.EffectKind.MANUAL
+import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseScenario.EffectKind.NESTED_AUTO
 import org.junit.Test
 
 /**
@@ -101,7 +102,7 @@ class NavLeaseSagpGoldenTest {
       home.create()
       home.start()
       home.resume()
-      val (outer, inner) = home.composeWith("Home", AUTO, AUTO)
+      val (outer, inner) = home.composeWith("Home", AUTO, NESTED_AUTO)
       home.navigate(listOf(inner), "Tab2")
       inner.leave()
       home.navigate(listOf(outer), "Detail")
@@ -192,7 +193,7 @@ class NavLeaseSagpGoldenTest {
       detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
       removePane(detail)
       list.navigate(listOf(outer), "Tabs")
-      val inner = list.join(AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
+      val inner = list.join(NESTED_AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
       list.navigate(listOf(inner), "Tab 2")
       list.navigate(listOf(outer), "List")
       inner.leave()
@@ -212,7 +213,7 @@ class NavLeaseSagpGoldenTest {
       detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
       removePane(detail)
       list.navigate(listOf(outer), "Tabs")
-      val inner = list.join(AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
+      val inner = list.join(NESTED_AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
       list.navigate(listOf(inner), "Tab 2")
       leave("ListPane stops showing its NavDisplay", outer, inner)
     }

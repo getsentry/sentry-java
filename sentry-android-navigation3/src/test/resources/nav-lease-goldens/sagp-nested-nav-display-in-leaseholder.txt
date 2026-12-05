@@ -45,8 +45,8 @@
 ▶ ListPane navigates to Tabs
 ▶ ListPane's Tabs entry composes its nested NavDisplay
     saw ListPane's auto-instrumented effect #2 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #2 dormant (ListPane's auto-instrumented effect #1 registered first), so the lease doesn't see it
+      gate ignores ListPane's auto-instrumented effect #2 (an ancestor NavDisplay is auto-instrumented), so the lease doesn't see it
 ▶ ListPane navigates to Tab 2
 ▶ ListPane navigates to List
 ▶ ListPane's auto effect 2 leaves the composition
-    saw ListPane's auto-instrumented effect #2 left the gate (it was dormant)
+    saw ListPane's auto-instrumented effect #2 left the gate (it was ignored)

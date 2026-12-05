@@ -131,7 +131,7 @@ internal class NavEffectGate(
   /**
    * Registers an auto-instrumented effect in [root] whose `NavDisplay` is nested in an entry of
    * another auto-instrumented `NavDisplay`, and ignores it: it's never activated, and it doesn't
-   * count as an auto-instrumented effect of [root].
+   * count as an auto-instrumented effect of [root]. Registering only traces it.
    *
    * The outer `NavDisplay`'s effect records for [root], or the manual effect that outranks it, so
    * the nested one would only ever be dormant. Unlike a dormant effect, an ignored one can't be
@@ -146,8 +146,11 @@ internal class NavEffectGate(
     autoEffectsByRootName[rootName] = number
     val label = "$rootName's auto-instrumented effect #$number"
     trace { "$label registered with the gate" }
-    trace { "  gate ignores $label (an ancestor NavDisplay is auto-instrumented)" }
-    return IgnoredMember()
+    trace {
+      "  gate ignores $label (an ancestor NavDisplay is auto-instrumented), so the lease " +
+        "doesn't see it"
+    }
+    return IgnoredMember(label)
   }
 
   /** Why [member], an auto-instrumented effect, isn't one of the [winners], for traces. */
@@ -207,9 +210,21 @@ internal class NavEffectGate(
     }
   }
 
-  /** An ignored effect, which [registerNested] registered. Disposing it changes nothing. */
-  private class IgnoredMember : NavEffectGateRegistration {
-    override fun dispose() = Unit
+  /** An ignored effect, which [registerNested] registered. */
+  private inner class IgnoredMember(
+    /** This effect's name in traces. */
+    private val label: String,
+  ) : NavEffectGateRegistration {
+
+    private var isDisposed = false
+
+    override fun dispose() {
+      if (isDisposed) {
+        return
+      }
+      isDisposed = true
+      trace { "$label left the gate (it was ignored)" }
+    }
   }
 
   /** A registered effect. Manual effects have no [listener], since they're never deactivated. */
