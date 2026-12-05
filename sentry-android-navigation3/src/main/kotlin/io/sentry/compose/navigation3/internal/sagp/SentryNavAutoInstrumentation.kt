@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal.sagp
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -25,34 +26,30 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * Entry point for the Sentry Android Gradle Plugin's Navigation 3 auto-instrumentation. Not for use
+ * Entry point for the Sentry Android Gradle Plugin's (SAGP) Nav3 auto-instrumentation. Not for use
  * by apps; call [SentryNavEffect] instead.
  *
- * The plugin redirects the `rememberDecoratedNavEntries(backStack, entryDecorators, entryProvider)`
- * call inside navigation3-ui's `NavDisplay(backStack = ...)` to
- * [rememberSentryDecoratedNavEntries], naming this class by its binary name,
- * `io/sentry/compose/navigation3/internal/sagp/SentryNavAutoInstrumentation`.
- *
- * Once a plugin release ships the redirect, this class's name and package and the method's compiled
- * signature form a contract with every SDK version that plugin supports, as apps can combine any
- * plugin version with any such SDK version. Don't move or rename the class, and keep the method's
- * signature identical to the original's. To change the contract, add a new entry point instead.
- * `SentryNavAutoInstrumentationSignatureTest` pins both. See this package's README.
+ * SAGP refers to this object, its package, and its `@ApiStatus.Internal` members by their binary
+ * names. See this package's README for important binary compatibility rules this file must
+ * maintain.
  */
 @ApiStatus.Internal
 public object SentryNavAutoInstrumentation {
 
   /**
-   * Observes [backStack] like [SentryNavEffect], then returns
-   * `rememberDecoratedNavEntries(backStack, entryDecorators, entryProvider)` unchanged.
+   * SAGP entry point that lets us wrap the `rememberDecoratedNavEntries(backStack, entryDecorators,
+   * entryProvider)` call inside navigation3-ui's `NavDisplay(backStack = ...)` so that it also
+   * observes [backStack] like [SentryNavEffect].
+   *
+   * Applies [BackStackEntryMapper.SerialName] and default [SentryNavOptions]. Exceptions thrown by
+   * the app's `entryProvider` propagate unchanged.
+   *
+   * **Method signature**
    *
    * Mirrors the original's parameters, including the default value of [entryDecorators], so that
    * both compile to `(List, List, Function1, Composer, int, int) -> List`. The default produces the
    * trailing `$default` parameter; without it, redirected calls would fail with
    * `NoSuchMethodError`.
-   *
-   * Entries are named with [BackStackEntryMapper.SerialName] and default [SentryNavOptions].
-   * Exceptions thrown by the app's `entryProvider` propagate unchanged.
    */
   @ApiStatus.Internal
   @JvmStatic
@@ -71,6 +68,7 @@ public object SentryNavAutoInstrumentation {
       gate = defaultNavEffectGate,
     )
 
+  @VisibleForTesting
   @Suppress("LongParameterList")
   @Composable
   internal fun <T : Any> rememberSentryDecoratedNavEntries(
@@ -81,8 +79,8 @@ public object SentryNavAutoInstrumentation {
     coordinator: NavLeaseCoordinator,
     gate: NavEffectGate,
   ): List<NavEntry<T>> {
-    // Observe before the entries are built, as SentryNavEffect asks apps to, so the initial
-    // destination's work lands in its navigation transaction.
+    // Start observing before building the entries, as instructed by SentryNavEffect.
+    // Ensures spans emitted by the initial destination are captured in its nav transaction.
     AutoNavEffect(backStack, scopes, coordinator, gate, LocalInstrumentedNavDisplay.current)
     // Tell NavDisplays nested in the entries that an ancestor is instrumented.
     val ancestorSignal = remember {
@@ -100,14 +98,16 @@ public object SentryNavAutoInstrumentation {
  * auto-instrumented effect.
  *
  * Its nav root is the Activity or Fragment that hosts the composition (the View tree's
- * [LifecycleOwner]), not [androidx.lifecycle.compose.LocalLifecycleOwner]. `NavDisplay`, and
- * Navigation 2's `NavHost`, give their content per-scene and per-entry lifecycle owners, which drop
- * to STARTED during transitions and while overlays are shown. A `NavDisplay` nested in another's
- * entry, or one placed in a Navigation 2 destination, would otherwise lose and regain the nav lease
- * whenever navigation animates. The View tree's owner is the one a correctly placed manual
- * [SentryNavEffect] sees, so the nav lease policy treats auto effects like manual ones.
+ * [LifecycleOwner]), not [androidx.lifecycle.compose.LocalLifecycleOwner], so that effects in one
+ * Activity or Fragment join the same nav root whatever `LocalLifecycleOwner` is provided above
+ * them. `NavDisplay`, and Navigation 2's `NavHost`, give their content per-scene and per-entry
+ * lifecycle owners, which drop to STARTED during transitions and while overlays are shown. A
+ * `NavDisplay` nested in another's entry, or one placed in a Navigation 2 destination, would
+ * otherwise lose and regain the nav lease whenever navigation animates. The View tree's owner is
+ * the one a correctly placed manual [SentryNavEffect] sees, so the nav lease policy treats auto
+ * effects like manual ones.
  *
- * Without a View tree owner, the effect stays dormant and logs once.
+ * Without a View tree owner, the effect records nothing and logs once.
  */
 @Composable
 private fun <T : Any> AutoNavEffect(
