@@ -63,7 +63,7 @@
 ▶ Android resumes FirstPage
 ▶ FirstPage's NavDisplay composes its entries
     saw FirstPage's auto-instrumented effect #1 registered with the gate
-      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw FirstPage#1 registered (RESUMED, in PagerActivity)
     saw FirstPage#1 started
     saw FirstPage#1 resumed
@@ -77,7 +77,7 @@
 ▶ Android starts SecondPage
 ▶ SecondPage's NavDisplay composes its entries
     saw SecondPage's auto-instrumented effect #1 registered with the gate
-      gate activates SecondPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates SecondPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw SecondPage#1 registered (STARTED, in PagerActivity)
     saw SecondPage#1 started
     saw SecondPage#1 applied its first back stack update
@@ -87,7 +87,7 @@
 ▶ Android starts ThirdPage
 ▶ ThirdPage's NavDisplay composes its entries
     saw ThirdPage's auto-instrumented effect #1 registered with the gate
-      gate activates ThirdPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ThirdPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ThirdPage#1 registered (STARTED, in PagerActivity)
     saw ThirdPage#1 started
     saw ThirdPage#1 applied its first back stack update

@@ -12,7 +12,7 @@
 ▶ Android resumes DetailPane
 ▶ ListPane's content composes, showing List, with an auto-instrumented effect
     saw ListPane's auto-instrumented effect #1 registered with the gate
-      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListPane#1 registered (RESUMED, in HomeActivity)
     saw ListPane#1 applied its first back stack update
       lease: none → ListPane#1
@@ -22,7 +22,7 @@
     = lease: ListPane's auto effect; published: ListPane's auto effect
 ▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
     saw DetailPane's auto-instrumented effect #1 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#1 registered (RESUMED, in HomeActivity)
     saw DetailPane#1 applied its first back stack update
       lease: ListPane#1 → DetailPane#1
@@ -41,17 +41,17 @@
     saw DetailPane#1 stopped
 ▶ Android destroys DetailPane
     saw DetailPane#1 destroyed
-    saw DetailPane's auto-instrumented effect #1 left the gate
+    saw DetailPane's auto-instrumented effect #1 left the gate (it was active)
 ▶ ListPane shows a second NavDisplay
     saw ListPane's auto-instrumented effect #2 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #2 dormant (ListPane's auto-instrumented effect #1 registered first)
+      gate keeps ListPane's auto-instrumented effect #2 dormant (ListPane's auto-instrumented effect #1 registered first), so the lease doesn't see it
 ▶ ListPane navigates to Item
 ▶ ListPane's auto effect leaves the composition
-    saw ListPane's auto-instrumented effect #1 left the gate
+    saw ListPane's auto-instrumented effect #1 left the gate (it was active)
     saw ListPane#1 left the composition
       unpublish ListPane#1
       lease: ListPane#1 → none (no other nav root can take it)
-      gate activates ListPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListPane#2 registered (RESUMED, in HomeActivity)
     saw ListPane#2 started
     saw ListPane#2 resumed

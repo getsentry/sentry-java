@@ -120,7 +120,10 @@ internal class NavEffectGate(
     trace { "${member.label} registered with the gate" }
     update()
     if (!member.isActive) {
-      trace { "  gate keeps ${member.label} dormant (${dormancyReason(member)})" }
+      trace {
+        "  gate keeps ${member.label} dormant (${dormancyReason(member)}), so the lease doesn't " +
+          "see it"
+      }
     }
     return member
   }
@@ -162,7 +165,10 @@ internal class NavEffectGate(
       val listener = member.listener ?: continue
       if (member.isActive && member !in winners) {
         member.isActive = false
-        trace { "  gate deactivates ${member.label} (${dormancyReason(member)})" }
+        trace {
+          "  gate deactivates ${member.label} (${dormancyReason(member)}), which unregisters it " +
+            "from the lease"
+        }
         listener.onDeactivated()
       }
     }
@@ -172,7 +178,7 @@ internal class NavEffectGate(
         member.isActive = true
         trace {
           "  gate activates ${member.label} (no manual effect or earlier auto-instrumented effect " +
-            "is in its nav root)"
+            "is in its nav root), which registers it with the lease as a new nav root"
         }
         listener.onActivated()
       }
@@ -227,7 +233,16 @@ internal class NavEffectGate(
         return
       }
       if (isAuto || hasAutoEffectIn(root)) {
-        trace { "$label left the gate" + if (isAuto && !isActive) " (it was dormant)" else "" }
+        trace {
+          "$label left the gate" +
+            when {
+              // Its nav root may already have unregistered, e.g., on ON_DESTROY, so this doesn't
+              // claim it unregisters now.
+              isAuto && isActive -> " (it was active)"
+              isAuto -> " (it was dormant)"
+              else -> ""
+            }
+        }
       }
       if (isAuto && isActive) {
         isActive = false

@@ -64,7 +64,7 @@
 ▶ HomeActivity's content composes, showing Home
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #1 registered with the gate
-      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
@@ -86,7 +86,7 @@
 ▶ DetailActivity's content composes, showing Detail
 ▶ DetailActivity's NavDisplay composes its entries
     saw DetailActivity's auto-instrumented effect #1 registered with the gate
-      gate activates DetailActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailActivity#1 registered (RESUMED, in DetailActivity)
     saw DetailActivity#1 started
     saw DetailActivity#1 resumed
@@ -117,6 +117,6 @@
     = lease: HomeActivity#1; published: HomeActivity#1
 ▶ Android destroys DetailActivity
     saw DetailActivity#1 destroyed
-    saw DetailActivity's auto-instrumented effect #1 left the gate
+    saw DetailActivity's auto-instrumented effect #1 left the gate (it was active)
     saw DetailActivity destroyed
       HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it

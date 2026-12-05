@@ -13,7 +13,7 @@
 ▶ Android resumes DetailPane
 ▶ ListPane's content composes, showing List, with an auto-instrumented effect
     saw ListPane's auto-instrumented effect #1 registered with the gate
-      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListPane#1 registered (RESUMED, in HomeActivity)
     saw ListPane#1 applied its first back stack update
       lease: none → ListPane#1
@@ -23,7 +23,7 @@
     = lease: ListPane's auto effect; published: ListPane's auto effect
 ▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
     saw DetailPane's auto-instrumented effect #1 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#1 registered (RESUMED, in HomeActivity)
     saw DetailPane#1 applied its first back stack update
       lease: ListPane#1 → DetailPane#1
@@ -34,7 +34,7 @@
     = lease: DetailPane's auto effect; published: DetailPane's auto effect
 ▶ ListPane's app starts calling SentryNavEffect
     saw ListPane's manual effect registered with the gate
-      gate deactivates ListPane's auto-instrumented effect #1 (a manual effect is present in its nav root)
+      gate deactivates ListPane's auto-instrumented effect #1 (a manual effect is present in its nav root), which unregisters it from the lease
     saw ListPane#1 left the composition
     saw ListPane#2 registered (RESUMED, in HomeActivity)
     saw ListPane#2 started
@@ -47,7 +47,7 @@
     = lease: ListPane's manual effect; published: ListPane's manual effect
 ▶ ListPane shows a second NavDisplay
     saw ListPane's auto-instrumented effect #2 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #2 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #2 dormant (a manual effect is present in its nav root), so the lease doesn't see it
 ▶ Android pauses HomeActivity
 ▶ Android pauses ListPane
     saw ListPane#2 paused
@@ -64,7 +64,7 @@
     saw HomeActivity destroyed
       ListPane#2 doesn't retry its nav transaction (HomeActivity hosts it)
     saw DetailPane#1 destroyed
-    saw DetailPane's auto-instrumented effect #1 left the gate
+    saw DetailPane's auto-instrumented effect #1 left the gate (it was active)
     saw ListPane#2 destroyed
       unpublish ListPane#2
       lease: ListPane#2 → none (no other nav root can take it)
@@ -86,15 +86,15 @@
       lease: none → ListPane#3
       publish ListPane#3
     saw ListPane's auto-instrumented effect #3 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #3 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #3 dormant (a manual effect is present in its nav root), so the lease doesn't see it
     saw ListPane's auto-instrumented effect #4 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #4 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #4 dormant (a manual effect is present in its nav root), so the lease doesn't see it
     saw ListPane#3 started
     saw ListPane#3 resumed
     = lease: ListPane's manual effect 2; published: ListPane's manual effect 2
 ▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
     saw DetailPane's auto-instrumented effect #2 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#2 registered (RESUMED, in HomeActivity)
     saw DetailPane#2 applied its first back stack update
       lease: ListPane#3 → DetailPane#2
@@ -117,7 +117,7 @@
 ▶ Android resumes DetailPane
 ▶ ListPane's content composes, showing List, with an auto-instrumented effect
     saw ListPane's auto-instrumented effect #1 registered with the gate
-      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListPane#1 registered (RESUMED, in HomeActivity)
     saw ListPane#1 applied its first back stack update
       lease: none → ListPane#1
@@ -127,7 +127,7 @@
     = lease: ListPane's auto effect; published: ListPane's auto effect
 ▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
     saw DetailPane's auto-instrumented effect #1 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#1 registered (RESUMED, in HomeActivity)
     saw DetailPane#1 applied its first back stack update
       lease: ListPane#1 → DetailPane#1
@@ -138,7 +138,7 @@
     = lease: DetailPane's auto effect; published: DetailPane's auto effect
 ▶ ListPane's app starts calling SentryNavEffect
     saw ListPane's manual effect registered with the gate
-      gate deactivates ListPane's auto-instrumented effect #1 (a manual effect is present in its nav root)
+      gate deactivates ListPane's auto-instrumented effect #1 (a manual effect is present in its nav root), which unregisters it from the lease
     saw ListPane#1 left the composition
     saw ListPane#2 registered (RESUMED, in HomeActivity)
     saw ListPane#2 started
@@ -151,7 +151,7 @@
     = lease: ListPane's manual effect; published: ListPane's manual effect
 ▶ ListPane shows a second NavDisplay
     saw ListPane's auto-instrumented effect #2 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #2 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #2 dormant (a manual effect is present in its nav root), so the lease doesn't see it
 ▶ Android pauses HomeActivity
 ▶ Android pauses ListPane
     saw ListPane#2 paused
@@ -166,7 +166,7 @@
     saw DetailPane#1 stopped
 ▶ Android destroys HomeActivity
     saw DetailPane#1 destroyed
-    saw DetailPane's auto-instrumented effect #1 left the gate
+    saw DetailPane's auto-instrumented effect #1 left the gate (it was active)
     saw ListPane#2 destroyed
       unpublish ListPane#2
       lease: ListPane#2 → none (no other nav root can take it)
@@ -188,15 +188,15 @@
       lease: none → ListPane#3
       publish ListPane#3
     saw ListPane's auto-instrumented effect #3 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #3 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #3 dormant (a manual effect is present in its nav root), so the lease doesn't see it
     saw ListPane's auto-instrumented effect #4 registered with the gate
-      gate keeps ListPane's auto-instrumented effect #4 dormant (a manual effect is present in its nav root)
+      gate keeps ListPane's auto-instrumented effect #4 dormant (a manual effect is present in its nav root), so the lease doesn't see it
     saw ListPane#3 started
     saw ListPane#3 resumed
     = lease: ListPane's manual effect 2; published: ListPane's manual effect 2
 ▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
     saw DetailPane's auto-instrumented effect #2 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#2 registered (RESUMED, in HomeActivity)
     saw DetailPane#2 applied its first back stack update
       lease: ListPane#3 → DetailPane#2

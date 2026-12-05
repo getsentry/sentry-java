@@ -161,7 +161,7 @@
 ▶ MainFragment's content composes, showing Main
 ▶ MainFragment's NavDisplay composes its entries
     saw MainFragment's auto-instrumented effect #1 registered with the gate
-      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
     saw MainFragment#1 started
     saw MainFragment#1 resumed
@@ -176,7 +176,7 @@
 ▶ PickerDialog's content composes, showing Picker
 ▶ PickerDialog's NavDisplay composes its entries
     saw PickerDialog's auto-instrumented effect #1 registered with the gate
-      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw PickerDialog#1 registered (RESUMED, in HomeActivity)
     saw PickerDialog#1 started
     saw PickerDialog#1 resumed
@@ -204,9 +204,9 @@
     saw PickerDialog#1 destroyed
       unpublish PickerDialog#1
       lease: PickerDialog#1 → none (no other nav root can take it)
-    saw PickerDialog's auto-instrumented effect #1 left the gate
+    saw PickerDialog's auto-instrumented effect #1 left the gate (it was active)
     saw MainFragment#1 destroyed
-    saw MainFragment's auto-instrumented effect #1 left the gate
+    saw MainFragment's auto-instrumented effect #1 left the gate (it was active)
     = lease: none; published: none
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
@@ -220,7 +220,7 @@
 ▶ PickerDialog's content composes, showing Picker
 ▶ PickerDialog's NavDisplay composes its entries
     saw PickerDialog's auto-instrumented effect #2 registered with the gate
-      gate activates PickerDialog's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates PickerDialog's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw PickerDialog#2 registered (RESUMED, in HomeActivity)
     saw PickerDialog#2 started
     saw PickerDialog#2 resumed
@@ -232,7 +232,7 @@
 ▶ MainFragment's content composes, showing Main
 ▶ MainFragment's NavDisplay composes its entries
     saw MainFragment's auto-instrumented effect #2 registered with the gate
-      gate activates MainFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates MainFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 started
     saw MainFragment#2 resumed
@@ -254,7 +254,7 @@
 ▶ MainFragment's content composes, showing Main
 ▶ MainFragment's NavDisplay composes its entries
     saw MainFragment's auto-instrumented effect #1 registered with the gate
-      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
     saw MainFragment#1 started
     saw MainFragment#1 resumed
@@ -269,7 +269,7 @@
 ▶ PickerDialog's content composes, showing Picker
 ▶ PickerDialog's NavDisplay composes its entries
     saw PickerDialog's auto-instrumented effect #1 registered with the gate
-      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw PickerDialog#1 registered (RESUMED, in HomeActivity)
     saw PickerDialog#1 started
     saw PickerDialog#1 resumed
@@ -295,9 +295,9 @@
     saw PickerDialog#1 destroyed
       unpublish PickerDialog#1
       lease: PickerDialog#1 → none (no other nav root can take it)
-    saw PickerDialog's auto-instrumented effect #1 left the gate
+    saw PickerDialog's auto-instrumented effect #1 left the gate (it was active)
     saw MainFragment#1 destroyed
-    saw MainFragment's auto-instrumented effect #1 left the gate
+    saw MainFragment's auto-instrumented effect #1 left the gate (it was active)
     = lease: none; published: none
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
@@ -311,7 +311,7 @@
 ▶ PickerDialog's content composes, showing Picker
 ▶ PickerDialog's NavDisplay composes its entries
     saw PickerDialog's auto-instrumented effect #2 registered with the gate
-      gate activates PickerDialog's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates PickerDialog's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw PickerDialog#2 registered (RESUMED, in HomeActivity)
     saw PickerDialog#2 started
     saw PickerDialog#2 resumed
@@ -323,7 +323,7 @@
 ▶ MainFragment's content composes, showing Main
 ▶ MainFragment's NavDisplay composes its entries
     saw MainFragment's auto-instrumented effect #2 registered with the gate
-      gate activates MainFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates MainFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 started
     saw MainFragment#2 resumed

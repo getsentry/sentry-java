@@ -14,5 +14,5 @@
     = lease: HomeActivity's manual effect; published: HomeActivity's manual effect
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #1 registered with the gate
-      gate keeps HomeActivity's auto-instrumented effect #1 dormant (a manual effect is present in its nav root)
+      gate keeps HomeActivity's auto-instrumented effect #1 dormant (a manual effect is present in its nav root), so the lease doesn't see it
 ▶ HomeActivity navigates to Detail

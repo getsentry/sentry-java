@@ -73,7 +73,7 @@
 ▶ ListPane's content composes, showing List
 ▶ ListPane's NavDisplay composes its entries
     saw ListPane's auto-instrumented effect #1 registered with the gate
-      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListPane#1 registered (RESUMED, in HomeActivity)
     saw ListPane#1 started
     saw ListPane#1 resumed
@@ -85,7 +85,7 @@
 ▶ DetailPane's content composes, showing Detail
 ▶ DetailPane's NavDisplay composes its entries
     saw DetailPane's auto-instrumented effect #1 registered with the gate
-      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailPane#1 registered (RESUMED, in HomeActivity)
     saw DetailPane#1 started
     saw DetailPane#1 resumed

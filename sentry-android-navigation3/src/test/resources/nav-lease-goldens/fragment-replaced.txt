@@ -70,7 +70,7 @@
 ▶ ListFragment's content composes, showing List
 ▶ ListFragment's NavDisplay composes its entries
     saw ListFragment's auto-instrumented effect #1 registered with the gate
-      gate activates ListFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListFragment#1 registered (RESUMED, in HomeActivity)
     saw ListFragment#1 started
     saw ListFragment#1 resumed
@@ -92,7 +92,7 @@
 ▶ Android resumes DetailFragment
 ▶ DetailFragment's NavDisplay composes its entries
     saw DetailFragment's auto-instrumented effect #1 registered with the gate
-      gate activates DetailFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates DetailFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw DetailFragment#1 registered (RESUMED, in HomeActivity)
     saw DetailFragment#1 started
     saw DetailFragment#1 resumed
@@ -103,7 +103,7 @@
     = lease: DetailFragment#1; published: DetailFragment#1
 ▶ Android destroys ListFragment
     saw ListFragment#1 destroyed
-    saw ListFragment's auto-instrumented effect #1 left the gate
+    saw ListFragment's auto-instrumented effect #1 left the gate (it was active)
 ▶ Android pauses DetailFragment
     saw DetailFragment#1 paused
       lease: DetailFragment#1 → none (DetailFragment#1 paused while HomeActivity stays resumed)
@@ -117,7 +117,7 @@
 ▶ Android resumes ListFragment
 ▶ ListFragment's NavDisplay composes its entries
     saw ListFragment's auto-instrumented effect #2 registered with the gate
-      gate activates ListFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates ListFragment's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw ListFragment#2 registered (RESUMED, in HomeActivity)
     saw ListFragment#2 started
     saw ListFragment#2 resumed
@@ -128,4 +128,4 @@
     = lease: ListFragment#2; published: ListFragment#2
 ▶ Android destroys DetailFragment
     saw DetailFragment#1 destroyed
-    saw DetailFragment's auto-instrumented effect #1 left the gate
+    saw DetailFragment's auto-instrumented effect #1 left the gate (it was active)

@@ -44,7 +44,7 @@
 ▶ HomeActivity's content composes, showing Home
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #1 registered with the gate
-      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
@@ -63,7 +63,7 @@
     saw HomeActivity#1 destroyed
       unpublish HomeActivity#1
       lease: HomeActivity#1 → none (no other nav root can take it)
-    saw HomeActivity's auto-instrumented effect #1 left the gate
+    saw HomeActivity's auto-instrumented effect #1 left the gate (it was active)
     = lease: none; published: none
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
@@ -71,7 +71,7 @@
 ▶ HomeActivity's content composes, showing Home
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #2 registered with the gate
-      gate activates HomeActivity's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates HomeActivity's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw HomeActivity#2 registered (RESUMED, in HomeActivity)
     saw HomeActivity#2 started
     saw HomeActivity#2 resumed

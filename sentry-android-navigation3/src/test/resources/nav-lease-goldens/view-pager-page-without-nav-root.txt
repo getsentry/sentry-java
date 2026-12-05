@@ -43,7 +43,7 @@
 ▶ Android resumes FirstPage
 ▶ FirstPage's NavDisplay composes its entries
     saw FirstPage's auto-instrumented effect #1 registered with the gate
-      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw FirstPage#1 registered (RESUMED, in PagerActivity)
     saw FirstPage#1 started
     saw FirstPage#1 resumed

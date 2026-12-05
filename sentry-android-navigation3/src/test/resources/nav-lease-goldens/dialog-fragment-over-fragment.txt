@@ -50,7 +50,7 @@
 ▶ MainFragment's content composes, showing Main
 ▶ MainFragment's NavDisplay composes its entries
     saw MainFragment's auto-instrumented effect #1 registered with the gate
-      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates MainFragment's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
     saw MainFragment#1 started
     saw MainFragment#1 resumed
@@ -65,7 +65,7 @@
 ▶ PickerDialog's content composes, showing Picker
 ▶ PickerDialog's NavDisplay composes its entries
     saw PickerDialog's auto-instrumented effect #1 registered with the gate
-      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates PickerDialog's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw PickerDialog#1 registered (RESUMED, in HomeActivity)
     saw PickerDialog#1 started
     saw PickerDialog#1 resumed
@@ -85,4 +85,4 @@
     saw PickerDialog#1 stopped
 ▶ Android destroys PickerDialog
     saw PickerDialog#1 destroyed
-    saw PickerDialog's auto-instrumented effect #1 left the gate
+    saw PickerDialog's auto-instrumented effect #1 left the gate (it was active)

@@ -220,19 +220,22 @@ class NavEffectGateTest {
       .containsExactly(
         "Home's auto-instrumented effect #1 registered with the gate",
         "  gate activates Home's auto-instrumented effect #1 (no manual effect or earlier " +
-          "auto-instrumented effect is in its nav root)",
+          "auto-instrumented effect is in its nav root), which registers it with the lease as a " +
+          "new nav root",
         "Home's auto-instrumented effect #2 registered with the gate",
         "  gate keeps Home's auto-instrumented effect #2 dormant (Home's auto-instrumented " +
-          "effect #1 registered first)",
+          "effect #1 registered first), so the lease doesn't see it",
         "Home's manual effect registered with the gate",
         "  gate deactivates Home's auto-instrumented effect #1 (a manual effect is present in " +
-          "its nav root)",
+          "its nav root), which unregisters it from the lease",
         "Home's manual effect left the gate",
         "  gate activates Home's auto-instrumented effect #1 (no manual effect or earlier " +
-          "auto-instrumented effect is in its nav root)",
-        "Home's auto-instrumented effect #1 left the gate",
+          "auto-instrumented effect is in its nav root), which registers it with the lease as a " +
+          "new nav root",
+        "Home's auto-instrumented effect #1 left the gate (it was active)",
         "  gate activates Home's auto-instrumented effect #2 (no manual effect or earlier " +
-          "auto-instrumented effect is in its nav root)",
+          "auto-instrumented effect is in its nav root), which registers it with the lease as a " +
+          "new nav root",
       )
       .inOrder()
   }

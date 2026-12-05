@@ -7,7 +7,7 @@
 ▶ HomeActivity's content composes, showing Home, with an auto-instrumented effect
 ▶ HomeActivity's NavDisplay composes its entries
     saw HomeActivity's auto-instrumented effect #1 registered with the gate
-      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+      gate activates HomeActivity's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed

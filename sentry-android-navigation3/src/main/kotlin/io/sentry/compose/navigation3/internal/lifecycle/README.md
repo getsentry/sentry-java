@@ -63,19 +63,23 @@ nav root leave and a new one arrive, and the [lease policy](#lease-policy) appli
 | An auto-instrumented effect in a nested `NavDisplay` registers or leaves           | Nothing                                                                          |
 
 To predict what a switch does to the lease, apply the lease policy to "a nav root left, and a new one arrived". The arrival is a new
-registration with none of its predecessor's history. In particular, its first back stack update acquires the lease preemptively, as
-described in [Lease handoff policy](#lease-handoff-policy). So:
+registration (traces number it, e.g., `ListPane#2`) with none of its predecessor's history. In particular, its first back stack update
+acquires the lease preemptively, as described in [Lease handoff policy](#lease-handoff-policy). So:
 
 - **If the nav root held the lease,** the lease leaves with the departing effect and comes back on the arrival's first back stack update,
   which follows at once. The departing effect's nav transaction is finished, and the arrival starts a new one for the same screen. While
   the lease is away, the policy may hand it to a displaced nav root that's still visible, which then loses it again.
 - **If another resumed nav root holds the lease,** the arrival takes it, though nothing the user sees has changed. That needs two nav roots
-  the user can interact with at once, which rule 4 of [Limitations](#limitations) excludes.
+  the user can interact with at once, which rule 4 of [Limitations](#limitations) excludes. See the
+  `sagp-manual-effect-in-pane-beside-leaseholder` golden.
 - **Effects that leave the composition together leave the gate one at a time,** and the gate switches after each. So if an active effect
   leaves before a dormant one in the same frame, the gate activates the dormant one, which registers, takes the lease, and publishes a
   visit to a `NavDisplay` that's leaving. That's why the gate ignores nested `NavDisplay`s' effects rather than keeping them dormant: when
   content holding a `NavDisplay` and a nested one leaves, Compose disposes the outer one's effect first (seen on API 28 and 37). Sibling
   `NavDisplay`s that leave together could still do this.
+
+The gate's trace lines say which effect registers with or unregisters from the lease, so they line up with the coordinator's lines that
+follow them.
 
 ## Lease policy
 
