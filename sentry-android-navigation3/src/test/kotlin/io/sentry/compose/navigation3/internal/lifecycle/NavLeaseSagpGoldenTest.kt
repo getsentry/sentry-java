@@ -143,8 +143,99 @@ class NavLeaseSagpGoldenTest {
       list.navigate(listOf(second), "Item 2")
     }
 
+  @Test
+  fun `leaseholder pane's manual effect joins and leaves`() =
+    leaseScenario(
+      "sagp-leaseholder-manual-effect-joins-and-leaves",
+      "The detail pane is removed, so the list pane holds the lease as the only nav root, as in " +
+        "a single-screen app. Its app starts calling SentryNavEffect for its NavDisplay's back " +
+        "stack, navigates, stops calling it, and navigates again.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (auto) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      removePane(detail)
+      val manual = list.join(MANUAL, "ListPane's app starts calling SentryNavEffect")
+      list.navigate(listOf(manual, auto), "Item")
+      manual.leave()
+      list.navigate(listOf(auto), "Item 2")
+    }
+
+  @Test
+  fun `leaseholder pane's recording NavDisplay leaves`() =
+    leaseScenario(
+      "sagp-leaseholder-first-nav-display-leaves",
+      "The detail pane is removed, so the list pane holds the lease as the only nav root. It " +
+        "shows a second NavDisplay, which navigates, then stops showing its first, which " +
+        "recorded, and the second navigates again.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (first) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      removePane(detail)
+      val second = list.join(AUTO, "ListPane shows a second NavDisplay")
+      list.navigate(listOf(second), "Item")
+      first.leave()
+      list.navigate(listOf(second), "Item 2")
+    }
+
+  @Test
+  fun `leaseholder pane's NavDisplay shows a nested NavDisplay`() =
+    leaseScenario(
+      "sagp-nested-nav-display-in-leaseholder",
+      "The detail pane is removed, so the list pane holds the lease as the only nav root. Its " +
+        "NavDisplay navigates to an entry with a NavDisplay of its own, as a screen with tabs " +
+        "has, which navigates. Then the outer NavDisplay goes back, which disposes the entry.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (outer) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      removePane(detail)
+      list.navigate(listOf(outer), "Tabs")
+      val inner = list.join(AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
+      list.navigate(listOf(inner), "Tab 2")
+      list.navigate(listOf(outer), "List")
+      inner.leave()
+    }
+
+  @Test
+  fun `pane host recreated with several effects in a pane`() =
+    leaseScenario(
+      "sagp-pane-host-recreated-with-several-effects",
+      "The list pane's app calls SentryNavEffect beside its NavDisplay, and it shows a second " +
+        "NavDisplay. Then the Activity is recreated, e.g., on a configuration change, which " +
+        "restores both panes, the list pane with all three effects. The order in which Android " +
+        "destroys the panes varies between runs.",
+    ) {
+      val (list, detail, home) = paneScenario()
+      val (first) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      // The app calls SentryNavEffect before its first NavDisplay.
+      list.join(MANUAL, "ListPane's app starts calling SentryNavEffect", before = first)
+      list.join(AUTO, "ListPane shows a second NavDisplay")
+
+      home.pause()
+      list.pause()
+      detail.pause()
+      home.stop()
+      list.stop()
+      detail.stop()
+      home.destroy()
+
+      val (recreatedList, recreatedDetail) = paneScenario()
+      recreatedList.composeWith("List", MANUAL, AUTO, AUTO, navDisplaysSubcomposed = false)
+      recreatedDetail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+    }
+
+  /** The list and detail panes of an Activity, [home]. */
+  private data class Panes(
+    val list: NavLeaseScenario.FragmentHandle,
+    val detail: NavLeaseScenario.FragmentHandle,
+    val home: NavLeaseScenario.ActivityHandle,
+  )
+
   /** An Activity that shows two Fragment panes, both resumed, as the sample adds them at launch. */
-  private fun NavLeaseScenario.paneScenario(): List<NavLeaseScenario.FragmentHandle> {
+  private fun NavLeaseScenario.paneScenario(): Panes {
     val home = activity(HomeActivity::class)
     home.create()
     home.start()
@@ -157,7 +248,14 @@ class NavLeaseSagpGoldenTest {
     detail.start()
     list.resume()
     detail.resume()
-    return listOf(list, detail)
+    return Panes(list, detail, home)
+  }
+
+  /** Removes [pane], as a `FragmentTransaction` does while its host stays resumed. */
+  private fun removePane(pane: NavLeaseScenario.FragmentHandle) {
+    pane.pause()
+    pane.stop()
+    pane.destroy()
   }
 
   @Test

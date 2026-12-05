@@ -221,6 +221,9 @@ internal class NavLeaseScenario(
    */
   private val pendingAutoEffects = linkedMapOf<LifecycleHandle, List<NavRoot>>()
 
+  /** Effects that left the composition before their host was destroyed. */
+  private val departedEffects = mutableSetOf<NavRoot>()
+
   /** Ends the scenario, composing the entries of any `NavDisplay` that hasn't composed them. */
   fun finish() {
     attachPendingAutoEffects(except = null)
@@ -368,15 +371,33 @@ internal class NavLeaseScenario(
      * A recomposition runs outside any lifecycle dispatch, so unlike in the content's first
      * composition, the nav root's lifecycle replays its earlier events at once, before the effect's
      * first back stack update.
+     *
+     * The effect sits in the content just [before] another effect, or after all of them, which
+     * decides when it's disposed with the content.
      */
-    fun join(kind: EffectKind, description: String): NavRoot {
+    fun join(kind: EffectKind, description: String, before: NavRoot? = null): NavRoot {
       val key = "$name's ${kind.label}"
       val number = (registrationsByName[key] ?: 0) + 1
       registrationsByName[key] = number
       val effect =
         NavRoot(name, if (number == 1) key else "$key $number", lifecycle, activity, kind)
+      val position = before?.let { contentEffects.indexOf(it) }?.takeIf { it >= 0 }
+      contentEffects.add(position ?: contentEffects.size, effect)
       step(description) { effect.attach() }
       return effect
+    }
+
+    /** This handle's effects, in the order they sit in its content. */
+    private val contentEffects = mutableListOf<NavRoot>()
+
+    /**
+     * Disposes the effects still in this handle's content, last first, as disposing a composition
+     * does.
+     */
+    private fun disposeContent() {
+      val effects = contentEffects.asReversed().filter { it !in departedEffects }
+      contentEffects.clear()
+      effects.forEach { it.dispose() }
     }
 
     /** A back stack update that each of [effects] applies, in order, as the app navigates. */
@@ -398,11 +419,12 @@ internal class NavLeaseScenario(
           Lifecycle.Event.ON_CREATE -> manualEffects.forEach { it.attach() }
           Lifecycle.Event.ON_DESTROY -> {
             pendingAutoEffects.remove(this)
-            effects.asReversed().forEach { it.dispose() }
+            disposeContent()
           }
           else -> Unit
         }
       }
+      contentEffects += effects
       step(description) {
         lifecycle.addObserver(composition)
         if (autoEffects.isNotEmpty()) {
@@ -557,7 +579,10 @@ internal class NavLeaseScenario(
     fun leave() {
       val description =
         if (kind == EffectKind.MANUAL && label.contains('#')) "$label's effect" else label
-      step("$description leaves the composition") { dispose() }
+      step("$description leaves the composition") {
+        departedEffects += this
+        dispose()
+      }
     }
 
     /** Disposes the effect, as disposing its composition does. */
