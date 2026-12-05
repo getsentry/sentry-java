@@ -579,6 +579,12 @@ private fun Nav3SampleApp(
             FragmentScenarioRoute(route, Nav3FragmentMode.PAGER, openFragmentScenario)
           }
         }
+        entry<Nav3Route.MultiNavDisplay> { route ->
+          TracedNav3Route(route, selectedScenario) {
+            Nav3RouteWorkEffect(route, routeWorkOptions)
+            FragmentScenarioRoute(route, Nav3FragmentMode.PANES, openFragmentScenario)
+          }
+        }
         entry<Nav3Route.Landing> { route ->
           TracedNav3Route(route, selectedScenario) {
             Nav3RouteWorkEffect(route, routeWorkOptions)
