@@ -68,7 +68,8 @@ These show the kinds of errors to expect. Add to the list when a device check fi
   Fragments' destruction, not before.
 - **Gestures:** a predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again if the
   gesture is cancelled.
-- **Auto-instrumentation:** scenarios attached an auto-instrumented effect the way they attach the app's own, as its host's content
-  composes. On a device, it attaches only when its `NavDisplay` composes its entries, after its host's lifecycle settles, so its nav root
-  registers later and applies its first back stack update after its lifecycle events. Both lease approaches showed the same order on
-  the device, which placed the cause in how SAGP builds compose, not in either approach.
+- **Composition placement:** scenarios attached an auto-instrumented effect as its host's content composes. On a device, a `NavDisplay`
+  in a subcomposition, e.g., a `Scaffold`'s content, composes its entries later, after its host's lifecycle settles, so its nav root
+  applies its first back stack update after its lifecycle events. The first fix modeled every auto-instrumented effect that way, which
+  the next screen checked, whose `NavDisplay`s sit in a `Column`, contradicted. Where an effect sits in the composition matters, not
+  how it got there. Likewise, an effect added by a later recomposition attaches outside any lifecycle dispatch.
