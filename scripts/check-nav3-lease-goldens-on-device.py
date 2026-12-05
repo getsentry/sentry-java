@@ -15,7 +15,10 @@ Requirements:
   feat(nav3): Name Fragment nav roots after their Fragment in lease traces adds.
 
 Usage:
-    scripts/check-nav3-lease-goldens-on-device.py [--serial SERIAL] [GOLDEN ...]
+    scripts/check-nav3-lease-goldens-on-device.py [--serial SERIAL] [--sagp] [GOLDEN ...]
+
+Pass --sagp for a sample built with -PuseSagp, whose nav roots are auto-instrumented instead of calling
+SentryNavEffect. A check then compares against the golden's SAGP section, where it has one.
 
 With no GOLDEN, checks every golden listed in CHECKS. Exits with 1 if any check fails.
 
@@ -48,6 +51,8 @@ TRACE_PREFIX = "Nav3 lease: "
 LABEL = re.compile(r"\b([A-Z][A-Za-z0-9_]*)(#\d+)?\b")
 
 serial = None
+sagp = False
+API_HEADING = re.compile(r"^#{2,3} (Below API 29|API 29\+)$")
 
 
 # region device
@@ -454,10 +459,16 @@ def golden_lines(check, api):
     with open(os.path.join(GOLDEN_DIRECTORY, check.golden + ".txt"), encoding="utf-8") as file:
         lines = file.read().splitlines()
 
-    sections = [i for i, line in enumerate(lines) if line.startswith("## ")]
+    # The golden's manual transcripts come first; transcripts of its SAGP run, if they differ, follow
+    # under "## SAGP".
+    sagp_start = next((i for i, line in enumerate(lines) if line.startswith("## SAGP")), None)
+    if sagp_start is not None:
+        lines = lines[sagp_start + 1 :] if sagp else lines[:sagp_start]
+
+    sections = [i for i, line in enumerate(lines) if API_HEADING.match(line)]
     if sections:
-        wanted = "## API 29+" if api >= 29 else "## Below API 29"
-        start = next(i for i in sections if lines[i] == wanted)
+        wanted = "API 29+" if api >= 29 else "Below API 29"
+        start = next(i for i in sections if API_HEADING.match(lines[i]).group(1) == wanted)
         end = next((i for i in sections if i > start), len(lines))
         lines = lines[start + 1 : end]
 
@@ -554,12 +565,14 @@ def run(check, api):
 
 
 def main():
-    global serial
+    global serial, sagp
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--serial", help="the device to use, as adb devices lists it")
+    parser.add_argument("--sagp", action="store_true", help="the sample was built with -PuseSagp")
     parser.add_argument("goldens", nargs="*", help="the goldens to check (default: all)")
     args = parser.parse_args()
     serial = args.serial
+    sagp = args.sagp
 
     checks = CHECKS
     if args.goldens:
@@ -569,7 +582,7 @@ def main():
         checks = [check for check in CHECKS if check.golden in args.goldens]
 
     api = api_level()
-    print("Checking %d golden(s) on API %d\n" % (len(checks), api))
+    print("Checking %d golden(s) on API %d%s\n" % (len(checks), api, ", SAGP build" if sagp else ""))
     failures = 0
     try:
         for check in checks:
