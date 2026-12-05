@@ -52,6 +52,8 @@ LABEL = re.compile(r"\b([A-Z][A-Za-z0-9_]*)(#\d+)?\b")
 
 serial = None
 sagp = False
+# The per-root gate's label for an auto-instrumented effect, which it numbers per nav root name.
+GATE_EFFECT = re.compile(r"\b([A-Z][A-Za-z0-9_]*)'s auto-instrumented effect #(\d+)")
 API_HEADING = re.compile(r"^#{2,3} (Below API 29|API 29\+)$")
 
 
@@ -525,6 +527,27 @@ def renamed(lines, renames):
     return [LABEL.sub(replace, line) for line in lines]
 
 
+def gate_effects_renumbered(lines, renames=None):
+    """
+    [lines] with the gate's auto-instrumented effects numbered by appearance, per name after [renames].
+
+    A golden can give each of several nav roots its own name, numbering each one's effect #1, where the
+    sample's nav roots share a name, and the gate numbers their effects #1, #2, and so on.
+    """
+    renames = renames or {}
+    numbers, counts = {}, {}
+
+    def replace(match):
+        name = renames.get(match.group(1), match.group(1))
+        key = (match.group(1), match.group(2))
+        if key not in numbers:
+            counts[name] = counts.get(name, 0) + 1
+            numbers[key] = counts[name]
+        return "%s's auto-instrumented effect #%d" % (match.group(1), numbers[key])
+
+    return [GATE_EFFECT.sub(replace, line) for line in lines]
+
+
 def renumbered(lines):
     """The device's [lines], with nav roots numbered by appearance."""
     numbers, counts = {}, {}
@@ -553,11 +576,20 @@ def run(check, api):
     if check.device_from:
         pattern = re.compile(check.device_from)
         start = next((i for i, line in enumerate(device) if pattern.search(line)), None)
+        # Keep the gate's lines about the nav root's effect, which come just before the nav root registers.
+        if start:
+            name = LABEL.match(device[start]).group(1)
+            while start and (
+                device[start - 1].startswith("  gate ")
+                or device[start - 1].startswith("%s's auto-instrumented effect #" % name)
+                and device[start - 1].endswith("registered with the gate")
+            ):
+                start -= 1
         device = device[start:] if start is not None else []
     if not device:
         raise RuntimeError("the device logged no lease trace; is the sample's SDK debug log on?")
-    expected = renamed(golden_lines(check, api), check.renames)
-    actual = renumbered(device)
+    expected = renamed(gate_effects_renumbered(golden_lines(check, api), check.renames), check.renames)
+    actual = renumbered(gate_effects_renumbered(device))
     return list(difflib.unified_diff(expected, actual, "golden (renamed)", "device", lineterm="", n=2))
 
 
