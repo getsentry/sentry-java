@@ -76,8 +76,16 @@ def screen_size():
 
 def ui_nodes():
     """The visible nodes of the current screen, as (text, center x, center y)."""
-    shell("uiautomator", "dump", "/sdcard/nav3-lease-check.xml")
-    root = ET.fromstring(shell("cat", "/sdcard/nav3-lease-check.xml"))
+    for attempt in range(3):
+        shell("uiautomator", "dump", "/sdcard/nav3-lease-check.xml")
+        try:
+            root = ET.fromstring(shell("cat", "/sdcard/nav3-lease-check.xml"))
+            break
+        except ET.ParseError:
+            # uiautomator sometimes writes an empty dump, e.g., while the screen is changing.
+            if attempt == 2:
+                return []
+            time.sleep(0.5)
     nodes = []
     for node in root.iter("node"):
         text = node.get("text") or node.get("content-desc") or ""
