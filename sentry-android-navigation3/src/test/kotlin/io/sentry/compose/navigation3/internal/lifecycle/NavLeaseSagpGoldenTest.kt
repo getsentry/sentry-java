@@ -11,8 +11,11 @@ import org.junit.Test
  *
  * An auto-instrumented effect comes with each `NavDisplay`, and observes that `NavDisplay`'s back
  * stack. A manual effect the app calls for the same back stack sees the same navigation, so
- * scenarios navigate both. A manual effect called before its `NavDisplay` composes, and attaches,
- * before the auto-instrumented one.
+ * scenarios navigate both.
+ *
+ * As on a device, an auto-instrumented effect attaches when its `NavDisplay` composes its entries,
+ * after its host's lifecycle settles, so after any manual effect beside the `NavDisplay` (see
+ * `NavLeaseScenario.step`). A manual effect called inside a `NavDisplay` entry isn't modeled.
  */
 class NavLeaseSagpGoldenTest {
 
@@ -55,7 +58,8 @@ class NavLeaseSagpGoldenTest {
     leaseScenario(
       "sagp-auto-then-manual",
       "One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same " +
-        "back stack, then navigates.",
+        "back stack, then navigates. The NavDisplay composes its entries, which attaches its " +
+        "effect, only after the Activity's content, so the manual effect still attaches first.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
