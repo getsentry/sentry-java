@@ -530,6 +530,14 @@ CHECKS = [
         sagp_only=True,
     ),
     Check(
+        "sagp-nested-nav-display-leaves-with-its-outer",
+        flow_panes("Detail pane", "Open nested NavDisplay", "Navigate nested", "NavDisplay 1"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
         "sagp-pane-host-recreated-with-several-effects",
         flow_panes("App calls SentryNavEffect", "NavDisplay 2", RECREATE),
         PANES,
