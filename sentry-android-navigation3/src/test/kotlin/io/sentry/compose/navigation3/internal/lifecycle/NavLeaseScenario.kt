@@ -239,6 +239,20 @@ internal class NavLeaseScenario(
   /** An Activity of [type], named after it, in the INITIALIZED state. */
   fun activity(type: KClass<out ScenarioActivity>): ActivityHandle = ActivityHandle(type)
 
+  /**
+   * Removes [effects] from the composition in one step described by [description], e.g., when the
+   * content holding them leaves while their host stays. They're disposed in the order given, so
+   * pass them in the order a device disposes them, which the device check confirms: e.g., an outer
+   * `NavDisplay`'s effect before its nested one's.
+   */
+  fun leave(description: String, vararg effects: NavRoot) =
+    step(description) {
+      effects.forEach { effect ->
+        departedEffects += effect
+        effect.dispose()
+      }
+    }
+
   /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */
   fun withoutScope(block: () -> Unit) {
     step("the SDK stops providing a scope") { providesScope = false }

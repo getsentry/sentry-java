@@ -199,6 +199,25 @@ class NavLeaseSagpGoldenTest {
     }
 
   @Test
+  fun `leaseholder pane's NavDisplay leaves while showing a nested NavDisplay`() =
+    leaseScenario(
+      "sagp-nested-nav-display-leaves-with-its-outer",
+      "The detail pane is removed, so the list pane holds the lease as the only nav root. Its " +
+        "NavDisplay navigates to an entry with a NavDisplay of its own, which navigates. Then " +
+        "the list pane stops showing its NavDisplay, so both leave the composition in one " +
+        "frame. On a device, Compose disposes the outer one's effect first.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (outer) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      removePane(detail)
+      list.navigate(listOf(outer), "Tabs")
+      val inner = list.join(AUTO, "ListPane's Tabs entry composes its nested NavDisplay")
+      list.navigate(listOf(inner), "Tab 2")
+      leave("ListPane stops showing its NavDisplay", outer, inner)
+    }
+
+  @Test
   fun `pane host recreated with several effects in a pane`() =
     leaseScenario(
       "sagp-pane-host-recreated-with-several-effects",

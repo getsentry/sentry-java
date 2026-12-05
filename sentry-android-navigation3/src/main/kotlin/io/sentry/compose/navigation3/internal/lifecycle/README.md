@@ -75,8 +75,9 @@ acquires the lease preemptively, as described in [Lease handoff policy](#lease-h
 - **Effects that leave the composition together leave the gate one at a time,** and the gate switches after each. So if an active effect
   leaves before a dormant one in the same frame, the gate activates the dormant one, which registers, takes the lease, and publishes a
   visit to a `NavDisplay` that's leaving. That's why the gate ignores nested `NavDisplay`s' effects rather than keeping them dormant: when
-  content holding a `NavDisplay` and a nested one leaves, Compose disposes the outer one's effect first (seen on API 28 and 37). Sibling
-  `NavDisplay`s that leave together could still do this.
+  content holding a `NavDisplay` and a nested one leaves, Compose disposes the outer one's effect first (seen on API 28 and 37). See the
+  `sagp-nested-nav-display-leaves-with-its-outer` golden. Sibling `NavDisplay`s that leave together could still do this; no golden covers
+  it yet.
 
 The gate's trace lines say which effect registers with or unregisters from the lease, so they line up with the coordinator's lines that
 follow them.

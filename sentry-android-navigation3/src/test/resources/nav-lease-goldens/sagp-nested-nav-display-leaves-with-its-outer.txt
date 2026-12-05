@@ -1,0 +1,67 @@
+# The detail pane is removed, so the list pane holds the lease as the only nav root. Its NavDisplay navigates to an entry with a NavDisplay of its own, which navigates. Then the list pane stops showing its NavDisplay, so both leave the composition in one frame. On a device, Compose disposes the outer one's effect first.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
+▶ ListPane's content composes, showing List, with an auto-instrumented effect
+    saw ListPane's auto-instrumented effect #1 registered with the gate
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
+    saw ListPane#1 registered (RESUMED, in HomeActivity)
+    saw ListPane#1 applied its first back stack update
+      lease: none → ListPane#1
+      publish ListPane#1
+    saw ListPane#1 started
+    saw ListPane#1 resumed
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
+    saw DetailPane's auto-instrumented effect #1 registered with the gate
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
+    saw DetailPane#1 registered (RESUMED, in HomeActivity)
+    saw DetailPane#1 applied its first back stack update
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    saw DetailPane#1 started
+    saw DetailPane#1 resumed
+    = lease: DetailPane's auto effect; published: DetailPane's auto effect
+▶ Android pauses DetailPane
+    saw DetailPane#1 paused
+      lease: DetailPane#1 → ListPane#1 (ListPane#1 is resumed)
+      unpublish DetailPane#1
+      publish ListPane#1
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ Android stops DetailPane
+    saw DetailPane#1 stopped
+▶ Android destroys DetailPane
+    saw DetailPane#1 destroyed
+    saw DetailPane's auto-instrumented effect #1 left the gate (it was active)
+▶ ListPane navigates to Tabs
+▶ ListPane's Tabs entry composes its nested NavDisplay
+    saw ListPane's auto-instrumented effect #2 registered with the gate
+      gate keeps ListPane's auto-instrumented effect #2 dormant (ListPane's auto-instrumented effect #1 registered first), so the lease doesn't see it
+▶ ListPane navigates to Tab 2
+▶ ListPane stops showing its NavDisplay
+    saw ListPane's auto-instrumented effect #1 left the gate (it was active)
+    saw ListPane#1 left the composition
+      unpublish ListPane#1
+      lease: ListPane#1 → none (no other nav root can take it)
+      gate activates ListPane's auto-instrumented effect #2 (no manual effect or earlier auto-instrumented effect is in its nav root), which registers it with the lease as a new nav root
+    saw ListPane#2 registered (RESUMED, in HomeActivity)
+    saw ListPane#2 started
+    saw ListPane#2 resumed
+      no lease for ListPane#2 (it hasn't applied its first back stack update)
+    saw ListPane#2 applied its first back stack update
+      lease: none → ListPane#2
+      publish ListPane#2
+    saw ListPane's auto-instrumented effect #2 left the gate (it was active)
+    saw ListPane#2 left the composition
+      unpublish ListPane#2
+      lease: ListPane#2 → none (no other nav root can take it)
+    = lease: none; published: none
