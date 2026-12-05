@@ -276,8 +276,11 @@ def flow_products_then(button):
     return flow
 
 
+RECREATE = object()
+
+
 def flow_panes(*taps):
-    """Opens the Multi-NavDisplay panes, then taps each of [taps] in turn."""
+    """Opens the Multi-NavDisplay panes, then taps each of [taps] in turn, or recreates for RECREATE."""
 
     def flow():
         launch_sample()
@@ -285,8 +288,11 @@ def flow_panes(*taps):
         tap("Open panes")
         settle()
         for text in taps:
-            tap(text)
-            settle()
+            if text is RECREATE:
+                recreate_with_night_mode()
+            else:
+                tap(text)
+                settle()
 
     return flow
 
@@ -392,12 +398,14 @@ class Check:
         note=None,
         min_api=1,
         sagp_only=False,
+        destruction_order_varies=False,
     ):
         self.golden = golden
         # The lowest API level whose devices can run the flow.
         self.min_api = min_api
         # Only a SAGP build shows the sample screen the check needs.
         self.sagp_only = sagp_only
+        self.destruction_order_varies = destruction_order_varies
         self.flow = flow
         # Golden name -> sample name.
         self.renames = renames
@@ -490,6 +498,46 @@ CHECKS = [
         ignore=["Nav3Activity"],
         device_from=r"^Nav3ListPaneFragment#\d+ registered",
         sagp_only=True,
+    ),
+    Check(
+        "sagp-leaseholder-manual-effect-joins-and-leaves",
+        flow_panes(
+            "Detail pane",
+            "App calls SentryNavEffect",
+            "Navigate list 1",
+            "App calls SentryNavEffect",
+            "Navigate list 1",
+        ),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
+        "sagp-leaseholder-first-nav-display-leaves",
+        flow_panes("Detail pane", "NavDisplay 2", "Navigate list 2", "NavDisplay 1", "Navigate list 2"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
+        "sagp-nested-nav-display-in-leaseholder",
+        flow_panes("Detail pane", "Open nested NavDisplay", "Navigate nested", "Back list 1"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
+        "sagp-pane-host-recreated-with-several-effects",
+        flow_panes("App calls SentryNavEffect", "NavDisplay 2", RECREATE),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        note="Compares the panes' destruction without its order, which varies between runs.",
+        sagp_only=True,
+        destruction_order_varies=True,
     ),
     # Predictive back gestures need API 33+.
     Check("predictive-back-between-activities", flow_predictive_back, ACTIVITY_FLOWS, min_api=33),
@@ -595,6 +643,41 @@ def gate_effects_renumbered(lines, renames=None):
     return [GATE_EFFECT.sub(replace, line) for line in lines]
 
 
+DESTRUCTION = re.compile(r"^([A-Z][A-Za-z0-9_]*)(#\d+ destroyed$|'s .* left the gate)")
+
+
+def destruction_order_normalized(lines):
+    """
+    [lines] with each run of nav root destructions ordered by nav root name.
+
+    Each destruction is an event and the decisions under it. Android destroys the Fragments of a
+    destroyed Activity in an order that varies between runs, so a check of such a destruction compares
+    its decisions without its order.
+    """
+    groups = []
+    for line in lines:
+        if line.startswith(" ") and groups:
+            groups[-1].append(line)
+        else:
+            groups.append([line])
+    result, run = [], []
+
+    def flush():
+        run.sort(key=lambda group: DESTRUCTION.match(group[0]).group(1))
+        for group in run:
+            result.extend(group)
+        run.clear()
+
+    for group in groups:
+        if DESTRUCTION.match(group[0]):
+            run.append(group)
+        else:
+            flush()
+            result.extend(group)
+    flush()
+    return result
+
+
 def renumbered(lines):
     """The device's [lines], with nav roots numbered by appearance."""
     numbers, counts = {}, {}
@@ -637,6 +720,9 @@ def run(check, api):
         raise RuntimeError("the device logged no lease trace; is the sample's SDK debug log on?")
     expected = renamed(gate_effects_renumbered(golden_lines(check, api), check.renames), check.renames)
     actual = renumbered(gate_effects_renumbered(device))
+    if check.destruction_order_varies:
+        expected = destruction_order_normalized(expected)
+        actual = destruction_order_normalized(actual)
     return list(difflib.unified_diff(expected, actual, "golden (renamed)", "device", lineterm="", n=2))
 
 
