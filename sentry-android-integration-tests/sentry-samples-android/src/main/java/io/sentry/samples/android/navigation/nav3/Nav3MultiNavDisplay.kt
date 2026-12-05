@@ -43,11 +43,7 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.samples.android.BuildConfig
 
 /*
- * The Multi-NavDisplay scenario: two panes side by side, each a Fragment with its own nav root, so
- * both are resumed at once. In a SAGP build, each NavDisplay is auto-instrumented. The list pane
- * has two NavDisplays and switches that add or remove each of them and the app's own
- * SentryNavEffect, so several effects come and go in one nav root while another nav root is
- * resumed beside it.
+ * The panes of the Multi-NavDisplay tab. See Nav3FragmentMode.PANES for the scenarios they test.
  */
 
 /** The list pane: two NavDisplays, and optionally the app's own `SentryNavEffect`. */
@@ -91,6 +87,19 @@ private fun ColumnScope.ListPane() {
   PaneSwitch("NavDisplay 2", showsSecond, "shows_second") { showsSecond = it }
   NavigateButton("Navigate list 1", firstBackStack, "list_1")
   NavigateButton("Navigate list 2", secondBackStack, "list_2")
+  // NavDisplay 1 shows a NavDisplay nested in this entry, as a screen with tabs does.
+  OutlinedButton(
+    onClick = { firstBackStack += Nav3Route.Checkout(NESTED_NAV_DISPLAY) },
+    modifier = Modifier.testTag(nav3TestTag("multi_nav_display_open_nested")),
+  ) {
+    Text("Open nested NavDisplay")
+  }
+  OutlinedButton(
+    onClick = { if (firstBackStack.size > 1) firstBackStack.removeLastOrNull() },
+    modifier = Modifier.testTag(nav3TestTag("multi_nav_display_back_list_1")),
+  ) {
+    Text("Back list 1")
+  }
 
   // The app's own effect observes the same back stack as NavDisplay 1.
   if (callsSentryNavEffect) {
@@ -108,6 +117,19 @@ private fun ColumnScope.ListPane() {
     PaneNavDisplay(secondBackStack)
   }
 }
+
+/** An entry's content with a NavDisplay of its own, as a screen with tabs has. */
+@Composable
+private fun NestedNavDisplay() {
+  Column {
+    Text("Nested NavDisplay")
+    val backStack = rememberSaveableNav3BackStack(Nav3Route.ProductList)
+    NavigateButton("Navigate nested", backStack, "nested")
+    PaneNavDisplay(backStack)
+  }
+}
+
+private const val NESTED_NAV_DISPLAY = "nested"
 
 private fun Fragment.paneComposeView(content: @Composable ColumnScope.() -> Unit): ComposeView =
   ComposeView(requireContext()).apply {
@@ -155,7 +177,11 @@ private fun PaneSwitch(
 }
 
 @Composable
-private fun NavigateButton(label: String, backStack: SnapshotStateList<Nav3Route>, testTag: String) {
+private fun NavigateButton(
+  label: String,
+  backStack: SnapshotStateList<Nav3Route>,
+  testTag: String,
+) {
   var navigations by rememberSaveable { mutableIntStateOf(0) }
   OutlinedButton(
     onClick = {
@@ -177,6 +203,7 @@ private fun ColumnScope.PaneNavDisplay(backStack: SnapshotStateList<Nav3Route>) 
   val navEntryProvider = entryProvider {
     entry<Nav3Route.ProductList> { Text("Products") }
     entry<Nav3Route.Confirmation> { route -> Text("Confirmation ${route.orderId}") }
+    entry<Nav3Route.Checkout> { NestedNavDisplay() }
   }
   Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
     if (BuildConfig.USE_SAGP) {

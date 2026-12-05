@@ -6,13 +6,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import io.sentry.samples.android.BuildConfig
 import io.sentry.samples.android.navigation.common.NavArgs
 import io.sentry.samples.android.navigation.common.RouteNames
 import io.sentry.samples.android.navigation.common.RouteSpec
 import io.sentry.samples.android.navigation.common.RouteSpecs
 import io.sentry.samples.android.navigation.common.displayRoute
 import kotlinx.serialization.EncodeDefault
-import io.sentry.samples.android.BuildConfig
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

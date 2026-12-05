@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -68,16 +70,21 @@ class Nav3FragmentsActivity : FragmentActivity() {
 
   internal companion object {
     const val EXTRA_MODE = "io.sentry.samples.android.navigation.nav3.FRAGMENT_MODE"
+    private const val STATE_SHOWS_DETAIL_PANE = "shows_detail_pane"
   }
 
   /** When true, Fragment `replace` uses a slow enter animation. */
   internal var slowTransitions by mutableStateOf(false)
+
+  /** In the panes scenario, whether the detail pane is shown beside the list pane. */
+  private var showsDetailPane by mutableStateOf(true)
 
   internal val configuration: NavigationSampleConfig
     get() = (intent.extras ?: Bundle()).nav3SampleConfiguration()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    showsDetailPane = savedInstanceState?.getBoolean(STATE_SHOWS_DETAIL_PANE, true) ?: true
     // Nav3Activity applies these options when the sample launches, but the system can restore
     // this Activity in a new process without Nav3Activity, so apply them here as well.
     configuration.applyToCurrentOptions()
@@ -92,6 +99,8 @@ class Nav3FragmentsActivity : FragmentActivity() {
               mode = mode,
               slowTransitions = slowTransitions,
               onSlowTransitionsChanged = { slowTransitions = it },
+              showsDetailPane = showsDetailPane,
+              onShowsDetailPaneChanged = ::showDetailPane,
             )
           }
         }
@@ -154,6 +163,25 @@ class Nav3FragmentsActivity : FragmentActivity() {
     }
   }
 
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    outState.putBoolean(STATE_SHOWS_DETAIL_PANE, showsDetailPane)
+  }
+
+  /** Adds or removes the detail pane, leaving the list pane the only nav root when removed. */
+  private fun showDetailPane(shows: Boolean) {
+    showsDetailPane = shows
+    supportFragmentManager.commit {
+      setReorderingAllowed(true)
+      val detail = supportFragmentManager.findFragmentById(R.id.nav3_detail_pane_container)
+      if (shows && detail == null) {
+        add(R.id.nav3_detail_pane_container, Nav3DetailPaneFragment())
+      } else if (!shows && detail != null) {
+        remove(detail)
+      }
+    }
+  }
+
   internal fun openCheckoutFragment(productId: String) {
     supportFragmentManager.commit {
       setReorderingAllowed(true)
@@ -203,6 +231,28 @@ internal enum class Nav3FragmentMode(val scenario: Nav3Scenario) {
   REPLACE(Nav3Scenario.MULTI_FRAGMENT),
   DIALOG(Nav3Scenario.FRAGMENT_OVERLAY),
   PAGER(Nav3Scenario.VIEW_PAGER2),
+
+  /**
+   * The Multi-NavDisplay tab: two panes side by side, [Nav3ListPaneFragment] and
+   * [Nav3DetailPaneFragment], each with its own nav root, so both are resumed at once. Only SAGP
+   * builds show it, where each `NavDisplay` is auto-instrumented, so one nav root can hold several
+   * effects. The list pane has two `NavDisplay`s and switches that add or remove each of them and
+   * the app's own `SentryNavEffect`. The header's "Detail pane" switch removes the detail pane,
+   * which leaves the list pane holding the lease as the only nav root.
+   *
+   * Each row is a golden scenario in `sentry-android-navigation3`'s `NavLeaseSagpGoldenTest`, and
+   * its steps here are what `scripts/check-nav3-lease-goldens-on-device.py --sagp` does to check it
+   * on a device.
+   *
+   * |Golden scenario                                      |Steps in this tab                                                                                        |What it tests                                                                                           |
+   * |-----------------------------------------------------|---------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+   * |`sagp-manual-effect-in-pane-beside-leaseholder`      |Turn "App calls SentryNavEffect" on, "Navigate list 1", turn it off, "Navigate list 1"                   |A manual effect joins and leaves a nav root while another nav root holds the lease, which shouldn't move|
+   * |`sagp-sibling-nav-display-in-pane-beside-leaseholder`|Turn "NavDisplay 2" on, "Navigate list 2", turn "NavDisplay 1" off, "Navigate list 2"                    |A second `NavDisplay` outlives the first in a nav root beside the leaseholder                           |
+   * |`sagp-leaseholder-manual-effect-joins-and-leaves`    |Turn "Detail pane" off, then as in the first row                                                         |The leaseholder's recording effect changes, which shouldn't drop the lease                              |
+   * |`sagp-leaseholder-first-nav-display-leaves`          |Turn "Detail pane" off, then as in the second row                                                        |The leaseholder's recording `NavDisplay` leaves while another stays                                     |
+   * |`sagp-nested-nav-display-in-leaseholder`             |Turn "Detail pane" off, "Open nested NavDisplay", "Navigate nested", "Back list 1"                       |A `NavDisplay` nested in another's entry, as a screen with tabs has                                     |
+   * |`sagp-pane-host-recreated-with-several-effects`      |Turn "App calls SentryNavEffect" and "NavDisplay 2" on, then change the configuration, e.g., to dark mode|Recreation rebuilds a nav root that holds several effects                                               |
+   */
   PANES(Nav3Scenario.MULTI_NAV_DISPLAY),
 }
 
@@ -427,6 +477,8 @@ private fun MultiFragmentControls(
   mode: Nav3FragmentMode,
   slowTransitions: Boolean,
   onSlowTransitionsChanged: (Boolean) -> Unit,
+  showsDetailPane: Boolean,
+  onShowsDetailPaneChanged: (Boolean) -> Unit,
 ) {
   Surface(
     shadowElevation = 4.dp,
@@ -445,9 +497,26 @@ private fun MultiFragmentControls(
             )
           }
         }
+        Nav3FragmentMode.PANES -> {
+          Row(
+            modifier =
+              Modifier.toggleable(
+                value = showsDetailPane,
+                role = Role.Switch,
+                onValueChange = onShowsDetailPaneChanged,
+              ),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Detail pane", modifier = Modifier.weight(1f))
+            Switch(
+              checked = showsDetailPane,
+              onCheckedChange = null,
+              modifier = Modifier.testTag(nav3TestTag("multi_nav_display_detail_pane")),
+            )
+          }
+        }
         Nav3FragmentMode.DIALOG,
-        Nav3FragmentMode.PAGER,
-        Nav3FragmentMode.PANES -> Unit
+        Nav3FragmentMode.PAGER -> Unit
       }
     }
   }
