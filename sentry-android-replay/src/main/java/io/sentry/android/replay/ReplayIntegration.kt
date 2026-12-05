@@ -57,6 +57,7 @@ import io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion
 import io.sentry.util.Random
 import java.io.Closeable
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.Date
 import java.util.LinkedList
 import java.util.concurrent.CopyOnWriteArraySet
@@ -66,6 +67,7 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import org.jetbrains.annotations.ApiStatus
 
 public class ReplayIntegration(
   private val context: Context,
@@ -76,6 +78,7 @@ public class ReplayIntegration(
   Integration,
   Closeable,
   ScreenshotRecorderCallback,
+  ReplayFrameReceiver,
   TouchRecorderCallback,
   ReplayController,
   IConnectionStatusObserver,
@@ -91,6 +94,8 @@ public class ReplayIntegration(
     // read after the replay stopped, so the startup cleanup of previous replays must keep them.
     // Shared across instances, because a second SDK init registers a new ReplayIntegration.
     val replayIdsOfThisProcess = CopyOnWriteArraySet<String>()
+
+    private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
   // needed for the Java's call site
@@ -118,6 +123,9 @@ public class ReplayIntegration(
   private lateinit var options: SentryOptions
   private var scopes: IScopes? = null
   private var recorder: Recorder? = null
+  @Volatile private var recorderFactory: ReplayRecorderFactory? = null
+  private var windowSizeTracker: WindowSizeTracker? = null
+  private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
   private val random = ThreadLocal<Random>()
   internal val rootViewsSpy by lazy { RootViewsSpy.install() }
@@ -150,6 +158,18 @@ public class ReplayIntegration(
   private var gestureRecorderProvider: (() -> GestureRecorder)? = null
   private val state = AtomicReference(ReplayState())
 
+  /**
+   * Sets the factory of the [Recorder] that captures frames in place of the replay's own one, which
+   * draws the app's views. It takes effect when this integration registers, so it must be set
+   * before, e.g. in the options configuration callback of `SentryAndroid.init`. The recorder hands
+   * its frames to [onFrame], in the size [Recorder.onConfigurationChanged] gives it, which the
+   * replay works out from the app's window as it does for its own recorder.
+   */
+  @ApiStatus.Internal
+  public fun setRecorderFactory(factory: ReplayRecorderFactory?) {
+    recorderFactory = factory
+  }
+
   override fun register(scopes: IScopes, options: SentryOptions) {
     this.options = options
 
@@ -161,7 +181,10 @@ public class ReplayIntegration(
     this.scopes = scopes
     recorder =
       recorderProvider?.invoke()
+        ?: recorderFactory?.create(this)
         ?: WindowRecorder(options, this, this, mainLooperHandler, replayExecutor)
+    windowSizeTracker =
+      if (recorder is OnRootViewsChangedListener) null else WindowSizeTracker(options, this)
     gestureRecorder = gestureRecorderProvider?.invoke() ?: GestureRecorder(options, this)
     isEnabled.set(true)
 
@@ -478,23 +501,85 @@ public class ReplayIntegration(
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
     state.get().captureStrategy?.onScreenshotRecorded(bitmap) { frameTimeStamp ->
-      val observer = options.sessionReplay.frameObserver
-      if (observer != null) {
-        val copy = bitmap.copy(bitmap.config!!, false)
-        if (copy != null) {
-          try {
-            val hint = Hint()
-            hint.set(TypeCheckHint.REPLAY_FRAME_BITMAP, copy)
-            observer.onMaskedFrameCaptured(hint, frameTimeStamp, screen)
-          } catch (e: Throwable) {
-            options.logger.log(ERROR, "Error in ReplayFrameObserver", e)
-            copy.recycle()
-          }
-        }
-      }
-      addFrame(bitmap, frameTimeStamp, screen)
+      storeFrame(this, bitmap, frameTimeStamp, screen)
     }
     enqueueOnMainThread { checkCanRecord() }
+  }
+
+  /**
+   * Records a frame the recorder of [setRecorderFactory] captured. The calling thread only hands it
+   * over: the pixels are copied into a bitmap and stored on the replay's own thread. A frame that
+   * arrives while the replay is stopped or paused is dropped.
+   */
+  override fun onFrame(pixels: ByteArray, width: Int, height: Int) {
+    val current = state.get()
+    if (current.lifecycleState != STARTED && current.lifecycleState != RESUMED) {
+      return
+    }
+    val captureStrategy = current.captureStrategy ?: return
+    if (
+      width <= 0 ||
+        height <= 0 ||
+        pixels.size.toLong() != width.toLong() * height * RGBA_BYTES_PER_PIXEL
+    ) {
+      options.logger.log(
+        ERROR,
+        "Session replay dropped a frame of %d bytes, which doesn't hold %dx%d RGBA pixels",
+        pixels.size,
+        width,
+        height,
+      )
+      return
+    }
+
+    var screen: String? = null
+    scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
+    captureStrategy.onScreenshotRecorded { frameTimeStamp ->
+      storeFrame(this, fillFrameBitmap(pixels, width, height), frameTimeStamp, screen)
+    }
+    enqueueOnMainThread { checkCanRecord() }
+  }
+
+  /** Copies [pixels] into [frameBitmap], which is reused while the frame size stays the same. */
+  private fun fillFrameBitmap(pixels: ByteArray, width: Int, height: Int): Bitmap {
+    val bitmap =
+      frameBitmap?.takeIf { it.width == width && it.height == height }
+        ?: newFrameBitmap(width, height)
+    bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
+    return bitmap
+  }
+
+  private fun newFrameBitmap(width: Int, height: Int): Bitmap {
+    frameBitmap?.recycle()
+    // A failed allocation must not leave the recycled bitmap for a later frame of the old size.
+    frameBitmap = null
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+      it.setHasAlpha(false)
+      frameBitmap = it
+    }
+  }
+
+  private fun storeFrame(
+    cache: ReplayCache,
+    bitmap: Bitmap,
+    frameTimeStamp: Long,
+    screen: String?,
+  ) {
+    val observer = options.sessionReplay.frameObserver
+    if (observer != null) {
+      val copy = bitmap.copy(bitmap.config!!, false)
+      if (copy != null) {
+        try {
+          val hint = Hint()
+          hint.set(TypeCheckHint.REPLAY_FRAME_BITMAP, copy)
+          observer.onMaskedFrameCaptured(hint, frameTimeStamp, screen)
+        } catch (e: Throwable) {
+          options.logger.log(ERROR, "Error in ReplayFrameObserver", e)
+          copy.recycle()
+        }
+      }
+    }
+    cache.addFrame(bitmap, frameTimeStamp, screen)
   }
 
   override fun onScreenshotRecorded(screenshot: File, frameTimestamp: Long) {
@@ -649,12 +734,17 @@ public class ReplayIntegration(
     if (recorder is OnRootViewsChangedListener) {
       rootViewsSpy.listeners += (recorder as OnRootViewsChangedListener)
     }
+    windowSizeTracker?.let { rootViewsSpy.listeners += it }
     rootViewsSpy.listeners += gestureRecorder
   }
 
   private fun unregisterRootViewListeners() {
     if (recorder is OnRootViewsChangedListener) {
       rootViewsSpy.listeners -= (recorder as OnRootViewsChangedListener)
+    }
+    windowSizeTracker?.let {
+      rootViewsSpy.listeners -= it
+      it.reset()
     }
     rootViewsSpy.listeners -= gestureRecorder
   }
