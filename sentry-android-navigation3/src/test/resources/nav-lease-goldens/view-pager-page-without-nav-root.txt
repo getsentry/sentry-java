@@ -30,3 +30,39 @@
       lease: none → FirstPage#1
       publish FirstPage#1
     = lease: FirstPage#1; published: FirstPage#1
+
+## SAGP: an auto-instrumented effect wherever the scenario composes content
+# Same below API 29 and on API 29+.
+
+▶ Android creates PagerActivity
+▶ Android starts PagerActivity
+▶ Android resumes PagerActivity
+▶ Android creates FirstPage
+▶ FirstPage's content composes, showing First
+▶ Android starts FirstPage
+▶ Android resumes FirstPage
+▶ FirstPage's NavDisplay composes its entries
+    saw FirstPage's auto-instrumented effect #1 registered with the gate
+      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw FirstPage#1 registered (RESUMED, in PagerActivity)
+    saw FirstPage#1 started
+    saw FirstPage#1 resumed
+      no lease for FirstPage#1 (it hasn't applied its first back stack update)
+    saw FirstPage#1 applied its first back stack update
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1
+▶ Android creates PlainPage
+▶ Android starts PlainPage
+▶ Android pauses FirstPage
+    saw FirstPage#1 paused
+      lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
+      unpublish FirstPage#1
+    = lease: none; published: none
+▶ Android resumes PlainPage
+▶ Android pauses PlainPage
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1

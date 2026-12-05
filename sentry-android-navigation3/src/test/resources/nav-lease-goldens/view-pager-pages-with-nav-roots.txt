@@ -50,3 +50,65 @@
       lease: none → FirstPage#1
       publish FirstPage#1
     = lease: FirstPage#1; published: FirstPage#1
+
+## SAGP: an auto-instrumented effect wherever the scenario composes content
+# Same below API 29 and on API 29+.
+
+▶ Android creates PagerActivity
+▶ Android starts PagerActivity
+▶ Android resumes PagerActivity
+▶ Android creates FirstPage
+▶ FirstPage's content composes, showing First
+▶ Android starts FirstPage
+▶ Android resumes FirstPage
+▶ FirstPage's NavDisplay composes its entries
+    saw FirstPage's auto-instrumented effect #1 registered with the gate
+      gate activates FirstPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw FirstPage#1 registered (RESUMED, in PagerActivity)
+    saw FirstPage#1 started
+    saw FirstPage#1 resumed
+      no lease for FirstPage#1 (it hasn't applied its first back stack update)
+    saw FirstPage#1 applied its first back stack update
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1
+▶ Android creates SecondPage
+▶ SecondPage's content composes, showing Second
+▶ Android starts SecondPage
+▶ SecondPage's NavDisplay composes its entries
+    saw SecondPage's auto-instrumented effect #1 registered with the gate
+      gate activates SecondPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw SecondPage#1 registered (STARTED, in PagerActivity)
+    saw SecondPage#1 started
+    saw SecondPage#1 applied its first back stack update
+      no lease for SecondPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+▶ Android creates ThirdPage
+▶ ThirdPage's content composes, showing Third
+▶ Android starts ThirdPage
+▶ ThirdPage's NavDisplay composes its entries
+    saw ThirdPage's auto-instrumented effect #1 registered with the gate
+      gate activates ThirdPage's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw ThirdPage#1 registered (STARTED, in PagerActivity)
+    saw ThirdPage#1 started
+    saw ThirdPage#1 applied its first back stack update
+      no lease for ThirdPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+▶ Android pauses FirstPage
+    saw FirstPage#1 paused
+      lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
+      unpublish FirstPage#1
+    = lease: none; published: none
+▶ Android resumes SecondPage
+    saw SecondPage#1 resumed
+      lease: none → SecondPage#1
+      publish SecondPage#1
+    = lease: SecondPage#1; published: SecondPage#1
+▶ Android pauses SecondPage
+    saw SecondPage#1 paused
+      lease: SecondPage#1 → none (SecondPage#1 paused while PagerActivity stays resumed)
+      unpublish SecondPage#1
+    = lease: none; published: none
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed
+      lease: none → FirstPage#1
+      publish FirstPage#1
+    = lease: FirstPage#1; published: FirstPage#1
