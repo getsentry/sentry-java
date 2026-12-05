@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Features
+
+- NDK: Attach the stack traces of all threads to sentry-native's app-hang events, opt-in through `SentryAndroidOptions.setNdkAppHangAttachAllThreads(true)` or the `io.sentry.ndk.app-hang.attach-all-threads` manifest entry ([#6770](https://github.com/getsentry/sentry-java/pull/6770))
+
 ### Fixes
 
 - Session Replay: Stop dropping or freezing video when the device clock changes mid-recording ([#6542](https://github.com/getsentry/sentry-java/pull/6542))
