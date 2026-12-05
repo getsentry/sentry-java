@@ -1,0 +1,74 @@
+# The detail pane is removed, so the list pane holds the lease as the only nav root, as in a single-screen app. Its app starts calling SentryNavEffect for its NavDisplay's back stack, navigates, stops calling it, and navigates again.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
+▶ ListPane's content composes, showing List, with an auto-instrumented effect
+    saw ListPane's auto-instrumented effect #1 registered with the gate
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw ListPane#1 registered (RESUMED, in HomeActivity)
+    saw ListPane#1 applied its first back stack update
+      lease: none → ListPane#1
+      publish ListPane#1
+    saw ListPane#1 started
+    saw ListPane#1 resumed
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
+    saw DetailPane's auto-instrumented effect #1 registered with the gate
+      gate activates DetailPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw DetailPane#1 registered (RESUMED, in HomeActivity)
+    saw DetailPane#1 applied its first back stack update
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    saw DetailPane#1 started
+    saw DetailPane#1 resumed
+    = lease: DetailPane's auto effect; published: DetailPane's auto effect
+▶ Android pauses DetailPane
+    saw DetailPane#1 paused
+      lease: DetailPane#1 → ListPane#1 (ListPane#1 is resumed)
+      unpublish DetailPane#1
+      publish ListPane#1
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ Android stops DetailPane
+    saw DetailPane#1 stopped
+▶ Android destroys DetailPane
+    saw DetailPane#1 destroyed
+    saw DetailPane's auto-instrumented effect #1 left the gate
+▶ ListPane's app starts calling SentryNavEffect
+    saw ListPane's manual effect registered with the gate
+      gate deactivates ListPane's auto-instrumented effect #1 (a manual effect is present in its nav root)
+    saw ListPane#1 left the composition
+      unpublish ListPane#1
+      lease: ListPane#1 → none (no other nav root can take it)
+    saw ListPane#2 registered (RESUMED, in HomeActivity)
+    saw ListPane#2 started
+    saw ListPane#2 resumed
+      no lease for ListPane#2 (it hasn't applied its first back stack update)
+    saw ListPane#2 applied its first back stack update
+      lease: none → ListPane#2
+      publish ListPane#2
+    = lease: ListPane's manual effect; published: ListPane's manual effect
+▶ ListPane navigates to Item
+▶ ListPane's manual effect leaves the composition
+    saw ListPane#2 left the composition
+      unpublish ListPane#2
+      lease: ListPane#2 → none (no other nav root can take it)
+    saw ListPane's manual effect left the gate
+      gate activates ListPane's auto-instrumented effect #1 (no manual effect or earlier auto-instrumented effect is in its nav root)
+    saw ListPane#3 registered (RESUMED, in HomeActivity)
+    saw ListPane#3 started
+    saw ListPane#3 resumed
+      no lease for ListPane#3 (it hasn't applied its first back stack update)
+    saw ListPane#3 applied its first back stack update
+      lease: none → ListPane#3
+      publish ListPane#3
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ ListPane navigates to Item 2
