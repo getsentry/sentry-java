@@ -46,7 +46,8 @@ Only a device makes every row real.
    from a device, e.g., because no app flow produces it.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
-4. **Run scenarios at every API level whose callbacks differ.** `NavLeaseGoldenTest` runs each scenario below API 29 and on API 29+.
+4. **Run scenarios in every configuration whose events differ.** Each scenario runs below API 29 and on API 29+, and as a SAGP build.
+   Check a SAGP build on a device with the script's `--sagp` flag.
 5. **Trace every decision, including decisions to do nothing.** A silent decision makes different paths produce the same transcript, so
    a golden can't show which path ran or that one changed.
 6. **Leave events no app flow produces to unit tests.** Missing scopes, races, and defensive checks belong in `NavLeaseCoordinatorTest`,
@@ -67,3 +68,7 @@ These show the kinds of errors to expect. Add to the list when a device check fi
   Fragments' destruction, not before.
 - **Gestures:** a predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again if the
   gesture is cancelled.
+- **Auto-instrumentation:** scenarios attached an auto-instrumented effect the way they attach the app's own, as its host's content
+  composes. On a device, it attaches only when its `NavDisplay` composes its entries, after its host's lifecycle settles, so its nav root
+  registers later and applies its first back stack update after its lifecycle events. Both lease approaches showed the same order on
+  the device, which placed the cause in how SAGP builds compose, not in either approach.

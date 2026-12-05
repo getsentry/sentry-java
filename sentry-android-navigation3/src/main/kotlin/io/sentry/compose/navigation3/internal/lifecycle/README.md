@@ -329,6 +329,11 @@ response, the coordinator's decisions are nested under that, and `=` marks the l
 Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
 transcript when both agree, or one per API level when they don't.
 
+Each scenario also runs as a build with the Sentry Android Gradle Plugin's auto-instrumentation, with an auto-instrumented effect
+wherever it composes content. When those transcripts differ from the scenario's own, the golden file adds them under `## SAGP`. An
+auto-instrumented effect attaches when its `NavDisplay` composes its entries, after its host's lifecycle settles, so its nav root's
+earlier lifecycle events come before its first back stack update.
+
 A golden scenario's event order is written by hand, so a passing golden test only shows that the policy handles that order. See
 [TESTING.md](TESTING.md) for why that order needs checking against a device, and how.
 
