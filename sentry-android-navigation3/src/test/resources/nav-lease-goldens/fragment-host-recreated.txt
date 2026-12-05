@@ -89,3 +89,103 @@
     saw ListFragment#2 started
     saw ListFragment#2 resumed
     = lease: ListFragment#2; published: ListFragment#2
+
+## SAGP: an auto-instrumented effect wherever the scenario composes content
+
+### Below API 29
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+▶ ListFragment's NavDisplay composes its entries
+    saw ListFragment#1 registered (RESUMED, in HomeActivity)
+    saw ListFragment#1 started
+    saw ListFragment#1 resumed
+      no lease for ListFragment#1 (it hasn't applied its first back stack update)
+    saw ListFragment#1 applied its first back stack update
+      lease: none → ListFragment#1
+      publish ListFragment#1
+    = lease: ListFragment#1; published: ListFragment#1
+▶ Android pauses HomeActivity
+▶ Android pauses ListFragment
+    saw ListFragment#1 paused
+      lease kept: ListFragment#1 (no other nav root is resumed, and HomeActivity paused)
+▶ Android stops HomeActivity
+▶ Android stops ListFragment
+    saw ListFragment#1 stopped
+      lease kept: ListFragment#1 (no other nav root is resumed)
+▶ Android destroys HomeActivity
+    saw HomeActivity destroyed
+      ListFragment#1 doesn't retry its nav transaction (HomeActivity hosts it)
+    saw ListFragment#1 destroyed
+      unpublish ListFragment#1
+      lease: ListFragment#1 → none (no other nav root can take it)
+    = lease: none; published: none
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+▶ ListFragment's NavDisplay composes its entries
+    saw ListFragment#2 registered (RESUMED, in HomeActivity)
+    saw ListFragment#2 started
+    saw ListFragment#2 resumed
+      no lease for ListFragment#2 (it hasn't applied its first back stack update)
+    saw ListFragment#2 applied its first back stack update
+      lease: none → ListFragment#2
+      publish ListFragment#2
+    = lease: ListFragment#2; published: ListFragment#2
+
+### API 29+
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+▶ ListFragment's NavDisplay composes its entries
+    saw ListFragment#1 registered (RESUMED, in HomeActivity)
+    saw ListFragment#1 started
+    saw ListFragment#1 resumed
+      no lease for ListFragment#1 (it hasn't applied its first back stack update)
+    saw ListFragment#1 applied its first back stack update
+      lease: none → ListFragment#1
+      publish ListFragment#1
+    = lease: ListFragment#1; published: ListFragment#1
+▶ Android pauses HomeActivity
+▶ Android pauses ListFragment
+    saw ListFragment#1 paused
+      lease kept: ListFragment#1 (no other nav root is resumed, and HomeActivity paused)
+▶ Android stops HomeActivity
+▶ Android stops ListFragment
+    saw ListFragment#1 stopped
+      lease kept: ListFragment#1 (no other nav root is resumed)
+▶ Android destroys HomeActivity
+    saw ListFragment#1 destroyed
+      unpublish ListFragment#1
+      lease: ListFragment#1 → none (no other nav root can take it)
+    = lease: none; published: none
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+▶ ListFragment's NavDisplay composes its entries
+    saw ListFragment#2 registered (RESUMED, in HomeActivity)
+    saw ListFragment#2 started
+    saw ListFragment#2 resumed
+      no lease for ListFragment#2 (it hasn't applied its first back stack update)
+    saw ListFragment#2 applied its first back stack update
+      lease: none → ListFragment#2
+      publish ListFragment#2
+    = lease: ListFragment#2; published: ListFragment#2

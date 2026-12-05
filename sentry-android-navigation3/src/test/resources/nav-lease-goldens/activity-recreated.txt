@@ -34,3 +34,44 @@
     saw HomeActivity#2 started
     saw HomeActivity#2 resumed
     = lease: HomeActivity#2; published: HomeActivity#2
+
+## SAGP: an auto-instrumented effect wherever the scenario composes content
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+      no lease for HomeActivity#1 (it hasn't applied its first back stack update)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 destroyed
+      unpublish HomeActivity#1
+      lease: HomeActivity#1 → none (no other nav root can take it)
+    = lease: none; published: none
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity#2 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#2 started
+    saw HomeActivity#2 resumed
+      no lease for HomeActivity#2 (it hasn't applied its first back stack update)
+    saw HomeActivity#2 applied its first back stack update
+      lease: none → HomeActivity#2
+      publish HomeActivity#2
+    = lease: HomeActivity#2; published: HomeActivity#2

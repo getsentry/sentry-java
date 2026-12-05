@@ -37,6 +37,11 @@ import org.mockito.kotlin.whenever
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.
  *
+ * Then runs [block] again with an auto-instrumented effect wherever it calls
+ * [NavLeaseScenario.LifecycleHandle.compose], as a build with the Sentry Android Gradle Plugin's
+ * auto-instrumentation has instead of the app's own `SentryNavEffect`. If those runs differ, the
+ * golden file adds them under `## SAGP`.
+ *
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
@@ -46,17 +51,17 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
     return
   }
 
-  val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavLeaseScenario(apiLevel).apply(block).apply { finish() }.transcript
+  fun transcripts(kind: NavLeaseScenario.EffectKind) = API_LEVELS.map { apiLevel ->
+    NavLeaseScenario(apiLevel, kind).apply(block).apply { finish() }.transcript
   }
-  val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
-  val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
-  val transcript =
-    if (below29 == from29) {
-      "# $description\n# Same below API 29 and on API 29+.\n\n$below29"
-    } else {
-      "# $description\n\n## Below API 29\n\n$below29\n## API 29+\n\n$from29"
-    }
+  val manual = transcripts(NavLeaseScenario.EffectKind.MANUAL)
+  val sagp = transcripts(NavLeaseScenario.EffectKind.AUTO)
+  var transcript = "# $description\n" + byApiLevel(manual, heading = "##")
+  if (sagp != manual) {
+    transcript +=
+      "\n## SAGP: an auto-instrumented effect wherever the scenario composes content\n" +
+        byApiLevel(sagp, heading = "###")
+  }
   val file = File(GOLDEN_DIRECTORY, "$name.txt")
 
   if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
@@ -78,6 +83,19 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
     )
     .that(transcript)
     .isEqualTo(file.readText())
+}
+
+/**
+ * The [transcripts] of a scenario below API 29 and on API 29+: one if they agree, or each under a
+ * [heading] naming its API level.
+ */
+private fun byApiLevel(transcripts: List<String>, heading: String): String {
+  val (below29, from29) = transcripts
+  return if (below29 == from29) {
+    "# Same below API 29 and on API 29+.\n\n$below29"
+  } else {
+    "\n$heading Below API 29\n\n$below29\n$heading API 29+\n\n$from29"
+  }
 }
 
 /** Relative to the module's directory, the working directory of its unit tests. */
@@ -130,7 +148,11 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
  * API 29+, after.
  */
-internal class NavLeaseScenario(private val apiLevel: Int) {
+internal class NavLeaseScenario(
+  private val apiLevel: Int,
+  /** The kind of effect [LifecycleHandle.compose] composes. */
+  private val composedKind: EffectKind = EffectKind.MANUAL,
+) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -294,12 +316,15 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * is being dispatched, and `LifecycleRegistry` replays later events to the coordinator only
      * after it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
      * composition is disposed on ON_DESTROY, which disposes the effect.
+     *
+     * In a scenario's SAGP run, the effect is auto-instrumented instead, and attaches as [step]
+     * describes.
      */
     fun compose(destination: String): NavRoot {
       val number = (registrationsByName[name] ?: 0) + 1
       registrationsByName[name] = number
       return compose(
-          listOf(EffectKind.MANUAL to "$name#$number"),
+          listOf(composedKind to "$name#$number"),
           "$name's content composes, showing $destination",
         )
         .single()

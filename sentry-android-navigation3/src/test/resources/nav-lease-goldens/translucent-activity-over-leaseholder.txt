@@ -47,3 +47,57 @@
     saw DetailActivity#1 destroyed
     saw DetailActivity destroyed
       HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
+
+## SAGP: an auto-instrumented effect wherever the scenario composes content
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+▶ HomeActivity's NavDisplay composes its entries
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
+    saw HomeActivity#1 started
+    saw HomeActivity#1 resumed
+      no lease for HomeActivity#1 (it hasn't applied its first back stack update)
+    saw HomeActivity#1 applied its first back stack update
+      lease: none → HomeActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused
+      lease kept: HomeActivity#1 (no other nav root is resumed)
+▶ Android creates DetailActivity
+    saw DetailActivity created
+      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
+      unpublish HomeActivity#1
+    = lease: none; published: none
+▶ Android starts DetailActivity
+▶ Android resumes DetailActivity
+▶ DetailActivity's content composes, showing Detail
+▶ DetailActivity's NavDisplay composes its entries
+    saw DetailActivity#1 registered (RESUMED, in DetailActivity)
+    saw DetailActivity#1 started
+    saw DetailActivity#1 resumed
+      no lease for DetailActivity#1 (it hasn't applied its first back stack update)
+    saw DetailActivity#1 applied its first back stack update
+      lease: none → DetailActivity#1
+      publish DetailActivity#1
+    = lease: DetailActivity#1; published: DetailActivity#1
+▶ Android pauses DetailActivity
+    saw DetailActivity#1 paused
+      lease kept: DetailActivity#1 (no other nav root is resumed)
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed
+      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
+    saw HomeActivity#1 resumed
+      lease: DetailActivity#1 → HomeActivity#1
+      unpublish DetailActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+▶ Android stops DetailActivity
+    saw DetailActivity#1 stopped
+▶ Android destroys DetailActivity
+    saw DetailActivity#1 destroyed
+    saw DetailActivity destroyed
+      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
