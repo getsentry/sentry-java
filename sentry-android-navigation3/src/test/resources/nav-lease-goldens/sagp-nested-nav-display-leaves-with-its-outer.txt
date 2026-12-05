@@ -1,0 +1,53 @@
+# The detail pane is removed, so the list pane holds the lease as the only nav root. Its NavDisplay navigates to an entry with a NavDisplay of its own, which navigates. Then the list pane stops showing its NavDisplay, so both leave the composition in one frame. On a device, Compose disposes the outer one's effect first.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
+▶ ListPane's content composes, showing List, with an auto-instrumented effect
+    saw ListPane#1 registered (RESUMED, in HomeActivity)
+    saw ListPane#1 applied its first back stack update
+      lease: none → ListPane#1
+      publish ListPane#1
+    saw ListPane#1 started
+    saw ListPane#1 resumed
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ DetailPane's content composes, showing Detail, with an auto-instrumented effect
+    saw DetailPane#1 registered (RESUMED, in HomeActivity)
+    saw DetailPane#1 applied its first back stack update
+      lease: ListPane#1 → DetailPane#1
+      unpublish ListPane#1
+      publish DetailPane#1
+    saw DetailPane#1 started
+    saw DetailPane#1 resumed
+    = lease: DetailPane's auto effect; published: DetailPane's auto effect
+▶ Android pauses DetailPane
+    saw DetailPane#1 paused
+      lease: DetailPane#1 → ListPane#1 (ListPane#1 is resumed)
+      unpublish DetailPane#1
+      publish ListPane#1
+    = lease: ListPane's auto effect; published: ListPane's auto effect
+▶ Android stops DetailPane
+    saw DetailPane#1 stopped
+▶ Android destroys DetailPane
+    saw DetailPane#1 destroyed
+▶ ListPane navigates to Tabs
+▶ ListPane's Tabs entry composes its nested NavDisplay
+    saw ListPane#1 joined by auto-instrumented effect
+      ListPane#1 keeps its auto-instrumented effect active (it joined first)
+▶ ListPane navigates to Tab 2
+▶ ListPane stops showing its NavDisplay
+    saw ListPane#1's auto-instrumented effect left the composition
+      unpublish ListPane#1's auto-instrumented effect
+    saw ListPane#1's auto-instrumented effect left the composition (it wasn't active)
+    saw ListPane#1 left the composition
+      unpublish ListPane#1
+      lease: ListPane#1 → none (no other nav root can take it)
+    saw the main thread run a posted reelection
+    = lease: none; published: none
