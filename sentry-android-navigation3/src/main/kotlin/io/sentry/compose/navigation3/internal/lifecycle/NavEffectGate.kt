@@ -30,6 +30,18 @@ import io.sentry.SentryLevel
  * once lets an effect start recording before the destination's own effects run in the same frame,
  * so they see its nav transaction.
  *
+ * **How the lease sees the gate's decisions**
+ *
+ * The gate never decides which nav root holds the nav lease. It decides which effects are
+ * registered with [NavLeaseCoordinator]: an auto-instrumented effect registers when the gate
+ * activates it and unregisters when the gate deactivates it, and a manual effect registers on its
+ * own. The coordinator can't tell one effect of a nav root from another, so whenever the gate
+ * switches which effect records for a nav root, the coordinator sees that nav root leave and a new
+ * one arrive, and applies its lease policy to them as such. To predict what a switch does to the
+ * lease, apply the policy to "a nav root left, and a new one arrived". See this package's README,
+ * which lists each switch and its consequences, e.g., that the new arrival can take the lease from
+ * another resumed nav root.
+ *
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. Confine its use to the main thread, where compositions apply

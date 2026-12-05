@@ -43,6 +43,33 @@ is what a correctly placed manual effect sees as its `LocalLifecycleOwner`. `Nav
 Activity or Fragment, an auto-instrumented effect records only if no manual effect is present and no other auto-instrumented effect
 registered before it. Manual effects are never suppressed, so rule 3 still holds as long as the host app follows it for its own effects.
 
+## How the lease sees `NavEffectGate`'s decisions
+
+`NavEffectGate` never decides which nav root holds the lease. It decides which effects are registered with `NavLeaseCoordinator`: an
+auto-instrumented effect registers while the gate keeps it active, and a manual effect registers on its own. The coordinator can't tell one
+effect of a nav root from another. So whenever the gate switches which effect records for an Activity or Fragment, the coordinator sees a
+nav root leave and a new one arrive, and the [lease policy](#lease-policy) applies to them as it would to any nav roots.
+
+| In one Activity or Fragment                                                        | What the coordinator sees                                                        |
+|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| The first auto-instrumented effect registers                                       | A nav root arrives                                                               |
+| An auto-instrumented effect registers behind an active one, or beside a manual one | Nothing                                                                          |
+| A manual effect registers beside an active auto-instrumented effect                | The auto-instrumented effect's nav root leaves, then the manual effect's arrives |
+| The manual effect leaves, so an auto-instrumented effect takes over                | The manual effect's nav root leaves, then the auto-instrumented effect's arrives |
+| The active auto-instrumented effect leaves, so a dormant one takes over            | A nav root leaves, then a new one arrives                                        |
+| The active auto-instrumented effect leaves, with none left                         | A nav root leaves                                                                |
+| A dormant auto-instrumented effect leaves                                          | Nothing                                                                          |
+
+To predict what a switch does to the lease, apply the lease policy to "a nav root left, and a new one arrived". The arrival is a new
+registration with none of its predecessor's history. In particular, its first back stack update acquires the lease preemptively, as
+described in [Lease handoff policy](#lease-handoff-policy). So:
+
+- **If the nav root held the lease,** the lease leaves with the departing effect and comes back on the arrival's first back stack update,
+  which follows at once. The departing effect's nav transaction is finished, and the arrival starts a new one for the same screen. While
+  the lease is away, the policy may hand it to a displaced nav root that's still visible, which then loses it again.
+- **If another resumed nav root holds the lease,** the arrival takes it, though nothing the user sees has changed. That needs two nav roots
+  the user can interact with at once, which rule 4 of [Limitations](#limitations) excludes.
+
 ## Lease policy
 
 `NavLeaseCoordinator` implements the lease policy that supports the scenarios from the Navigation for Android docs. The policy assumes that,
