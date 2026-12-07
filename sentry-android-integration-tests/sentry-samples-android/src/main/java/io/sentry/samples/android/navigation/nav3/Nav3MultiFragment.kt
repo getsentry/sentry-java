@@ -236,9 +236,9 @@ internal enum class Nav3FragmentMode(val scenario: Nav3Scenario) {
    * The Multi-NavDisplay tab: two panes side by side, [Nav3ListPaneFragment] and
    * [Nav3DetailPaneFragment], each with its own nav root, so both are resumed at once. Only SAGP
    * builds show it, where each `NavDisplay` is auto-instrumented, so one nav root can hold several
-   * effects. The list pane has two `NavDisplay`s and switches that add or remove each of them and
-   * the app's own `SentryNavEffect`. The header's "Detail pane" switch removes the detail pane,
-   * which leaves the list pane holding the lease as the only nav root.
+   * effects. The list pane has two `NavDisplay`s and switches that add or remove each of them, both
+   * at once, and the app's own `SentryNavEffect`. The header's "Detail pane" switch removes the
+   * detail pane, which leaves the list pane holding the lease as the only nav root.
    *
    * Each row is a golden scenario in `sentry-android-navigation3`'s `NavLeaseSagpGoldenTest`, and
    * its steps here are what `scripts/check-nav3-lease-goldens-on-device.py --sagp` does to check it
@@ -251,6 +251,8 @@ internal enum class Nav3FragmentMode(val scenario: Nav3Scenario) {
    * |`sagp-leaseholder-manual-effect-joins-and-leaves`    |Turn "Detail pane" off, then as in the first row                                                         |The leaseholder's recording effect changes, which shouldn't drop the lease                              |
    * |`sagp-leaseholder-first-nav-display-leaves`          |Turn "Detail pane" off, then as in the second row                                                        |The leaseholder's recording `NavDisplay` leaves while another stays                                     |
    * |`sagp-nested-nav-display-in-leaseholder`             |Turn "Detail pane" off, "Open nested NavDisplay", "Navigate nested", "Back list 1"                       |A `NavDisplay` nested in another's entry, as a screen with tabs has                                     |
+   * |`sagp-nested-nav-display-leaves-with-its-outer`      |Turn "Detail pane" off, "Open nested NavDisplay", "Navigate nested", turn "NavDisplay 1" off             |A `NavDisplay` and its nested one leave together, which shouldn't record the nested one                 |
+   * |`sagp-sibling-nav-displays-leave-together`           |Turn "Detail pane" off, turn "NavDisplay 2" on, turn "Both NavDisplays" off                              |Two sibling `NavDisplay`s leave together, which shouldn't record the dormant one                        |
    * |`sagp-pane-host-recreated-with-several-effects`      |Turn "App calls SentryNavEffect" and "NavDisplay 2" on, then change the configuration, e.g., to dark mode|Recreation rebuilds a nav root that holds several effects                                               |
    */
   PANES(Nav3Scenario.MULTI_NAV_DISPLAY),

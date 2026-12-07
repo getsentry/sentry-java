@@ -78,6 +78,7 @@ private fun ColumnScope.ListPane() {
   var callsSentryNavEffect by rememberSaveable { mutableStateOf(false) }
   var showsFirst by rememberSaveable { mutableStateOf(true) }
   var showsSecond by rememberSaveable { mutableStateOf(false) }
+  var showsNavDisplays by rememberSaveable { mutableStateOf(true) }
 
   PaneTitle("List pane")
   PaneSwitch("App calls SentryNavEffect", callsSentryNavEffect, "calls_sentry_nav_effect") {
@@ -85,6 +86,8 @@ private fun ColumnScope.ListPane() {
   }
   PaneSwitch("NavDisplay 1", showsFirst, "shows_first") { showsFirst = it }
   PaneSwitch("NavDisplay 2", showsSecond, "shows_second") { showsSecond = it }
+  // Hides both NavDisplays at once, so they leave the composition in one frame.
+  PaneSwitch("Both NavDisplays", showsNavDisplays, "shows_nav_displays") { showsNavDisplays = it }
   NavigateButton("Navigate list 1", firstBackStack, "list_1")
   NavigateButton("Navigate list 2", secondBackStack, "list_2")
   // NavDisplay 1 shows a NavDisplay nested in this entry, as a screen with tabs does.
@@ -108,13 +111,15 @@ private fun ColumnScope.ListPane() {
       backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
     )
   }
-  if (showsFirst) {
-    HorizontalDivider()
-    PaneNavDisplay(firstBackStack)
-  }
-  if (showsSecond) {
-    HorizontalDivider()
-    PaneNavDisplay(secondBackStack)
+  if (showsNavDisplays) {
+    if (showsFirst) {
+      HorizontalDivider()
+      PaneNavDisplay(firstBackStack)
+    }
+    if (showsSecond) {
+      HorizontalDivider()
+      PaneNavDisplay(secondBackStack)
+    }
   }
 }
 
