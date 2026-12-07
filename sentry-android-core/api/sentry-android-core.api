@@ -338,7 +338,7 @@ public final class io/sentry/android/core/InternalSentrySdk {
 }
 
 public abstract interface class io/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration {
-	public abstract fun configure (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/internal/InternalServices$Builder;)V
+	public abstract fun configure (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/internal/InternalServices$HybridSdkServices;)V
 }
 
 public final class io/sentry/android/core/LoadClass : io/sentry/util/LoadClass {

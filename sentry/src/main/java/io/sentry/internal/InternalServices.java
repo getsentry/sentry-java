@@ -15,8 +15,11 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 /**
- * The SDK's internal services, built once per {@code Sentry.init}. Customers configure {@link
- * SentryOptions}; the SDK owns this.
+ * The SDK's internal services, built once per {@code Sentry.init}.
+ *
+ * <p>{@link SentryOptions} used to hold these alongside the customer's configuration. Moving them
+ * here lets 9.0 remove them from the public options, so customers only see what they configure.
+ * More internal services move here over time.
  *
  * <p>Components take the internal services they use as constructor parameters instead of this whole
  * object. Only the places that wire components together read from it.
@@ -73,35 +76,44 @@ public final class InternalServices {
     return value;
   }
 
-  public static final class Builder {
+  /**
+   * The internal services a hybrid SDK may set while it configures the options.
+   *
+   * <p>The executor isn't one of them. On Android the SDK already uses it before the hybrid SDK's
+   * callback runs, so an executor set there would replace one that is never closed. Until 9.0,
+   * hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
+   */
+  public interface HybridSdkServices {
+    @NotNull
+    HybridSdkServices envelopeDiskCache(@NotNull IEnvelopeCache envelopeDiskCache);
+  }
+
+  public static final class Builder implements HybridSdkServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
 
     private Builder() {}
 
-    public @NotNull Builder serializer(final @NotNull ISerializer serializer) {
-      this.serializer = serializer;
-      return this;
-    }
-
-    /** Defers creating the serializer, which is expensive, until something first uses it. */
-    public @NotNull Builder lazySerializer(
-        final @NotNull LazyEvaluator.Evaluator<ISerializer> serializer) {
+    /**
+     * Defers creating the serializer, which is expensive, until something first uses it.
+     *
+     * <p>Package-private because the serializer stays on {@link SentryOptions} until 9.0: {@link
+     * LegacyOptionsBridge} always shares the options' one, so a serializer set from outside would
+     * be dropped.
+     */
+    @NotNull
+    Builder lazySerializer(final @NotNull LazyEvaluator.Evaluator<ISerializer> serializer) {
       this.serializer = new LazySerializer(serializer);
       return this;
     }
 
-    /**
-     * For the platform's init only. On Android, an executor set here from a hybrid SDK's callback
-     * would replace one the SDK has already started using, and that one would never be closed.
-     * Until 9.0, hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
-     */
     public @NotNull Builder executorService(final @NotNull ISentryExecutorService executorService) {
       this.executorService = executorService;
       return this;
     }
 
+    @Override
     public @NotNull Builder envelopeDiskCache(final @NotNull IEnvelopeCache envelopeDiskCache) {
       this.envelopeDiskCache = envelopeDiskCache;
       return this;

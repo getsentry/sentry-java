@@ -5460,14 +5460,17 @@ public final class io/sentry/internal/InternalServices {
 	public static fun setCurrent (Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/internal/InternalServices$Builder {
+public final class io/sentry/internal/InternalServices$Builder : io/sentry/internal/InternalServices$HybridSdkServices {
 	public fun build (Lio/sentry/SentryOptions;)Lio/sentry/internal/InternalServices;
 	public fun buildForTest ()Lio/sentry/internal/InternalServices;
 	public fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$Builder;
+	public synthetic fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
 	public fun executorService (Lio/sentry/ISentryExecutorService;)Lio/sentry/internal/InternalServices$Builder;
 	public fun hasExecutorService ()Z
-	public fun lazySerializer (Lio/sentry/util/LazyEvaluator$Evaluator;)Lio/sentry/internal/InternalServices$Builder;
-	public fun serializer (Lio/sentry/ISerializer;)Lio/sentry/internal/InternalServices$Builder;
+}
+
+public abstract interface class io/sentry/internal/InternalServices$HybridSdkServices {
+	public abstract fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
 }
 
 public final class io/sentry/internal/LegacyOptionsBridge {

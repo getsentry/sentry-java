@@ -52,13 +52,11 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class InternalSentrySdk {
 
-  /**
-   * Configures both the options and the SDK's internal services. The executor is the exception: set
-   * it on the options, see {@link InternalServices.Builder#executorService}.
-   */
+  /** Configures both the options and the internal services a hybrid SDK may set. */
   public interface OptionsAndServicesConfiguration {
     void configure(
-        @NotNull SentryAndroidOptions options, @NotNull InternalServices.Builder services);
+        @NotNull SentryAndroidOptions options,
+        @NotNull InternalServices.HybridSdkServices services);
   }
 
   /**
