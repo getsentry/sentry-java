@@ -2,6 +2,7 @@ package io.sentry.android.replay.capture
 
 import android.graphics.Bitmap
 import android.view.MotionEvent
+import com.google.common.truth.Truth.assertThat
 import io.sentry.DataCategory
 import io.sentry.IScopes
 import io.sentry.Scope
@@ -16,6 +17,7 @@ import io.sentry.android.replay.GeneratedVideo
 import io.sentry.android.replay.ReplayCache
 import io.sentry.android.replay.ReplayCache.Companion.SEGMENT_KEY_ID
 import io.sentry.android.replay.ReplayCache.Companion.SEGMENT_KEY_REPLAY_ID
+import io.sentry.android.replay.ReplayCache.Companion.SEGMENT_KEY_REPLAY_SCREEN_AT_START
 import io.sentry.android.replay.ReplayCache.Companion.SEGMENT_KEY_REPLAY_TYPE
 import io.sentry.android.replay.ReplayCache.Companion.SEGMENT_KEY_TIMESTAMP
 import io.sentry.android.replay.ReplayFrame
@@ -248,6 +250,20 @@ class BufferCaptureStrategyTest {
       assertEquals(now, frameTimestamp)
     }
     verify(fixture.replayCache).rotate(eq(now - fixture.options.sessionReplay.errorReplayDuration))
+  }
+
+  @Test
+  fun `clears the persisted screen when the last named frame leaves the buffer`() {
+    val strategy = fixture.getSut()
+    strategy.start()
+    whenever(fixture.replayCache.rotate(any())).thenReturn("HomeActivity", null)
+
+    strategy.onScreenshotRecorded {}
+    assertThat(fixture.persistedSegment[SEGMENT_KEY_REPLAY_SCREEN_AT_START])
+      .isEqualTo("HomeActivity")
+
+    strategy.onScreenshotRecorded {}
+    assertThat(fixture.persistedSegment[SEGMENT_KEY_REPLAY_SCREEN_AT_START]).isNull()
   }
 
   @Test

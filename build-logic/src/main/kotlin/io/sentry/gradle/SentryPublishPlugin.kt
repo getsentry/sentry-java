@@ -45,7 +45,7 @@ private fun Project.alignWithBom(configuration: String) {
 }
 
 private fun Project.configurePublishing(
-  configureDistributions: DistributionContainer.(Project) -> Unit
+  configureDistributions: DistributionContainer.(Project) -> Unit,
 ) {
   pluginManager.apply(DistributionPlugin::class.java)
   pluginManager.apply("com.vanniktech.maven.publish")
@@ -68,7 +68,9 @@ private fun Project.configurePublishing(
 
   tasks.named("distZip").configure {
     dependsOn("publishToMavenLocal")
-    dependsOn("publishAllPublicationsTo${DIST_MAVEN_REPO.replaceFirstChar { it.uppercase() }}Repository")
+    dependsOn(
+      "publishAllPublicationsTo${DIST_MAVEN_REPO.replaceFirstChar { it.uppercase() }}Repository",
+    )
     val file = distributionFile
     doLast {
       if (!file.exists()) {

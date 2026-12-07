@@ -35,7 +35,10 @@ class SentryApiValidationPlugin : Plugin<Project> {
     kotlin.abiValidation {
       filters {
         // Lazy, because the module configures the extension after this plugin has been applied.
-        exclude { byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } }) }
+        exclude {
+          byNames.add("io.sentry.vendor.**")
+          byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } })
+        }
       }
     }
   }

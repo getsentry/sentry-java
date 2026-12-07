@@ -13,6 +13,7 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Objects;
+import io.sentry.vendor.seismic.ShakeDetector;
 import java.io.Closeable;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -41,7 +42,7 @@ public final class FeedbackShakeIntegration
         SentryFeedbackOptions.IShakeController {
 
   private final @NotNull Application application;
-  private final @NotNull SentryShakeDetector shakeDetector;
+  private final @NotNull ShakeDetector shakeDetector;
   private @Nullable SentryAndroidOptions options;
   private volatile boolean enabled = false;
   private volatile @Nullable WeakReference<Activity> currentActivityRef;
@@ -56,7 +57,7 @@ public final class FeedbackShakeIntegration
 
   public FeedbackShakeIntegration(final @NotNull Application application) {
     this.application = Objects.requireNonNull(application, "Application is required");
-    this.shakeDetector = new SentryShakeDetector(io.sentry.NoOpLogger.getInstance());
+    this.shakeDetector = new ShakeDetector(io.sentry.NoOpLogger.getInstance());
   }
 
   @Override

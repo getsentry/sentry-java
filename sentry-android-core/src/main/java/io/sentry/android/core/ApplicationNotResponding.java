@@ -1,8 +1,3 @@
-// Adapted from ANR-WatchDog.
-// Copyright (c) 2016 Salomon BRYS.
-// Licensed under the MIT License.
-// https://github.com/SalomonBrys/ANR-WatchDog/blob/1969075f75f5980e9000eaffbaa13b0daf282dcb/anr-watchdog/src/main/java/com/github/anrwatchdog/ANRError.java
-// The API unnecessary here was removed.
 package io.sentry.android.core;
 
 import io.sentry.util.Objects;
@@ -11,12 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Error thrown by ANRWatchDog when an ANR is detected. Contains the stack trace of the frozen UI
- * thread.
- *
- * <p>It is important to notice that, in an ApplicationNotResponding, all the "Caused by" are not
- * really the cause of the exception. Each "Caused by" is the stack trace of a running thread. Note
- * that the main thread always comes first.
+ * Represents an Android application-not-responding condition and carries a snapshot of the
+ * unresponsive thread's stack trace when available.
  */
 @ApiStatus.Internal
 public final class ApplicationNotResponding extends RuntimeException {

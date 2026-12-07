@@ -56,7 +56,7 @@ class OtelAgentTestsPlugin : Plugin<Project> {
     project.dependencies.add(
       OTEL_AGENT_JAR,
       project.dependencies.project(
-        mapOf("path" to ":sentry-opentelemetry:sentry-opentelemetry-agent")
+        mapOf("path" to ":sentry-opentelemetry:sentry-opentelemetry-agent"),
       ),
     )
 
@@ -96,7 +96,7 @@ private fun Test.runAgentFixture(autoInit: Boolean, appClasspath: FileCollection
     project.objects.newInstance(ChildJvmTestArguments::class.java).apply {
       agentJar.from(project.configurations.getByName(OTEL_AGENT_JAR))
       this.appClasspath.from(appClasspath)
-    }
+    },
   )
   systemProperty("sentry.test.agentAutoInit", autoInit)
 }
