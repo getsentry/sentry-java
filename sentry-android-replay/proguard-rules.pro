@@ -4,14 +4,16 @@
 
 # Rules to detect Images/Icons and mask them
 -dontwarn androidx.compose.ui.graphics.painter.Painter
--keepnames class * extends androidx.compose.ui.graphics.painter.Painter
+-dontwarn androidx.compose.ui.graphics.painter.ColorPainter
+-dontwarn androidx.compose.ui.graphics.painter.BrushPainter
+-dontwarn androidx.compose.ui.graphics.vector.VectorPainter
 -keepclasseswithmembernames class * {
     androidx.compose.ui.graphics.painter.Painter painter;
 }
-# Rules to detect Text colors and if they have Modifier.fillMaxWidth to later mask them
+# Elements without a painter member, e.g. Coil 3.1+ ContentPainterElement, are masked by name only
+-keepnames class **PainterElement
+# Rules to detect Text colors to later mask them
 -dontwarn androidx.compose.ui.graphics.ColorProducer
--dontwarn androidx.compose.foundation.layout.FillElement
--keepnames class androidx.compose.foundation.layout.FillElement
 -keepclasseswithmembernames class * {
     androidx.compose.ui.graphics.ColorProducer color;
 }
@@ -30,7 +32,7 @@
 -dontwarn androidx.camera.view.PreviewView
 -keepnames class androidx.camera.view.PreviewView
 # Rules to walk the Compose Node tree.
--keep class androidx.compose.ui.node.LayoutNode {
+-keepclassmembers class androidx.compose.ui.node.LayoutNode {
     *** getChildren*(...);
     *** getOuterCoordinator*(...);
     *** getCollapsedSemantics*(...);

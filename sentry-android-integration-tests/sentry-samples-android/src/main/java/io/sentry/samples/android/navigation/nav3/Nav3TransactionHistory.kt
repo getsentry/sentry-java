@@ -87,6 +87,7 @@ internal data class NavigationTransactionTrace(
   val traceId: String,
   val status: String?,
   val tab: String,
+  val startEpochMillis: Double,
   val durationMillis: Double,
   val sentryUrl: String?,
   val spans: List<NavigationTraceSpan>,
@@ -99,6 +100,7 @@ internal data class NavigationTraceSpan(
   val description: String?,
   val startOffsetMillis: Double,
   val durationMillis: Double,
+  val status: String? = null,
   val children: List<NavigationTraceSpan> = emptyList(),
 )
 
@@ -133,6 +135,7 @@ internal fun SentryTransaction.toNavigationTransactionTrace(
     traceId = traceId,
     status = status?.name,
     tab = navigationSampleScenarioLabel(),
+    startEpochMillis = startTimestamp * 1_000.0,
     durationMillis = durationMillis,
     sentryUrl = sentryTransactionUrl(dsn, traceId, rootSpanId, eventId, endTimestamp),
     spans = topLevelSpans.withChildren(spansByParentId),
@@ -150,6 +153,7 @@ private fun SentrySpan.toNavigationTraceSpan(
     startOffsetMillis = ((startTimestamp - transactionStartTimestamp) * 1_000.0).coerceAtLeast(0.0),
     durationMillis =
       (((timestamp ?: startTimestamp) - startTimestamp) * 1_000.0).coerceAtLeast(0.0),
+    status = status?.name,
   )
 
 private fun List<NavigationTraceSpan>.withChildren(
