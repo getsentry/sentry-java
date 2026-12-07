@@ -19,6 +19,27 @@ plugins {
   id("io.sentry.robolectric")
 }
 
+// sentry-compose compiles against the oldest Compose and navigation-compose it supports. The
+// Compose compiler emits calls into the Compose runtime it compiles against, so compiling against a
+// newer one makes our composables crash on apps with an older one. See
+// gradle/dependency-matrix.versions.toml.
+val composeBomFloor = matrixLibs.versions.composeBom.floor.get()
+val navigationComposeFloor = matrixLibs.versions.navigationCompose.floor.get()
+
+// Unit tests run against the floors by default. CI also runs them against the latest stable
+// releases with -PcomposeTestVersions=latestStable, as apps may ship newer ones.
+val (testComposeBom, testNavigationCompose) =
+  when (val selection = providers.gradleProperty("composeTestVersions").getOrElse("floor")) {
+    "floor" -> composeBomFloor to navigationComposeFloor
+    "latestStable" ->
+      matrixLibs.versions.composeBom.latestStable.get() to
+        matrixLibs.versions.navigationCompose.latestStable.get()
+    else -> error("composeTestVersions must be floor or latestStable, but was $selection.")
+  }
+
+val composeBom = matrixLibs.composeBom.asProvider().get().module.toString()
+val navigationCompose = matrixLibs.navigationCompose.asProvider().get().module.toString()
+
 kotlin {
   explicitApi()
 
@@ -60,15 +81,18 @@ kotlin {
         api(projects.sentry)
         api(projects.sentryAndroidNavigation)
 
+        // Enforced, so newer Compose versions that other dependencies request can't raise it.
+        compileOnly(project.dependencies.enforcedPlatform("$composeBom:$composeBomFloor"))
         compileOnly(libs.androidx.compose.material3)
-        compileOnly(libs.androidx.navigation.compose)
+        compileOnly(navigationCompose) { version { strictly(navigationComposeFloor) } }
         implementation(libs.androidx.lifecycle.common.java8)
       }
     }
     getByName("androidUnitTest") {
       dependencies {
+        implementation(project.dependencies.enforcedPlatform("$composeBom:$testComposeBom"))
         implementation(libs.androidx.compose.ui.test.junit4)
-        implementation(libs.androidx.navigation.compose)
+        implementation(navigationCompose) { version { strictly(testNavigationCompose) } }
         implementation(libs.androidx.test.ext.junit)
         implementation(libs.androidx.test.rules)
         implementation(libs.androidx.test.runner)
