@@ -260,10 +260,6 @@
     <meta-data
       android:name="io.sentry.traces.profiling.session-sample-rate"
       android:value="1.0" />
-    <!-- Deprecated: temporarily opt into profiling below API 35. Removed in version 10. -->
-    <meta-data
-      android:name="io.sentry.profiling.enable-legacy-profiling"
-      android:value="true" />
     <!-- Set profiling lifecycle, can be `manual` or `trace` -->
     <meta-data
       android:name="io.sentry.traces.profiling.lifecycle"
