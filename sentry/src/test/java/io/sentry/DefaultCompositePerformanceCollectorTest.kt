@@ -2,10 +2,14 @@ package io.sentry
 
 import io.sentry.test.getCtor
 import io.sentry.test.getProperty
-import io.sentry.test.injectForField
+import io.sentry.time.MonotonicTicker
+import io.sentry.time.TestMonotonicTicker
 import io.sentry.util.thread.ThreadChecker
-import java.util.Timer
+import java.util.concurrent.Callable
+import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,8 +37,13 @@ class DefaultCompositePerformanceCollectorTest {
     lateinit var transaction2: ITransaction
     val id1 = "id1"
     val scopes: IScopes = mock()
-    val options = SentryOptions()
-    var mockTimer: Timer? = null
+    val ticker = TestMonotonicTicker()
+    // SentryOptions has no ticker setter.
+    val options =
+      object : SentryOptions() {
+        override fun getMonotonicTicker(): MonotonicTicker = ticker
+      }
+    val executorService = FakeTimerExecutorService()
 
     val mockCpuCollector: IPerformanceSnapshotCollector =
       object : IPerformanceSnapshotCollector {
@@ -47,6 +56,7 @@ class DefaultCompositePerformanceCollectorTest {
 
     init {
       whenever(scopes.options).thenReturn(options)
+      options.setTimerExecutorService(executorService)
     }
 
     fun getSut(
@@ -65,13 +75,64 @@ class DefaultCompositePerformanceCollectorTest {
       optionsConfiguration.configure(options)
       transaction1 = SentryTracer(TransactionContext("", ""), scopes)
       transaction2 = SentryTracer(TransactionContext("", ""), scopes)
-      val collector = DefaultCompositePerformanceCollector(options)
-      val timer: Timer = collector.getProperty("timer") ?: Timer(true)
-      mockTimer = spy(timer)
-      collector.injectForField("timer", mockTimer)
-      return collector
+      return DefaultCompositePerformanceCollector(options)
     }
   }
+
+  /**
+   * Runs scheduled tasks on the calling thread, only when the test advances its clock, so tests can
+   * step through each collection and nothing keeps running after a test ends.
+   */
+  private class FakeTimerExecutorService : ISentryExecutorService {
+    private class ScheduledTask(val runAtMillis: Long, runnable: Runnable) :
+      FutureTask<Unit>(runnable, Unit)
+
+    var nowMillis = 0L
+      private set
+
+    private val tasks = mutableListOf<ScheduledTask>()
+    val scheduledDelays = mutableListOf<Long>()
+
+    override fun schedule(runnable: Runnable, delayMillis: Long): Future<*> {
+      scheduledDelays.add(delayMillis)
+      return ScheduledTask(nowMillis + delayMillis, runnable).also { tasks.add(it) }
+    }
+
+    /** Runs, in order, every task due within [millis], including tasks those tasks schedule. */
+    fun advanceBy(millis: Long) {
+      val targetMillis = nowMillis + millis
+      while (true) {
+        val next =
+          tasks
+            .filterNot { it.isCancelled }
+            .minByOrNull { it.runAtMillis }
+            ?.takeIf {
+              it.runAtMillis <= targetMillis
+            } ?: break
+        tasks.remove(next)
+        nowMillis = maxOf(nowMillis, next.runAtMillis)
+        next.run()
+      }
+      nowMillis = maxOf(nowMillis, targetMillis)
+    }
+
+    /** Called from a running task to simulate it holding the timer thread for [millis]. */
+    fun busyFor(millis: Long) {
+      nowMillis += millis
+    }
+
+    override fun submit(runnable: Runnable): Future<*> = throw UnsupportedOperationException()
+
+    override fun <T> submit(callable: Callable<T>): Future<T> =
+      throw UnsupportedOperationException()
+
+    override fun close(timeoutMillis: Long) {}
+
+    override fun isClosed(): Boolean = false
+  }
+
+  private fun CompositePerformanceCollector.collectFuture(): Future<*>? =
+    getProperty<Future<*>?>("collectFuture")
 
   @Test
   fun `when null param is provided, invalid argument is thrown`() {
@@ -85,7 +146,7 @@ class DefaultCompositePerformanceCollectorTest {
     val collector = fixture.getSut(null, null)
     assertTrue(fixture.options.performanceCollectors.isEmpty())
     collector.start(fixture.transaction1)
-    verify(fixture.mockTimer, never())!!.schedule(any(), any<Long>(), any())
+    assertTrue(fixture.executorService.scheduledDelays.isEmpty())
   }
 
   @Test
@@ -94,49 +155,72 @@ class DefaultCompositePerformanceCollectorTest {
     val cpuCollector = mock<IPerformanceSnapshotCollector>()
     val collector = fixture.getSut(memoryCollector, cpuCollector)
     collector.start(fixture.transaction1)
-    Thread.sleep(300)
+    fixture.executorService.advanceBy(0)
     verify(memoryCollector).setup()
     verify(cpuCollector).setup()
   }
 
   @Test
-  fun `when start, timer is scheduled every 100 milliseconds`() {
-    val collector = fixture.getSut()
+  fun `when start, collection runs every 100 milliseconds`() {
+    val collector = fixture.getSut(memoryCollector = null, cpuCollector = countingCollector)
     collector.start(fixture.transaction1)
-    verify(fixture.mockTimer)!!.schedule(any(), any<Long>(), eq(100))
+
+    assertCollectsEvery100Millis()
   }
 
   @Test
-  fun `when start with a string, timer is scheduled every 100 milliseconds`() {
-    val collector = fixture.getSut()
+  fun `when start with a string, collection runs every 100 milliseconds`() {
+    val collector = fixture.getSut(memoryCollector = null, cpuCollector = countingCollector)
     collector.start(fixture.id1)
-    verify(fixture.mockTimer)!!.schedule(any(), any<Long>(), eq(100))
+
+    assertCollectsEvery100Millis()
+  }
+
+  private var collectCount = 0
+  private val countingCollector =
+    object : IPerformanceSnapshotCollector {
+      override fun setup() {}
+
+      override fun collect(performanceCollectionData: PerformanceCollectionData) {
+        collectCount++
+      }
+    }
+
+  private fun assertCollectsEvery100Millis() {
+    fixture.executorService.advanceBy(99)
+    assertEquals(0, collectCount)
+    fixture.executorService.advanceBy(1)
+    assertEquals(1, collectCount)
+    fixture.executorService.advanceBy(100)
+    assertEquals(2, collectCount)
+    fixture.executorService.advanceBy(100)
+    assertEquals(3, collectCount)
   }
 
   @Test
-  fun `when stop, timer is stopped`() {
+  fun `when stop, collection is stopped`() {
     val collector = fixture.getSut()
     collector.start(fixture.transaction1)
+    assertNotNull(collector.collectFuture())
     collector.stop(fixture.transaction1)
-    verify(fixture.mockTimer)!!.schedule(any(), any<Long>(), eq(100))
-    verify(fixture.mockTimer)!!.cancel()
+    assertNull(collector.collectFuture())
   }
 
   @Test
-  fun `when stop with a string, timer is stopped`() {
+  fun `when stop with a string, collection is stopped`() {
     val collector = fixture.getSut()
     collector.start(fixture.id1)
+    assertNotNull(collector.collectFuture())
     collector.stop(fixture.id1)
-    verify(fixture.mockTimer)!!.schedule(any(), any<Long>(), eq(100))
-    verify(fixture.mockTimer)!!.cancel()
+    assertNull(collector.collectFuture())
   }
 
   @Test
   fun `stopping a not collected transaction return null`() {
     val collector = fixture.getSut()
     val data = collector.stop(fixture.transaction1)
-    verify(fixture.mockTimer, never())!!.schedule(any(), any<Long>(), eq(100))
-    verify(fixture.mockTimer, never())!!.cancel()
+    assertTrue(fixture.executorService.scheduledDelays.isEmpty())
+    assertNull(collector.collectFuture())
     assertNull(data)
   }
 
@@ -144,8 +228,8 @@ class DefaultCompositePerformanceCollectorTest {
   fun `stopping a not collected id return null`() {
     val collector = fixture.getSut()
     val data = collector.stop(fixture.id1)
-    verify(fixture.mockTimer, never())!!.schedule(any(), any<Long>(), eq(100))
-    verify(fixture.mockTimer, never())!!.cancel()
+    assertTrue(fixture.executorService.scheduledDelays.isEmpty())
+    assertNull(collector.collectFuture())
     assertNull(data)
   }
 
@@ -155,20 +239,19 @@ class DefaultCompositePerformanceCollectorTest {
     collector.start(fixture.transaction1)
     collector.start(fixture.transaction2)
     collector.start(fixture.id1)
-    // Let's sleep to make the collector get values
-    Thread.sleep(300)
+    fixture.executorService.advanceBy(300)
 
     val data1 = collector.stop(fixture.transaction1)
-    // There is still a transaction and an id running: the timer shouldn't stop now
-    verify(fixture.mockTimer, never())!!.cancel()
+    // There is still a transaction and an id running: the collection shouldn't stop now
+    assertNotNull(collector.collectFuture())
 
     val data2 = collector.stop(fixture.transaction2)
-    // There is still an id running: the timer shouldn't stop now
-    verify(fixture.mockTimer, never())!!.cancel()
+    // There is still an id running: the collection shouldn't stop now
+    assertNotNull(collector.collectFuture())
 
     val data3 = collector.stop(fixture.id1)
-    // There are no more transactions or ids running: the time should stop now
-    verify(fixture.mockTimer)!!.cancel()
+    // There are no more transactions or ids running: the collection should stop now
+    assertNull(collector.collectFuture())
 
     assertNotNull(data1)
     assertNotNull(data2)
@@ -183,27 +266,15 @@ class DefaultCompositePerformanceCollectorTest {
 
   @Test
   fun `collector times out after 30 seconds`() {
-    val mockDateProvider = mock<SentryDateProvider>()
     val mockCollector = mock<IPerformanceContinuousCollector>()
-    val dates =
-      listOf(
-        SentryNanotimeDate(TimeUnit.SECONDS.toMillis(100), TimeUnit.SECONDS.toNanos(100)),
-        SentryNanotimeDate(TimeUnit.SECONDS.toMillis(131), TimeUnit.SECONDS.toNanos(131)),
-      )
-    whenever(mockDateProvider.now()).thenReturn(dates[0], dates[0], dates[0], dates[1])
-    val collector = fixture.getSut {
-      it.dateProvider = mockDateProvider
-      it.addPerformanceCollector(mockCollector)
-    }
+    val collector = fixture.getSut { it.addPerformanceCollector(mockCollector) }
     collector.start(fixture.transaction1)
-    verify(fixture.mockTimer, never())!!.cancel()
+    assertNotNull(collector.collectFuture())
 
-    // Let's sleep to make the collector get values
-    Thread.sleep(300)
+    fixture.ticker.advance(30, TimeUnit.SECONDS)
+    fixture.executorService.advanceBy(300)
 
-    // When the collector gets the values, it checks the current date, set 31 seconds after the
-    // begin. This means it should stop itself
-    verify(fixture.mockTimer)!!.cancel()
+    assertNull(collector.collectFuture())
 
     // When the collector times out, the data collection for spans is stopped, too
     verify(mockCollector).onSpanFinished(eq(fixture.transaction1))
@@ -215,28 +286,48 @@ class DefaultCompositePerformanceCollectorTest {
 
   @Test
   fun `collector collects for 30 seconds`() {
-    val mockDateProvider = mock<SentryDateProvider>()
-    val dates =
-      listOf(
-        SentryNanotimeDate(TimeUnit.SECONDS.toMillis(100), TimeUnit.SECONDS.toNanos(100)),
-        SentryNanotimeDate(TimeUnit.SECONDS.toMillis(130), TimeUnit.SECONDS.toNanos(130)),
-      )
-    whenever(mockDateProvider.now()).thenReturn(dates[0], dates[0], dates[0], dates[1])
-    val collector = fixture.getSut { it.dateProvider = mockDateProvider }
+    val collector = fixture.getSut()
     collector.start(fixture.transaction1)
-    verify(fixture.mockTimer, never())!!.cancel()
+    assertNotNull(collector.collectFuture())
 
-    // Let's sleep to make the collector get values
-    Thread.sleep(300)
+    fixture.ticker.advance(TimeUnit.SECONDS.toNanos(30) - 1, TimeUnit.NANOSECONDS)
+    fixture.executorService.advanceBy(300)
 
-    // When the collector gets the values, it checks the current date, set 30 seconds after the
-    // begin. This means it should continue without being cancelled
-    verify(fixture.mockTimer, never())!!.cancel()
+    assertNotNull(collector.collectFuture())
 
-    // Data is deleted after the collector times out
     val data1 = collector.stop(fixture.transaction1)
     assertNotNull(data1)
   }
+
+  @Test
+  fun `collector keeps collecting when the wall clock steps forward`() {
+    val wallClock = AtomicReference<SentryDate>(wallClockAt(TimeUnit.HOURS.toSeconds(2)))
+    val collector = fixture.getSut { it.dateProvider = SentryDateProvider { wallClock.get() } }
+    collector.start(fixture.transaction1)
+
+    wallClock.set(wallClockAt(TimeUnit.HOURS.toSeconds(3)))
+    fixture.executorService.advanceBy(300)
+
+    assertNotNull(collector.collectFuture())
+    assertNotNull(collector.stop(fixture.transaction1))
+  }
+
+  @Test
+  fun `collector times out when the wall clock steps backward`() {
+    val wallClock = AtomicReference<SentryDate>(wallClockAt(TimeUnit.HOURS.toSeconds(2)))
+    val collector = fixture.getSut { it.dateProvider = SentryDateProvider { wallClock.get() } }
+    collector.start(fixture.transaction1)
+
+    wallClock.set(wallClockAt(TimeUnit.HOURS.toSeconds(1)))
+    fixture.ticker.advance(30, TimeUnit.SECONDS)
+    fixture.executorService.advanceBy(300)
+
+    assertNull(collector.collectFuture())
+    assertNull(collector.stop(fixture.transaction1))
+  }
+
+  private fun wallClockAt(seconds: Long) =
+    SentryNanotimeDate(TimeUnit.SECONDS.toMillis(seconds), TimeUnit.SECONDS.toNanos(seconds))
 
   @Test
   fun `collector has no IPerformanceCollector by default`() {
@@ -264,8 +355,7 @@ class DefaultCompositePerformanceCollectorTest {
     assertEquals(3, fixture.options.performanceCollectors.size)
 
     collector.start(fixture.transaction1)
-    // Let's sleep to make the collector get values
-    Thread.sleep(300)
+    fixture.executorService.advanceBy(300)
     val data1 = collector.stop(fixture.transaction1)
     assertNotNull(data1)
     val memoryData = data1.filter { it.hasUsedHeapMemory() }
@@ -281,7 +371,35 @@ class DefaultCompositePerformanceCollectorTest {
   }
 
   @Test
+  fun `first collect runs a full interval after setup even when the timer thread was busy`() {
+    var setupMillis = -1L
+    var firstCollectMillis = -1L
+    val timingCollector =
+      object : IPerformanceSnapshotCollector {
+        override fun setup() {
+          setupMillis = fixture.executorService.nowMillis
+        }
+
+        override fun collect(performanceCollectionData: PerformanceCollectionData) {
+          if (firstCollectMillis == -1L) {
+            firstCollectMillis = fixture.executorService.nowMillis
+          }
+        }
+      }
+    val collector = fixture.getSut(memoryCollector = null, cpuCollector = timingCollector)
+    fixture.executorService.schedule({ fixture.executorService.busyFor(200) }, 0L)
+
+    collector.start(fixture.transaction1)
+    fixture.executorService.advanceBy(300)
+
+    assertEquals(200, setupMillis)
+    assertEquals(300, firstCollectMillis)
+  }
+
+  @Test
   fun `setup and collect happen on background thread`() {
+    val executorService = SentryExecutorService(fixture.options)
+    fixture.options.setTimerExecutorService(executorService)
     val threadCheckerCollector = spy(ThreadCheckerCollector())
     fixture.options.addPerformanceCollector(threadCheckerCollector)
     val collector = fixture.getSut()
@@ -292,20 +410,21 @@ class DefaultCompositePerformanceCollectorTest {
     // Let's sleep to make the collector get values
     Thread.sleep(300)
     collector.stop(fixture.transaction1)
+    executorService.close(0)
 
     verify(threadCheckerCollector).setup()
     verify(threadCheckerCollector, atLeast(1)).collect(any())
   }
 
   @Test
-  fun `when close, timer is stopped and data is cleared`() {
+  fun `when close, collection is stopped and data is cleared`() {
     val collector = fixture.getSut()
     collector.start(fixture.transaction1)
     collector.close()
 
-    // Timer was canceled
-    verify(fixture.mockTimer)!!.schedule(any(), any<Long>(), eq(100))
-    verify(fixture.mockTimer)!!.cancel()
+    // Collection was canceled
+    assertTrue(fixture.executorService.scheduledDelays.isNotEmpty())
+    assertNull(collector.collectFuture())
 
     // Data was cleared
     assertNull(collector.stop(fixture.transaction1))

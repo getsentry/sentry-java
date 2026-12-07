@@ -35,9 +35,13 @@ import io.sentry.android.replay.gestures.ReplayGestureConverter
 import io.sentry.android.replay.util.ReplayRunnable
 import io.sentry.protocol.SentryId
 import io.sentry.rrweb.RRWebEvent
+import io.sentry.time.AnchoredClock
 import io.sentry.time.Deadline
 import io.sentry.time.MonotonicTicker
+import io.sentry.time.Stopwatch
+import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
+import io.sentry.util.AutoClosableReentrantLock
 import java.io.File
 import java.util.Date
 import java.util.Deque
@@ -56,12 +60,14 @@ internal abstract class BaseCaptureStrategy
 constructor(
   private val options: SentryOptions,
   private val scopes: IScopes?,
-  // TODO [v9]: We should consider replacing this with AnchoredClock in V9.
+  // TODO [v9]: Remove ICurrentDateProvider and anchor on options.epochClock (JAVA-827).
   dateProvider: ICurrentDateProvider,
   private val ticker: MonotonicTicker,
   protected val replayExecutor: ScheduledExecutorService,
   protected val persistingExecutor: ScheduledExecutorService,
   private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  /** The timeline of the recording this strategy takes over, if it continues one. */
+  continuedTimeline: AnchoredClock? = null,
 ) : CaptureStrategy {
   internal companion object {
     private const val TAG = "CaptureStrategy"
@@ -69,7 +75,29 @@ constructor(
     private const val MAX_CONTEXT_VALUES = 100
   }
 
-  private val gestureConverter = ReplayGestureConverter(dateProvider, ticker)
+  protected val clock =
+    ReplayClock(
+      { Timestamp.ofEpochNanos(DateUtils.millisToNanos(dateProvider.currentTimeMillis)) },
+      ticker,
+      continuedTimeline,
+    )
+
+  /**
+   * Screenshots arrive on more than one thread, so checking for a jump and restarting the clock
+   * happen together, and two frames can't both follow one jump.
+   */
+  private val timelineLock = AutoClosableReentrantLock()
+
+  /**
+   * The timeline of the frames that the tasks on [replayExecutor] stored. It is the timeline of
+   * [clock], except while the task of a frame that followed a jump is still queued. Only that task
+   * changes it.
+   */
+  @Volatile
+  protected var executorTimeline: AnchoredClock = clock.timeline
+    private set
+
+  private val gestureConverter = ReplayGestureConverter({ clock.nowMillis() }, ticker)
 
   protected val isTerminating = AtomicBoolean(false)
   protected var cache: ReplayCache? = null
@@ -132,7 +160,7 @@ constructor(
     this.currentSegment = segmentId
     this.replayType = replayType ?: (if (this is SessionCaptureStrategy) SESSION else BUFFER)
 
-    segmentTimestamp = DateUtils.getCurrentDateTime()
+    segmentTimestamp = DateUtils.getDateTime(clock.nowMillis())
     replayDeadline = Deadline.after(ticker, options.sessionReplay.sessionDuration, MILLISECONDS)
     // the same values MainEventProcessor applies to current-run segments
     recordingMetadata =
@@ -150,9 +178,14 @@ constructor(
   }
 
   override fun resume() {
-    val resumedAt = DateUtils.getCurrentDateTime()
+    // only frames follow a jump, so the first frame after a jump while paused does
+    val resumedAt = RequestTime()
     // Keep the timeline update behind queued frames and pause/flush segment creation.
-    replayExecutor.submit(ReplayRunnable("$TAG.resume") { segmentTimestamp = resumedAt })
+    replayExecutor.submit(
+      ReplayRunnable("$TAG.resume") {
+        segmentTimestamp = DateUtils.getDateTime(resumedAt.millis())
+      },
+    )
   }
 
   override fun pause() = Unit
@@ -216,6 +249,36 @@ constructor(
     this.recorderConfig = recorderConfig
   }
 
+  /**
+   * Stamps a frame captured now. If the wall clock jumped since the previous frame, the recording
+   * first moves onto a new timeline anchored on it, unless the jump is forward by more than
+   * [maxForwardJumpMillis].
+   */
+  protected fun stampFrame(maxForwardJumpMillis: Long = Long.MAX_VALUE): StampedFrame =
+    timelineLock.acquire().use {
+      val jumpMillis = clock.wallClockJumpMillis()
+      when {
+        jumpMillis == 0L -> StampedFrame(clock.nowMillis())
+        jumpMillis > maxForwardJumpMillis -> StampedFrame(clock.nowMillis(), jumpedTooFar = true)
+        else -> {
+          val oldTimelineEnd = clock.nowMillis()
+          val jump = TimelineJump(oldTimelineEnd, clock.restart())
+          StampedFrame(jump.newTimelineStart, jump)
+        }
+      }
+    }
+
+  /**
+   * Called from the task of the frame that followed [jump], before the frame is stored. The frames
+   * and touch events left from the old timeline would land in the wrong place on the new one, so
+   * they are dropped.
+   */
+  protected fun dropOldTimeline(jump: TimelineJump) {
+    cache?.rotate(until = Long.MAX_VALUE)
+    currentEvents.clear()
+    executorTimeline = jump.newTimeline
+  }
+
   override fun onTouchEvent(event: MotionEvent) {
     recorderConfig?.let { config ->
       val rrwebEvents = gestureConverter.convert(event, config)
@@ -245,12 +308,37 @@ constructor(
     }
   }
 
+  protected class StampedFrame(
+    val timestamp: Long,
+    /** Set when the recording moved onto a new timeline at this frame. */
+    val jump: TimelineJump? = null,
+    /** The wall clock jumped forward too far to follow, so the frame stayed on the old timeline. */
+    val jumpedTooFar: Boolean = false,
+  )
+
+  /** Where the old timeline ended, and the timeline the recording moved onto. */
+  protected class TimelineJump(val oldTimelineEnd: Long, val newTimeline: AnchoredClock) {
+    val newTimelineStart: Long = newTimeline.startTime().epochMillis
+  }
+
+  /**
+   * The time of a request, read in its task on [executorTimeline], the timeline of the frames the
+   * task finds, minus the time the task waited in the queue. So a busy executor doesn't stretch the
+   * segment, and a request that raced a wall-clock jump doesn't mix two timelines.
+   */
+  protected inner class RequestTime {
+    private val waited = Stopwatch.started(ticker)
+
+    /** Called from the request's task. */
+    fun millis(): Long = executorTimeline.nowMillis() - waited.elapsed(MILLISECONDS)
+  }
+
   private inline fun <T> persistableAtomicNullable(
     initialValue: T? = null,
     propertyName: String,
     crossinline onChange: (propertyName: String?, oldValue: T?, newValue: T?) -> Unit =
       { _, _, newValue ->
-        cache?.persistSegmentValues(propertyName, newValue.toString())
+        cache?.persistSegmentValues(propertyName, newValue?.toString())
       },
   ): ReadWriteProperty<Any?, T?> =
     object : ReadWriteProperty<Any?, T?> {

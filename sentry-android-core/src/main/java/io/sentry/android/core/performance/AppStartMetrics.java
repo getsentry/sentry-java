@@ -29,6 +29,7 @@ import io.sentry.android.core.CurrentActivityHolder;
 import io.sentry.android.core.SentryAndroidOptions;
 import io.sentry.android.core.internal.util.FirstDrawDoneListener;
 import io.sentry.protocol.SentryId;
+import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,6 +80,8 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
 
   private final @NotNull TimeSpan appStartSpan;
   private final @NotNull TimeSpan sdkInitTimeSpan;
+  // Written on the thread that initializes the SDK and read on the thread that crashes.
+  private volatile @Nullable Stopwatch sdkInitStopwatch;
   private final @NotNull TimeSpan applicationOnCreate;
   private final @NotNull Map<ContentProvider, TimeSpan> contentProviderOnCreates;
   private final @NotNull List<ActivityLifecycleTimeSpan> activityLifecycles;
@@ -91,6 +94,8 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
   // own activity rather than from the process start.
   private volatile boolean isWarmRelaunchPending = false;
   private final AtomicInteger activeActivitiesCounter = new AtomicInteger();
+  // Main thread only. Set in onActivityPreCreated, consumed by the onActivityCreated that follows.
+  private long activityPreCreatedUptimeMs = -1;
   private final AtomicBoolean firstDrawDone = new AtomicBoolean(false);
   private final AtomicBoolean headlessAppStartCheckPending = new AtomicBoolean(false);
   private final AtomicBoolean headlessAppStartListenerInvoked = new AtomicBoolean(false);
@@ -157,6 +162,20 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
    */
   public @NotNull TimeSpan getSdkInitTimeSpan() {
     return sdkInitTimeSpan;
+  }
+
+  /**
+   * Measures the time since SDK init on a {@link io.sentry.time.MonotonicTicker}, which keeps
+   * counting through deep sleep. {@link #getSdkInitTimeSpan()} runs on {@link
+   * SystemClock#uptimeMillis()}, which does not, so it can't tell how long ago the SDK really
+   * started. Set by the same two entry points as {@link #getSdkInitTimeSpan()}.
+   */
+  public @Nullable Stopwatch getSdkInitStopwatch() {
+    return sdkInitStopwatch;
+  }
+
+  public void setSdkInitStopwatch(final @NotNull Stopwatch sdkInitStopwatch) {
+    this.sdkInitStopwatch = sdkInitStopwatch;
   }
 
   public @NotNull TimeSpan getApplicationOnCreateTimeSpan() {
@@ -401,6 +420,7 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
     appStartType = AppStartType.UNKNOWN;
     appStartSpan.reset();
     sdkInitTimeSpan.reset();
+    sdkInitStopwatch = null;
     applicationOnCreate.reset();
     contentProviderOnCreates.clear();
     activityLifecycles.clear();
@@ -419,6 +439,7 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
     isWarmRelaunchPending = false;
     firstDrawDone.set(false);
     activeActivitiesCounter.set(0);
+    activityPreCreatedUptimeMs = -1;
     firstIdle = -1;
     headlessAppStartCheckPending.set(false);
     headlessAppStartListenerInvoked.set(false);
@@ -665,8 +686,19 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
   }
 
   @Override
+  public void onActivityPreCreated(
+      @NonNull Activity activity, @Nullable Bundle savedInstanceState) {
+    // ActivityLifecycleIntegration starts the activity.load span here, so a warm app start must not
+    // start any later than that. Classification stays in onActivityCreated, which also runs when
+    // the SDK is initialized inside Activity.onCreate, after this callback was dispatched.
+    activityPreCreatedUptimeMs = SystemClock.uptimeMillis();
+  }
+
+  @Override
   public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
-    final long activityCreatedUptimeMillis = SystemClock.uptimeMillis();
+    final long activityCreatedUptimeMillis =
+        activityPreCreatedUptimeMs != -1 ? activityPreCreatedUptimeMs : SystemClock.uptimeMillis();
+    activityPreCreatedUptimeMs = -1;
     CurrentActivityHolder.getInstance().setActivity(activity);
 
     // the first activity determines the app start type
