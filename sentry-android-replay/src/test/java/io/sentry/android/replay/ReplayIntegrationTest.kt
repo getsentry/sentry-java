@@ -66,6 +66,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.junit.Rule
@@ -145,7 +146,7 @@ class ReplayIntegrationTest {
       recorderProvider: (() -> Recorder)? = null,
       replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
       gestureRecorderProvider: (() -> GestureRecorder)? = null,
-      dateProvider: ICurrentDateProvider = CurrentDateProvider.getInstance(),
+      dateProvider: ICurrentDateProvider? = CurrentDateProvider.getInstance(),
       mainLooperHandler: MainLooperHandler = mock {
         doAnswer {
             (it.arguments[0] as Runnable).run()
@@ -249,6 +250,17 @@ class ReplayIntegrationTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertThat(replay.isRecording).isTrue()
+  }
+
+  @Test
+  fun `starts a session recording without a date provider`() {
+    val replay = fixture.getSut(context, dateProvider = null)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    assertTrue(replay.isRecording)
+    assertNotEquals(SentryId.EMPTY_ID, fixture.scope.replayId)
   }
 
   @Test
