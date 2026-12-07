@@ -69,7 +69,6 @@ import io.sentry.protocol.SentryId;
 import io.sentry.time.EpochClock;
 import io.sentry.time.JavaMonotonicTicker;
 import io.sentry.time.MonotonicTicker;
-import io.sentry.transport.CurrentDateProvider;
 import io.sentry.transport.NoOpTransportGate;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
@@ -525,10 +524,7 @@ final class AndroidOptionsInitializer {
     options.addIntegration(new SystemEventsBreadcrumbsIntegration(context));
     options.addIntegration(new NetworkBreadcrumbsIntegration(context, buildInfoProvider));
     if (isReplayAvailable) {
-      // TODO [v9]: Remove ICurrentDateProvider from ReplayIntegration (JAVA-827).
-      @SuppressWarnings("deprecation")
-      final ReplayIntegration replay =
-          new ReplayIntegration(context, CurrentDateProvider.getInstance());
+      final ReplayIntegration replay = new ReplayIntegration(context);
       options.addIntegration(replay);
       options.setReplayController(replay);
     }

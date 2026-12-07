@@ -75,9 +75,14 @@ import org.jetbrains.annotations.ApiStatus
 
 public class ReplayIntegration
 @HybridSdkApi
+@Deprecated(
+  "The integration reads the wall clock from SentryOptions.getEpochClock().",
+  ReplaceWith("ReplayIntegration(context, recorderProvider, replayCacheProvider)"),
+)
 constructor(
   private val context: Context,
-  private val dateProvider: ICurrentDateProvider,
+  /** Null reads the wall clock from [SentryOptions.getEpochClock] once registered. */
+  private val dateProvider: ICurrentDateProvider?,
   private val recorderProvider: (() -> Recorder)? = null,
   private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
 ) :
@@ -103,15 +108,28 @@ constructor(
     private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
-  // needed for the Java's call site
+  @JvmOverloads
+  @Suppress("DEPRECATION")
+  public constructor(
+    context: Context,
+    recorderProvider: (() -> Recorder)? = null,
+    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  ) : this(context.appContext(), null, recorderProvider, replayCacheProvider)
+
+  @Deprecated(
+    "The integration reads the wall clock from SentryOptions.getEpochClock().",
+    ReplaceWith("ReplayIntegration(context)"),
+  )
+  @Suppress("DEPRECATION")
   public constructor(
     context: Context,
     dateProvider: ICurrentDateProvider,
   ) : this(context.appContext(), dateProvider, null, null)
 
+  @Suppress("DEPRECATION")
   internal constructor(
     context: Context,
-    dateProvider: ICurrentDateProvider,
+    dateProvider: ICurrentDateProvider?,
     recorderProvider: (() -> Recorder)?,
     replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
     replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
@@ -274,13 +292,14 @@ constructor(
     }
 
     isManualPause = false
+    val wallClock = dateProvider ?: ICurrentDateProvider { options.epochClock.now().epochMillis() }
     val strategy =
       replayCaptureStrategyProvider?.invoke(isFullSession)
         ?: if (isFullSession) {
           SessionCaptureStrategy(
             options,
             scopes,
-            dateProvider,
+            wallClock,
             options.monotonicTicker,
             replayExecutor,
             persistingExecutor,
@@ -290,7 +309,7 @@ constructor(
           BufferCaptureStrategy(
             options,
             scopes,
-            dateProvider,
+            wallClock,
             options.monotonicTicker,
             replayExecutor,
             persistingExecutor,
