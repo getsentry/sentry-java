@@ -1129,15 +1129,8 @@ public final class ActivityLifecycleIntegration
 
     final SpanOptions spanOptions = new SpanOptions();
     setSpanOrigin(spanOptions);
-    // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
-    @SuppressWarnings("deprecation")
     final @NotNull ISpan extendedSpan =
-        transaction.startChild(
-            APP_START_EXTENDED_OP,
-            APP_START_EXTENDED_DESC,
-            AndroidDateUtils.getCurrentSentryDateTime(),
-            Instrumenter.SENTRY,
-            spanOptions);
+        transaction.startChild(APP_START_EXTENDED_OP, APP_START_EXTENDED_DESC, spanOptions);
 
     return new AppStartExtension.ExtendedAppStart(transaction, extendedSpan);
   }
