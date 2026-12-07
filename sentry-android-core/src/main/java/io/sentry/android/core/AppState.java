@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.NoOpLogger;
@@ -21,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 /** AppState holds the state of the App, e.g. whether the app is in background/foreground, etc. */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class AppState implements Closeable {
   private static @NotNull AppState instance = new AppState();
