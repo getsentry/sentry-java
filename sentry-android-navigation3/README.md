@@ -36,7 +36,14 @@ If an Activity or Fragment has more than one `NavDisplay`, only one of them reco
 - otherwise, the first auto-instrumented `NavDisplay` composed in the Activity or Fragment records, which is usually the outermost one.
   A `NavDisplay` inside an auto-instrumented `NavDisplay`'s entries never records.
 
-If the one that records leaves the screen, the next one takes over and starts a new transaction for its current screen.
+When a different `NavDisplay` or `SentryNavEffect` takes over recording, it starts a new transaction and adds a breadcrumb for its
+current screen, even if that screen was already recorded. This happens when:
+
+- the one that records leaves the screen, and the next one takes over;
+- your `SentryNavEffect` leaves while an auto-instrumented `NavDisplay` on the same back stack stays, so the current screen is recorded
+  twice;
+- your `SentryNavEffect` appears beside an auto-instrumented `NavDisplay` that's already recording, so the current screen is recorded
+  twice.
 
 To record an inner `NavDisplay`'s back stack instead, hoist the back stack and call one `SentryNavEffect` on it, outside any `NavDisplay`.
 
