@@ -9,11 +9,18 @@
 
 ### Features
 
-- Add experimental, opt-in reporting of main-thread hangs that recover as non-fatal ANR events, from Android 11 (API 30). Enable it with `options.nonFatalAnrSampleRate` (manifest: `io.sentry.anr.non-fatal.sample-rate`), and set the minimum hang duration with `options.nonFatalAnrThresholdMs` (default 700 ms, manifest: `io.sentry.anr.non-fatal.threshold-ms`). A hang that does not recover is reported only as a fatal ANR ([#6726](https://github.com/getsentry/sentry-java/pull/6726))
-
-### Improvements
-
-- ANR profiling: the profile now starts when the main thread has been blocked for 300 ms instead of 1 s, so it also shows the beginning of the hang ([#6725](https://github.com/getsentry/sentry-java/pull/6725))
+- Non-Fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6726](https://github.com/getsentry/sentry-java/pull/6726))
+  See the [Non-Fatal ANR SDK docs](https://docs.sentry.io/platforms/android/) for a complete overview of this feature.
+  - Enable the feature via options:
+  ```kotlin
+  SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = <sample-rate>
+  }
+  ```
+  - Or via `AndroidManifest.xml`:
+  ```xml
+  <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
+  ```
 
 ### Fixes
 
