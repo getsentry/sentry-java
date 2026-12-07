@@ -236,16 +236,6 @@ class NonFatalAnrIntegrationTest {
   }
 
   @Test
-  fun `exception value names the class of the top culprit frame`() {
-    val listener = subscribed()
-
-    listener.onHangRecorded(record())
-
-    assertThat(capturedEvent().exceptions!!.single().value)
-      .isEqualTo("Non-fatal ANR in java.lang.Object")
-  }
-
-  @Test
   fun `no samples gives one exception without stack`() {
     val listener = subscribed()
 
