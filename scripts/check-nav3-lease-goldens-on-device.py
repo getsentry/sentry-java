@@ -538,6 +538,14 @@ CHECKS = [
         sagp_only=True,
     ),
     Check(
+        "sagp-sibling-nav-displays-leave-together",
+        flow_panes("Detail pane", "NavDisplay 2", "Both NavDisplays"),
+        PANES,
+        ignore=["Nav3Activity"],
+        device_from=r"^Nav3ListPaneFragment#\d+ registered",
+        sagp_only=True,
+    ),
+    Check(
         "sagp-pane-host-recreated-with-several-effects",
         flow_panes("App calls SentryNavEffect", "NavDisplay 2", RECREATE),
         PANES,
