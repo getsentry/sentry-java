@@ -2,7 +2,6 @@ package io.sentry.android.core;
 
 import static io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion;
 
-import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.AnrTypes;
 import android.app.AnrWarningResult;
@@ -31,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * ActivityManager#registerAnrWarningListener} on Android 17 (API 37) and above. The system sends
  * the warning while the ANR timeout is still running, before the app is declared unresponsive.
  */
+@RequiresApi(api = Build.VERSION_CODES.CINNAMON_BUN)
 public final class AnrWarningListenerIntegration implements Integration, Closeable {
 
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
@@ -117,9 +117,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
   }
 
   /** Runs on the executor service. Guarded by {@link #scheduleRegisterAnrWarningListener}. */
-  // Lint cannot see through buildInfoProvider, which scheduleRegisterAnrWarningListener checks
-  // before this ever runs. The suppression is scoped so that register() stays lint-checked.
-  @SuppressLint("NewApi")
   private void registerAnrWarningListener(
       final @NotNull Context context,
       final @NotNull IScopes scopes,
@@ -172,7 +169,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     options.getLogger().log(SentryLevel.DEBUG, "ANR warning listener installed.");
   }
 
-  @SuppressLint("NewApi")
   private void unregisterAnrWarningListener(final @NotNull SentryAndroidOptions options) {
     final @Nullable Consumer<AnrWarningResult> consumerRef;
     try (final ISentryLifecycleToken ignored = lock.acquire()) {
@@ -197,7 +193,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     unregisterAnrWarningListener(activityManager, consumerRef, options);
   }
 
-  @SuppressLint("NewApi")
   private static void unregisterAnrWarningListener(
       final @NotNull ActivityManager activityManager,
       final @NotNull Consumer<AnrWarningResult> consumer,
@@ -214,7 +209,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     }
   }
 
-  @RequiresApi(api = Build.VERSION_CODES.CINNAMON_BUN)
   static @NotNull Breadcrumb createAnrBreadcrumb(final @NotNull AnrWarningResult result) {
     final Breadcrumb breadcrumb = new Breadcrumb();
     breadcrumb.setType("system");
@@ -235,9 +229,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     return breadcrumb;
   }
 
-  // AnrTypes only holds compile-time int constants, which javac inlines, so this needs no
-  // runtime API 37 symbol and stays callable (and testable) on every API level.
-  @SuppressLint("NewApi")
   static @NotNull String getAnrTypeName(final int anrType) {
     switch (anrType) {
       case AnrTypes.ANR_TYPE_OTHER:
@@ -267,7 +258,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     }
   }
 
-  @RequiresApi(api = Build.VERSION_CODES.CINNAMON_BUN)
   static final class AnrWarningBreadcrumbConsumer implements Consumer<AnrWarningResult> {
     private volatile @Nullable IScopes scopes;
 
@@ -288,8 +278,6 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     }
   }
 
-  // anrWarningConsumer is only set by registerAnrWarningListener, which runs on API 37 and above.
-  @SuppressLint("NewApi")
   @Override
   public void close() throws IOException {
     try (final ISentryLifecycleToken ignored = lock.acquire()) {

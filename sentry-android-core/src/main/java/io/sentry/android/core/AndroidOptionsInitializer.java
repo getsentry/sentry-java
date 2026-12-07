@@ -474,7 +474,7 @@ final class AndroidOptionsInitializer {
     options.addIntegration(AnrIntegrationFactory.create(context, buildInfoProvider));
 
     options.addIntegration(new AnrProfilingIntegration());
-    options.addIntegration(new AnrWarningListenerIntegration(context, buildInfoProvider));
+    installAnrWarningListenerIntegration(context, options, buildInfoProvider);
 
     // registerActivityLifecycleCallbacks is only available if Context is an AppContext
     if (context instanceof Application) {
@@ -517,6 +517,18 @@ final class AndroidOptionsInitializer {
     options
         .getFeedbackOptions()
         .setFormHandler(new SentryAndroidOptions.AndroidUserFeedbackFormHandler());
+  }
+
+  // Lint does not recognize the buildInfoProvider check as an API 37 guard, and NewApi cannot be
+  // suppressed on a local variable, so the guarded call gets its own method.
+  @SuppressLint("NewApi")
+  private static void installAnrWarningListenerIntegration(
+      final @NotNull Context context,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull BuildInfoProvider buildInfoProvider) {
+    if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.CINNAMON_BUN) {
+      options.addIntegration(new AnrWarningListenerIntegration(context, buildInfoProvider));
+    }
   }
 
   /**
