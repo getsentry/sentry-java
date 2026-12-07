@@ -104,10 +104,11 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
   @Test
   fun `register does not throw on executor shut down`() {
     fixture.options.cacheDirPath = "cache"
-    fixture.options.executorService.close(0)
+    val executorService = SentryExecutorService(fixture.options)
+    executorService.close(0)
     whenever(fixture.callback.create(any(), any())).thenReturn(mock())
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, executorService)
     verify(fixture.logger)
       .log(
         eq(SentryLevel.ERROR),
