@@ -11,6 +11,12 @@
 
 - Nav3: The navigation context is now sent as `android_navigation` with a `back_stack` field, instead of `Navigation` with a `Back Stack` field. Update any `beforeSend` callbacks or data scrubbing rules that use the old keys ([#6860](https://github.com/getsentry/sentry-java/pull/6860))
 
+### Features
+
+- Android: Record ANR warnings from the system as `app.anr` breadcrumbs on Android 17 (API 37) and above ([#6245](https://github.com/getsentry/sentry-java/pull/6245))
+  - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
+  - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
+
 ### Fixes
 
 - Session Replay: Stop dropping or freezing video when the device clock changes mid-recording ([#6542](https://github.com/getsentry/sentry-java/pull/6542))
@@ -37,12 +43,6 @@
 ### Internal
 
 - Add a `WebView.loadUrl` adapter for automatic WebView trace propagation in the Sentry Android Gradle Plugin ([#6592](https://github.com/getsentry/sentry-java/pull/6592))
-
-### Features
-
-- Record ANR warnings from the system as `app.anr` breadcrumbs on Android 17 (API 37) and above ([#6245](https://github.com/getsentry/sentry-java/pull/6245))
-  - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
-  - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
 
 ### Dependencies
 
