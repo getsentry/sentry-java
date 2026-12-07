@@ -15,11 +15,16 @@ import io.sentry.Sentry;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.Session;
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.android.fragment.FragmentLifecycleIntegration;
 import io.sentry.android.timber.SentryTimberIntegration;
+import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
+import io.sentry.util.FileUtils;
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +37,10 @@ public final class SentryAndroid {
 
   // SystemClock.uptimeMillis() isn't affected by phone provider or clock changes.
   private static final long sdkInitMillis = SystemClock.uptimeMillis();
+
+  // There are no options to take the ticker from at class load.
+  private static final @NotNull Stopwatch sdkInitStopwatch =
+      Stopwatch.started(AndroidMonotonicTicker.getInstance());
 
   static final String SENTRY_FRAGMENT_INTEGRATION_CLASS_NAME =
       "io.sentry.android.fragment.FragmentLifecycleIntegration";
@@ -180,6 +189,7 @@ public final class SentryAndroid {
             final @NotNull TimeSpan sdkInitTimeSpan = appStartMetrics.getSdkInitTimeSpan();
             if (sdkInitTimeSpan.hasNotStarted()) {
               sdkInitTimeSpan.setStartedAt(sdkInitMillis);
+              appStartMetrics.setSdkInitStopwatch(sdkInitStopwatch);
             }
 
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
@@ -290,13 +300,30 @@ public final class SentryAndroid {
     }
   }
 
-  // the crash service only runs on API 30+
   @SuppressLint("NewApi")
   private static boolean isNdkCrashServiceProcess() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+    if (!new io.sentry.util.LoadClass()
+        .isClassAvailable(NdkIntegration.SENTRY_NDK_OUTPROC_CLASS_NAME, (ILogger) null)) {
       return false;
     }
-    final @Nullable String processName = Application.getProcessName();
+    final @Nullable String processName =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? Application.getProcessName()
+            : readProcessName();
     return processName != null && processName.endsWith(NDK_CRASH_SERVICE_PROCESS_SUFFIX);
+  }
+
+  // argv[0] of an app process is its process name
+  private static @Nullable String readProcessName() {
+    try {
+      final @Nullable String cmdline = FileUtils.readText(new File("/proc/self/cmdline"));
+      if (cmdline == null) {
+        return null;
+      }
+      final int end = cmdline.indexOf('\0');
+      return end >= 0 ? cmdline.substring(0, end) : cmdline;
+    } catch (IOException e) {
+      return null;
+    }
   }
 }
