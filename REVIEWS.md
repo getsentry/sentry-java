@@ -58,7 +58,7 @@ rule file in [`.cursor/rules/`](.cursor/rules) for the area the diff touches (`a
 - New public API must be intentional: new classes/methods not for public use need
   `@ApiStatus.Internal`, new unstable API needs `@ApiStatus.Experimental`.
 - Removing or changing the signature of public API, or silently changing a default, sampling rate,
-  or feature toggle, without a deprecation and a `CHANGELOG.md`/`MIGRATION.md` note.
+  or feature toggle, without a deprecation and a `CHANGELOG.md` note.
 - New features must be **opt-in by default** via `SentryOptions` (or a namespaced options class).
   If a feature is added without this, ask "are you sure" as a PR comment.
 - New fields on `io.sentry.protocol` classes need both serialization and deserialization, plus a

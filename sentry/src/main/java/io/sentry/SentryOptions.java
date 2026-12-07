@@ -2022,16 +2022,6 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Checks if the type of exception given by parameter is ignored.
-   *
-   * @param throwable the throwable
-   * @return if the type of exception is ignored
-   */
-  boolean containsIgnoredExceptionForType(final @NotNull Throwable throwable) {
-    return this.ignoredExceptionsForType.contains(throwable.getClass());
-  }
-
-  /**
    * Returns the list of strings/regex patterns that `event.message`, `event.formatted`, and
    * `{event.throwable.class.name}: {event.throwable.message}` are checked against to determine if
    * an event shall be sent to Sentry or ignored.

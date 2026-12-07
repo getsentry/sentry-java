@@ -302,9 +302,11 @@ gh pr view --json url -q '.url'
 
 ### Changelog
 
-User-facing changes get an entry under the `## Unreleased` section of `CHANGELOG.md`. The
-`create-java-pr` skill is the source of truth for the full changelog and PR workflow, including
-subsection selection and the rebase and merge caveat when a release renames `## Unreleased`.
+User-facing changes get an entry under the `## Unreleased` section of `CHANGELOG.md`, prefixed
+with the product it affects, such as `Session Replay:`, `Android:`, `Backend:` or `Core:`. The
+Changelog section of `CONTRIBUTING.md` lists every prefix. The `create-java-pr` skill is the source
+of truth for the full changelog and PR workflow, including subsection selection and the rebase and
+merge caveat when a release renames `## Unreleased`.
 
 ### After Merging `main` or Resolving Conflicts
 

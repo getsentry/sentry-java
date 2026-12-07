@@ -28,6 +28,8 @@ final class LifecycleWatcher implements AppState.AppStateListener {
 
   private final @NotNull ICurrentDateProvider currentDateProvider;
 
+  // TODO [v9]: Measure the session interval on MonotonicTicker, as 9.x.x does (JAVA-573).
+  @SuppressWarnings("deprecation")
   LifecycleWatcher(
       final @NotNull IScopes scopes,
       final long sessionIntervalMillis,
@@ -64,6 +66,8 @@ final class LifecycleWatcher implements AppState.AppStateListener {
   private void startSession() {
     cancelTask();
 
+    // TODO [v9]: Measure the session interval on MonotonicTicker, as 9.x.x does (JAVA-573).
+    @SuppressWarnings("deprecation")
     final long currentTimeMillis = currentDateProvider.getCurrentTimeMillis();
 
     scopes.configureScope(scope -> {
@@ -92,6 +96,8 @@ final class LifecycleWatcher implements AppState.AppStateListener {
   // as no new screen was shown
   @Override
   public void onBackground() {
+    // TODO [v9]: Measure the session interval on MonotonicTicker, as 9.x.x does (JAVA-573).
+    @SuppressWarnings("deprecation")
     final long currentTimeMillis = currentDateProvider.getCurrentTimeMillis();
     this.lastUpdatedSession.set(currentTimeMillis);
 

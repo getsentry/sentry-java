@@ -79,7 +79,7 @@ class SentryRobolectricPlugin : Plugin<Project> {
           project.objects.newInstance(RobolectricDepsArgument::class.java).apply {
             androidAllJars.from(coordinatesToJar.values)
             propertiesFile.set(writeDeps.flatMap { it.propertiesFile })
-          }
+          },
         )
       }
     }

@@ -183,8 +183,18 @@ Create the subsection under `## Unreleased` if it does not already exist.
 #### Entry format
 
 ```markdown
-- <Short description of the change> ([#<PR_NUMBER>](https://github.com/getsentry/sentry-java/pull/<PR_NUMBER>))
+- <Product>: <Short description of the change> ([#<PR_NUMBER>](https://github.com/getsentry/sentry-java/pull/<PR_NUMBER>))
 ```
+
+For example:
+
+```markdown
+- Session Replay: Fix first recording segment missing for replays in `buffer` mode ([#5753](https://github.com/getsentry/sentry-java/pull/5753))
+```
+
+Start every entry with the product or integration it affects, so readers can find the changes
+relevant to them. Pick the prefix from the lists in the Changelog section of `CONTRIBUTING.md`, which
+also says when to fall back to `Android`, `Backend` or `Core`.
 
 Use the number of the PR created in Step 5. Match the style of existing entries — sentence case, ending with the PR link, no trailing period.
 

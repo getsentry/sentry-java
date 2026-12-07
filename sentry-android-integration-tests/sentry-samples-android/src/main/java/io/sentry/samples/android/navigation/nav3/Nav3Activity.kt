@@ -10,6 +10,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -99,10 +102,14 @@ class Nav3Activity : ComponentActivity() {
 
     NavigationTransactionHistory.install()
 
+    // A recreated Activity doesn't repeat the requested run.
+    val performanceLaunch = if (savedInstanceState == null) intent.nav3PerformanceLaunch() else null
+
     setContent {
       Nav3SampleTheme {
         Nav3SampleApp(
           performanceState = performanceState,
+          performanceLaunch = performanceLaunch,
           configuration = configuration,
           transactions = NavigationTransactionHistory.transactions,
           showActivityUiLoadTransactionDelayMessage = showActivityUiLoadTransactionDelayMessage,
@@ -161,6 +168,7 @@ class Nav3Activity : ComponentActivity() {
 @Composable
 private fun Nav3SampleApp(
   performanceState: Nav3PerformanceState,
+  performanceLaunch: Nav3PerformanceLaunch?,
   configuration: NavigationSampleConfig,
   transactions: List<NavigationTransactionTrace>,
   showActivityUiLoadTransactionDelayMessage: Boolean,
@@ -288,6 +296,15 @@ private fun Nav3SampleApp(
       controller = customTransactionController,
     )
 
+    // Compose runs effects in composition order, so this and the effect after SentryNavEffect
+    // bracket the SDK's synchronous back stack work, mapper calls included.
+    if (isPerformanceScenario) {
+      DisposableEffect(sentryBackStack.toList(), sentryNavOptions) {
+        performanceState.beginSentryNavEffectTiming()
+        onDispose {}
+      }
+    }
+
     SentryNavEffect(
       backStack = sentryBackStack,
       backStackEntryMapper = backStackEntryMapper,
@@ -336,6 +353,47 @@ private fun Nav3SampleApp(
     }
   }
 
+  val selectScenario: (Nav3Scenario) -> Unit = { scenario ->
+    // Selecting a scenario resets its back stack and counters, so stop any run first.
+    if (performanceState.performanceRunActive) {
+      performanceState.cancelPerformanceRun()
+    }
+    selectedScenario = scenario
+    performanceState.stopAutomaticWork()
+    backStack.openScenario(scenario)
+    if (scenario == Nav3Scenario.PERFORMANCE) {
+      performanceState.resetCounters()
+      performanceState.markNavigationMutation()
+    }
+  }
+
+  if (performanceLaunch != null) {
+    LaunchedEffect(Unit) {
+      selectScenario(Nav3Scenario.PERFORMANCE)
+      awaitNav3PerformanceFrames()
+      val preset = performanceLaunch.preset
+      if (
+        preset != null &&
+          !prepareNav3PerformancePreset(
+            preset = preset,
+            state = performanceState,
+            backStack = backStack,
+            onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
+          )
+      ) {
+        // Leaving Performance cancels the preset. Don't start the run on another scenario.
+        return@LaunchedEffect
+      }
+      performanceLaunch.integrationMode?.let { mode ->
+        performanceState.updateIntegrationMode(mode)
+      }
+      performanceLaunch.run?.let { run ->
+        awaitNav3PerformanceFrames()
+        runNav3Performance(run = run, state = performanceState, backStack = backStack)
+      }
+    }
+  }
+
   LaunchedEffect(selectedScenario, sentryBackStack.lastOrNull()) {
     tagCurrentNavigationSampleScenario(selectedScenario.label)
   }
@@ -373,18 +431,7 @@ private fun Nav3SampleApp(
         maxCapturedBackStackEntries = maxCapturedBackStackEntries,
         onTransactionHistoryClick = onShowTransactionHistorySheet,
         onRouteWorkSettingsClick = onShowRouteWorkSettings,
-        onScenarioSelected = { scenario ->
-          if (scenario != Nav3Scenario.PERFORMANCE && performanceState.performanceRunActive) {
-            performanceState.cancelPerformanceRun()
-          }
-          selectedScenario = scenario
-          performanceState.stopAutomaticWork()
-          backStack.openScenario(scenario)
-          if (scenario == Nav3Scenario.PERFORMANCE) {
-            performanceState.resetCounters()
-            performanceState.markNavigationMutation()
-          }
-        },
+        onScenarioSelected = selectScenario,
       )
     },
     bottomBar = {
@@ -408,6 +455,10 @@ private fun Nav3SampleApp(
             performanceState.recordFirstDraw()
           },
         onBack = {
+          NavigationSessionLog.recordBack(
+            host = activity?.javaClass?.simpleName ?: "Nav3Activity",
+            topRoute = backStack.lastOrNull(),
+          )
           if (backStack.size > 1) {
             backStack.removeLastOrNull()
           } else {
@@ -415,13 +466,9 @@ private fun Nav3SampleApp(
           }
         },
         sceneStrategies = listOf(dialogSceneStrategy, bottomSheetSceneStrategy),
-        transitionSpec = {
-          fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
-            .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
-        },
+        transitionSpec = { nav3RouteTransition(animate = !performanceState.performanceRunActive) },
         popTransitionSpec = {
-          fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
-            .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
+          nav3RouteTransition(animate = !performanceState.performanceRunActive)
         },
         entryProvider =
           entryProvider {
@@ -620,4 +667,16 @@ private fun Nav3SampleApp(
 }
 
 private const val NAV3_TAG = "Nav3Activity"
+
+// Performance runs navigate every two frames, so fades never finish and every outgoing route stays
+// composed; when the run ends, they all recompose into the full panel at once and run out of
+// memory.
+private fun nav3RouteTransition(animate: Boolean): ContentTransform =
+  if (animate) {
+    fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
+      .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
+  } else {
+    ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+  }
+
 private const val COMPOSE_ROUTE_TRANSITION_MILLIS = 350

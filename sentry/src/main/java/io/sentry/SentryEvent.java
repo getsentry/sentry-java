@@ -103,6 +103,7 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
     this.throwable = throwable;
   }
 
+  @SuppressWarnings("deprecation")
   public SentryEvent() {
     this(new SentryId(), DateUtils.getCurrentDateTime());
   }

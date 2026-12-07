@@ -66,8 +66,6 @@ import org.jetbrains.annotations.Nullable;
 public final class MemoryLimiterIntegration implements Integration, Closeable {
 
   static final @NotNull String MEMORY_LIMITER_DESCRIPTION_PREFIX = "MemoryLimiter:";
-  static final @NotNull String MEMORY_LIMITER_DESCRIPTION =
-      MEMORY_LIMITER_DESCRIPTION_PREFIX + "AnonSwap";
   static final @NotNull String MEMORY_LIMITER_FINGERPRINT = "memory-limiter";
   static final @NotNull String MEMORY_LIMITER_MECHANISM = "memory_limiter";
   static final @NotNull String MEMORY_LIMITER_MESSAGE_PREFIX =

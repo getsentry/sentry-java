@@ -29,8 +29,8 @@ public final class NoOpLogger implements ILogger {
   public void log(
       @NotNull SentryLevel level,
       @NotNull String message,
-      @Nullable Object arg1,
-      @Nullable Object arg2) {}
+      @Nullable Object firstArg,
+      @Nullable Object secondArg) {}
 
   @Override
   public void log(

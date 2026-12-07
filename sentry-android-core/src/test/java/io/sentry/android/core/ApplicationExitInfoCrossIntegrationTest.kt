@@ -76,7 +76,7 @@ class ApplicationExitInfoCrossIntegrationTest {
       addExitInfo(
         reason = ApplicationExitInfo.REASON_OTHER,
         timestamp = timestamp,
-        description = MemoryLimiterIntegration.MEMORY_LIMITER_DESCRIPTION,
+        description = "MemoryLimiter:AnonSwap",
         importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
       )
     }

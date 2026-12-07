@@ -123,9 +123,10 @@
       android:exported="false"
       android:theme="@style/AppTheme.Main" />
 
+    <!-- Exported so adb can start performance runs, in release builds too. See Nav3PerformanceLaunch. -->
     <activity
       android:name=".navigation.nav3.Nav3Activity"
-      android:exported="false"
+      android:exported="true"
       android:screenOrientation="portrait"
       android:theme="@style/AppTheme.Main" />
 

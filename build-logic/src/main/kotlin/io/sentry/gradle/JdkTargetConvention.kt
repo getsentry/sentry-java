@@ -47,7 +47,7 @@ class JdkTargetConvention : Plugin<Project> {
           "-Xlint:-processing",
           "-Xlint:-try",
           "-Xlint:-options",
-        )
+        ),
       )
     }
 
@@ -68,9 +68,11 @@ class JdkTargetConvention : Plugin<Project> {
           group = "verification"
           report.set(project.layout.buildDirectory.file("reports/method-parameters.txt"))
         }
-      project.tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(verifyMethodParameters)
-      }
+      project.tasks
+        .matching { it.name == "check" }
+        .configureEach {
+          dependsOn(verifyMethodParameters)
+        }
       project.plugins.withId("java-library") {
         verifyMethodParameters.configure { archives.from(project.tasks.named("jar")) }
       }
@@ -95,7 +97,7 @@ class JdkTargetConvention : Plugin<Project> {
       project.plugins.withId("org.jetbrains.kotlin.jvm") {
         project.tasks.named("compileKotlin", KotlinJvmCompile::class.java) {
           compilerOptions.freeCompilerArgs.add(
-            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" }
+            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" },
           )
         }
       }

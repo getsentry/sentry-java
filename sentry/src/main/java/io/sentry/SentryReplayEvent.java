@@ -52,6 +52,7 @@ public final class SentryReplayEvent extends SentryBaseEvent
   private @Nullable List<String> segmentNames;
   private @Nullable Map<String, Object> unknown;
 
+  @SuppressWarnings("deprecation")
   public SentryReplayEvent() {
     super();
     this.replayId = new SentryId();

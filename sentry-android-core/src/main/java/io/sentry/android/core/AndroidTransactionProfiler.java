@@ -89,6 +89,7 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
         () -> executorService);
   }
 
+  @SuppressWarnings("deprecation")
   public AndroidTransactionProfiler(
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
