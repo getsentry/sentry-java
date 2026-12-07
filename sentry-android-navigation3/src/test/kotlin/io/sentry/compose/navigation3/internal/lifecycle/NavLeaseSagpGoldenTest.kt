@@ -218,6 +218,23 @@ class NavLeaseSagpGoldenTest {
     }
 
   @Test
+  fun `leaseholder pane's sibling NavDisplays leave together`() =
+    leaseScenario(
+      "sagp-sibling-nav-displays-leave-together",
+      "The detail pane is removed, so the list pane holds the lease as the only nav root. It " +
+        "shows a second NavDisplay beside its first, which stays shadowed. Then the list pane " +
+        "stops showing both in one frame. On a device, Compose disposes the second one's effect " +
+        "first, the reverse of the order they were composed in.",
+    ) {
+      val (list, detail) = paneScenario()
+      val (first) = list.composeWith("List", AUTO, navDisplaysSubcomposed = false)
+      detail.composeWith("Detail", AUTO, navDisplaysSubcomposed = false)
+      removePane(detail)
+      val second = list.join(AUTO, "ListPane shows a second NavDisplay")
+      leave("ListPane stops showing both NavDisplays", second, first)
+    }
+
+  @Test
   fun `pane host recreated with several effects in a pane`() =
     leaseScenario(
       "sagp-pane-host-recreated-with-several-effects",
