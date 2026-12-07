@@ -14,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.TestOnly;
 
 // temp fix for JDK 21: Constructors call overridable methods; making them final would break the
 // public API.
@@ -180,7 +179,6 @@ public class SpanContext implements JsonUnknown, JsonSerializable {
 
   @HybridSdkApi
   @Nullable
-  @TestOnly
   public SpanId getParentSpanId() {
     return parentSpanId;
   }

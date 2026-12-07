@@ -925,6 +925,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the serializer
    */
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
   }
@@ -1693,6 +1694,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the EnvelopeCache object
    */
+  @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
   }
