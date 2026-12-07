@@ -1,10 +1,17 @@
 package io.sentry.android.core
 
 import io.sentry.CompositePerformanceCollector
+import io.sentry.DateUtils
 import io.sentry.PerformanceCollectionData
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
 import io.sentry.profilemeasurements.ProfileMeasurement
+import io.sentry.time.SystemEpochClock
+import io.sentry.time.TestMonotonicTicker
+import io.sentry.time.Timestamp
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeUnit.HOURS
+import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.mockito.kotlin.any
@@ -24,7 +31,7 @@ class ChunkMeasurementCollectorTest {
   fun `each start-stop cycle returns its own independent measurements`() {
     val frameMetricsCollector: SentryFrameMetricsCollector = mock()
     val performanceCollector: CompositePerformanceCollector = mock()
-    val collector = PerfettoContinuousProfiler.ChunkMeasurementCollector(frameMetricsCollector)
+    val collector = systemClockCollector(frameMetricsCollector)
     val listenerCaptor = argumentCaptor<SentryFrameMetricsCollector.FrameMetricsCollectorListener>()
 
     // Return distinct performance data for each stop() call.
@@ -79,7 +86,7 @@ class ChunkMeasurementCollectorTest {
   @Test
   fun `frames ending before the chunk started are dropped`() {
     val frameMetricsCollector: SentryFrameMetricsCollector = mock()
-    val collector = PerfettoContinuousProfiler.ChunkMeasurementCollector(frameMetricsCollector)
+    val collector = systemClockCollector(frameMetricsCollector)
     val listenerCaptor = argumentCaptor<SentryFrameMetricsCollector.FrameMetricsCollectorListener>()
 
     collector.start(null, "chunk-1")
@@ -104,6 +111,51 @@ class ChunkMeasurementCollectorTest {
       native = 0,
     )
   }
+
+  @Test
+  fun `performance samples keep their place when the clock changes during the chunk`() {
+    val ticker = TestMonotonicTicker(SECONDS.toNanos(5_000))
+    var wallNanos = SECONDS.toNanos(1_700_000_000)
+    val performanceCollector: CompositePerformanceCollector = mock()
+    val collector =
+      PerfettoContinuousProfiler.ChunkMeasurementCollector(
+        mock(),
+        { Timestamp.ofEpochNanos(wallNanos) },
+        ticker,
+      )
+    collector.start(performanceCollector, "chunk")
+    val chunkStartTick = ticker.tickNanos()
+    wallNanos -= HOURS.toNanos(1)
+    whenever(performanceCollector.stop(any<String>()))
+      .thenReturn(
+        listOf(
+          PerformanceCollectionData(chunkStartTick + SECONDS.toNanos(1)).apply {
+            usedHeapMemory = 1
+          },
+          PerformanceCollectionData(chunkStartTick + SECONDS.toNanos(3)).apply {
+            usedHeapMemory = 2
+          },
+        ),
+      )
+
+    val values = collector.stop()[ProfileMeasurement.ID_MEMORY_FOOTPRINT]!!.values
+
+    assertEquals(listOf("1000000000", "3000000000"), values.map { it.relativeStartNs })
+    assertEquals(
+      listOf(
+        DateUtils.nanosToSeconds(SECONDS.toNanos(1_700_000_001)),
+        DateUtils.nanosToSeconds(SECONDS.toNanos(1_700_000_003)),
+      ),
+      values.map { it.timestamp },
+    )
+  }
+
+  private fun systemClockCollector(frameMetricsCollector: SentryFrameMetricsCollector) =
+    PerfettoContinuousProfiler.ChunkMeasurementCollector(
+      frameMetricsCollector,
+      SystemEpochClock.getInstance(),
+      AndroidMonotonicTicker.getInstance(),
+    )
 
   /**
    * A frameEndNanos far enough ahead of the collector's own `System.nanoTime()` reading that the

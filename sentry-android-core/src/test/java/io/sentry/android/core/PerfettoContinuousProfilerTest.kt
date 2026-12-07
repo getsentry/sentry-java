@@ -90,6 +90,8 @@ class PerfettoContinuousProfilerTest {
         frameMetricsCollector,
         { options.executorService },
         { mockPerfettoProfiler },
+        options.epochClock,
+        options.monotonicTicker,
       )
     }
   }
