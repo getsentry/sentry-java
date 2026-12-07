@@ -112,6 +112,7 @@ public final class Session implements JsonUnknown, JsonSerializable {
     this.abnormalMechanism = abnormalMechanism;
   }
 
+  @SuppressWarnings("deprecation")
   public Session(
       @Nullable String distinctId,
       final @Nullable User user,
@@ -222,6 +223,7 @@ public final class Session implements JsonUnknown, JsonSerializable {
    * @return whether the session was updated, i.e. false if it had already reached a terminal state
    */
   @ApiStatus.Internal
+  @SuppressWarnings("deprecation")
   public boolean recordNonTerminatingUnhandledError() {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
       if (status != State.Ok) {
@@ -242,6 +244,7 @@ public final class Session implements JsonUnknown, JsonSerializable {
   }
 
   /** Ends a session and update its values */
+  @SuppressWarnings("deprecation")
   public void end() {
     end(DateUtils.getCurrentDateTime());
   }
@@ -251,6 +254,7 @@ public final class Session implements JsonUnknown, JsonSerializable {
    *
    * @param timestamp the timestamp or null
    */
+  @SuppressWarnings("deprecation")
   public void end(final @Nullable Date timestamp) {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
       init = null;
@@ -301,6 +305,7 @@ public final class Session implements JsonUnknown, JsonSerializable {
    * @param abnormalMechanism the mechanism which caused the session to be abnormal
    * @return if the session has been updated
    */
+  @SuppressWarnings("deprecation")
   public boolean update(
       final @Nullable State status,
       final @Nullable String userAgent,

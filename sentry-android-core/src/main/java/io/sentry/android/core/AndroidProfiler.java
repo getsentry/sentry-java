@@ -202,6 +202,7 @@ public final class AndroidProfiler {
       }
 
       profileStartNanos = SystemClock.elapsedRealtimeNanos();
+      @SuppressWarnings("deprecation")
       final @NotNull Date profileStartTimestamp = DateUtils.getCurrentDateTime();
       long profileStartCpuMillis = Process.getElapsedCpuTime();
 

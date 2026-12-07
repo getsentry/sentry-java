@@ -103,7 +103,9 @@ public final class Breadcrumb implements JsonUnknown, JsonSerializable, Comparab
   public static Breadcrumb fromMap(
       @NotNull Map<String, Object> map, @NotNull SentryOptions options) {
 
-    @NotNull Date timestamp = DateUtils.getCurrentDateTime();
+    @SuppressWarnings("deprecation")
+    @NotNull
+    Date timestamp = DateUtils.getCurrentDateTime();
     String message = null;
     String type = null;
     Map<String, Object> data = null;
@@ -920,7 +922,9 @@ public final class Breadcrumb implements JsonUnknown, JsonSerializable, Comparab
     public @NotNull Breadcrumb deserialize(@NotNull ObjectReader reader, @NotNull ILogger logger)
         throws Exception {
       reader.beginObject();
-      @NotNull Date timestamp = DateUtils.getCurrentDateTime();
+      @SuppressWarnings("deprecation")
+      @NotNull
+      Date timestamp = DateUtils.getCurrentDateTime();
       String message = null;
       String type = null;
       Map<String, Object> data = null;

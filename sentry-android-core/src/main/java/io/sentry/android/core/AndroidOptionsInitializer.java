@@ -501,6 +501,8 @@ final class AndroidOptionsInitializer {
     options.addIntegration(new SystemEventsBreadcrumbsIntegration(context));
     options.addIntegration(new NetworkBreadcrumbsIntegration(context, buildInfoProvider));
     if (isReplayAvailable) {
+      // TODO [v9]: Remove ICurrentDateProvider from ReplayIntegration (JAVA-827).
+      @SuppressWarnings("deprecation")
       final ReplayIntegration replay =
           new ReplayIntegration(context, CurrentDateProvider.getInstance());
       options.addIntegration(replay);
