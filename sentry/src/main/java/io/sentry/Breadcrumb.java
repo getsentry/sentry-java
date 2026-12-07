@@ -99,11 +99,13 @@ public final class Breadcrumb implements JsonUnknown, JsonSerializable, Comparab
    * @param options - the sentry options
    * @return the breadcrumb
    */
-  @SuppressWarnings({"unchecked", "deprecation"})
+  @SuppressWarnings("unchecked")
   public static Breadcrumb fromMap(
       @NotNull Map<String, Object> map, @NotNull SentryOptions options) {
 
-    @NotNull Date timestamp = DateUtils.getCurrentDateTime();
+    @SuppressWarnings("deprecation")
+    @NotNull
+    Date timestamp = DateUtils.getCurrentDateTime();
     String message = null;
     String type = null;
     Map<String, Object> data = null;
@@ -915,12 +917,14 @@ public final class Breadcrumb implements JsonUnknown, JsonSerializable, Comparab
   }
 
   public static final class Deserializer implements JsonDeserializer<Breadcrumb> {
-    @SuppressWarnings({"unchecked", "deprecation"})
+    @SuppressWarnings("unchecked")
     @Override
     public @NotNull Breadcrumb deserialize(@NotNull ObjectReader reader, @NotNull ILogger logger)
         throws Exception {
       reader.beginObject();
-      @NotNull Date timestamp = DateUtils.getCurrentDateTime();
+      @SuppressWarnings("deprecation")
+      @NotNull
+      Date timestamp = DateUtils.getCurrentDateTime();
       String message = null;
       String type = null;
       Map<String, Object> data = null;
