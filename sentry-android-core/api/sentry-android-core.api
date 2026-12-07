@@ -398,6 +398,10 @@ public final class io/sentry/android/core/NetworkBreadcrumbsIntegration : io/sen
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
+public final class io/sentry/android/core/NonFatalAnr : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;[Ljava/lang/StackTraceElement;)V
+}
+
 public final class io/sentry/android/core/NonFatalAnrIntegration : io/sentry/Integration, java/io/Closeable {
 	public fun <init> ()V
 	public fun close ()V
