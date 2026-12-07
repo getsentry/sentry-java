@@ -2,17 +2,62 @@ package io.sentry.jdbc;
 
 import com.p6spy.engine.common.ConnectionInformation;
 import com.p6spy.engine.common.StatementInformation;
-import io.sentry.util.StringUtils;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Locale;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * Reads the database system and name from a JDBC connection URL.
+ *
+ * <p>Runs once per span, so it works on indexes into the URL rather than copies of it: only the
+ * database system and name are extracted, both lowercased.
+ */
 @ApiStatus.Internal
 public final class DatabaseUtils {
 
   private static final @NotNull DatabaseDetails EMPTY = new DatabaseDetails(null, null);
+
+  /** Systems with special handling below, returned as these literals without a copy. */
+  private static final @NotNull String[] KNOWN_SYSTEMS = {
+    "hsqldb",
+    "h2",
+    "derby",
+    "sqlite",
+    "mariadb",
+    "mysql",
+    "postgresql",
+    "mongo",
+    "sqlserver",
+    "oracle",
+    "datadirect",
+    "tibcosoftware",
+    "jtds",
+    "microsoft"
+  };
+
+  /** ASCII characters {@link #isPlainUriTail} accepts. */
+  private static final boolean[] PLAIN_URI_CHARS = new boolean[128];
+
+  static {
+    for (char c = 'a'; c <= 'z'; c++) {
+      PLAIN_URI_CHARS[c] = true;
+      PLAIN_URI_CHARS[c - 'a' + 'A'] = true;
+    }
+    for (char c = '0'; c <= '9'; c++) {
+      PLAIN_URI_CHARS[c] = true;
+    }
+    for (final char c : "-_.!~*'()$,;:@&=+/?".toCharArray()) {
+      PLAIN_URI_CHARS[c] = true;
+    }
+  }
+
+  private static final @NotNull String SQLSERVER_DATABASE_NAME = ";databasename=";
+  private static final @NotNull String ORACLE_THIN_URI = "oracle:thin:@//";
+  private static final @NotNull String ORACLE_THIN_TNS = "oracle:thin:@(";
+  private static final @NotNull String ORACLE_SERVICE_NAME = "(service_name=";
 
   public static DatabaseDetails readFrom(
       final @Nullable StatementInformation statementInformation) {
@@ -39,118 +84,300 @@ public final class DatabaseUtils {
       return EMPTY;
     }
     try {
-      final @NotNull String rawUrl =
-          removeP6SpyPrefix(databaseConnectionUrl.toLowerCase(Locale.ROOT));
-      final @NotNull String[] urlParts = rawUrl.split(":", -1);
-      if (urlParts.length > 1) {
-        final @NotNull String dbSystem = urlParts[0];
-        return parseDbSystemSpecific(dbSystem, urlParts, rawUrl);
-      }
-    } catch (Throwable t) {
-      // ignore
+      return parseUrl(databaseConnectionUrl);
+    } catch (RuntimeException e) {
+      // This runs in a p6spy callback on the thread executing the user's statement. A bug in this
+      // parser must not fail that statement, so any RuntimeException gives no details: the span
+      // then has no db.system or db.name, and its query is sanitized in the conservative dialect.
+      // Errors are not caught. The URL is never logged: it may contain credentials.
+      return EMPTY;
     }
-
-    return EMPTY;
   }
 
+  /**
+   * Skips a {@code jdbc:} and a {@code p6spy:} prefix, then a driver prefix such as {@code jtds:}
+   * for as long as one follows.
+   */
+  private static @NotNull DatabaseDetails parseUrl(final @NotNull String url) {
+    int from = 0;
+    while (true) {
+      int start = skipPrefix(url, from, "jdbc:");
+      start = skipPrefix(url, start, "p6spy:");
+      final int systemEnd = url.indexOf(':', start);
+      if (systemEnd < 0) {
+        return EMPTY;
+      }
+      final @NotNull String dbSystem = dbSystem(url, start, systemEnd);
+      if (!isDriverPrefix(dbSystem)) {
+        return parseDbSystemSpecific(url, dbSystem, start, systemEnd + 1);
+      }
+      from = systemEnd + 1;
+    }
+  }
+
+  private static boolean isDriverPrefix(final @NotNull String dbSystem) {
+    return "datadirect".equalsIgnoreCase(dbSystem)
+        || "tibcosoftware".equalsIgnoreCase(dbSystem)
+        || "jtds".equalsIgnoreCase(dbSystem)
+        || "microsoft".equalsIgnoreCase(dbSystem);
+  }
+
+  /**
+   * Compares with {@code equalsIgnoreCase}, which also folds non-ASCII letters ({@code ſqlite} is
+   * SQLite), as this parser always has. For a known system it returns on the identity check.
+   *
+   * @param start where the database system starts
+   * @param afterSystem the index after the colon that ends the database system
+   */
   private static @NotNull DatabaseDetails parseDbSystemSpecific(
+      final @NotNull String url,
       final @NotNull String dbSystem,
-      final @NotNull String[] urlParts,
-      final @NotNull String urlString) {
+      final int start,
+      final int afterSystem) {
     if ("hsqldb".equalsIgnoreCase(dbSystem)
         || "h2".equalsIgnoreCase(dbSystem)
         || "derby".equalsIgnoreCase(dbSystem)
         || "sqlite".equalsIgnoreCase(dbSystem)) {
-      if (urlString.contains("//")) {
-        return parseAsUri(dbSystem, StringUtils.removePrefix(urlString, dbSystem + ":"));
+      if (url.indexOf("//", start) >= 0) {
+        return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
       }
-      if (urlParts.length > 2) {
-        return new DatabaseDetails(dbSystem, fileDbNameWithoutProperties(urlParts[2]));
-      }
-      if (urlParts.length > 1) {
-        return new DatabaseDetails(dbSystem, fileDbNameWithoutProperties(urlParts[1]));
-      }
+      return new DatabaseDetails(dbSystem, fileDbName(url, afterSystem));
     }
     if ("mariadb".equalsIgnoreCase(dbSystem)
         || "mysql".equalsIgnoreCase(dbSystem)
         || "postgresql".equalsIgnoreCase(dbSystem)
         || "mongo".equalsIgnoreCase(dbSystem)) {
-      return parseAsUri(dbSystem, urlString);
+      return new DatabaseDetails(dbSystem, uriDbName(url, start));
     }
     if ("sqlserver".equalsIgnoreCase(dbSystem)) {
-      String dbProperty = ";databasename=";
-      final int index = urlString.indexOf(dbProperty);
+      final int index = indexOfIgnoreCase(url, SQLSERVER_DATABASE_NAME, start);
       if (index >= 0) {
-        final @NotNull String dbNameAndMaybeMore = urlString.substring(index + dbProperty.length());
-        return new DatabaseDetails(dbSystem, StringUtils.substringBefore(dbNameAndMaybeMore, ";"));
+        final int nameStart = index + SQLSERVER_DATABASE_NAME.length();
+        return new DatabaseDetails(
+            dbSystem, lowercase(url, nameStart, indexOf(url, ';', nameStart)));
       }
     }
     if ("oracle".equalsIgnoreCase(dbSystem)) {
-      String uriPrefix = "oracle:thin:@//";
-      final int indexOfUri = urlString.indexOf(uriPrefix);
+      final int indexOfUri = indexOfIgnoreCase(url, ORACLE_THIN_URI, start);
       if (indexOfUri >= 0) {
-        final @NotNull String uri =
-            "makethisaprotocol://" + urlString.substring(indexOfUri + uriPrefix.length());
-        return parseAsUri(dbSystem, uri);
+        final int authorityStart = indexOfUri + ORACLE_THIN_URI.length();
+        final @Nullable String dbName =
+            isPlainUriTail(url, authorityStart)
+                ? plainUriDbName(url, authorityStart)
+                : uriDbNameFromUri("makethisaprotocol://" + url.substring(authorityStart));
+        return new DatabaseDetails(dbSystem, dbName);
       }
 
-      final int indexOfTnsNames = urlString.indexOf("oracle:thin:@(");
-      if (indexOfTnsNames >= 0) {
-        String serviceNamePrefix = "(service_name=";
-        final int indexOfServiceName = urlString.indexOf(serviceNamePrefix);
+      if (indexOfIgnoreCase(url, ORACLE_THIN_TNS, start) >= 0) {
+        final int indexOfServiceName = indexOfIgnoreCase(url, ORACLE_SERVICE_NAME, start);
         if (indexOfServiceName >= 0) {
-          final int indexOfClosingBrace = urlString.indexOf(")", indexOfServiceName);
-          final @NotNull String serviceName =
-              urlString.substring(
-                  indexOfServiceName + serviceNamePrefix.length(), indexOfClosingBrace);
-          return new DatabaseDetails(dbSystem, serviceName);
+          final int serviceNameStart = indexOfServiceName + ORACLE_SERVICE_NAME.length();
+          final int serviceNameEnd = url.indexOf(')', serviceNameStart);
+          if (serviceNameEnd < 0) {
+            return EMPTY;
+          }
+          return new DatabaseDetails(dbSystem, lowercase(url, serviceNameStart, serviceNameEnd));
         }
       }
     }
-    if ("datadirect".equalsIgnoreCase(dbSystem)
-        || "tibcosoftware".equalsIgnoreCase(dbSystem)
-        || "jtds".equalsIgnoreCase(dbSystem)
-        || "microsoft".equalsIgnoreCase(dbSystem)) {
-      return parse(StringUtils.removePrefix(urlString, dbSystem + ":"));
-    }
 
     return new DatabaseDetails(dbSystem, null);
   }
 
-  private static final char[] FILE_DB_NAME_PROPERTY_SEPARATORS = {';', '?', '#'};
-
-  /**
-   * Cuts connection properties off a database name: {@code ;} (H2, HSQLDB, Derby) and {@code ?} or
-   * {@code #} (SQLite and HSQLDB URIs). The properties can hold a database key or password.
-   */
-  private static @Nullable String fileDbNameWithoutProperties(
-      final @NotNull String dbNameAndMaybeMore) {
-    int end = dbNameAndMaybeMore.length();
-    for (final char separator : FILE_DB_NAME_PROPERTY_SEPARATORS) {
-      final int index = dbNameAndMaybeMore.indexOf(separator);
-      if (index >= 0 && index < end) {
-        end = index;
+  /** The lowercased database system, a literal for known systems. */
+  private static @NotNull String dbSystem(
+      final @NotNull String url, final int start, final int end) {
+    final int length = end - start;
+    for (final @NotNull String known : KNOWN_SYSTEMS) {
+      if (known.length() == length && startsWithIgnoreCase(url, start, known)) {
+        return known;
       }
     }
-    return end == 0 ? null : dbNameAndMaybeMore.substring(0, end);
+    return lowercase(url, start, end);
   }
 
-  private static @NotNull DatabaseDetails parseAsUri(
-      final @NotNull String dbSystem, final @NotNull String urlString) {
-    try {
-      final @NotNull URI url = new URI(urlString);
-      String path = StringUtils.removePrefix(url.getPath(), "/");
-      String pathWithoutProperties = StringUtils.substringBefore(path, ";");
-      return new DatabaseDetails(
-          dbSystem, pathWithoutProperties.isEmpty() ? null : pathWithoutProperties);
-    } catch (Throwable t) {
-      // ignore
+  /**
+   * The name of a file or in-memory database: the third {@code :}-separated part of the URL, or the
+   * second if there is no third, cut at the connection properties: {@code ;} (H2, HSQLDB, Derby)
+   * and {@code ?} or {@code #} (SQLite and HSQLDB URIs). The properties can hold a database key or
+   * password.
+   */
+  private static @Nullable String fileDbName(final @NotNull String url, final int afterSystem) {
+    final int secondColon = url.indexOf(':', afterSystem);
+    final int partStart = secondColon >= 0 ? secondColon + 1 : afterSystem;
+    final int partEnd = secondColon >= 0 ? indexOf(url, ':', partStart) : url.length();
+    int end = partStart;
+    while (end < partEnd) {
+      final char c = url.charAt(end);
+      if (c == ';' || c == '?' || c == '#') {
+        break;
+      }
+      end++;
     }
-    return new DatabaseDetails(dbSystem, null);
+    return end == partStart ? null : lowercase(url, partStart, end);
   }
 
-  private static @NotNull String removeP6SpyPrefix(final @NotNull String url) {
-    return StringUtils.removePrefix(StringUtils.removePrefix(url, "jdbc:"), "p6spy:");
+  /**
+   * The database name of {@code url.substring(uriStart)} read as a URI: the path without its
+   * leading {@code /}, cut at {@code ;}, or {@code null} if empty. {@link URI} is only used when
+   * the plain scan below could disagree with it.
+   */
+  private static @Nullable String uriDbName(final @NotNull String url, final int uriStart) {
+    final int authorityStart = authorityStart(url, uriStart);
+    if (authorityStart >= 0 && isPlainUriTail(url, authorityStart)) {
+      return plainUriDbName(url, authorityStart);
+    }
+    return uriDbNameFromUri(url.substring(uriStart));
+  }
+
+  /**
+   * The index after {@code //} if {@code url.substring(uriStart)} is {@code //authority...} or
+   * {@code scheme://authority...}, otherwise -1.
+   */
+  private static int authorityStart(final @NotNull String url, final int uriStart) {
+    if (url.startsWith("//", uriStart)) {
+      return uriStart + 2;
+    }
+    final int length = url.length();
+    if (uriStart >= length || !isAsciiLetter(url.charAt(uriStart))) {
+      return -1;
+    }
+    int i = uriStart + 1;
+    while (i < length && isSchemeChar(url.charAt(i))) {
+      i++;
+    }
+    return url.startsWith("://", i) ? i + 3 : -1;
+  }
+
+  /**
+   * Whether every character from {@code from} on is one that {@link URI} accepts in any component
+   * and never decodes. No {@code %} (decoded by {@link URI#getPath()}), no {@code #}, {@code [} or
+   * {@code ]} (fragment, IPv6), no space or other character {@link URI} rejects, and no non-ASCII.
+   * For such input {@link #plainUriDbName} gives the name {@link URI} would. {@link URI} fails only
+   * on an empty authority with nothing after it ({@code mysql://}), where both give {@code null}.
+   */
+  private static boolean isPlainUriTail(final @NotNull String url, final int from) {
+    for (int i = from; i < url.length(); i++) {
+      final char c = url.charAt(i);
+      if (c >= PLAIN_URI_CHARS.length || !PLAIN_URI_CHARS[c]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The database name of a URI whose authority starts at {@code authorityStart}, for input that
+   * passed {@link #isPlainUriTail}: the authority ends at {@code /} or {@code ?}, the path at
+   * {@code ?}.
+   */
+  private static @Nullable String plainUriDbName(
+      final @NotNull String url, final int authorityStart) {
+    final int length = url.length();
+    int pathStart = authorityStart;
+    while (pathStart < length && url.charAt(pathStart) != '/' && url.charAt(pathStart) != '?') {
+      pathStart++;
+    }
+    if (pathStart == length || url.charAt(pathStart) == '?') {
+      return null;
+    }
+    final int nameStart = pathStart + 1;
+    int nameEnd = nameStart;
+    while (nameEnd < length && url.charAt(nameEnd) != '?' && url.charAt(nameEnd) != ';') {
+      nameEnd++;
+    }
+    return nameEnd == nameStart ? null : lowercase(url, nameStart, nameEnd);
+  }
+
+  private static @Nullable String uriDbNameFromUri(final @NotNull String uriString) {
+    try {
+      final @Nullable String path = new URI(uriString.toLowerCase(Locale.ROOT)).getPath();
+      if (path == null) {
+        return null;
+      }
+      final int nameStart = path.startsWith("/") ? 1 : 0;
+      final int nameEnd = indexOf(path, ';', nameStart);
+      return nameEnd == nameStart ? null : path.substring(nameStart, nameEnd);
+    } catch (URISyntaxException e) {
+      return null;
+    }
+  }
+
+  private static int skipPrefix(
+      final @NotNull String url, final int from, final @NotNull String prefix) {
+    return startsWithIgnoreCase(url, from, prefix) ? from + prefix.length() : from;
+  }
+
+  /** Index of the lowercase ASCII {@code needle} in {@code url}, ignoring case, or -1. */
+  private static int indexOfIgnoreCase(
+      final @NotNull String url, final @NotNull String needle, final int from) {
+    final char first = needle.charAt(0);
+    final char firstUpper = first >= 'a' && first <= 'z' ? (char) (first - ('a' - 'A')) : first;
+    final int last = url.length() - needle.length();
+    // Candidates are found with String.indexOf rather than by comparing at every index.
+    int lower = url.indexOf(first, from);
+    int upper = firstUpper != first ? url.indexOf(firstUpper, from) : -1;
+    while (true) {
+      final boolean lowerFirst = lower >= 0 && (upper < 0 || lower < upper);
+      final int candidate = lowerFirst ? lower : upper;
+      if (candidate < 0 || candidate > last) {
+        return -1;
+      }
+      if (startsWithIgnoreCase(url, candidate, needle)) {
+        return candidate;
+      }
+      if (lowerFirst) {
+        lower = url.indexOf(first, candidate + 1);
+      } else {
+        upper = url.indexOf(firstUpper, candidate + 1);
+      }
+    }
+  }
+
+  /**
+   * Whether {@code url} has the lowercase ASCII {@code needle} at {@code from}, folding only ASCII
+   * letters. Unlike {@link String#regionMatches(boolean, int, String, int, int)}, which also folds
+   * e.g. {@code ſ} to {@code s}, this matches what lowercasing the URL with {@link Locale#ROOT} and
+   * comparing would, for needles without {@code k} (the Kelvin sign lowercases to {@code k}).
+   */
+  private static boolean startsWithIgnoreCase(
+      final @NotNull String url, final int from, final @NotNull String needle) {
+    if (from + needle.length() > url.length()) {
+      return false;
+    }
+    for (int i = 0; i < needle.length(); i++) {
+      char c = url.charAt(from + i);
+      if (c >= 'A' && c <= 'Z') {
+        c = (char) (c + ('a' - 'A'));
+      }
+      if (c != needle.charAt(i)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Index of {@code c} from {@code from}, or the length of {@code string} if absent. */
+  private static int indexOf(final @NotNull String string, final char c, final int from) {
+    final int index = string.indexOf(c, from);
+    return index >= 0 ? index : string.length();
+  }
+
+  private static @NotNull String lowercase(
+      final @NotNull String url, final int start, final int end) {
+    return url.substring(start, end).toLowerCase(Locale.ROOT);
+  }
+
+  private static boolean isAsciiLetter(final char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  }
+
+  private static boolean isAsciiDigit(final char c) {
+    return c >= '0' && c <= '9';
+  }
+
+  private static boolean isSchemeChar(final char c) {
+    return isAsciiLetter(c) || isAsciiDigit(c) || c == '+' || c == '-' || c == '.';
   }
 
   public static final class DatabaseDetails {
