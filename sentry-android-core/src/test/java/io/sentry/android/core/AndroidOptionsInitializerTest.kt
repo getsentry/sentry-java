@@ -434,6 +434,26 @@ class AndroidOptionsInitializerTest {
 
   @Config(sdk = [35])
   @Test
+  fun `init on API 35+ prefers UI profiling when both profiling modes are configured`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 1.0
+        profilesSampler = mock()
+        profileSessionSampleRate = 1.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.continuousProfiler is PerfettoContinuousProfiler)
+    assertTrue(fixture.sentryOptions.isContinuousProfilingEnabled)
+    assertFalse(fixture.sentryOptions.isProfilingEnabled)
+    assertNull(fixture.sentryOptions.profilesSampleRate)
+    assertNull(fixture.sentryOptions.profilesSampler)
+  }
+
+  @Config(sdk = [35])
+  @Test
   fun `init on API 35+ reports PerfettoContinuousProfiling integration`() {
     SentryIntegrationPackageStorage.getInstance().clearStorage()
     fixture.initSut()
@@ -470,6 +490,23 @@ class AndroidOptionsInitializerTest {
   fun `init below API 35 with enableLegacyProfiling false noops profiler`() {
     fixture.initSut(configureOptions = { isEnableLegacyProfiling = false })
     assertTrue(fixture.sentryOptions.continuousProfiler is NoOpContinuousProfiler)
+  }
+
+  @Config(sdk = [33])
+  @Test
+  fun `init below API 35 keeps transaction profiling precedence when both modes are configured`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 1.0
+        profileSessionSampleRate = 1.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+    assertTrue(fixture.sentryOptions.isProfilingEnabled)
+    assertFalse(fixture.sentryOptions.isContinuousProfilingEnabled)
   }
 
   @Test

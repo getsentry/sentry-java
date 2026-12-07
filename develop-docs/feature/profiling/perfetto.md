@@ -90,7 +90,10 @@ by default. Applications can temporarily opt into the legacy `Debug`-based
 with the deprecated `enableLegacyProfiling` option (manifest key
 `io.sentry.profiling.enable-legacy-profiling`). The legacy profiler can cause Android Runtime
 crashes and will be removed in version 10. Only **continuous profiling** is supported on the
-Perfetto path — transaction-based and app-start profiling are not.
+Perfetto path — transaction-based and app-start profiling are not. When both transaction and
+continuous profiling are configured on API 35 and newer, continuous UI Profiling takes precedence
+and the transaction profiling options are ignored. Below API 35, transaction profiling keeps its
+existing precedence when the legacy profiler is explicitly enabled.
 
 ### Capturing chunks
 
