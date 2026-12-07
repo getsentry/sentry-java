@@ -26,6 +26,7 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -193,6 +194,7 @@ public final class InternalSentrySdk {
         envelopeItems.add(sessionItem);
         deleteCurrentSessionFile(
             options,
+            session.getSessionId(),
             // should be sync if going to crash or already not a main thread
             !maybeStartNewSession || !scopes.getOptions().getThreadChecker().isMainThread());
         if (maybeStartNewSession) {
@@ -407,13 +409,13 @@ public final class InternalSentrySdk {
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void deleteCurrentSessionFile(
-      final @NotNull SentryOptions options, boolean isSync) {
+      final @NotNull SentryOptions options, final @Nullable String sessionId, boolean isSync) {
     if (!isSync) {
       try {
         options
             .getExecutorService()
             .submit(() -> {
-              deleteCurrentSessionFile(options);
+              deleteCurrentSessionFile(options, sessionId);
             });
       } catch (Throwable e) {
         options
@@ -421,14 +423,22 @@ public final class InternalSentrySdk {
             .log(WARNING, "Submission of deletion of the current session file rejected.", e);
       }
     } else {
-      deleteCurrentSessionFile(options);
+      deleteCurrentSessionFile(options, sessionId);
     }
   }
 
-  private static void deleteCurrentSessionFile(final @NotNull SentryOptions options) {
+  private static void deleteCurrentSessionFile(
+      final @NotNull SentryOptions options, final @Nullable String sessionId) {
     final String cacheDirPath = options.getCacheDirPath();
     if (cacheDirPath == null) {
       options.getLogger().log(INFO, "Cache dir is not set, not deleting the current session.");
+      return;
+    }
+
+    final IEnvelopeCache cache = options.getEnvelopeDiskCache();
+    if (cache instanceof EnvelopeCache) {
+      // keeps the file if it already holds another session
+      ((EnvelopeCache) cache).deleteCurrentSessionFile(sessionId);
       return;
     }
 
