@@ -2938,6 +2938,7 @@ public final class io/sentry/Sentry {
 	public static fun getTraceparent ()Lio/sentry/SentryTraceHeader;
 	public static fun init ()V
 	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;)V
+	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;Lio/sentry/internal/InternalServices$Builder;Z)V
 	public static fun init (Lio/sentry/OptionsContainer;Lio/sentry/Sentry$OptionsConfiguration;Z)V
 	public static fun init (Lio/sentry/Sentry$OptionsConfiguration;)V
 	public static fun init (Lio/sentry/Sentry$OptionsConfiguration;Z)V
@@ -5444,6 +5445,39 @@ public final class io/sentry/instrumentation/file/SentryFileWriter : java/io/Out
 	public fun <init> (Ljava/io/FileDescriptor;)V
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Z)V
+}
+
+public abstract interface class io/sentry/internal/InternalIntegration : io/sentry/Integration {
+	public abstract fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
+}
+
+public final class io/sentry/internal/InternalServices {
+	public static fun builder ()Lio/sentry/internal/InternalServices$Builder;
+	public static fun getCurrent ()Lio/sentry/internal/InternalServices;
+	public fun getEnvelopeDiskCache ()Lio/sentry/cache/IEnvelopeCache;
+	public fun getExecutorService ()Lio/sentry/ISentryExecutorService;
+	public fun getSerializer ()Lio/sentry/ISerializer;
+	public static fun setCurrent (Lio/sentry/internal/InternalServices;)V
+}
+
+public final class io/sentry/internal/InternalServices$Builder : io/sentry/internal/InternalServices$HybridSdkServices {
+	public fun build (Lio/sentry/SentryOptions;)Lio/sentry/internal/InternalServices;
+	public fun buildForTest ()Lio/sentry/internal/InternalServices;
+	public fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$Builder;
+	public synthetic fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
+	public fun executorService (Lio/sentry/ISentryExecutorService;)Lio/sentry/internal/InternalServices$Builder;
+	public fun hasExecutorService ()Z
+}
+
+public abstract interface class io/sentry/internal/InternalServices$HybridSdkServices {
+	public abstract fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
+}
+
+public final class io/sentry/internal/LegacyOptionsBridge {
+	public static fun buildServices (Lio/sentry/internal/InternalServices$Builder;Lio/sentry/SentryOptions;)Lio/sentry/internal/InternalServices;
+	public static fun executorOf (Lio/sentry/SentryOptions;)Lio/sentry/ISentryExecutorService;
+	public static fun executorOrNew (Lio/sentry/SentryOptions;)Lio/sentry/ISentryExecutorService;
+	public static fun servicesOf (Lio/sentry/SentryOptions;)Lio/sentry/internal/InternalServices;
 }
 
 public final class io/sentry/internal/ManifestVersionReader {
