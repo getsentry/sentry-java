@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.sentry.Hint
 import io.sentry.ILogger
 import io.sentry.IScopes
-import io.sentry.Integration
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
@@ -389,7 +388,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
   protected data class IntegrationTestConfig<THint : Any>(
     val setEnabledFlag: SentryAndroidOptions.(Boolean) -> Unit,
     val setReportHistoricalFlag: SentryAndroidOptions.(Boolean) -> Unit,
-    val createIntegration: (Context) -> Integration,
+    val createIntegration: (Context) -> InternalIntegration,
     val lastReportedFileName: String,
     val defaultExitReason: Int,
     val hintAccessors: HintAccessors<THint>,
@@ -416,8 +415,8 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val logger = mock<ILogger>()
     lateinit var services: InternalServices
 
-    fun register(integration: Integration) {
-      (integration as InternalIntegration).register(scopes, options, services)
+    fun register(integration: InternalIntegration) {
+      integration.register(scopes, options, services)
     }
 
     fun init(appContext: Context) {
@@ -438,7 +437,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       sessionTrackingEnabled: Boolean = true,
       reportHistorical: Boolean = true,
       extraOptions: (SentryAndroidOptions) -> Unit = {},
-    ): Integration {
+    ): InternalIntegration {
       options.run {
         setLogger(this@ApplicationExitTestFixture.logger)
         isDebug = true
