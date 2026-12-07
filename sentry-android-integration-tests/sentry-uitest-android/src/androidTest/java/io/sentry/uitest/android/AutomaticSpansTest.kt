@@ -30,6 +30,7 @@ class AutomaticSpansTest : BaseUiTest() {
       options.setDiagnosticLevel(SentryLevel.DEBUG)
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
       options.isEnableAutoActivityLifecycleTracing = true
       options.isEnableTimeToFullDisplayTracing = true
     }

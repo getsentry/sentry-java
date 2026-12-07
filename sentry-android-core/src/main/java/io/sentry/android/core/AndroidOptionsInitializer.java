@@ -304,6 +304,7 @@ final class AndroidOptionsInitializer {
 
   /** Setup the correct profiler (transaction or continuous) based on the options. */
   @SuppressLint("NewApi")
+  @SuppressWarnings("deprecation")
   private static void setupProfiler(
       final @NotNull SentryAndroidOptions options,
       final @NotNull Context context,
@@ -311,30 +312,16 @@ final class AndroidOptionsInitializer {
       final @Nullable ITransactionProfiler appStartTransactionProfiler,
       final @Nullable IContinuousProfiler appStartContinuousProfiler,
       final @NotNull CompositePerformanceCollector performanceCollector) {
-    if (options.isProfilingEnabled() || options.getProfilesSampleRate() != null) {
+    final boolean isTransactionProfilingRequested =
+        options.isProfilingEnabled() || options.getProfilesSampleRate() != null;
+    if (isTransactionProfilingRequested && options.isEnableLegacyProfiling()) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "The legacy Android profiler is enabled. It is deprecated and will be removed "
+                  + "in version 10.");
       options.setContinuousProfiler(NoOpContinuousProfiler.getInstance());
-      // Transaction-based profiling always relies on the legacy Debug-based profiler, so it is
-      // disabled together with legacy profiling. Perfetto profiling only supports continuous
-      // profiling.
-      if (!options.isEnableLegacyProfiling()) {
-        options
-            .getLogger()
-            .log(
-                SentryLevel.WARNING,
-                "Transaction-based profiling (profilesSampleRate/profilesSampler) is disabled "
-                    + "because enableLegacyProfiling is false. Transaction-based profiling always "
-                    + "uses the legacy profiler and is not supported by Perfetto. No profiling "
-                    + "data will be collected. Use profileSessionSampleRate for continuous "
-                    + "profiling instead.");
-        options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
-        if (appStartTransactionProfiler != null) {
-          appStartTransactionProfiler.close();
-        }
-        if (appStartContinuousProfiler != null) {
-          appStartContinuousProfiler.close(true);
-        }
-        return;
-      }
       // This is a safeguard, but it should never happen, as the app start profiler should be the
       // continuous one.
       if (appStartContinuousProfiler != null) {
@@ -352,54 +339,74 @@ final class AndroidOptionsInitializer {
                     options.getFrameMetricsCollector(),
                     "options.getFrameMetricsCollector is required")));
       }
-    } else {
-      options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
-      // This is a safeguard, but it should never happen, as the app start profiler should be the
-      // transaction one.
-      if (appStartTransactionProfiler != null) {
-        appStartTransactionProfiler.close();
+      return;
+    }
+
+    options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
+    if (appStartTransactionProfiler != null) {
+      appStartTransactionProfiler.close();
+    }
+    if (isTransactionProfilingRequested) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "Transaction-based profiling (profilesSampleRate/profilesSampler) is disabled "
+                  + "because enableLegacyProfiling is false. Transaction-based profiling always "
+                  + "uses the legacy profiler and is not supported by Perfetto. To continue "
+                  + "using it, explicitly set enableLegacyProfiling to true. The legacy profiler "
+                  + "is deprecated and will be removed in version 10.");
+    }
+
+    if (appStartContinuousProfiler != null && options.isEnableLegacyProfiling()) {
+      options.setContinuousProfiler(appStartContinuousProfiler);
+      // If the profiler is running, we start the performance collector too, otherwise we'd miss
+      // measurements in app launch profiles
+      final @NotNull SentryId chunkId = appStartContinuousProfiler.getChunkId();
+      if (appStartContinuousProfiler.isRunning() && !chunkId.equals(SentryId.EMPTY_ID)) {
+        performanceCollector.start(chunkId.toString());
       }
+    } else {
       if (appStartContinuousProfiler != null) {
-        options.setContinuousProfiler(appStartContinuousProfiler);
-        // If the profiler is running, we start the performance collector too, otherwise we'd miss
-        // measurements in app launch profiles
-        final @NotNull SentryId chunkId = appStartContinuousProfiler.getChunkId();
-        if (appStartContinuousProfiler.isRunning() && !chunkId.equals(SentryId.EMPTY_ID)) {
-          performanceCollector.start(chunkId.toString());
-        }
-      } else {
-        final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
-            Objects.requireNonNull(
-                options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
-        if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-          final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
-          options.setContinuousProfiler(
-              new PerfettoContinuousProfiler(
-                  options.getLogger(),
-                  frameMetricsCollector,
-                  () -> options.getExecutorService(),
-                  () ->
-                      new PerfettoProfiler(
-                          appContext, options.getLogger(), options.getExecutorService())));
-          // Report adoption of the Perfetto continuous profiling backend (API 35+).
-          addIntegrationToSdkVersion("PerfettoContinuousProfiling");
-        } else if (options.isEnableLegacyProfiling()) {
-          options.setContinuousProfiler(
-              new AndroidContinuousProfiler(
-                  buildInfoProvider,
-                  frameMetricsCollector,
-                  options.getLogger(),
-                  options.getProfilingTracesDirPath(),
-                  options.getProfilingTracesHz(),
-                  () -> options.getExecutorService()));
-        } else {
-          options
-              .getLogger()
-              .log(
-                  SentryLevel.WARNING,
-                  "enableLegacyProfiling is disabled and device is below API 35. "
-                      + "No profiling data will be collected.");
-        }
+        appStartContinuousProfiler.close(true);
+      }
+      final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
+          Objects.requireNonNull(
+              options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
+      if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
+        options.setContinuousProfiler(
+            new PerfettoContinuousProfiler(
+                options.getLogger(),
+                frameMetricsCollector,
+                () -> options.getExecutorService(),
+                () ->
+                    new PerfettoProfiler(
+                        appContext, options.getLogger(), options.getExecutorService())));
+        // Report adoption of the Perfetto continuous profiling backend (API 35+).
+        addIntegrationToSdkVersion("PerfettoContinuousProfiling");
+      } else if (options.isEnableLegacyProfiling()) {
+        options
+            .getLogger()
+            .log(
+                SentryLevel.WARNING,
+                "The legacy Android profiler is enabled. It is deprecated and will be removed "
+                    + "in version 10.");
+        options.setContinuousProfiler(
+            new AndroidContinuousProfiler(
+                buildInfoProvider,
+                frameMetricsCollector,
+                options.getLogger(),
+                options.getProfilingTracesDirPath(),
+                options.getProfilingTracesHz(),
+                () -> options.getExecutorService()));
+      } else if (options.isContinuousProfilingEnabled()) {
+        options
+            .getLogger()
+            .log(
+                SentryLevel.WARNING,
+                "Continuous profiling is unavailable below API 35 unless the deprecated "
+                    + "enableLegacyProfiling option is explicitly set to true.");
       }
     }
   }

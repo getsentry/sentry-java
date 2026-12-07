@@ -90,6 +90,7 @@ class UserInteractionTests : BaseUiTest() {
       options.setDiagnosticLevel(SentryLevel.DEBUG)
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
       options.isEnableUserInteractionTracing = true
       options.isEnableUserInteractionBreadcrumbs = true
       options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->

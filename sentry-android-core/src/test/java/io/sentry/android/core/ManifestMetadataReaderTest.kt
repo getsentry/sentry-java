@@ -1820,14 +1820,14 @@ class ManifestMetadataReaderTest {
   @Test
   fun `applyMetadata reads enableLegacyProfiling flag to options`() {
     // Arrange
-    val bundle = bundleOf(ManifestMetadataReader.ENABLE_LEGACY_PROFILING to false)
+    val bundle = bundleOf(ManifestMetadataReader.ENABLE_LEGACY_PROFILING to true)
     val context = fixture.getContext(metaData = bundle)
 
     // Act
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
     // Assert
-    assertFalse(fixture.options.isEnableLegacyProfiling)
+    assertTrue(fixture.options.isEnableLegacyProfiling)
   }
 
   @Test
@@ -1839,7 +1839,7 @@ class ManifestMetadataReaderTest {
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
     // Assert
-    assertTrue(fixture.options.isEnableLegacyProfiling)
+    assertFalse(fixture.options.isEnableLegacyProfiling)
   }
 
   @Test
