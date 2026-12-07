@@ -45,8 +45,8 @@ internal class KotlinxBackStackEntryMapper(
   private val diagnostics = KotlinxMapperDiagnostics(logger)
 
   init {
-    // A LinkageError fails creation, so every back stack entry is recorded as "/unknown" with
-    // kotlinx_serialization_version.
+    // Note: We deliberately don't catch LinkageErrors. Instead, they propagate to
+    // BuiltInBackStackEntryMappers.create(), which falls back to UnavailableBackStackEntryMapper.
     try {
       checkCompatibility()
     } catch (e: IllegalArgumentException) {
@@ -83,10 +83,6 @@ internal class KotlinxBackStackEntryMapper(
     // Threads that race on a type's first entry may each look it up and log a failure, but only
     // one result is ever cached.
     val result = lookUp(type)
-    // A lookup that failed on an interrupted thread may succeed later, so we don't cache it.
-    if (result is CachedType.Unresolved && Thread.currentThread().isInterrupted) {
-      return result
-    }
     return types.putIfAbsent(type, result) ?: result
   }
 

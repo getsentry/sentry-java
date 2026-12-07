@@ -559,57 +559,6 @@ class KotlinxBackStackEntryMapperTest {
   }
 
   @Test
-  fun `looks up a type's serializer again after the serializer lookup is interrupted`() {
-    var hasThrown = false
-    val fixture =
-      Fixture.create(
-        lookUpSerializer = {
-          if (!hasThrown) {
-            hasThrown = true
-            throw InvocationTargetException(InterruptedException())
-          }
-          Detail.serializer()
-        },
-      )
-    val mapper = fixture.mapper
-    try {
-      assertThat(mapper.map(Detail("1"))).isNull()
-    } finally {
-      Thread.interrupted()
-    }
-
-    val mapped = mapper.map(Detail("2"))
-
-    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
-    assertThat(fixture.lookedUpTypes).containsExactly(Detail::class.java, Detail::class.java)
-  }
-
-  @Test
-  fun `checks a type's annotation again after the annotation check is interrupted`() {
-    var hasThrown = false
-    val fixture =
-      Fixture.create(
-        isAnnotatedSerializable = {
-          if (!hasThrown) {
-            hasThrown = true
-            throw InterruptedException()
-          }
-          true
-        },
-      )
-    val mapper = fixture.mapper
-    try {
-      assertThat(mapper.map(Detail("1"))).isNull()
-    } finally {
-      Thread.interrupted()
-    }
-
-    val mapped = mapper.map(Detail("2"))
-
-    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
-  }
-
-  @Test
   fun `logs each type that isn't annotated @Serializable once`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
