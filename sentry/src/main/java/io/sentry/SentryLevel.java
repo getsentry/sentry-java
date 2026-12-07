@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
-/** the SentryLevel */
+/** The severity level of an event or breadcrumb. */
 public enum SentryLevel implements JsonSerializable {
   DEBUG,
   INFO,
