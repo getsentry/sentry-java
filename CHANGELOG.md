@@ -12,6 +12,7 @@
 
 - Android: Disable the legacy `Debug`-based profiler by default. Set `enableLegacyProfiling` or the `io.sentry.profiling.enable-legacy-profiling` manifest option to `true` to continue profiling below API 35 or switch to using [UI Profiling](https://docs.sentry.io/platforms/android/profiling/) ([#6837](https://github.com/getsentry/sentry-java/pull/6837))
   - `enableLegacyProfiling` is deprecated and will be removed in version 10. Perfetto continuous profiling on API 35 and newer is unaffected.
+  - When transaction profiling and UI Profiling are both configured on API 35 and newer, UI Profiling takes precedence and the transaction profiling options are ignored ([#6850](https://github.com/getsentry/sentry-java/pull/6850)).
 - Android: Narrow the SDK's consumer keep rules, so R8 can optimize more of your app ([#6787](https://github.com/getsentry/sentry-java/pull/6787))
   - Members of `io.sentry` enums are no longer kept. Enum constants can be renamed or removed.
   - Only the name and no-arg constructor of `SentryAndroidOptions` are kept, instead of every member of every `SentryOptions` subclass.
