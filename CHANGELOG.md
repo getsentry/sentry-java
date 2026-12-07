@@ -9,7 +9,7 @@
 
 ### Features
 
-- Report main-thread hangs that recover as non-fatal ANR events, from Android 11 (API 30). Enable it with `options.nonFatalAnrSampleRate` (manifest: `io.sentry.anr.non-fatal.sample-rate`), and set the minimum hang duration with `options.nonFatalAnrThresholdMs` (default 700 ms, manifest: `io.sentry.anr.non-fatal.threshold-ms`). A hang that does not recover is reported only as a fatal ANR ([#6726](https://github.com/getsentry/sentry-java/pull/6726))
+- Add experimental, opt-in reporting of main-thread hangs that recover as non-fatal ANR events, from Android 11 (API 30). Enable it with `options.nonFatalAnrSampleRate` (manifest: `io.sentry.anr.non-fatal.sample-rate`), and set the minimum hang duration with `options.nonFatalAnrThresholdMs` (default 700 ms, manifest: `io.sentry.anr.non-fatal.threshold-ms`). A hang that does not recover is reported only as a fatal ANR ([#6726](https://github.com/getsentry/sentry-java/pull/6726))
 
 ### Improvements
 
