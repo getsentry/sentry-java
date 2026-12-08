@@ -19,7 +19,6 @@ import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.jdbc.DatabaseUtils.DatabaseDetails
 import io.sentry.protocol.SdkVersion
-import io.sentry.util.sql.SqlQueryAnalyzer
 import io.sentry.vendor.otel.sql.OtelSqlSanitizer
 import java.sql.Driver
 import javax.sql.DataSource
@@ -105,9 +104,6 @@ class SentryJdbcEventListenerTest {
   fun `analyzes each statement in the dialect of its connection URL`() {
     // Double quotes delimit strings in MySQL and identifiers in PostgreSQL.
     val sql = "SELECT a FROM t WHERE p = \"secret\""
-    val asPostgres = SqlQueryAnalyzer.analyze(sql, "postgresql", LIMIT).queryText
-    val asMysql = SqlQueryAnalyzer.analyze(sql, "mysql", LIMIT).queryText
-    assertThat(asMysql).isNotEqualTo(asPostgres)
     val sut = fixture.getListener()
 
     sut.execute("jdbc:postgresql://localhost:5432/orders", sql)
@@ -115,9 +111,9 @@ class SentryJdbcEventListenerTest {
 
     assertThat(fixture.tx.children).hasSize(2)
     val (postgres, mysql) = fixture.tx.children
-    assertThat(postgres.description).isEqualTo(asPostgres)
+    assertThat(postgres.description).isEqualTo("SELECT a FROM t WHERE p = \"secret\"")
     assertThat(postgres.data).containsAtLeast(DB_SYSTEM_KEY, "postgresql", DB_NAME_KEY, "orders")
-    assertThat(mysql.description).isEqualTo(asMysql)
+    assertThat(mysql.description).isEqualTo("SELECT a FROM t WHERE p = ?")
     assertThat(mysql.data).containsAtLeast(DB_SYSTEM_KEY, "mysql", DB_NAME_KEY, "users")
   }
 
@@ -148,7 +144,7 @@ class SentryJdbcEventListenerTest {
     sut.execute(null, sql)
 
     val span = fixture.tx.children.single()
-    assertThat(span.description).isEqualTo(SqlQueryAnalyzer.analyze(sql, null, LIMIT).queryText)
+    assertThat(span.description).isEqualTo("SELECT * FROM users WHERE email = ?")
     assertThat(span.data).doesNotContainKey(DB_SYSTEM_KEY)
   }
 
@@ -189,8 +185,8 @@ class SentryJdbcEventListenerTest {
       assertEquals(SpanStatus.OK, it.status)
       assertEquals("db.query", it.operation)
     }
-    assertEquals(hsqldbText("INSERT INTO foo VALUES (1)"), fixture.tx.children[0].description)
-    assertEquals(hsqldbText("INSERT INTO foo VALUES (2)"), fixture.tx.children[1].description)
+    assertEquals("INSERT INTO foo VALUES (?)", fixture.tx.children[0].description)
+    assertEquals("INSERT INTO foo VALUES (?)", fixture.tx.children[1].description)
   }
 
   @Test
@@ -203,7 +199,7 @@ class SentryJdbcEventListenerTest {
 
     assertEquals(1, fixture.tx.children.size)
     assertEquals(SpanStatus.INTERNAL_ERROR, fixture.tx.children[0].status)
-    assertEquals(hsqldbText("INSERT INTO foo VALUES (1)"), fixture.tx.children[0].description)
+    assertEquals("INSERT INTO foo VALUES (?)", fixture.tx.children[0].description)
     assertEquals("db.query", fixture.tx.children[0].operation)
   }
 
@@ -243,11 +239,9 @@ class SentryJdbcEventListenerTest {
 
   @Test
   fun `sets database details and query data`() {
-    val sql = "INSERT INTO foo VALUES (1)"
-    val expected = SqlQueryAnalyzer.analyze(sql, "hsqldb", LIMIT)
     val sut = fixture.getSut()
 
-    sut.connection.use { it.prepareStatement(sql).executeUpdate() }
+    sut.connection.use { it.prepareStatement("INSERT INTO foo VALUES (1)").executeUpdate() }
 
     assertThat(fixture.tx.children.first().data)
       .containsAtLeast(
@@ -260,9 +254,9 @@ class SentryJdbcEventListenerTest {
         DB_NAMESPACE_KEY,
         "testdb",
         DB_QUERY_TEXT_KEY,
-        expected.queryText,
+        "INSERT INTO foo VALUES (?)",
         DB_QUERY_SUMMARY_KEY,
-        expected.querySummary,
+        "INSERT foo",
       )
   }
 
@@ -486,13 +480,5 @@ class SentryJdbcEventListenerTest {
     // Query spans should still be created
     val querySpans = fixture.tx.children.filter { it.operation == "db.query" }
     assertEquals(1, querySpans.size)
-  }
-
-  private fun hsqldbText(sql: String): String? =
-    SqlQueryAnalyzer.analyze(sql, "hsqldb", LIMIT).queryText
-
-  private companion object {
-    /** The listener's limit for the sanitized text. */
-    const val LIMIT = 32 * 1024
   }
 }
