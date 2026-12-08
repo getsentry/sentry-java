@@ -3,6 +3,7 @@ package io.sentry.android.core;
 import io.sentry.ISentryClient;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.metrics.MetricsBatchProcessor;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -29,8 +30,8 @@ public final class AndroidMetricsBatchProcessor extends MetricsBatchProcessor
       return;
     }
     try {
-      options
-          .getExecutorService()
+      // Created through the public batch processor factory, which only passes the options.
+      LegacyOptionsBridge.executorOf(options)
           .submit(
               new Runnable() {
                 @Override

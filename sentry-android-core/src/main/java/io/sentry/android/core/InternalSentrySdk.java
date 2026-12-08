@@ -28,6 +28,7 @@ import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
 import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -435,8 +436,7 @@ public final class InternalSentrySdk {
       final @NotNull SentryOptions options, boolean isSync) {
     if (!isSync) {
       try {
-        options
-            .getExecutorService()
+        LegacyOptionsBridge.executorOf(options)
             .submit(() -> {
               deleteCurrentSessionFile(options);
             });

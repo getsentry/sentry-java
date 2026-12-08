@@ -387,8 +387,8 @@ public final class AndroidContinuousProfiler
   @SuppressWarnings("FutureReturnValueIgnored")
   private void sendChunks(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     try {
-      options
-          .getExecutorService()
+      executorServiceSupplier
+          .evaluate()
           .submit(() -> {
             // SDK is closed, we don't send the chunks
             if (isClosed.get()) {

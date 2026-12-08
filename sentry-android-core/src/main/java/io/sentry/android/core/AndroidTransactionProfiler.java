@@ -19,6 +19,7 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.internal.util.CpuInfoUtils;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.EpochClock;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -70,7 +71,7 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
         sentryAndroidOptions.getProfilingTracesDirPath(),
         sentryAndroidOptions.isProfilingEnabled(),
         sentryAndroidOptions.getProfilingTracesHz(),
-        () -> sentryAndroidOptions.getExecutorService(),
+        () -> LegacyOptionsBridge.executorOf(sentryAndroidOptions),
         sentryAndroidOptions.getEpochClock(),
         sentryAndroidOptions.getMonotonicTicker());
   }

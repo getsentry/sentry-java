@@ -4,10 +4,12 @@ import io.sentry.Attachment;
 import io.sentry.Breadcrumb;
 import io.sentry.DateUtils;
 import io.sentry.IScope;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ScopeObserverAdapter;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanContext;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.ndk.INativeScope;
 import io.sentry.ndk.NativeScope;
 import io.sentry.protocol.User;
@@ -23,31 +25,40 @@ import org.jetbrains.annotations.Nullable;
 public final class NdkScopeObserver extends ScopeObserverAdapter {
 
   private final @NotNull SentryOptions options;
+  private final @NotNull ISentryExecutorService executorService;
   private final @NotNull INativeScope nativeScope;
 
   public NdkScopeObserver(final @NotNull SentryOptions options) {
-    this(options, new NativeScope());
+    this(options, LegacyOptionsBridge.executorOf(options));
   }
 
-  NdkScopeObserver(final @NotNull SentryOptions options, final @NotNull INativeScope nativeScope) {
+  public NdkScopeObserver(
+      final @NotNull SentryOptions options, final @NotNull ISentryExecutorService executorService) {
+    this(options, executorService, new NativeScope());
+  }
+
+  NdkScopeObserver(
+      final @NotNull SentryOptions options,
+      final @NotNull ISentryExecutorService executorService,
+      final @NotNull INativeScope nativeScope) {
     this.options = Objects.requireNonNull(options, "The SentryOptions object is required.");
+    this.executorService =
+        Objects.requireNonNull(executorService, "The executor service is required.");
     this.nativeScope = Objects.requireNonNull(nativeScope, "The NativeScope object is required.");
   }
 
   @Override
   public void setUser(final @Nullable User user) {
     try {
-      options
-          .getExecutorService()
-          .submit(() -> {
-            if (user == null) {
-              // remove user if its null
-              nativeScope.removeUser();
-            } else {
-              nativeScope.setUser(
-                  user.getId(), user.getEmail(), user.getIpAddress(), user.getUsername());
-            }
-          });
+      executorService.submit(() -> {
+        if (user == null) {
+          // remove user if its null
+          nativeScope.removeUser();
+        } else {
+          nativeScope.setUser(
+              user.getId(), user.getEmail(), user.getIpAddress(), user.getUsername());
+        }
+      });
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync setUser has an error.");
     }
@@ -56,7 +67,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void setEnvironment(@Nullable String environment) {
     try {
-      options.getExecutorService().submit(() -> nativeScope.setEnvironment(environment));
+      executorService.submit(() -> nativeScope.setEnvironment(environment));
     } catch (RejectedExecutionException e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync setEnvironment has an error.");
     }
@@ -65,28 +76,26 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void addBreadcrumb(final @NotNull Breadcrumb crumb) {
     try {
-      options
-          .getExecutorService()
-          .submit(() -> {
-            String level = null;
-            if (crumb.getLevel() != null) {
-              level = crumb.getLevel().name().toLowerCase(Locale.ROOT);
-            }
-            final String timestamp = DateUtils.getTimestamp(crumb.getTimestamp());
+      executorService.submit(() -> {
+        String level = null;
+        if (crumb.getLevel() != null) {
+          level = crumb.getLevel().name().toLowerCase(Locale.ROOT);
+        }
+        final String timestamp = DateUtils.getTimestamp(crumb.getTimestamp());
 
-            String data = null;
-            try {
-              final Map<String, Object> dataRef = crumb.getData();
-              if (!dataRef.isEmpty()) {
-                data = options.getSerializer().serialize(dataRef);
-              }
-            } catch (Throwable e) {
-              options.getLogger().log(SentryLevel.ERROR, e, "Breadcrumb data is not serializable.");
-            }
+        String data = null;
+        try {
+          final Map<String, Object> dataRef = crumb.getData();
+          if (!dataRef.isEmpty()) {
+            data = options.getSerializer().serialize(dataRef);
+          }
+        } catch (Throwable e) {
+          options.getLogger().log(SentryLevel.ERROR, e, "Breadcrumb data is not serializable.");
+        }
 
-            nativeScope.addBreadcrumb(
-                level, crumb.getMessage(), crumb.getCategory(), crumb.getType(), timestamp, data);
-          });
+        nativeScope.addBreadcrumb(
+            level, crumb.getMessage(), crumb.getCategory(), crumb.getType(), timestamp, data);
+      });
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync addBreadcrumb has an error.");
     }
@@ -95,7 +104,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void setTag(final @NotNull String key, final @NotNull String value) {
     try {
-      options.getExecutorService().submit(() -> nativeScope.setTag(key, value));
+      executorService.submit(() -> nativeScope.setTag(key, value));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync setTag(%s) has an error.", key);
     }
@@ -104,7 +113,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void removeTag(final @NotNull String key) {
     try {
-      options.getExecutorService().submit(() -> nativeScope.removeTag(key));
+      executorService.submit(() -> nativeScope.removeTag(key));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync removeTag(%s) has an error.", key);
     }
@@ -113,7 +122,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void setExtra(final @NotNull String key, final @NotNull String value) {
     try {
-      options.getExecutorService().submit(() -> nativeScope.setExtra(key, value));
+      executorService.submit(() -> nativeScope.setExtra(key, value));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync setExtra(%s) has an error.", key);
     }
@@ -122,7 +131,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void removeExtra(final @NotNull String key) {
     try {
-      options.getExecutorService().submit(() -> nativeScope.removeExtra(key));
+      executorService.submit(() -> nativeScope.removeExtra(key));
     } catch (Throwable e) {
       options
           .getLogger()
@@ -137,11 +146,9 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
     }
 
     try {
-      options
-          .getExecutorService()
-          .submit(() ->
-              nativeScope.setTrace(
-                  spanContext.getTraceId().toString(), spanContext.getSpanId().toString()));
+      executorService.submit(() ->
+          nativeScope.setTrace(
+              spanContext.getTraceId().toString(), spanContext.getSpanId().toString()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync setTrace failed.");
     }
@@ -152,7 +159,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
     final String pathname = attachment.getPathname();
     if (pathname != null) {
       try {
-        options.getExecutorService().submit(() -> nativeScope.addAttachment(pathname));
+        executorService.submit(() -> nativeScope.addAttachment(pathname));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.ERROR, e, "Scope sync addAttachment has an error.");
       }
@@ -163,7 +170,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
     if (bytes != null) {
       final String filename = attachment.getFilename();
       try {
-        options.getExecutorService().submit(() -> nativeScope.addAttachmentBytes(bytes, filename));
+        executorService.submit(() -> nativeScope.addAttachmentBytes(bytes, filename));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.ERROR, e, "Scope sync addAttachment has an error.");
       }
@@ -178,7 +185,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   @Override
   public void clearAttachments() {
     try {
-      options.getExecutorService().submit(() -> nativeScope.clearAttachments());
+      executorService.submit(() -> nativeScope.clearAttachments());
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.ERROR, e, "Scope sync clearAttachments has an error.");
     }
