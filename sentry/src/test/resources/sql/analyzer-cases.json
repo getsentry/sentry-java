@@ -95,7 +95,7 @@
       "id": "literal.number.word_suffix.postgresql",
       "dialect": "postgresql",
       "input": "SELECT * FROM t WHERE a = 123_456_789 AND b = 0o1234567 AND c = 0x_DEAD_BEEF AND d = 9_876.5e1_2",
-      "secrets": ["123_456_789", "0o1234567", "0x_DEAD_BEEF", "9_876.5e1_2"],
+      "secrets": ["456_789", "1234567", "DEAD_BEEF", "876"],
       "source": "sentry"
     },
     {

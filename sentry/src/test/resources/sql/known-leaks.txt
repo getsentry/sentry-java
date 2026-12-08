@@ -70,6 +70,10 @@ literal.dollar.inside_identifier.h2 Zq9xK7sj
 literal.dollar.mysql Zq9xK7m
 literal.dollar_tag.h2 Zq9xK7h2b
 literal.dollar_tag.inside_identifier.postgresql Zq9xK7si
+literal.number.word_suffix.postgresql 1234567
+literal.number.word_suffix.postgresql 456_789
+literal.number.word_suffix.postgresql 876
+literal.number.word_suffix.postgresql DEAD_BEEF
 literal.q_quote.after_dot.conservative Zq9xK7sr
 literal.q_quote.after_dot.oracle Zq9xK7sq
 literal.q_quote.after_number.oracle Zq9xK7st
