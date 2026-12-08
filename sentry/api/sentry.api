@@ -1,6 +1,5 @@
 public final class io/sentry/AsyncHttpTransportFactory : io/sentry/ITransportFactory {
 	public fun <init> ()V
-	public fun <init> (Lio/sentry/cache/IEnvelopeCache;)V
 	public fun create (Lio/sentry/SentryOptions;Lio/sentry/RequestDetails;)Lio/sentry/transport/ITransport;
 }
 

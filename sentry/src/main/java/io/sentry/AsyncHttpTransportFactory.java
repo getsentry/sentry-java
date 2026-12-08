@@ -19,7 +19,7 @@ public final class AsyncHttpTransportFactory implements ITransportFactory {
     this.envelopeCache = null;
   }
 
-  public AsyncHttpTransportFactory(final @NotNull IEnvelopeCache envelopeCache) {
+  AsyncHttpTransportFactory(final @NotNull IEnvelopeCache envelopeCache) {
     this.envelopeCache = envelopeCache;
   }
 
