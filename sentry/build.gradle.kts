@@ -71,6 +71,21 @@ tasks {
     environment["SENTRY_TEST_MAP_KEY1"] = "\"value1\""
     environment["SENTRY_TEST_MAP_KEY2"] = "value2"
   }
+
+  register<Test>("updateSqlAnalyzerSnapshot") {
+    description =
+      "Rewrites src/test/resources/sql/analyzer-snapshot.json from the SQL analyzer's output."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnit()
+    filter.includeTestsMatching("io.sentry.util.sql.SqlQueryAnalyzerSnapshotTest")
+    systemProperty(
+      "sentry.sql.analyzerSnapshot.update",
+      layout.projectDirectory.file("src/test/resources/sql/analyzer-snapshot.json").asFile.path,
+    )
+    outputs.upToDateWhen { false }
+  }
 }
 
 val jflexSourceFile = layout.projectDirectory.file("src/main/jflex/SqlSanitizer.jflex")
