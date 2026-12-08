@@ -13,7 +13,6 @@ import io.sentry.SentryTracer
 import io.sentry.SpanDataConvention
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
-import io.sentry.util.sql.SqlQueryAnalyzer
 import io.sentry.util.thread.IThreadChecker
 import io.sentry.vendor.otel.sql.OtelSqlSanitizer
 import kotlin.test.Test
@@ -138,38 +137,37 @@ class DriverSpansTest {
 
   @Test
   fun `record method describes the span with the sanitized query`() {
-    // The analyzer treats double quotes in SQLite as strings today; the expected text follows if
-    // that changes.
+    // The analyzer reads double quotes in SQLite as strings, so the value is replaced.
     val sql = "SELECT a FROM t WHERE p = \"secret\""
-    val expected = SqlQueryAnalyzer.analyze(sql, "sqlite", LIMIT)
-    assertThat(expected.querySummary).isNotNull()
     val sut = fixture.getSut(fileName = "tracks.db")
 
     sut.record(sql, sut.startTimestamp(), 1_000_000, SpanStatus.OK)
 
     val span = fixture.sentryTracer.children.single()
-    assertThat(span.description).isEqualTo(expected.queryText)
+    assertThat(span.description).isEqualTo("SELECT a FROM t WHERE p = ?")
     assertThat(span.data)
       .containsAtLeast(
         SpanDataConvention.DB_QUERY_TEXT_KEY,
-        expected.queryText,
+        "SELECT a FROM t WHERE p = ?",
         SpanDataConvention.DB_QUERY_SUMMARY_KEY,
-        expected.querySummary,
+        "SELECT t",
       )
   }
 
   @Test
   fun `record method limits the sanitized query to 8 KiB`() {
+    // 15908 characters without literals: the sanitized text is the query, cut to 8 KiB
     val sql = "SELECT a FROM t WHERE " + (0 until 1000).joinToString(" OR ") { "c$it IS NULL" }
-    val expected = SqlQueryAnalyzer.analyze(sql, "sqlite", LIMIT).queryText
-    assertThat(expected).isNotEqualTo(SqlQueryAnalyzer.analyze(sql, "sqlite", 32 * 1024).queryText)
     val sut = fixture.getSut(fileName = "tracks.db")
 
     sut.record(sql, sut.startTimestamp(), 1_000_000, SpanStatus.OK)
 
     val span = fixture.sentryTracer.children.single()
-    assertThat(span.description).isEqualTo(expected)
-    assertThat(span.data).containsEntry(SpanDataConvention.DB_QUERY_TEXT_KEY, expected)
+    val description = span.description!!
+    // Cut at the last space within 8192 characters
+    assertThat(description).hasLength(8191)
+    assertThat(sql).startsWith(description)
+    assertThat(span.data).containsEntry(SpanDataConvention.DB_QUERY_TEXT_KEY, description)
   }
 
   @Test
@@ -303,9 +301,5 @@ class DriverSpansTest {
     fixture.sentryTracer = SentryTracer(TransactionContext("name", "op"), fixture.scopes)
     whenever(fixture.scopes.span).thenReturn(fixture.sentryTracer)
     return DriverSpans.fromFileName(":memory:", fixture.scopes)
-  }
-
-  private companion object {
-    const val LIMIT = 8 * 1024
   }
 }
