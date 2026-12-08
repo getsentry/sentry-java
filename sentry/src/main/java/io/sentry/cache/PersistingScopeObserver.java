@@ -38,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -141,6 +142,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
     this.executorService = null;
   }
 
+  @ApiStatus.Internal
   public PersistingScopeObserver(
       final @NotNull SentryOptions options, final @NotNull ISentryExecutorService executorService) {
     this.options = options;
