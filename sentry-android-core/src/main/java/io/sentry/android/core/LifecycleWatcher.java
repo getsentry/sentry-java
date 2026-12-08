@@ -2,6 +2,7 @@ package io.sentry.android.core;
 
 import io.sentry.Breadcrumb;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.Session;
@@ -23,6 +24,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
   private @Nullable Future<?> endSessionFuture;
   private final @NotNull AutoClosableReentrantLock endSessionLock = new AutoClosableReentrantLock();
   private final @NotNull IScopes scopes;
+  private final @NotNull ISentryExecutorService timerExecutorService;
   private final boolean enableSessionTracking;
   private final boolean enableAppLifecycleBreadcrumbs;
 
@@ -32,11 +34,13 @@ final class LifecycleWatcher implements AppState.AppStateListener {
   @SuppressWarnings("deprecation")
   LifecycleWatcher(
       final @NotNull IScopes scopes,
+      final @NotNull ISentryExecutorService timerExecutorService,
       final long sessionIntervalMillis,
       final boolean enableSessionTracking,
       final boolean enableAppLifecycleBreadcrumbs) {
     this(
         scopes,
+        timerExecutorService,
         sessionIntervalMillis,
         enableSessionTracking,
         enableAppLifecycleBreadcrumbs,
@@ -45,6 +49,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
 
   LifecycleWatcher(
       final @NotNull IScopes scopes,
+      final @NotNull ISentryExecutorService timerExecutorService,
       final long sessionIntervalMillis,
       final boolean enableSessionTracking,
       final boolean enableAppLifecycleBreadcrumbs,
@@ -53,6 +58,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
     this.enableSessionTracking = enableSessionTracking;
     this.enableAppLifecycleBreadcrumbs = enableAppLifecycleBreadcrumbs;
     this.scopes = scopes;
+    this.timerExecutorService = timerExecutorService;
     this.currentDateProvider = currentDateProvider;
   }
 
@@ -120,11 +126,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
           };
 
       try {
-        endSessionFuture =
-            scopes
-                .getOptions()
-                .getTimerExecutorService()
-                .schedule(endSession, sessionIntervalMillis);
+        endSessionFuture = timerExecutorService.schedule(endSession, sessionIntervalMillis);
       } catch (Throwable e) {
         scopes
             .getOptions()

@@ -29,6 +29,9 @@ public final class LegacyOptionsBridge {
     if (!builder.hasExecutorService()) {
       builder.executorService(executorOrNew(options));
     }
+    if (!builder.hasTimerExecutorService()) {
+      builder.timerExecutorService(timerExecutorOrNew(options));
+    }
 
     // The clocks have no setters, but options subclasses, mostly in tests, override the getters.
     if (!builder.hasEpochClock()) {
@@ -40,6 +43,7 @@ public final class LegacyOptionsBridge {
 
     final @NotNull InternalServices services = builder.build(options);
     options.setExecutorService(services.getExecutorService());
+    options.setTimerExecutorService(services.getTimerExecutorService());
     return services;
   }
 
@@ -74,6 +78,20 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The timer executor a platform's init should hand out: the one already on {@code options},
+   * unless there is none or a previous init that reused this options object closed it.
+   */
+  public static @NotNull ISentryExecutorService timerExecutorOrNew(
+      final @NotNull SentryOptions options) {
+    final @NotNull ISentryExecutorService timerExecutorService = options.getTimerExecutorService();
+    if (timerExecutorService instanceof NoOpSentryExecutorService
+        || timerExecutorService.isClosed()) {
+      return SentryExecutorService.createTimerExecutor(options);
+    }
+    return timerExecutorService;
+  }
+
+  /**
    * The executor for code that can't have it injected on 8.x, such as a public constructor that
    * only takes {@link SentryOptions}. Each caller needs a replacement in 9.0.
    */
@@ -88,6 +106,7 @@ public final class LegacyOptionsBridge {
   public static @NotNull InternalServices servicesOf(final @NotNull SentryOptions options) {
     return InternalServices.builder()
         .executorService(options.getExecutorService())
+        .timerExecutorService(options.getTimerExecutorService())
         .epochClock(options.getEpochClock())
         .monotonicTicker(options.getMonotonicTicker())
         .build(options);

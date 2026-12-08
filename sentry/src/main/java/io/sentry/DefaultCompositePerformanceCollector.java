@@ -34,10 +34,18 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
   private final boolean hasNoCollectors;
 
   private final @NotNull SentryOptions options;
+  private final @Nullable ISentryExecutorService timerExecutorService;
   private final @NotNull AtomicBoolean isStarted = new AtomicBoolean(false);
 
   public DefaultCompositePerformanceCollector(final @NotNull SentryOptions options) {
+    this(options, null);
+  }
+
+  public DefaultCompositePerformanceCollector(
+      final @NotNull SentryOptions options,
+      final @Nullable ISentryExecutorService timerExecutorService) {
     this.options = Objects.requireNonNull(options, "The options object is required.");
+    this.timerExecutorService = timerExecutorService;
     this.snapshotCollectors = new ArrayList<>();
     this.continuousCollectors = new ArrayList<>();
 
@@ -98,9 +106,7 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
       try (final @NotNull ISentryLifecycleToken ignored = timerLock.acquire()) {
         final long currentGeneration = generation;
         collectFuture =
-            options
-                .getTimerExecutorService()
-                .schedule(() -> setupAndScheduleCollect(currentGeneration), 0L);
+            timerExecutorService().schedule(() -> setupAndScheduleCollect(currentGeneration), 0L);
       } catch (RejectedExecutionException e) {
         options
             .getLogger()
@@ -153,8 +159,7 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
       // a timed out transaction; only continue if the chain is still the current one
       if (scheduledGeneration == generation) {
         collectFuture =
-            options
-                .getTimerExecutorService()
+            timerExecutorService()
                 .schedule(
                     () -> collectAndReschedule(scheduledGeneration),
                     TRANSACTION_COLLECTION_INTERVAL_MILLIS);
@@ -162,6 +167,12 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
     } catch (RejectedExecutionException e) {
       options.getLogger().log(SentryLevel.WARNING, "Failed to schedule performance collection.", e);
     }
+  }
+
+  private @NotNull ISentryExecutorService timerExecutorService() {
+    // Without one injected, it's read when used: a collector created in the options callback
+    // exists before Sentry.init creates the timer executor.
+    return timerExecutorService != null ? timerExecutorService : options.getTimerExecutorService();
   }
 
   @Override

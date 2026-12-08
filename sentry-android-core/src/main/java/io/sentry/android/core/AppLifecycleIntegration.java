@@ -4,9 +4,11 @@ import static io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion;
 
 import io.sentry.IScopes;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
 import java.io.Closeable;
@@ -15,15 +17,28 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
-public final class AppLifecycleIntegration implements Integration, Closeable {
+public final class AppLifecycleIntegration implements InternalIntegration, Closeable {
 
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
   @TestOnly @Nullable volatile LifecycleWatcher watcher;
 
   private @Nullable SentryAndroidOptions options;
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     Objects.requireNonNull(scopes, "Scopes are required");
     this.options =
         Objects.requireNonNull(
@@ -54,6 +69,7 @@ public final class AppLifecycleIntegration implements Integration, Closeable {
         watcher =
             new LifecycleWatcher(
                 scopes,
+                services.getTimerExecutorService(),
                 this.options.getSessionTrackingIntervalMillis(),
                 this.options.isEnableAutoSessionTracking(),
                 this.options.isEnableAppLifecycleBreadcrumbs());
