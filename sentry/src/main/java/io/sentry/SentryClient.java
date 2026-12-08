@@ -57,7 +57,10 @@ public final class SentryClient implements ISentryClient {
     this.enabled = true;
 
     ITransportFactory transportFactory = options.getTransportFactory();
-    if (transportFactory instanceof NoOpTransportFactory) {
+    // The SDK's factory holds the envelope cache of the init that built it, so a re-init that
+    // reuses the options needs a new one.
+    if (transportFactory instanceof NoOpTransportFactory
+        || transportFactory instanceof AsyncHttpTransportFactory) {
       transportFactory = new AsyncHttpTransportFactory(envelopeCache);
       options.setTransportFactory(transportFactory);
     }
