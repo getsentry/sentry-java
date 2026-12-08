@@ -9,8 +9,8 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
@@ -47,11 +47,10 @@ class BackStackConverterTest {
       SentryBackStackEntry(entry::class.simpleName ?: "<unknown>")
     }
 
-  /** Reports a reason and returns `null`, like a built-in mapper that can't name an entry. */
+  /** Throws like a built-in mapper that can't name an entry. */
   private val entryNotAnnotatedMapper =
     BackStackEntryMapper<Any> {
-      UnknownEntryReasonReporter.report(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
-      null
+      throw UnknownEntryException(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
     }
 
   @Test
@@ -230,7 +229,7 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns unknown name with the unmapped reason if mapper returns null without a report`() {
+  fun `convert() - returns unknown name with the unmapped reason if mapper returns null`() {
     val converter = newConverter(entryMapper = { null })
 
     assertThat(converter.convert(HomeScreen()))
@@ -243,7 +242,7 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns unknown name with the reported reason if mapper reports one and returns null`() {
+  fun `convert() - returns unknown name with the exception's reason if mapper throws an UnknownEntryException`() {
     val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
 
     assertThat(converter.convert(HomeScreen()))
@@ -256,28 +255,16 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns the reported reason if a custom mapper forwards a reporting mapper's null`() {
-    val converter = newConverter(entryMapper = { entry -> entryNotAnnotatedMapper.map(entry) })
+  fun `convert() - doesn't log the mapper failure warning if mapper throws an UnknownEntryException`() {
+    val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
 
-    assertThat(converter.convert(HomeScreen()).unknownEntryReason)
-      .isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
+    converter.convert(HomeScreen())
+
+    verify(logger, never()).log(eq(WARNING), eq(MAPPER_FAILURE_WARNING), any<Throwable>())
   }
 
   @Test
-  fun `convert() - returns a named entry if a custom mapper names an entry after a reporting mapper's null`() {
-    val converter =
-      newConverter(
-        entryMapper = { entry ->
-          entryNotAnnotatedMapper.map(entry) ?: SentryBackStackEntry("fallback")
-        },
-      )
-
-    assertThat(converter.convert(HomeScreen()))
-      .isEqualTo(NormalizedSentryBackStackEntry(name = "/fallback"))
-  }
-
-  @Test
-  fun `convert() - does not carry a reported reason over to the next back stack entry`() {
+  fun `convert() - does not carry an UnknownEntryException's reason over to the next back stack entry`() {
     val converter =
       newConverter(
         entryMapper = { entry ->
@@ -316,12 +303,15 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns the mapping failed reason if mapper throws after reporting a reason`() {
+  fun `convert() - returns the mapping failed reason if mapper wraps an UnknownEntryException in another exception`() {
     val converter =
       newConverter(
         entryMapper = { entry ->
-          entryNotAnnotatedMapper.map(entry)
-          error("boom")
+          try {
+            entryNotAnnotatedMapper.map(entry)
+          } catch (e: UnknownEntryException) {
+            throw IllegalStateException("boom", e)
+          }
         },
       )
 

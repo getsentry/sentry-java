@@ -5,8 +5,8 @@ import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import io.sentry.util.ExceptionUtils
@@ -59,17 +59,14 @@ internal class KotlinxBackStackEntryMapper(
     }
   }
 
-  override fun map(backStackEntry: Any): SentryBackStackEntry? {
+  override fun map(backStackEntry: Any): SentryBackStackEntry {
     // An enum constant with a body is an instance of an anonymous subclass, which isn't
     // @Serializable itself, so we look up the enum class instead.
     val type = (backStackEntry as? Enum<*>)?.declaringJavaClass ?: backStackEntry.javaClass
     val cached =
       when (val cachedType = cachedType(type)) {
         is CachedType.Resolved -> cachedType
-        is CachedType.Unresolved -> {
-          UnknownEntryReasonReporter.report(cachedType.reason)
-          return null
-        }
+        is CachedType.Unresolved -> throw UnknownEntryException(cachedType.reason)
       }
 
     return SentryBackStackEntry(cached.name)
