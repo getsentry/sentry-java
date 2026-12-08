@@ -5,6 +5,7 @@ import io.sentry.SentryFeedbackOptions.IFormHandler
 import io.sentry.SentryOptions.ProfilesSamplerCallback
 import io.sentry.SentryOptions.TracesSamplerCallback
 import io.sentry.backpressure.BackpressureMonitor
+import io.sentry.backpressure.IBackpressureMonitor
 import io.sentry.backpressure.NoOpBackpressureMonitor
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
@@ -63,6 +64,8 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.same
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -1241,6 +1244,44 @@ class SentryTest {
       sentryOptions = it
     }
     assertIs<BackpressureMonitor>(sentryOptions?.backpressureMonitor)
+  }
+
+  @Test
+  fun `re-init with reused options builds a backpressure monitor on the new executor`() {
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.isEnableBackpressureHandling = true
+      }
+    initForTest(options)
+    val firstMonitor = options.backpressureMonitor
+    Sentry.close()
+
+    val newExecutor = mock<ISentryExecutorService>()
+    options.executorService = newExecutor
+    initForTest(options)
+
+    val secondMonitor = options.backpressureMonitor
+    assertIs<BackpressureMonitor>(secondMonitor)
+    assertNotSame(firstMonitor, secondMonitor)
+    verify(newExecutor).schedule(same(secondMonitor), any())
+  }
+
+  @Test
+  fun `re-init with reused options keeps and starts a custom backpressure monitor`() {
+    val customMonitor = mock<IBackpressureMonitor>()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.isEnableBackpressureHandling = true
+        it.backpressureMonitor = customMonitor
+      }
+    initForTest(options)
+    Sentry.close()
+    initForTest(options)
+
+    assertSame(customMonitor, options.backpressureMonitor)
+    verify(customMonitor, times(2)).start()
   }
 
   @Test

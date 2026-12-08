@@ -1,6 +1,7 @@
 package io.sentry;
 
 import io.sentry.backpressure.BackpressureMonitor;
+import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
@@ -748,7 +749,11 @@ public final class Sentry {
     }
 
     if (options.isEnableBackpressureHandling() && Platform.isJvm()) {
-      if (options.getBackpressureMonitor() instanceof NoOpBackpressureMonitor) {
+      // The SDK's monitor holds the executor of the init that built it, so a re-init that reuses
+      // the options needs a new one.
+      final @NotNull IBackpressureMonitor backpressureMonitor = options.getBackpressureMonitor();
+      if (backpressureMonitor instanceof NoOpBackpressureMonitor
+          || backpressureMonitor instanceof BackpressureMonitor) {
         options.setBackpressureMonitor(
             new BackpressureMonitor(
                 options, ScopesAdapter.getInstance(), services.getExecutorService()));
