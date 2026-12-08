@@ -6,13 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import io.sentry.Hint
 import io.sentry.ILogger
 import io.sentry.IScopes
-import io.sentry.Integration
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.cache.EnvelopeCache
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.SessionStartHint
+import io.sentry.internal.InternalIntegration
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SentryId
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.util.HintUtils
@@ -64,25 +65,25 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
   fun `when cacheDir is not set, does not process historical exits`() {
     val integration = fixture.getSut(null, useImmediateExecutorService = false)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
   fun `when integration is not enabled, does not process historical exits`() {
     val integration = fixture.getSut(tmpDir, enabled = false, useImmediateExecutorService = false)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
   fun `when historical exit list is empty, does not process historical exits`() {
     val integration = fixture.getSut(tmpDir)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -92,7 +93,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir)
     fixture.addAppExitInfo(reason = null)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -106,7 +107,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir)
     fixture.addAppExitInfo(timestamp = oldTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -116,7 +117,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = oldTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -126,7 +127,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = null)
     fixture.addAppExitInfo(timestamp = oldTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -136,7 +137,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -167,7 +168,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       SentryId()
     }
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
     verify(fixture.logger, never())
@@ -180,7 +181,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp, lastEventId = SentryId.EMPTY_ID)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
     verify(fixture.logger, never())
@@ -193,7 +194,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp, lastEventId = SentryId.EMPTY_ID)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     assertEquals(newTimestamp.toString(), fixture.lastReportedFile.readText())
   }
@@ -209,7 +210,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       )
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     assertEquals(oldTimestamp.toString(), fixture.lastReportedFile.readText())
   }
@@ -221,7 +222,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     fixture.addAppExitInfo(timestamp = newTimestamp - 1 * 60 * 1000)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, times(2))
       .captureEvent(
@@ -241,7 +242,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     fixture.addAppExitInfo(timestamp = newTimestamp - 1 * 60 * 1000)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, atMost(1))
       .captureEvent(
@@ -260,7 +261,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     fixture.addAppExitInfo(timestamp = newTimestamp - TimeUnit.DAYS.toMillis(1))
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     inOrder(fixture.scopes) {
       verify(fixture.scopes)
@@ -283,7 +284,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -304,13 +305,13 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     thread {
       Thread.sleep(200L)
       val sessionHint = HintUtils.createWithTypeCheckHint(SessionStartHint())
-      fixture.options.envelopeDiskCache.storeEnvelope(
+      fixture.services.envelopeDiskCache.storeEnvelope(
         SentryEnvelope(SentryId.EMPTY_ID, null, emptyList()),
         sessionHint,
       )
     }
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.logger, never())
       .log(
@@ -330,7 +331,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       )
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.logger, never())
       .log(
@@ -346,14 +347,14 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp, sessionFlushTimeoutMillis = 500L)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.logger)
       .log(
         any(),
         argThat { startsWith("Timed out waiting to flush previous session to its own file.") },
       )
-    assertTrue((fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush())
+    assertTrue((fixture.services.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush())
   }
 
   @Test
@@ -361,7 +362,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp, addTrace = false)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -371,7 +372,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp, addBadTrace = true)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -387,7 +388,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
   protected data class IntegrationTestConfig<THint : Any>(
     val setEnabledFlag: SentryAndroidOptions.(Boolean) -> Unit,
     val setReportHistoricalFlag: SentryAndroidOptions.(Boolean) -> Unit,
-    val createIntegration: (Context) -> Integration,
+    val createIntegration: (Context) -> InternalIntegration,
     val lastReportedFileName: String,
     val defaultExitReason: Int,
     val hintAccessors: HintAccessors<THint>,
@@ -412,6 +413,11 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
     val logger = mock<ILogger>()
+    lateinit var services: InternalServices
+
+    fun register(integration: InternalIntegration) {
+      integration.register(scopes, options, services)
+    }
 
     fun init(appContext: Context) {
       context = appContext
@@ -431,21 +437,26 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
       sessionTrackingEnabled: Boolean = true,
       reportHistorical: Boolean = true,
       extraOptions: (SentryAndroidOptions) -> Unit = {},
-    ): Integration {
+    ): InternalIntegration {
       options.run {
         setLogger(this@ApplicationExitTestFixture.logger)
         isDebug = true
         cacheDirPath = dir?.newFolder()?.absolutePath
-        executorService = if (useImmediateExecutorService) ImmediateExecutorService() else mock()
         config.setEnabledFlag(this, enabled)
         this.flushTimeoutMillis = flushTimeoutMillis
         this.sessionFlushTimeoutMillis = sessionFlushTimeoutMillis
         this.isEnableAutoSessionTracking = sessionTrackingEnabled
         config.setReportHistoricalFlag(this, reportHistorical)
         addInAppInclude("io.sentry.samples")
-        setEnvelopeDiskCache(EnvelopeCache.create(this))
         extraOptions(this)
       }
+      services =
+        InternalServices.builder()
+          .executorService(
+            if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
+          )
+          .envelopeDiskCache(EnvelopeCache.create(options))
+          .buildForTest()
       options.cacheDirPath?.let { cacheDir ->
         File(cacheDir).mkdirs()
         lastReportedFile = File(cacheDir, config.lastReportedFileName)

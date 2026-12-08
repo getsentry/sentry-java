@@ -13,7 +13,6 @@ import io.sentry.DateUtils;
 import io.sentry.Hint;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
-import io.sentry.Integration;
 import io.sentry.SentryBaseEvent;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
@@ -23,6 +22,9 @@ import io.sentry.android.core.cache.AndroidEnvelopeCache;
 import io.sentry.hints.AbnormalExit;
 import io.sentry.hints.Backfillable;
 import io.sentry.hints.BlockingFlushHint;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.Mechanism;
 import io.sentry.protocol.Message;
 import io.sentry.protocol.SentryException;
@@ -63,7 +65,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Only available on Android API ≥ 37.
  */
 @ApiStatus.Internal
-public final class MemoryLimiterIntegration implements Integration, Closeable {
+public final class MemoryLimiterIntegration implements InternalIntegration, Closeable {
 
   static final @NotNull String MEMORY_LIMITER_DESCRIPTION_PREFIX = "MemoryLimiter:";
   static final @NotNull String MEMORY_LIMITER_FINGERPRINT = "memory-limiter";
@@ -90,8 +92,16 @@ public final class MemoryLimiterIntegration implements Integration, Closeable {
   }
 
   @Override
-  @SuppressWarnings("FutureReturnValueIgnored")
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     androidOptions =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -125,11 +135,15 @@ public final class MemoryLimiterIntegration implements Integration, Closeable {
     }
 
     try {
-      options
+      services
           .getExecutorService()
           .submit(
               new ApplicationExitInfoHistoryDispatcher(
-                  context, scopes, androidOptions, new MemoryLimiterPolicy(androidOptions)));
+                  context,
+                  scopes,
+                  androidOptions,
+                  services.getEnvelopeDiskCache(),
+                  new MemoryLimiterPolicy(androidOptions)));
     } catch (Throwable e) {
       ExceptionUtils.rethrowIfFatal(e);
       options.getLogger().log(DEBUG, "Failed to start MemoryLimiter processor.", e);

@@ -12,8 +12,10 @@ import android.os.Handler
 import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import io.sentry.ISentryExecutorService
 import io.sentry.Scopes
 import io.sentry.SentryFeedbackOptions
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import kotlin.test.BeforeTest
@@ -37,11 +39,8 @@ class FeedbackShakeIntegrationTest {
   private class Fixture {
     val application = mock<Application>()
     val scopes = mock<Scopes>()
-    val options =
-      SentryAndroidOptions().apply {
-        dsn = "https://key@sentry.io/proj"
-        executorService = ImmediateExecutorService()
-      }
+    val options = SentryAndroidOptions().apply { dsn = "https://key@sentry.io/proj" }
+    var executorService: ISentryExecutorService = ImmediateExecutorService()
     val activity = mock<Activity>()
     val formHandler = mock<SentryFeedbackOptions.IFormHandler>()
 
@@ -52,6 +51,14 @@ class FeedbackShakeIntegrationTest {
     fun getSut(useShakeGesture: Boolean = true): FeedbackShakeIntegration {
       options.feedbackOptions.isUseShakeGesture = useShakeGesture
       return FeedbackShakeIntegration(application)
+    }
+
+    fun register(integration: FeedbackShakeIntegration) {
+      integration.register(
+        scopes,
+        options,
+        InternalServices.builder().executorService(executorService).buildForTest(),
+      )
     }
   }
 
@@ -65,7 +72,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `when useShakeGesture is enabled registers activity lifecycle callbacks`() {
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(fixture.application).registerActivityLifecycleCallbacks(any())
   }
@@ -73,11 +80,11 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `resolves the accelerometer sensor off the main thread`() {
     val deferredExecutor = DeferredExecutorService()
-    fixture.options.executorService = deferredExecutor
+    fixture.executorService = deferredExecutor
     whenever(fixture.application.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     // Callback registration stays synchronous, but the expensive SensorManager lookup is deferred.
     verify(fixture.application).registerActivityLifecycleCallbacks(any())
@@ -93,11 +100,11 @@ class FeedbackShakeIntegrationTest {
     // Integrations are closed before the executor drains, so a queued warm-up can run after
     // close(). It must be a no-op rather than resolving the sensor and spinning up a HandlerThread.
     val deferredExecutor = DeferredExecutorService()
-    fixture.options.executorService = deferredExecutor
+    fixture.executorService = deferredExecutor
     whenever(fixture.application.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.close()
 
     deferredExecutor.runAll()
@@ -110,13 +117,13 @@ class FeedbackShakeIntegrationTest {
     // A second Sentry.init reusing the same integration must revive shake detection rather than
     // stay off because of the closed latch.
     val deferredExecutor = DeferredExecutorService()
-    fixture.options.executorService = deferredExecutor
+    fixture.executorService = deferredExecutor
     whenever(fixture.application.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.close()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     deferredExecutor.runAll()
 
@@ -126,7 +133,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `when useShakeGesture is disabled does not register activity lifecycle callbacks`() {
     val sut = fixture.getSut(useShakeGesture = false)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(fixture.application, never()).registerActivityLifecycleCallbacks(any())
   }
@@ -134,7 +141,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `close unregisters activity lifecycle callbacks`() {
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.close()
 
@@ -147,7 +154,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     // The integration should have attempted to start shake detection
     // (it will fail gracefully because SensorManager is null in tests,
@@ -157,14 +164,14 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `does not crash when no activity is available on deferred init`() {
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     // Should not throw
   }
 
   @Test
   fun `onActivityPaused stops shake detection`() {
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
     sut.onActivityResumed(fixture.activity)
@@ -181,7 +188,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `register sets itself as shake controller even when useShakeGesture is disabled`() {
     val sut = fixture.getSut(useShakeGesture = false)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     assertThat(fixture.options.feedbackOptions.shakeController).isSameInstanceAs(sut)
     assertThat(sut.isOnShakeEnabled).isFalse()
@@ -193,7 +200,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = false)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     verify(fixture.application, never()).registerActivityLifecycleCallbacks(any())
 
     sut.enableOnShake()
@@ -207,7 +214,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `enable is idempotent`() {
     val sut = fixture.getSut(useShakeGesture = false)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.enableOnShake()
     sut.enableOnShake()
@@ -218,7 +225,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `disable stops shake detection at runtime`() {
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.disableOnShake()
 
@@ -229,7 +236,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `disable is idempotent`() {
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.disableOnShake()
     sut.disableOnShake()
@@ -240,7 +247,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `disable when never enabled does not unregister callbacks`() {
     val sut = fixture.getSut(useShakeGesture = false)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.disableOnShake()
 
@@ -260,11 +267,11 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `re-enable after disable re-arms shake detection`() {
     val deferredExecutor = DeferredExecutorService()
-    fixture.options.executorService = deferredExecutor
+    fixture.executorService = deferredExecutor
     whenever(fixture.application.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.disableOnShake()
     sut.enableOnShake()
 
@@ -277,7 +284,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `close disables shake detection`() {
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.close()
 
@@ -287,7 +294,7 @@ class FeedbackShakeIntegrationTest {
   @Test
   fun `a visible dialog does not tear down the detection machinery`() {
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     val dialog = mock<Dialog>()
     sut.onDialogVisible(fixture.activity, dialog)
@@ -302,7 +309,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     sut.onDialogVisible(fixture.activity, mock())
     assertThat(sut.dialogActivity).isSameInstanceAs(fixture.activity)
@@ -324,7 +331,7 @@ class FeedbackShakeIntegrationTest {
     whenever(otherActivity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     CurrentActivityHolder.getInstance().setActivity(fixture.activity)
     sut.onActivityResumed(fixture.activity)
@@ -344,7 +351,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     CurrentActivityHolder.getInstance().setActivity(otherActivity)
     sut.onDialogVisible(fixture.activity, mock())
@@ -361,7 +368,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     CurrentActivityHolder.getInstance().setActivity(fixture.activity)
     sut.onActivityResumed(fixture.activity)
@@ -380,7 +387,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     CurrentActivityHolder.getInstance().setActivity(fixture.activity)
     sut.onActivityResumed(fixture.activity)
@@ -404,7 +411,7 @@ class FeedbackShakeIntegrationTest {
     whenever(fixture.activity.getSystemService(any())).thenReturn(null)
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     CurrentActivityHolder.getInstance().setActivity(fixture.activity)
     sut.onActivityResumed(fixture.activity)
@@ -433,7 +440,7 @@ class FeedbackShakeIntegrationTest {
     }
 
     val sut = fixture.getSut(useShakeGesture = true)
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     CurrentActivityHolder.getInstance().setActivity(fixture.activity)
     sut.onActivityResumed(fixture.activity)
 
