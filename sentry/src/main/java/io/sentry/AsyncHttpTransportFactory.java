@@ -15,6 +15,11 @@ public final class AsyncHttpTransportFactory implements ITransportFactory {
 
   private final @Nullable IEnvelopeCache envelopeCache;
 
+  /**
+   * @deprecated reads the envelope cache from the deprecated {@link
+   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
+   */
+  @Deprecated
   public AsyncHttpTransportFactory() {
     this.envelopeCache = null;
   }
@@ -24,6 +29,7 @@ public final class AsyncHttpTransportFactory implements ITransportFactory {
   }
 
   @Override
+  @SuppressWarnings("deprecation")
   public @NotNull ITransport create(
       final @NotNull SentryOptions options, final @NotNull RequestDetails requestDetails) {
     Objects.requireNonNull(options, "options is required");

@@ -138,6 +138,11 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   private final @NotNull Queue<Object> pendingBreadcrumbs = new ConcurrentLinkedQueue<>();
   private final @NotNull AtomicBoolean hasPendingFlush = new AtomicBoolean(false);
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public PersistingScopeObserver(final @NotNull SentryOptions options) {
     this.options = options;
     this.executorService = null;

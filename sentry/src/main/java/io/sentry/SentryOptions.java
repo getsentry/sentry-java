@@ -1611,7 +1611,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the SentryExecutorService
    *
    * @return the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @NotNull
   public ISentryExecutorService getExecutorService() {
@@ -1622,7 +1624,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the SentryExecutorService
    *
    * @param executorService the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setExecutorService(final @NotNull ISentryExecutorService executorService) {
@@ -1696,7 +1700,10 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the EnvelopeCache interface
    *
    * @return the EnvelopeCache object
+   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
+  @ApiStatus.Internal
   @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
@@ -1706,7 +1713,10 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the EnvelopeCache interface
    *
    * @param envelopeDiskCache the EnvelopeCache object
+   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
+  @ApiStatus.Internal
   public void setEnvelopeDiskCache(final @Nullable IEnvelopeCache envelopeDiskCache) {
     this.envelopeDiskCache =
         envelopeDiskCache != null ? envelopeDiskCache : NoOpEnvelopeCache.getInstance();

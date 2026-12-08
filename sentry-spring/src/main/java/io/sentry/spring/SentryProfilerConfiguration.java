@@ -22,6 +22,9 @@ public class SentryProfilerConfiguration {
 
   @Bean
   @ConditionalOnMissingBean(name = "sentryOpenTelemetryProfilerConfiguration")
+  // Spring creates this bean before Sentry.init, so there are no internal services to take the
+  // executor from yet.
+  @SuppressWarnings("deprecation")
   public IContinuousProfiler sentryOpenTelemetryProfilerConfiguration() {
     SentryOptions options = Sentry.getGlobalScope().getOptions();
 

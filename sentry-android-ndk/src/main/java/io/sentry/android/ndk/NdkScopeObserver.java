@@ -28,6 +28,11 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   private final @NotNull ISentryExecutorService executorService;
   private final @NotNull INativeScope nativeScope;
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public NdkScopeObserver(final @NotNull SentryOptions options) {
     this(options, LegacyOptionsBridge.executorOf(options));
   }

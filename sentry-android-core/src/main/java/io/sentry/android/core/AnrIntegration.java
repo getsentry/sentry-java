@@ -56,6 +56,11 @@ public final class AnrIntegration implements InternalIntegration, Closeable {
 
   static final @NotNull AutoClosableReentrantLock watchDogLock = new AutoClosableReentrantLock();
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public final void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options));

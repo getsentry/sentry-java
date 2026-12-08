@@ -48,6 +48,11 @@ public final class SentryClient implements ISentryClient {
     return enabled;
   }
 
+  /**
+   * @deprecated reads the envelope cache from the deprecated {@link
+   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
+   */
+  @Deprecated
   public SentryClient(final @NotNull SentryOptions options) {
     this(options, options.getEnvelopeDiskCache());
   }

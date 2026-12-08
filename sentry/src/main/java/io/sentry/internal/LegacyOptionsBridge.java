@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * that may call them; delete it together with them.
  */
 @ApiStatus.Internal
+@SuppressWarnings("deprecation")
 public final class LegacyOptionsBridge {
 
   private LegacyOptionsBridge() {}
