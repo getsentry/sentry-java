@@ -32,22 +32,31 @@ Spotless skips `io/sentry/vendor/**`, which keeps them byte-identical.
 
 1. Check for upstream changes: diff the files listed in `UPSTREAM` between the pinned commit and the
    target ref (`raw.githubusercontent.com`); the GitHub compare API lists at most 300 files. The
-   caller picks the ref; the current pin is a commit on upstream `main`.
+   caller picks the ref; the current pin is a commit on upstream `main`. Pick a ref on `main` at or
+   after `2acd9a5` (#20453), or a `v3.*` tag: from that commit on, `SqlSanitizer.jflex` is the one
+   grammar with query summary. Every `release/v2.*` branch and `v2.*` tag has two grammars, and
+   their `SqlSanitizer.jflex` is the old one without summary, which the script would vendor by path.
 2. Run `scripts/sync-otel-sql.sh <commit|tag|branch>` (`--help` for usage). If it stops with
    `expected text not found`, upstream changed a line a transform edits, or the
    `AutoValue_SqlQuery` constructor call it pins: adapt the substitution (for the call, also
    `AutoValue_SqlQuery`) and re-run. Nothing is written until every edit applies.
-3. Read the upstream diff the script prints. The tests check only leaks, so a change to query text
-   or summary passes them: list every behaviour change for the PR description.
+3. Read the upstream diff the script prints. The corpus checks only leaks, and the integration
+   tests assert the literal text of a few queries, so most changes to query text or summary pass
+   the tests: list every behaviour change for the PR description.
 4. Compare upstream's JFlex version (`jflex("de.jflex:jflex:…")` in
    `instrumentation-api-incubator/build.gradle.kts`) with `jflex` in `gradle/libs.versions.toml`.
-   The script does not check it.
+   The script does not check it. When you bump `jflex`, update the version in the "JFlex —
+   Skeleton" entry of `THIRD_PARTY_NOTICES.md` and confirm `jflex/skeleton.default.license` in the
+   new jar still says CC0-1.0.
 5. If the vendored files start depending on another upstream file, add it to `paths` and `targets`
    in the script, to the Error Prone and Javadoc exclusion lists in `sentry/build.gradle.kts`, and
    to the notices entry.
 6. Run `./gradlew :sentry:test --tests 'io.sentry.util.sql.*'`. A compile error in an `AutoValue_*`
    class means upstream changed a property: rewrite the class as AutoValue would generate it.
-   Settle `SqlQueryAnalyzerKnownLeakTest` as described under Leak corpus.
+   Settle `SqlQueryAnalyzerKnownLeakTest` as described under Leak corpus. Then run the
+   integration tests that assert literal sanitized queries (`:sentry-jdbc:test`,
+   `:sentry-android-sqlite:testReleaseUnitTest`, the `PersonIntegrationTest`s of the Spring Boot
+   modules): a failing literal is a behaviour change, so update it and list it under step 3.
 7. Add a changelog entry when the sync changes grammar rules.
 
 Done when `scripts/sync-otel-sql.sh --check` passes, the SQL tests pass, and the PR description
@@ -60,13 +69,12 @@ Cases live in `sentry/src/test/resources/sql/analyzer-cases.json`, each with `id
 (strings that must not reach the output) and `source` (`sentry`, `otel-java:<Test>#<method>` or
 `otel-dotnet:<file>#<case>`).
 
-`known-leaks.txt` is a ratchet: `SqlQueryAnalyzerKnownLeakTest` fails on a leaking case that is not
-listed and on a listed case that no longer leaks.
+`known-leaks.txt` is a ratchet over secrets, one `<case id> <secret>` per line:
+`SqlQueryAnalyzerKnownLeakTest` fails on a leaking secret that is not listed and on a listed secret
+that no longer leaks. A case that leaks one secret still guards its others.
 
-- A listed case that no longer leaks: remove its id.
-- A new leak: name its cause in the PR (an upstream change or our wrapper), then list its id.
-- Exemption is per case: a listed case can start leaking another of its secrets without failing.
-  Give a new case one secret unless it needs more.
+- A listed secret that no longer leaks: remove its line.
+- A new leak: name its cause in the PR (an upstream change or our wrapper), then list the secret.
 - Make new secrets distinctive (the `sentry` cases use a `Zq9xK7` marker) so a match cannot come
   from the SQL itself.
 - Upstream test cases are transcribed by hand. When taking cases from a newer upstream commit,
