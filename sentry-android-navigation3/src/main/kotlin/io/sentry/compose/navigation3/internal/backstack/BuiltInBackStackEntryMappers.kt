@@ -7,9 +7,9 @@ import io.sentry.ScopesAdapter
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import java.util.Collections
@@ -63,8 +63,9 @@ internal object BuiltInBackStackEntryMappers {
 /**
  * A fallback for situations where the host app doesn't support a built-in [BackStackEntryMapper].
  *
- * Maps every back stack entry to `null`, which Sentry records as [UNKNOWN_ENTRY_NAME] with
- * [UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION]. Logs once per entry type.
+ * Throws an [UnknownEntryException] for every back stack entry, so that Sentry can record each one
+ * as [UNKNOWN_ENTRY_NAME] with [UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION]. Logs once per
+ * entry type.
  */
 internal class UnavailableBackStackEntryMapper(
   private val logger: () -> ILogger,
@@ -85,8 +86,7 @@ internal class UnavailableBackStackEntryMapper(
         )
     }
 
-    UnknownEntryReasonReporter.report(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
-    return null
+    throw UnknownEntryException(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
   }
 }
 

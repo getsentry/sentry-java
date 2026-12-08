@@ -61,3 +61,8 @@ public final class io/sentry/compose/navigation3/SentryNavOptionsKt {
 	public static synthetic fun SentryNavOptions$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/sentry/compose/navigation3/SentryNavOptions;
 }
 
+public final class io/sentry/compose/navigation3/UnknownEntryException : java/lang/RuntimeException {
+	public static final field $stable I
+	public fun fillInStackTrace ()Ljava/lang/Throwable;
+}
+

@@ -1,6 +1,7 @@
 package io.sentry.compose.navigation3
 
 import io.sentry.compose.navigation3.internal.backstack.BuiltInBackStackEntryMappers
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -29,17 +30,17 @@ import org.jetbrains.annotations.ApiStatus
  *
  * **Names fall back to "/unknown"**
  *
- * If [map] throws, returns `null`, or returns a blank [name][SentryBackStackEntry.name], Sentry
- * records the destination as "/unknown". (The sole exception is if [map] throws a fatal error, as
- * fatal errors like [OutOfMemoryError] or [LinkageError] are propagated rather than being caught.)
+ * If [map] throws a non-fatal error, returns `null`, or returns a blank
+ * [name][SentryBackStackEntry.name], Sentry records the destination as "/unknown". (Fatal errors,
+ * such as [OutOfMemoryError] or [LinkageError], are propagated rather than being caught.)
+ *
+ * Each "/unknown" entry records an `unknown_entry_reason` describing why it couldn't be named
+ * (e.g., `"mapping_failed"` if [map] threw).
  *
  * An "/unknown" entry signals that name extraction needs to be fixed while avoiding misleading gaps
  * in nav state. For instance, if a user navigates from /home -> /detail -> /settings, but the
  * mapper for /detail throws, the back stack record will be /home -> /unknown -> /settings rather
  * than /home -> /settings.
- *
- * Each "/unknown" entry records why it has no name under `unknown_entry_reason` (e.g.,
- * `"mapping_failed"` if [map] threw).
  *
  * **Choosing appropriate arguments**
  *
@@ -98,12 +99,7 @@ import org.jetbrains.annotations.ApiStatus
  * }
  * ```
  *
- * Note: If a custom mapper calls a built-in mapper that returns `null`, and then the custom mapper
- * returns `null` itself, the built-in mapper's `unknown_entry_reason` will be recorded.
- *
- * Be sure to invoke built-in mappers on the same thread that calls the custom mapper's [map]
- * method, or else the original `unknown_entry_reason` may be lost and recorded as `"unmapped"`
- * instead.
+ * See the relevant built-in mapper's documentation for more details.
  */
 @ApiStatus.Experimental
 public fun interface BackStackEntryMapper<in T : Any> {
@@ -152,11 +148,18 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * **Unknown names**
      *
-     * This mapper returns `null` for back stack entries that lack a `@Serializable` annotation, are
-     * generic, or whose serializers can't be found or used.
+     * This mapper throws an [UnknownEntryException] for any entry it can't map to a Sentry name,
+     * e.g., back stack entries that lack a `@Serializable` annotation, are generic, or whose
+     * serializers can't be found or used.
      *
-     * Sentry displays `null` entries as "/unknown" with an `unknown_entry_reason`. With SDK
-     * debugging enabled, the first unnamed entry of each class also logs a warning.
+     * [SentryNavEffect] catches those exceptions and records an "/unknown" name and
+     * `unknown_entry_reason` for each entry that couldn't be mapped. Custom mappers that delegate
+     * to this mapper and are passed to `SentryNavEffect` should therefore avoid swallowing any of
+     * this mapper's exceptions, as doing so would drop the underlying `unknown_entry_reason`s.
+     *
+     * Code that calls [map] outside a mapper passed to `SentryNavEffect` must catch the exception.
+     *
+     * With SDK debugging enabled, the first unnamed entry of each entry type also logs a warning.
      *
      * See the
      * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
@@ -213,4 +216,18 @@ public class SentryBackStackEntry(
 
   /** Omits arguments because they may contain sensitive host-app data. */
   override fun toString(): String = "SentryBackStackEntry(name=$name)"
+}
+
+/**
+ * An exception indicating that a back stack entry couldn't be given a Sentry name.
+ *
+ * It has no stack trace, as it reports an expected (if anomalous) outcome rather than a bug.
+ */
+@ApiStatus.Experimental
+public class UnknownEntryException internal constructor(internal val reason: UnknownEntryReason) :
+  RuntimeException(
+    "A Nav3 back stack entry couldn't be named (${reason.serializedValue}).",
+  ) {
+
+  override fun fillInStackTrace(): Throwable = this
 }
