@@ -27,6 +27,7 @@
 ### Internal
 
 - Core: Deprecate the legacy clock APIs `ICurrentDateProvider.getCurrentTimeMillis()`, `CurrentDateProvider.getInstance()`, `DateUtils.getCurrentDateTime()` and `AndroidDateUtils.getCurrentSentryDateTime()` in favor of `io.sentry.time` ([#6863](https://github.com/getsentry/sentry-java/pull/6863))
+- Core: Deprecate `SentryOptions.getExecutorService()`, `setExecutorService()`, `getEnvelopeDiskCache()` and `setEnvelopeDiskCache()`. The SDK manages its executor and envelope cache itself, and 9.0 removes these accessors ([#6883](https://github.com/getsentry/sentry-java/pull/6883))
 
 ## 8.67.0
 
