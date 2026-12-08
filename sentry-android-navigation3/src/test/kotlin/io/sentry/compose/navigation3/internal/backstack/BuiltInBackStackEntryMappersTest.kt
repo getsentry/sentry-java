@@ -134,24 +134,24 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
-  fun `serialNameAndProperties - maps entries to null when the kotlinx mapper can't be loaded`() {
+  fun `serialNameAndProperties - throws the kotlinx serialization version reason if the kotlinx mapper can't load`() {
     val classLoader = KotlinxMapperHidingClassLoader()
 
     val mapper = classLoader.companionMapper("getSerialNameAndProperties")
 
-    assertThat(mapper.map(Home)).isNull()
+    assertThat(mapper.mapUnknown(Home).message).contains(SERIALIZED_VERSION_REASON)
     assertThat(classLoader.wasKotlinxMapperRequested).isTrue()
   }
 
   @Test
-  fun `serialNameAndProperties - maps entries to null when kotlinx serialization is missing`() {
+  fun `serialNameAndProperties - throws the kotlinx serialization version reason without kotlinx serialization`() {
     val classLoader = KotlinxMapperHidingClassLoader(hidesKotlinx = true)
     val entry = classLoader.notSerializableEntry("1")
 
     val mapper = classLoader.companionMapper("getSerialNameAndProperties")
 
-    assertThat(mapper.map("home")).isNull()
-    assertThat(mapper.map(entry)).isNull()
+    assertThat(mapper.mapUnknown("home").message).contains(SERIALIZED_VERSION_REASON)
+    assertThat(mapper.mapUnknown(entry).message).contains(SERIALIZED_VERSION_REASON)
     assertThat(classLoader.wasKotlinxRequested).isTrue()
   }
 

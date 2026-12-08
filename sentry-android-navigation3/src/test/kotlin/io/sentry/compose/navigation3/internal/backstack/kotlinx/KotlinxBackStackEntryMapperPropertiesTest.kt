@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.backstack.kotlinx
 import com.google.common.truth.Truth.assertThat
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
@@ -145,9 +146,8 @@ class KotlinxBackStackEntryMapperPropertiesTest {
     fixture.lookUp = { null }
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     assertThat(fixture.detailSerializer.serialized).isEmpty()
   }
 
@@ -158,7 +158,7 @@ class KotlinxBackStackEntryMapperPropertiesTest {
       if (it == Detail::class.java) throw NoSuchMethodError() else fixture.serializers[it]
     }
     val mapper = fixture.mapper
-    mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
     val mapped = mapper.map(Search("shoes"))
 
