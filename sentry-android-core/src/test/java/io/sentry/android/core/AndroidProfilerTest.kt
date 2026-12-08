@@ -150,6 +150,7 @@ class AndroidProfilerTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
       fixture.options.executorService,
+      fixture.options.timerExecutorService,
       InternalServices.builder(),
       context,
       buildInfoProvider,

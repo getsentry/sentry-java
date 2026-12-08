@@ -33,6 +33,9 @@ public final class LegacyOptionsBridge {
     if (!builder.hasExecutorService()) {
       builder.executorService(executorOrNew(options));
     }
+    if (!builder.hasTimerExecutorService()) {
+      builder.timerExecutorService(timerExecutorOrNew(options));
+    }
 
     final @NotNull IEnvelopeCache envelopeDiskCache = options.getEnvelopeDiskCache();
     if (!(envelopeDiskCache instanceof NoOpEnvelopeCache)) {
@@ -49,6 +52,7 @@ public final class LegacyOptionsBridge {
 
     final @NotNull InternalServices services = builder.build(options);
     options.setExecutorService(services.getExecutorService());
+    options.setTimerExecutorService(services.getTimerExecutorService());
     options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
     return services;
   }
@@ -84,6 +88,20 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The timer executor a platform's init should hand out: the one already on {@code options},
+   * unless there is none or a previous init that reused this options object closed it.
+   */
+  public static @NotNull ISentryExecutorService timerExecutorOrNew(
+      final @NotNull SentryOptions options) {
+    final @NotNull ISentryExecutorService timerExecutorService = options.getTimerExecutorService();
+    if (timerExecutorService instanceof NoOpSentryExecutorService
+        || timerExecutorService.isClosed()) {
+      return SentryExecutorService.createTimerExecutor(options);
+    }
+    return timerExecutorService;
+  }
+
+  /**
    * The executor for code that can't have it injected on 8.x, such as a public constructor that
    * only takes {@link SentryOptions}. Each caller needs a replacement in 9.0.
    */
@@ -99,6 +117,7 @@ public final class LegacyOptionsBridge {
     return InternalServices.builder()
         .lazySerializer(() -> options.getSerializer())
         .executorService(options.getExecutorService())
+        .timerExecutorService(options.getTimerExecutorService())
         .envelopeDiskCache(options.getEnvelopeDiskCache())
         .epochClock(options.getEpochClock())
         .monotonicTicker(options.getMonotonicTicker())

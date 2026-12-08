@@ -151,6 +151,7 @@ final class AndroidOptionsInitializer {
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
       final @NotNull ISentryExecutorService executorService,
+      final @NotNull ISentryExecutorService timerExecutorService,
       final @NotNull InternalServices.Builder services,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
@@ -272,7 +273,8 @@ final class AndroidOptionsInitializer {
       }
     }
     if (options.getCompositePerformanceCollector() instanceof NoOpCompositePerformanceCollector) {
-      options.setCompositePerformanceCollector(new DefaultCompositePerformanceCollector(options));
+      options.setCompositePerformanceCollector(
+          new DefaultCompositePerformanceCollector(options, timerExecutorService));
     }
 
     if (isReplayAvailable

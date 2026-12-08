@@ -204,14 +204,18 @@ public final class SentryAndroid {
               appStartMetrics.setSdkInitStopwatch(sdkInitStopwatch);
             }
 
-            // Created before the integrations and processors, which start using it right away.
+            // Created before the integrations and processors, which start using them right away.
             final @NotNull ISentryExecutorService executorService =
                 LegacyOptionsBridge.executorOrNew(options);
             services.executorService(executorService);
+            final @NotNull ISentryExecutorService timerExecutorService =
+                LegacyOptionsBridge.timerExecutorOrNew(options);
+            services.timerExecutorService(timerExecutorService);
 
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
                 options,
                 executorService,
+                timerExecutorService,
                 services,
                 context,
                 buildInfoProvider,

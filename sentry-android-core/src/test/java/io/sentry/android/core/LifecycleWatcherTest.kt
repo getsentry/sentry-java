@@ -33,8 +33,9 @@ class LifecycleWatcherTest {
   private class Fixture {
     val scopes = mock<IScopes>()
     val dateProvider = mock<ICurrentDateProvider>()
+    val options = SentryOptions()
     // a real executor so scheduled end-session tasks actually run
-    val options = SentryOptions().apply { setTimerExecutorService(SentryExecutorService(this)) }
+    val timerExecutorService = SentryExecutorService(options)
     val replayController = mock<ReplayController>()
     val continuousProfiler = mock<IContinuousProfiler>()
 
@@ -57,6 +58,7 @@ class LifecycleWatcherTest {
 
       return LifecycleWatcher(
         scopes,
+        timerExecutorService,
         sessionIntervalMillis,
         enableAutoSessionTracking,
         enableAppLifecycleBreadcrumbs,

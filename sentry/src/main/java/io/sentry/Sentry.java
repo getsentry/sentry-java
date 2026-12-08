@@ -375,7 +375,7 @@ public final class Sentry {
         // Before the internal services, so that what they create logs to the logger the customer
         // configured.
         initLogger(options);
-        // Also replaces an executor that a previous init closed, when the options are reused.
+        // Also replaces executors that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
@@ -389,12 +389,6 @@ public final class Sentry {
         initConfigurations(options, services);
 
         globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
-
-        if (options.getTimerExecutorService().isClosed()) {
-          options.setTimerExecutorService(
-              new SentryExecutorService(
-                  options, true, SentryExecutorService.TIMER_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS));
-        }
 
         // load lazy fields of the options in a separate thread
         try {
