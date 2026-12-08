@@ -9,6 +9,7 @@ import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +32,7 @@ public final class BackpressureMonitor implements IBackpressureMonitor, Runnable
     this.executorService = null;
   }
 
+  @ApiStatus.Internal
   public BackpressureMonitor(
       final @NotNull SentryOptions sentryOptions,
       final @NotNull IScopes scopes,
