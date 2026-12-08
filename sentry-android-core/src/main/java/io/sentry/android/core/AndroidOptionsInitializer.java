@@ -49,7 +49,6 @@ import io.sentry.cache.PersistingOptionsObserver;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.compose.gestures.ComposeGestureTargetLocator;
 import io.sentry.compose.viewhierarchy.ComposeViewHierarchyExporter;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.InternalServices;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.gestures.GestureTargetLocator;
@@ -146,24 +145,6 @@ final class AndroidOptionsInitializer {
     readDefaultOptionValues(options, finalContext, buildInfoProvider);
     AppState.getInstance().registerLifecycleObserver(options);
     options.activate();
-  }
-
-  @TestOnly
-  static void initializeIntegrationsAndProcessors(
-      final @NotNull SentryAndroidOptions options,
-      final @NotNull Context context,
-      final @NotNull io.sentry.util.LoadClass loadClass,
-      final @NotNull ActivityFramesTracker activityFramesTracker,
-      final boolean isReplayAvailable) {
-    initializeIntegrationsAndProcessors(
-        options,
-        LegacyOptionsBridge.executorOf(options),
-        InternalServices.builder(),
-        context,
-        new BuildInfoProvider(new AndroidLogger()),
-        loadClass,
-        activityFramesTracker,
-        isReplayAvailable);
   }
 
   static void initializeIntegrationsAndProcessors(
