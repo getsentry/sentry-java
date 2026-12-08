@@ -258,8 +258,9 @@ private fun Nav3SampleApp(
           }
         }
       } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME) {
-        // Times each call to the built-in mapper, which records no arguments. Its result is
-        // returned as is, so a null keeps the reason the mapper reported.
+        // Times each call to the built-in mapper, which records no arguments. A route it can't
+        // name is timed too, and the exception it throws then passes through unchanged, so
+        // SentryNavEffect still records why that route has no name.
         BackStackEntryMapper { route ->
           performanceState.recordNameExtraction("Nav3Stress.serialNameMapping") {
             BackStackEntryMapper.SerialName.map(route)
