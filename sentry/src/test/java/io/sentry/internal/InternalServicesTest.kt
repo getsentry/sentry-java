@@ -8,6 +8,10 @@ import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
 import io.sentry.test.DeferredExecutorService
+import io.sentry.time.EpochClock
+import io.sentry.time.JavaMonotonicTicker
+import io.sentry.time.MonotonicTicker
+import io.sentry.time.SystemEpochClock
 import io.sentry.transport.NoOpEnvelopeCache
 import java.nio.file.Files
 import java.util.concurrent.RejectedExecutionException
@@ -176,5 +180,61 @@ class InternalServicesTest {
 
     assertThat(services.executorService).isSameInstanceAs(executor)
     assertThat(services.envelopeDiskCache).isSameInstanceAs(cache)
+  }
+
+  @Test
+  fun `build uses the system clocks when none are set`() {
+    val services = InternalServices.builder().executorService(mock()).build(SentryOptions())
+
+    assertThat(services.epochClock).isSameInstanceAs(SystemEpochClock.getInstance())
+    assertThat(services.monotonicTicker).isSameInstanceAs(JavaMonotonicTicker.getInstance())
+  }
+
+  @Test
+  fun `clocks overridden on an options subclass win over the defaults`() {
+    val epochClock = mock<EpochClock>()
+    val ticker = mock<MonotonicTicker>()
+    val options =
+      object : SentryOptions() {
+        override fun getEpochClock() = epochClock
+
+        override fun getMonotonicTicker() = ticker
+      }
+
+    val services =
+      LegacyOptionsBridge.buildServices(InternalServices.builder().executorService(mock()), options)
+
+    assertThat(services.epochClock).isSameInstanceAs(epochClock)
+    assertThat(services.monotonicTicker).isSameInstanceAs(ticker)
+  }
+
+  @Test
+  fun `a ticker set by the platform wins over the options'`() {
+    val platformTicker = mock<MonotonicTicker>()
+
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().executorService(mock()).monotonicTicker(platformTicker),
+        SentryOptions(),
+      )
+
+    assertThat(services.monotonicTicker).isSameInstanceAs(platformTicker)
+  }
+
+  @Test
+  fun `servicesOf reuses the clocks on the options`() {
+    val epochClock = mock<EpochClock>()
+    val ticker = mock<MonotonicTicker>()
+    val options =
+      object : SentryOptions() {
+        override fun getEpochClock() = epochClock
+
+        override fun getMonotonicTicker() = ticker
+      }
+
+    val services = LegacyOptionsBridge.servicesOf(options)
+
+    assertThat(services.epochClock).isSameInstanceAs(epochClock)
+    assertThat(services.monotonicTicker).isSameInstanceAs(ticker)
   }
 }

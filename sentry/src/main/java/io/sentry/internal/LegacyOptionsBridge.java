@@ -39,6 +39,14 @@ public final class LegacyOptionsBridge {
       builder.envelopeDiskCache(envelopeDiskCache);
     }
 
+    // The clocks have no setters, but options subclasses, mostly in tests, override the getters.
+    if (!builder.hasEpochClock()) {
+      builder.epochClock(options.getEpochClock());
+    }
+    if (!builder.hasMonotonicTicker()) {
+      builder.monotonicTicker(options.getMonotonicTicker());
+    }
+
     final @NotNull InternalServices services = builder.build(options);
     options.setExecutorService(services.getExecutorService());
     options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
@@ -92,6 +100,8 @@ public final class LegacyOptionsBridge {
         .lazySerializer(() -> options.getSerializer())
         .executorService(options.getExecutorService())
         .envelopeDiskCache(options.getEnvelopeDiskCache())
+        .epochClock(options.getEpochClock())
+        .monotonicTicker(options.getMonotonicTicker())
         .build(options);
   }
 }

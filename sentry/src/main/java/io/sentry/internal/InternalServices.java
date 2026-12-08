@@ -10,6 +10,10 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.IEnvelopeCache;
+import io.sentry.time.EpochClock;
+import io.sentry.time.JavaMonotonicTicker;
+import io.sentry.time.MonotonicTicker;
+import io.sentry.time.SystemEpochClock;
 import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.LazyEvaluator;
 import java.util.concurrent.RejectedExecutionException;
@@ -36,11 +40,15 @@ public final class InternalServices {
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
+  private final @Nullable EpochClock epochClock;
+  private final @Nullable MonotonicTicker monotonicTicker;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
+    this.epochClock = builder.epochClock;
+    this.monotonicTicker = builder.monotonicTicker;
   }
 
   public static @NotNull Builder builder() {
@@ -70,6 +78,16 @@ public final class InternalServices {
 
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return require(envelopeDiskCache, "envelopeDiskCache");
+  }
+
+  /** The wall clock, for stamping an instant that will be serialized. */
+  public @NotNull EpochClock getEpochClock() {
+    return require(epochClock, "epochClock");
+  }
+
+  /** The ticker for measuring elapsed time, such as debounce windows and ANR thresholds. */
+  public @NotNull MonotonicTicker getMonotonicTicker() {
+    return require(monotonicTicker, "monotonicTicker");
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -129,6 +147,8 @@ public final class InternalServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
+    private @Nullable EpochClock epochClock;
+    private @Nullable MonotonicTicker monotonicTicker;
 
     private Builder() {}
 
@@ -156,12 +176,30 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder epochClock(final @NotNull EpochClock epochClock) {
+      this.epochClock = epochClock;
+      return this;
+    }
+
+    public @NotNull Builder monotonicTicker(final @NotNull MonotonicTicker monotonicTicker) {
+      this.monotonicTicker = monotonicTicker;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {
       return executorService != null;
+    }
+
+    public boolean hasEpochClock() {
+      return epochClock != null;
+    }
+
+    public boolean hasMonotonicTicker() {
+      return monotonicTicker != null;
     }
 
     /** Creates the default for every internal service that wasn't set. */
@@ -177,6 +215,12 @@ public final class InternalServices {
             options.getCacheDirPath() != null
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
+      }
+      if (epochClock == null) {
+        epochClock = SystemEpochClock.getInstance();
+      }
+      if (monotonicTicker == null) {
+        monotonicTicker = JavaMonotonicTicker.getInstance();
       }
       return new InternalServices(this);
     }

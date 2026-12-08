@@ -37,10 +37,12 @@ import io.sentry.ISentryLifecycleToken;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.Debouncer;
 import io.sentry.internal.InternalIntegration;
 import io.sentry.internal.InternalServices;
 import io.sentry.internal.LegacyOptionsBridge;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
 import io.sentry.util.StringUtils;
@@ -61,6 +63,7 @@ public final class SystemEventsBreadcrumbsIntegration
 
   private volatile @NotNull ISentryExecutorService executorService =
       NoOpSentryExecutorService.getInstance();
+  private volatile @NotNull MonotonicTicker monotonicTicker = AndroidMonotonicTicker.getInstance();
 
   private final @NotNull Context context;
 
@@ -117,6 +120,7 @@ public final class SystemEventsBreadcrumbsIntegration
       final @NotNull SentryOptions options,
       final @NotNull InternalServices services) {
     this.executorService = services.getExecutorService();
+    this.monotonicTicker = services.getMonotonicTicker();
     Objects.requireNonNull(scopes, "Scopes are required");
     this.options =
         Objects.requireNonNull(
@@ -319,8 +323,7 @@ public final class SystemEventsBreadcrumbsIntegration
         final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
       this.scopes = scopes;
       this.options = options;
-      this.batteryChangedDebouncer =
-          new Debouncer(options.getMonotonicTicker(), DEBOUNCE_WAIT_TIME_MS, 0);
+      this.batteryChangedDebouncer = new Debouncer(monotonicTicker, DEBOUNCE_WAIT_TIME_MS, 0);
     }
 
     @Override
