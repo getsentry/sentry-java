@@ -10,6 +10,9 @@ public interface ICurrentDateProvider {
    * Returns the current time in millis
    *
    * @return the time in millis
+   * @deprecated use {@link io.sentry.time.Stopwatch} or {@link io.sentry.time.Deadline} for an
+   *     interval, or {@code options.getEpochClock()} for an instant.
    */
+  @Deprecated
   long getCurrentTimeMillis();
 }

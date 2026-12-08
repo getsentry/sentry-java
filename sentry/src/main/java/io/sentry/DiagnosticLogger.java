@@ -76,10 +76,10 @@ public final class DiagnosticLogger implements ILogger {
   public void log(
       final @NotNull SentryLevel level,
       final @NotNull String message,
-      final @Nullable Object arg1,
-      final @Nullable Object arg2) {
+      final @Nullable Object firstArg,
+      final @Nullable Object secondArg) {
     if (logger != null && isEnabled(level)) {
-      logger.log(level, message, arg1, arg2);
+      logger.log(level, message, firstArg, secondArg);
     }
   }
 

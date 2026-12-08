@@ -78,6 +78,8 @@ public final class ActivityLifecycleSpanHelper {
       return;
     }
     final long now = SystemClock.uptimeMillis();
+    // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
+    @SuppressWarnings("deprecation")
     final @NotNull SentryDate nowDate = AndroidDateUtils.getCurrentSentryDateTime();
     final long onCreateShiftMs =
         TimeUnit.NANOSECONDS.toMillis(nowDate.diff(onCreateSpan.getStartDate()));

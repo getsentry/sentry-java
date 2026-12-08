@@ -9,6 +9,8 @@ import io.sentry.backpressure.NoOpBackpressureMonitor
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
 import io.sentry.cache.PersistingScopeObserver
+import io.sentry.internal.InternalIntegration
+import io.sentry.internal.InternalServices
 import io.sentry.internal.debugmeta.IDebugMetaLoader
 import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader
 import io.sentry.internal.modules.CompositeModulesLoader
@@ -148,6 +150,35 @@ class SentryTest {
 
     assertTrue(Sentry.isEnabled())
     assertTrue(goodIntegrationInitialized.get())
+  }
+
+  @Test
+  fun `init hands the internal services only to an InternalIntegration`() {
+    val internalIntegration = mock<InternalIntegration>()
+    val integration = mock<Integration>()
+
+    initForTest {
+      it.dsn = dsn
+      it.addIntegration(internalIntegration)
+      it.addIntegration(integration)
+    }
+
+    val services = assertNotNull(InternalServices.getCurrent())
+    verify(internalIntegration).register(any(), any(), eq(services))
+    verify(internalIntegration, never()).register(any(), any())
+    verify(integration).register(any(), any())
+  }
+
+  @Test
+  fun `the current internal services are set by init and cleared by close`() {
+    assertNull(InternalServices.getCurrent())
+
+    initForTest { it.dsn = dsn }
+    val services = assertNotNull(InternalServices.getCurrent())
+    assertSame(Sentry.getCurrentScopes().options.executorService, services.executorService)
+
+    Sentry.close()
+    assertNull(InternalServices.getCurrent())
   }
 
   interface CloseableIntegration : Integration, Closeable

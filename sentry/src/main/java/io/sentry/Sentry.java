@@ -6,6 +6,9 @@ import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader;
 import io.sentry.internal.modules.CompositeModulesLoader;
@@ -220,9 +223,26 @@ public final class Sentry {
           InstantiationException,
           NoSuchMethodException,
           InvocationTargetException {
+    init(clazz, optionsConfiguration, InternalServices.builder(), globalHubMode);
+  }
+
+  /**
+   * Initializes the SDK, letting the platform's init add its own internal services to {@code
+   * services} while it configures the options.
+   */
+  @ApiStatus.Internal
+  public static <T extends SentryOptions> void init(
+      final @NotNull OptionsContainer<T> clazz,
+      final @NotNull OptionsConfiguration<T> optionsConfiguration,
+      final @NotNull InternalServices.Builder services,
+      final boolean globalHubMode)
+      throws IllegalAccessException,
+          InstantiationException,
+          NoSuchMethodException,
+          InvocationTargetException {
     final T options = clazz.createInstance();
     applyOptionsConfiguration(optionsConfiguration, options);
-    init(options, globalHubMode);
+    init(options, services, globalHubMode);
   }
 
   /**
@@ -275,12 +295,19 @@ public final class Sentry {
    * @param options options the SentryOptions
    * @param globalHubMode the globalHubMode
    */
+  private static void init(final @NotNull SentryOptions options, final boolean globalHubMode) {
+    init(options, InternalServices.builder(), globalHubMode);
+  }
+
   @SuppressWarnings({
     "deprecation",
     "Convert2MethodRef",
     "FutureReturnValueIgnored"
   }) // older AGP versions do not support method references
-  private static void init(final @NotNull SentryOptions options, final boolean globalHubMode) {
+  private static void init(
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices.Builder servicesBuilder,
+      final boolean globalHubMode) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       if (!options.getClass().getName().equals("io.sentry.android.core.SentryAndroidOptions")
           && Platform.isAndroid()) {
@@ -330,11 +357,10 @@ public final class Sentry {
 
         globalScope.bindClient(new SentryClient(options));
 
-        // If the executorService passed in the init is the same that was previously closed, we have
-        // to set a new one
-        if (options.getExecutorService().isClosed()) {
-          options.setExecutorService(new SentryExecutorService(options));
-        }
+        // Also replaces an executor that a previous init closed, when the options are reused.
+        final @NotNull InternalServices services =
+            LegacyOptionsBridge.buildServices(servicesBuilder, options);
+        InternalServices.setCurrent(services);
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -361,7 +387,12 @@ public final class Sentry {
         // Registering integrations here make sure that Scopes is already created.
         for (final Integration integration : options.getIntegrations()) {
           try {
-            integration.register(ScopesAdapter.getInstance(), options);
+            if (integration instanceof InternalIntegration) {
+              ((InternalIntegration) integration)
+                  .register(ScopesAdapter.getInstance(), options, services);
+            } else {
+              integration.register(ScopesAdapter.getInstance(), options);
+            }
           } catch (Throwable t) {
             options
                 .getLogger()
@@ -715,6 +746,7 @@ public final class Sentry {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
       rootScopes = NoOpScopes.getInstance();
+      InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
       scopes.close(false);
