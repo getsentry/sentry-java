@@ -119,6 +119,10 @@ public final class InternalServices {
       return this;
     }
 
+    public boolean hasEnvelopeDiskCache() {
+      return envelopeDiskCache != null;
+    }
+
     public boolean hasExecutorService() {
       return executorService != null;
     }
