@@ -6,6 +6,7 @@ import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.semconv.HttpAttributes
 import io.opentelemetry.semconv.ServerAttributes
 import io.opentelemetry.semconv.UrlAttributes
+import io.sentry.KeyValueCollectionBehavior
 import io.sentry.Scope
 import io.sentry.SentryOptions
 import io.sentry.protocol.Request
@@ -321,6 +322,24 @@ class OpenTelemetryAttributesExtractorTest {
       "f9118105af4a2d42b4124532cd176588-4542d085bb0b4de5",
     )
     thenHeaderIsNotPresentOnRequest("some-header")
+  }
+
+  @Test
+  fun `data collection does not filter completed request header attributes`() {
+    fixture.options.dataCollection.httpHeaders.request = KeyValueCollectionBehavior.off()
+    givenAttributes(
+      mapOf(
+        HttpAttributes.HTTP_REQUEST_METHOD to "GET",
+        AttributeKey.stringArrayKey("http.request.header.authorization") to listOf("Bearer token"),
+        AttributeKey.stringArrayKey("http.request.header.cookie") to
+          listOf("theme=dark; JSESSIONID=secret"),
+      ),
+    )
+
+    whenExtractingAttributes()
+
+    thenHeaderIsPresentOnRequest("authorization", "Bearer token")
+    thenHeaderIsPresentOnRequest("cookie", "theme=dark; JSESSIONID=[Filtered]")
   }
 
   @Test

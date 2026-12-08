@@ -54,7 +54,7 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
   /**
    * Runs a JVM module's test suites with every dependency in [groups] at each version in
    * `gradle/<versionsFile>`. [suites] picks the suites; each runs in `<suite><Name><version>`, such
-   * as `integrationTestSpringBoot3_2_12`, and `<name>Test<version>` runs all of a version's.
+   * as `integrationTestSpringBoot3_4_13`, and `<name>Test<version>` runs all of a version's.
    */
   fun jvmTestSuites(
     name: String,
