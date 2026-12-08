@@ -6,11 +6,12 @@ import io.sentry.Sentry
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import io.sentry.test.initForTest
+import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -60,24 +61,24 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
-  fun `serialName - maps entries to null when the kotlinx mapper can't be loaded`() {
+  fun `serialName - throws the kotlinx serialization version reason when the kotlinx mapper can't be loaded`() {
     val classLoader = KotlinxMapperHidingClassLoader()
 
     val mapper = classLoader.companionMapper("getSerialName")
 
-    assertThat(mapper.map(Home)).isNull()
+    assertThat(mapper.mapUnknown(Home).message).contains(SERIALIZED_VERSION_REASON)
     assertThat(classLoader.wasKotlinxMapperRequested).isTrue()
   }
 
   @Test
-  fun `serialName - maps entries to null when kotlinx serialization is missing`() {
+  fun `serialName - throws the kotlinx serialization version reason when kotlinx serialization is missing`() {
     val classLoader = KotlinxMapperHidingClassLoader(hidesKotlinx = true)
     val entry = classLoader.notSerializableEntry("1")
 
     val mapper = classLoader.companionMapper("getSerialName")
 
-    assertThat(mapper.map("home")).isNull()
-    assertThat(mapper.map(entry)).isNull()
+    assertThat(mapper.mapUnknown("home").message).contains(SERIALIZED_VERSION_REASON)
+    assertThat(mapper.mapUnknown(entry).message).contains(SERIALIZED_VERSION_REASON)
     assertThat(classLoader.wasKotlinxRequested).isTrue()
   }
 
@@ -168,26 +169,27 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
-  fun `create() - returns a mapper reporting the kotlinx serialization version reason for a NoClassDefFoundError`() {
+  fun `create() - returns a mapper that throws kotlinx_serialization_version for a NoClassDefFoundError`() {
     val mapper =
       BuiltInBackStackEntryMappers.create(logger = { logger }) {
         throw NoClassDefFoundError("kotlinx/serialization/KSerializer")
       }
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Home) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Home) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
   }
 
   @Test
-  fun `create() - returns a mapper that maps entries to null for an ExceptionInInitializerError`() {
+  fun `create() - returns a mapper that throws kotlinx_serialization_version for an ExceptionInInitializerError`() {
     val mapper =
       BuiltInBackStackEntryMappers.create(logger = { logger }) {
         throw ExceptionInInitializerError("static initializer failed")
       }
 
-    assertThat(mapper.map(Home)).isNull()
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Home) }
+
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
   }
 
   @Test
@@ -240,17 +242,17 @@ class BuiltInBackStackEntryMappersTest {
     try {
       val mapper = KotlinxMapperHidingClassLoader().companionMapper(getterName)
       appLock.lock()
-      val otherThread = thread(name = "other-mapper-user") { mapper.map(Home) }
+      val otherThread = thread(name = "other-mapper-user") { mapper.mapUnknown(Home) }
       assertThat(logger.otherThreadLogging.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
 
       try {
-        mapper.map(Home)
+        mapper.mapUnknown(Home)
       } finally {
         appLock.unlock()
       }
       otherThread.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS * 2))
       assertThat(otherThread.isAlive).isFalse()
-      mapper.map(Home)
+      mapper.mapUnknown(Home)
 
       return FirstMappingRace(
         otherThreadLoggerGotAppLock = logger.otherThreadGotLock,
@@ -360,8 +362,20 @@ class BuiltInBackStackEntryMappersTest {
     class Mapper(val delegate: Any) {
       val type: Class<*> = delegate.javaClass
 
-      fun map(backStackEntry: Any): Any? =
-        type.getMethod("map", Any::class.java).invoke(delegate, backStackEntry)
+      /**
+       * Maps [backStackEntry], which the mapper can't name, and returns the [UnknownEntryException]
+       * it throws. That exception is this class loader's copy of the class, so it's checked by
+       * name.
+       */
+      fun mapUnknown(backStackEntry: Any): Throwable {
+        val thrown =
+          assertFailsWith<InvocationTargetException> {
+              type.getMethod("map", Any::class.java).invoke(delegate, backStackEntry)
+            }
+            .targetException
+        assertThat(thrown.javaClass.name).isEqualTo(UnknownEntryException::class.java.name)
+        return thrown
+      }
     }
 
     private companion object {
@@ -378,5 +392,7 @@ class BuiltInBackStackEntryMappersTest {
     const val CREATION_FAILED = "Nav3 built-in mapper creation failed."
 
     const val MAPPER_UNAVAILABLE = "Nav3 mapper unavailable for type"
+
+    val SERIALIZED_VERSION_REASON = UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION.serializedValue
   }
 }

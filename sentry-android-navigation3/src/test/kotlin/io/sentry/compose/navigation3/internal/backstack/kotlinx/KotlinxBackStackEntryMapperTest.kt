@@ -4,9 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.LOOK_UP_FAILED
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxMapperDiagnostics.Companion.SERIALIZER_NOT_FOUND
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import java.lang.annotation.AnnotationFormatError
 import java.lang.reflect.InvocationTargetException
@@ -165,30 +165,25 @@ class KotlinxBackStackEntryMapperTest {
   // Annotation check
 
   @Test
-  fun `returns null for entries that aren't annotated @Serializable, even if the serializer lookup has a serializer`() {
+  fun `throws the entry not annotated reason for unannotated entries, even if a serializer exists`() {
     // kotlinx.serialization has serializers for built-in types and enums that aren't @Serializable.
     val fixture = Fixture.create(lookUpSerializer = { String.serializer() })
     val mapper = fixture.mapper
+    val entries = listOf("home", 42, UnannotatedTab.FEED, NotSerializable("1"))
 
-    val mapped =
-      listOf(
-        mapper.map("home"),
-        mapper.map(42),
-        mapper.map(UnannotatedTab.FEED),
-        mapper.map(NotSerializable("1")),
-      )
+    val reasons = entries.map { entry ->
+      assertFailsWith<UnknownEntryException> { mapper.map(entry) }.reason
+    }
 
-    assertThat(mapped).containsExactly(null, null, null, null)
+    assertThat(reasons.toSet()).containsExactly(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
   }
 
   @Test
-  fun `returns null for entries of a class annotated with a @MetaSerializable annotation`() {
+  fun `throws UnknownEntryException for entries of a class annotated with a @MetaSerializable annotation`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(MetaSerializableEntry("1"))
-
-    assertThat(mapped).isNull()
+    assertFailsWith<UnknownEntryException> { mapper.map(MetaSerializableEntry("1")) }
   }
 
   @Test
@@ -196,35 +191,33 @@ class KotlinxBackStackEntryMapperTest {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    mapper.map(NotSerializable("1"))
-    mapper.map("home")
-    mapper.map(42)
-    mapper.map(UnannotatedTab.FEED)
+    assertFailsWith<UnknownEntryException> { mapper.map(NotSerializable("1")) }
+    assertFailsWith<UnknownEntryException> { mapper.map("home") }
+    assertFailsWith<UnknownEntryException> { mapper.map(42) }
+    assertFailsWith<UnknownEntryException> { mapper.map(UnannotatedTab.FEED) }
 
     assertThat(fixture.lookedUpTypes).isEmpty()
   }
 
   @Test
-  fun `returns null and logs the error when the annotation check throws an exception`() {
+  fun `throws UnknownEntryException and logs the error when the annotation check throws an exception`() {
     val error = AnnotationFormatError("malformed annotation")
     val fixture = Fixture.create(isAnnotatedSerializable = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
   @Test
-  fun `returns null and logs the error when the annotation check throws a LinkageError`() {
+  fun `throws UnknownEntryException and logs the error when the annotation check throws a LinkageError`() {
     val error = NoClassDefFoundError("com/example/MissingAnnotation")
     val fixture = Fixture.create(isAnnotatedSerializable = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
@@ -234,9 +227,8 @@ class KotlinxBackStackEntryMapperTest {
     val mapper = fixture.mapper
 
     try {
-      val mapped = mapper.map(Detail("1"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-      assertThat(mapped).isNull()
       assertThat(Thread.currentThread().isInterrupted).isTrue()
     } finally {
       Thread.interrupted()
@@ -253,10 +245,11 @@ class KotlinxBackStackEntryMapperTest {
         },
       )
     val mapper = fixture.mapper
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    val mapped = listOf(mapper.map(Detail("1")), mapper.map(Home))
+    val mapped = mapper.map(Home)
 
-    assertThat(mapped).containsExactly(null, SentryBackStackEntry("Home")).inOrder()
+    assertThat(mapped).isEqualTo(SentryBackStackEntry("Home"))
   }
 
   @Test
@@ -273,13 +266,11 @@ class KotlinxBackStackEntryMapperTest {
   // Generic types
 
   @Test
-  fun `returns null for entries of a generic @Serializable type`() {
+  fun `throws UnknownEntryException for entries of a generic @Serializable type`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Generic("1"))
-
-    assertThat(mapped).isNull()
+    assertFailsWith<UnknownEntryException> { mapper.map(Generic("1")) }
   }
 
   @Test
@@ -287,7 +278,7 @@ class KotlinxBackStackEntryMapperTest {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    mapper.map(Generic("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Generic("1")) }
 
     assertThat(fixture.lookedUpTypes).isEmpty()
   }
@@ -295,73 +286,67 @@ class KotlinxBackStackEntryMapperTest {
   // Serializer lookup failures
 
   @Test
-  fun `returns null and logs that no serializer was found when the serializer lookup finds none`() {
+  fun `throws UnknownEntryException and logs that no serializer was found when the serializer lookup finds none`() {
     val fixture = Fixture.create(lookUpSerializer = { null })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifySerializerNotFoundLogged(fixture.logger)
   }
 
   @Test
-  fun `returns null and logs the error when the serializer lookup throws a LinkageError`() {
+  fun `throws UnknownEntryException and logs the error when the serializer lookup throws a LinkageError`() {
     val error = NoSuchMethodError("kotlinx.serialization.KSerializer.getDescriptor()")
     val fixture = Fixture.create(lookUpSerializer = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
   @Test
-  fun `returns null and logs the error when the serializer lookup throws a ReflectiveOperationException`() {
+  fun `throws UnknownEntryException and logs a ReflectiveOperationException the serializer lookup throws`() {
     val error = NoSuchMethodException("serializer")
     val fixture = Fixture.create(lookUpSerializer = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
   @Test
-  fun `returns null and logs the error when the serializer lookup throws an unchecked exception`() {
+  fun `throws UnknownEntryException and logs the error when the serializer lookup throws an unchecked exception`() {
     val error = TypeNotPresentException("com.example.RemovedSerializer", null)
     val fixture = Fixture.create(lookUpSerializer = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
   @Test
-  fun `returns null and logs the cause when the serializer lookup throws a wrapped exception`() {
+  fun `throws UnknownEntryException and logs the cause when the serializer lookup throws a wrapped exception`() {
     val cause = IllegalStateException("serializer() failed")
     val fixture = Fixture.create(lookUpSerializer = { throw InvocationTargetException(cause) })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, cause)
   }
 
   @Test
-  fun `returns null and logs the cause when the serializer lookup throws a wrapped LinkageError`() {
+  fun `throws UnknownEntryException and logs the cause when the serializer lookup throws a wrapped LinkageError`() {
     val cause = NoSuchMethodError("serializer() failed to link")
     val fixture = Fixture.create(lookUpSerializer = { throw InvocationTargetException(cause) })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, cause)
   }
 
@@ -399,9 +384,8 @@ class KotlinxBackStackEntryMapperTest {
     val mapper = fixture.mapper
 
     try {
-      val mapped = mapper.map(Detail("1"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-      assertThat(mapped).isNull()
       assertThat(Thread.currentThread().isInterrupted).isTrue()
     } finally {
       Thread.interrupted()
@@ -409,19 +393,18 @@ class KotlinxBackStackEntryMapperTest {
   }
 
   @Test
-  fun `returns null and logs the InvocationTargetException when the serializer lookup throws one without a cause`() {
+  fun `throws UnknownEntryException and logs the serializer lookup's InvocationTargetException without a cause`() {
     val error = InvocationTargetException(null)
     val fixture = Fixture.create(lookUpSerializer = { throw error })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
   @Test
-  fun `returns null and logs the error when the serializer's descriptor throws`() {
+  fun `throws UnknownEntryException and logs the error when the serializer's descriptor throws`() {
     val error = IllegalStateException("descriptor failed")
     val serializer =
       object : NamingOnlySerializer<Detail>() {
@@ -431,9 +414,8 @@ class KotlinxBackStackEntryMapperTest {
     val fixture = Fixture.create(lookUpSerializer = { serializer })
     val mapper = fixture.mapper
 
-    val mapped = mapper.map(Detail("1"))
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
     verifyLookUpFailureLogged(fixture.logger, error)
   }
 
@@ -443,9 +425,8 @@ class KotlinxBackStackEntryMapperTest {
     val mapper = fixture.mapper
 
     try {
-      val mapped = mapper.map(Detail("1"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-      assertThat(mapped).isNull()
       assertThat(Thread.currentThread().isInterrupted).isTrue()
     } finally {
       Thread.interrupted()
@@ -461,11 +442,12 @@ class KotlinxBackStackEntryMapperTest {
         },
       )
     val mapper = fixture.mapper
+    assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    val mapped = listOf(mapper.map(Detail("1")), mapper.map(Home), mapper.map(Search("shoes")))
+    val mapped = listOf(mapper.map(Home), mapper.map(Search("shoes")))
 
     assertThat(mapped)
-      .containsExactly(null, SentryBackStackEntry("Home"), SentryBackStackEntry("Search"))
+      .containsExactly(SentryBackStackEntry("Home"), SentryBackStackEntry("Search"))
       .inOrder()
   }
 
@@ -491,7 +473,7 @@ class KotlinxBackStackEntryMapperTest {
     repeat(3) {
       mapper.map(Home)
       mapper.map(Detail("$it"))
-      mapper.map(Search("$it"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Search("$it")) }
     }
 
     assertThat(fixture.lookedUpTypes)
@@ -514,7 +496,7 @@ class KotlinxBackStackEntryMapperTest {
     val fixture = Fixture.create(lookUpSerializer = { throw NoSuchMethodError() })
     val mapper = fixture.mapper
 
-    repeat(3) { mapper.map(Detail("$it")) }
+    repeat(3) { assertFailsWith<UnknownEntryException> { mapper.map(Detail("$it")) } }
 
     assertThat(fixture.lookedUpTypes).containsExactly(Detail::class.java)
   }
@@ -531,7 +513,7 @@ class KotlinxBackStackEntryMapperTest {
       )
     val mapper = fixture.mapper
 
-    repeat(3) { mapper.map(Detail("$it")) }
+    repeat(3) { assertFailsWith<UnknownEntryException> { mapper.map(Detail("$it")) } }
 
     assertThat(checkedTypes).containsExactly(Detail::class.java)
     assertThat(fixture.lookedUpTypes).isEmpty()
@@ -559,64 +541,13 @@ class KotlinxBackStackEntryMapperTest {
   }
 
   @Test
-  fun `looks up a type's serializer again after the serializer lookup is interrupted`() {
-    var hasThrown = false
-    val fixture =
-      Fixture.create(
-        lookUpSerializer = {
-          if (!hasThrown) {
-            hasThrown = true
-            throw InvocationTargetException(InterruptedException())
-          }
-          Detail.serializer()
-        },
-      )
-    val mapper = fixture.mapper
-    try {
-      assertThat(mapper.map(Detail("1"))).isNull()
-    } finally {
-      Thread.interrupted()
-    }
-
-    val mapped = mapper.map(Detail("2"))
-
-    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
-    assertThat(fixture.lookedUpTypes).containsExactly(Detail::class.java, Detail::class.java)
-  }
-
-  @Test
-  fun `checks a type's annotation again after the annotation check is interrupted`() {
-    var hasThrown = false
-    val fixture =
-      Fixture.create(
-        isAnnotatedSerializable = {
-          if (!hasThrown) {
-            hasThrown = true
-            throw InterruptedException()
-          }
-          true
-        },
-      )
-    val mapper = fixture.mapper
-    try {
-      assertThat(mapper.map(Detail("1"))).isNull()
-    } finally {
-      Thread.interrupted()
-    }
-
-    val mapped = mapper.map(Detail("2"))
-
-    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
-  }
-
-  @Test
   fun `logs each type that isn't annotated @Serializable once`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.map(NotSerializable("$it"))
-      mapper.map("home")
+      assertFailsWith<UnknownEntryException> { mapper.map(NotSerializable("$it")) }
+      assertFailsWith<UnknownEntryException> { mapper.map("home") }
       mapper.map(Home)
     }
 
@@ -631,7 +562,7 @@ class KotlinxBackStackEntryMapperTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.map(Generic("$it"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Generic("$it")) }
       mapper.map(Home)
     }
 
@@ -660,8 +591,8 @@ class KotlinxBackStackEntryMapperTest {
     val mapper = fixture.mapper
 
     repeat(3) {
-      mapper.map(Detail("$it"))
-      mapper.map(Search("$it"))
+      assertFailsWith<UnknownEntryException> { mapper.map(Detail("$it")) }
+      assertFailsWith<UnknownEntryException> { mapper.map(Search("$it")) }
       mapper.map(Home)
     }
 
@@ -673,102 +604,84 @@ class KotlinxBackStackEntryMapperTest {
   // Unknown entry reasons
 
   @Test
-  fun `reports no reason for an entry it names`() {
+  fun `throws the entry not annotated reason for an entry whose type isn't annotated @Serializable`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(NotSerializable("1")) }
 
-    assertThat(mapped).isEqualTo(SentryBackStackEntry("Detail"))
-    assertThat(reason).isNull()
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
   }
 
   @Test
-  fun `reports entry not annotated for an entry whose type isn't annotated @Serializable`() {
-    val fixture = Fixture.create()
-    val mapper = fixture.mapper
-
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(NotSerializable("1")) }
-
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
-  }
-
-  @Test
-  fun `reports serializer access threw for an entry whose annotation check throws an exception`() {
+  fun `throws the serializer access threw reason for an entry whose annotation check throws an exception`() {
     val fixture =
       Fixture.create(
         isAnnotatedSerializable = { throw AnnotationFormatError("malformed annotation") },
       )
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
   }
 
   @Test
-  fun `reports serializer access threw for an entry whose annotation check throws a LinkageError`() {
+  fun `throws the serializer access threw reason for an entry whose annotation check throws a LinkageError`() {
     val fixture =
       Fixture.create(
         isAnnotatedSerializable = { throw NoClassDefFoundError("com/example/MissingAnnotation") },
       )
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
   }
 
   @Test
-  fun `reports generic entry type for an entry of a generic @Serializable type`() {
+  fun `throws the generic entry type reason for an entry of a generic @Serializable type`() {
     val fixture = Fixture.create()
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Generic("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Generic("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.GENERIC_ENTRY_TYPE)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.GENERIC_ENTRY_TYPE)
   }
 
   @Test
-  fun `reports serializer not found for an entry whose serializer lookup finds none`() {
+  fun `throws the serializer not found reason for an entry whose serializer lookup finds none`() {
     val fixture = Fixture.create(lookUpSerializer = { null })
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_NOT_FOUND)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.SERIALIZER_NOT_FOUND)
   }
 
   @Test
-  fun `reports serializer access threw for an entry whose serializer lookup throws an exception`() {
+  fun `throws the serializer access threw reason for an entry whose serializer lookup throws an exception`() {
     val fixture =
       Fixture.create(lookUpSerializer = { throw IllegalStateException("lookup failed") })
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
   }
 
   @Test
-  fun `reports serializer access threw for an entry whose serializer lookup throws a LinkageError`() {
+  fun `throws the serializer access threw reason for an entry whose serializer lookup throws a LinkageError`() {
     val fixture = Fixture.create(lookUpSerializer = { throw NoSuchMethodError() })
     val mapper = fixture.mapper
 
-    val (mapped, reason) = UnknownEntryReasonReporter.collect { mapper.map(Detail("1")) }
+    val thrown = assertFailsWith<UnknownEntryException> { mapper.map(Detail("1")) }
 
-    assertThat(mapped).isNull()
-    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
+    assertThat(thrown.reason).isEqualTo(UnknownEntryReason.SERIALIZER_ACCESS_THREW)
   }
 
   @Test
-  fun `reports the reason again for every later entry of a type that can't be named`() {
+  fun `throws the reason again for every later entry of a type that can't be named`() {
     val fixture =
       Fixture.create(lookUpSerializer = { if (it == Detail::class.java) null else SERIALIZERS[it] })
     val mapper = fixture.mapper
@@ -783,7 +696,7 @@ class KotlinxBackStackEntryMapperTest {
       )
 
     val reasons = entries.map { entry ->
-      UnknownEntryReasonReporter.collect { mapper.map(entry) }.reason
+      assertFailsWith<UnknownEntryException> { mapper.map(entry) }.reason
     }
 
     assertThat(reasons)

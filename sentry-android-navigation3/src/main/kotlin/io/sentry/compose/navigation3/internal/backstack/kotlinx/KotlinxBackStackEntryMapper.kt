@@ -5,11 +5,11 @@ import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxPropertiesEncoder.MAX_SERIALIZER_NESTING
 import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_DEPTH
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_VALUES
@@ -69,8 +69,8 @@ internal class KotlinxBackStackEntryMapper(
   private val diagnostics = KotlinxMapperDiagnostics(logger)
 
   init {
-    // A LinkageError fails creation, so every back stack entry is recorded as "/unknown" with
-    // kotlinx_serialization_version.
+    // Note: We deliberately don't catch LinkageErrors. Instead, they propagate to
+    // BuiltInBackStackEntryMappers.create(), which falls back to UnavailableBackStackEntryMapper.
     try {
       checkCompatibility()
     } catch (e: IllegalArgumentException) {
@@ -96,17 +96,14 @@ internal class KotlinxBackStackEntryMapper(
         true
       }
 
-  override fun map(backStackEntry: Any): SentryBackStackEntry? {
+  override fun map(backStackEntry: Any): SentryBackStackEntry {
     // An enum constant with a body is an instance of an anonymous subclass, which isn't
     // @Serializable itself, so we look up the enum class instead.
     val type = (backStackEntry as? Enum<*>)?.declaringJavaClass ?: backStackEntry.javaClass
     val cached =
       when (val cachedType = cachedType(type)) {
         is CachedType.Resolved -> cachedType
-        is CachedType.Unresolved -> {
-          UnknownEntryReasonReporter.report(cachedType.reason)
-          return null
-        }
+        is CachedType.Unresolved -> throw UnknownEntryException(cachedType.reason)
       }
 
     val arguments = if (includeProperties) argumentsOf(type, cached, backStackEntry) else null
@@ -122,10 +119,6 @@ internal class KotlinxBackStackEntryMapper(
     // Threads that race on a type's first entry may each look it up and log a failure, but only
     // one result is ever cached.
     val result = lookUp(type)
-    // A lookup that failed on an interrupted thread may succeed later, so we don't cache it.
-    if (result is CachedType.Unresolved && Thread.currentThread().isInterrupted) {
-      return result
-    }
     return types.putIfAbsent(type, result) ?: result
   }
 

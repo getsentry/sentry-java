@@ -5,12 +5,12 @@ import io.sentry.ILogger
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.common.ArgumentBudget
 import io.sentry.compose.navigation3.internal.common.ArgumentWriteResult
 import io.sentry.compose.navigation3.internal.common.DropArgumentsException
 import io.sentry.compose.navigation3.internal.common.HostArgumentSource
 import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
-import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonReporter
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.BACK_STACK_ENTRY_ARGUMENTS_KEY
@@ -27,7 +27,9 @@ import io.sentry.util.ExceptionUtils
  * **Exception handling**
  *
  * Invocations of the host-provided [BackStackEntryMapper] and sanitization of host-defined
- * arguments are protected by broad `try-catch` clauses, as each may throw arbitrary exceptions.
+ * arguments are protected by broad `try-catch` clauses, as each may throw arbitrary exceptions. An
+ * [UnknownEntryException] thrown by a built-in mapper is caught first, so the entry records the
+ * exception's reason rather than [UnknownEntryReason.MAPPING_FAILED].
  *
  * We avoid failing fast on the assumption that nav telemetry is supplemental, and falling back to
  * an [UNKNOWN_ENTRY_NAME] or losing an argument map is preferable to crashing.
@@ -77,23 +79,26 @@ internal class BackStackConverter<T : Any>(
     sanitizer: ArgumentSanitizer,
     warningState: WarningState,
   ): NormalizedSentryBackStackEntry {
-    val (info, reportedReason) =
+    var unknownEntryReason = UnknownEntryReason.UNMAPPED
+    val info =
       try {
-        UnknownEntryReasonReporter.collect { entryMapper.map(backStackEntry) }
+        entryMapper.map(backStackEntry)
+      } catch (e: UnknownEntryException) {
+        // Already logged by the built-in mapper that threw it, so we don't log here.
+        unknownEntryReason = e.reason
+        null
       } catch (t: Throwable) {
         // Back stack entry mappers are host app callbacks.
         ExceptionUtils.rethrowIfFatal(t)
         warningState.logMapperFailureWarning(logger, t)
-        return NormalizedSentryBackStackEntry(
-          name = UNKNOWN_ENTRY_NAME,
-          unknownEntryReason = UnknownEntryReason.MAPPING_FAILED,
-        )
+        unknownEntryReason = UnknownEntryReason.MAPPING_FAILED
+        null
       }
 
     if (info == null) {
       return NormalizedSentryBackStackEntry(
         name = UNKNOWN_ENTRY_NAME,
-        unknownEntryReason = reportedReason ?: UnknownEntryReason.UNMAPPED,
+        unknownEntryReason = unknownEntryReason,
       )
     }
 
