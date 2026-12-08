@@ -48,6 +48,7 @@ import io.sentry.cache.PersistingOptionsObserver.RELEASE_FILENAME
 import io.sentry.cache.PersistingScopeObserver.BREADCRUMBS_FILENAME
 import io.sentry.cache.PersistingScopeObserver.REPLAY_FILENAME
 import io.sentry.hints.Backfillable
+import io.sentry.internal.LegacyOptionsBridge
 import io.sentry.protocol.SentryId
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
@@ -678,7 +679,10 @@ constructor(
   }
 
   private fun finalizePreviousReplay() {
-    options.executorService.submitSafely(options, "ReplayIntegration.finalize_previous_replay") {
+    LegacyOptionsBridge.executorOf(options).submitSafely(
+      options,
+      "ReplayIntegration.finalize_previous_replay",
+    ) {
       val persistingScopeObserver = options.findPersistingScopeObserver()
       val previousReplayIdString =
         persistingScopeObserver?.read(options, REPLAY_FILENAME, String::class.java)
