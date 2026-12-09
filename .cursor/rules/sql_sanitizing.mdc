@@ -13,7 +13,9 @@ arrive through a sync.
 Layers: integration → `SqlSpanData` → `SqlQueryAnalyzer` (both in `io.sentry.util.sql`) →
 `OtelSqlSanitizer` → `AutoSqlSanitizer`, which `:sentry:generateJflex` generates at build time from
 `sentry/src/main/jflex/SqlSanitizer.jflex`. The Javadoc of `SqlSpanData`, `SqlQueryAnalyzer` and
-`OtelSqlSanitizer` states their contracts.
+`OtelSqlSanitizer` states their contracts. `OtelSqlSanitizer` alone catches a `RuntimeException`
+from the grammar, because what upstream-owned code throws is unknown. It fails closed, so a failure
+shows only as a span without query data. Keep Sentry-owned code out of that catch.
 
 ## File ownership
 

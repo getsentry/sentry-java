@@ -13,8 +13,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Literal values are replaced with {@code ?} as upstream replaces them; comments and the gaps
  * upstream has are kept as upstream keeps them. This class adds only what does not depend on SQL
- * syntax: {@code null} and oversized input, the dialect choice, the length limit and failing
- * closed.
+ * syntax: {@code null} and oversized input, the dialect choice and the length limit. {@link
+ * OtelSqlSanitizer} fails closed when the grammar fails.
  */
 @ApiStatus.Internal
 public final class SqlQueryAnalyzer {
@@ -30,9 +30,10 @@ public final class SqlQueryAnalyzer {
   /**
    * Analyzes a SQL statement.
    *
-   * <p>Does not throw a {@link RuntimeException} for any input: an internal failure gives a result
-   * without text, summary or stored procedure, and the input is not logged. Input longer than 1 MiB
-   * is not analyzed and gives the same empty result.
+   * <p>Does not throw a {@link RuntimeException} for any SQL input, given a positive {@code
+   * maxQueryTextLength}: an internal failure of the grammar gives a result without text, summary or
+   * stored procedure, and the input is not logged. Input longer than 1 MiB is not analyzed and
+   * gives the same empty result.
    *
    * @param sql the statement as passed to the database driver, may be {@code null}
    * @param dbSystemName the OpenTelemetry {@code db.system.name} of the database, as {@link
@@ -49,19 +50,12 @@ public final class SqlQueryAnalyzer {
     if (sql == null || sql.length() > MAX_INPUT_LENGTH) {
       return SqlQuery.EMPTY;
     }
-    try {
-      final @NotNull io.sentry.vendor.otel.sql.SqlQuery result =
-          OtelSqlSanitizer.sanitize(sql, SqlDialect.forDbSystemName(dbSystemName));
-      return new SqlQuery(
-          cut(result.getQueryText(), maxQueryTextLength),
-          result.getQuerySummary(),
-          result.getStoredProcedureName());
-    } catch (RuntimeException e) {
-      // A bug in the vendored grammar must neither crash the caller nor return unsanitized
-      // text, so any RuntimeException gives an empty result. Errors are not caught. The input is
-      // never logged: it may contain the values this class exists to remove.
-      return SqlQuery.EMPTY;
-    }
+    final @NotNull io.sentry.vendor.otel.sql.SqlQuery result =
+        OtelSqlSanitizer.sanitize(sql, SqlDialect.forDbSystemName(dbSystemName));
+    return new SqlQuery(
+        cut(result.getQueryText(), maxQueryTextLength),
+        result.getQuerySummary(),
+        result.getStoredProcedureName());
   }
 
   /**
