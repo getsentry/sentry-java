@@ -36,6 +36,8 @@ class BuiltInBackStackEntryMappersTest {
 
   @Serializable @SerialName("Home") data object Home
 
+  @Serializable @SerialName("Detail") data class Detail(val id: String)
+
   data class NotSerializable(val id: String)
 
   private val kotlinxMapper = BackStackEntryMapper<Any> { SentryBackStackEntry("Kotlinx") }
@@ -92,6 +94,65 @@ class BuiltInBackStackEntryMappersTest {
     val race = raceOnFirstMapping("getSerialName")
 
     assertThat(race.unavailableTypeWarnings).isEqualTo(1)
+  }
+
+  // serialNameAndProperties
+
+  @Test
+  fun `serialNameAndProperties - records properties as arguments`() {
+    val mapper = BuiltInBackStackEntryMappers.serialNameAndProperties
+
+    val mapped = listOf(Home, Detail("1")).map(mapper::map)
+
+    assertThat(mapped)
+      .containsExactly(
+        SentryBackStackEntry("Home"),
+        SentryBackStackEntry("Detail", mapOf("id" to "1")),
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `serialNameAndProperties - returns the same mapper on every access`() {
+    assertThat(BuiltInBackStackEntryMappers.serialNameAndProperties)
+      .isSameInstanceAs(BuiltInBackStackEntryMappers.serialNameAndProperties)
+  }
+
+  @Test
+  fun `serialNameAndProperties - is a different mapper from serialName`() {
+    assertThat(BuiltInBackStackEntryMappers.serialNameAndProperties)
+      .isNotSameInstanceAs(BuiltInBackStackEntryMappers.serialName)
+  }
+
+  @Test
+  fun `serialNameAndProperties - doesn't create the kotlinx mapper when read`() {
+    val classLoader = KotlinxMapperHidingClassLoader()
+
+    classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(classLoader.wasKotlinxMapperRequested).isFalse()
+  }
+
+  @Test
+  fun `serialNameAndProperties - throws the kotlinx serialization version reason if the kotlinx mapper can't load`() {
+    val classLoader = KotlinxMapperHidingClassLoader()
+
+    val mapper = classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(mapper.mapUnknown(Home).message).contains(SERIALIZED_VERSION_REASON)
+    assertThat(classLoader.wasKotlinxMapperRequested).isTrue()
+  }
+
+  @Test
+  fun `serialNameAndProperties - throws the kotlinx serialization version reason without kotlinx serialization`() {
+    val classLoader = KotlinxMapperHidingClassLoader(hidesKotlinx = true)
+    val entry = classLoader.notSerializableEntry("1")
+
+    val mapper = classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(mapper.mapUnknown("home").message).contains(SERIALIZED_VERSION_REASON)
+    assertThat(mapper.mapUnknown(entry).message).contains(SERIALIZED_VERSION_REASON)
+    assertThat(classLoader.wasKotlinxRequested).isTrue()
   }
 
   // create()

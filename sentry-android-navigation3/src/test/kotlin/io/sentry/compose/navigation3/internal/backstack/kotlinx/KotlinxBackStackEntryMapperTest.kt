@@ -773,16 +773,16 @@ class KotlinxBackStackEntryMapperTest {
       mapper =
         if (isAnnotatedSerializable == null) {
           KotlinxBackStackEntryMapper(
-            recordingLookUp,
+            lookUpSerializer = recordingLookUp,
             checkCompatibility = checkLinkage,
             logger = { logger },
           )
         } else {
           KotlinxBackStackEntryMapper(
-            recordingLookUp,
-            isAnnotatedSerializable,
-            checkLinkage,
-            { logger },
+            lookUpSerializer = recordingLookUp,
+            isAnnotatedSerializable = isAnnotatedSerializable,
+            checkCompatibility = checkLinkage,
+            logger = { logger },
           )
         }
     }

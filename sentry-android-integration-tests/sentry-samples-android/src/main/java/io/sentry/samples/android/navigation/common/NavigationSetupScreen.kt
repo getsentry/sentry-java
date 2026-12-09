@@ -123,6 +123,7 @@ internal fun NavigationSetupScreen(
         NavigationSetupCounterRow(
           label = "Max captured back stack entries",
           value = configuration.maxCapturedBackStackEntries,
+          maxValue = MAX_CAPTURED_BACK_STACK_ENTRIES,
           enabled = configuration.captureBackStack,
         ) {
           onConfigurationChanged(configuration.copy(maxCapturedBackStackEntries = it))
@@ -247,6 +248,7 @@ private fun NavigationSetupCheckboxRow(
 private fun NavigationSetupCounterRow(
   label: String,
   value: Int,
+  maxValue: Int,
   enabled: Boolean,
   onValueChange: (Int) -> Unit,
 ) {
@@ -317,8 +319,8 @@ private fun NavigationSetupCounterRow(
 
       NavigationSetupCounterButton(
         label = "+",
-        enabled = enabled,
-        onClick = { onValueChange(value + 1) },
+        enabled = enabled && value < maxValue,
+        onClick = { onValueChange((value + 1).coerceAtMost(maxValue)) },
         color = sentryPurple,
       )
     }
