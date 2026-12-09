@@ -4996,6 +4996,7 @@ public final class io/sentry/W3CTraceparentHeader {
 
 public final class io/sentry/backpressure/BackpressureMonitor : io/sentry/backpressure/IBackpressureMonitor, java/lang/Runnable {
 	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/IScopes;)V
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/IScopes;Lio/sentry/ISentryExecutorService;)V
 	public fun close ()V
 	public fun getDownsampleFactor ()I
 	public fun run ()V
@@ -7937,6 +7938,7 @@ public final class io/sentry/util/InitUtil {
 	public fun <init> ()V
 	public static fun initializeProfileConverter (Lio/sentry/SentryOptions;)Lio/sentry/IProfileConverter;
 	public static fun initializeProfiler (Lio/sentry/SentryOptions;)Lio/sentry/IContinuousProfiler;
+	public static fun initializeProfiler (Lio/sentry/SentryOptions;Lio/sentry/ISentryExecutorService;)Lio/sentry/IContinuousProfiler;
 	public static fun shouldInit (Lio/sentry/SentryOptions;Lio/sentry/SentryOptions;Z)Z
 }
 
