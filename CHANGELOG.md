@@ -6,7 +6,7 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 > - Apps that compile Kotlin will need Kotlin 2.0+. See [#6473](https://github.com/getsentry/sentry-java/issues/6473).
 
-## Unreleased
+## 9.0.0-alpha.1
 
 ### Breaking Changes
 
