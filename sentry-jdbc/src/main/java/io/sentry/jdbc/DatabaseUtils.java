@@ -200,21 +200,23 @@ public final class DatabaseUtils {
    * The name of a file or in-memory database: the third {@code :}-separated part of the URL, or the
    * second if there is no third, cut at the connection properties: {@code ;} (H2, HSQLDB, Derby)
    * and {@code ?} or {@code #} (SQLite and HSQLDB URIs). The properties can hold a database key or
-   * password.
+   * password, also with a {@code :} in it, so the parts are only looked for before them.
    */
   private static @Nullable String fileDbName(final @NotNull String url, final int afterSystem) {
-    final int secondColon = url.indexOf(':', afterSystem);
-    final int partStart = secondColon >= 0 ? secondColon + 1 : afterSystem;
-    final int partEnd = secondColon >= 0 ? indexOf(url, ':', partStart) : url.length();
-    int end = partStart;
-    while (end < partEnd) {
-      final char c = url.charAt(end);
+    int propertiesStart = afterSystem;
+    while (propertiesStart < url.length()) {
+      final char c = url.charAt(propertiesStart);
       if (c == ';' || c == '?' || c == '#') {
         break;
       }
-      end++;
+      propertiesStart++;
     }
-    return end == partStart ? null : lowercase(url, partStart, end);
+    final int secondColon = url.indexOf(':', afterSystem);
+    final boolean hasSecondPart = secondColon >= 0 && secondColon < propertiesStart;
+    final int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
+    final int partEnd =
+        hasSecondPart ? Math.min(indexOf(url, ':', partStart), propertiesStart) : propertiesStart;
+    return partEnd == partStart ? null : lowercase(url, partStart, partEnd);
   }
 
   /**
