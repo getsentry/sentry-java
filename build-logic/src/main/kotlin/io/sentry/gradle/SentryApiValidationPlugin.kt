@@ -40,8 +40,12 @@ class SentryApiValidationPlugin : Plugin<Project> {
       is AbiValidationExtension -> abi.also { it.enabled.set(true) }
       else -> throw GradleException("Unexpected abiValidation extension: ${abi.javaClass.name}")
     }.filters {
-      // Lazy, because the module configures the extension after this plugin has been applied.
-      exclude { byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } }) }
+      exclude {
+        // Lazy, because the module configures the extension after this plugin has been applied.
+        byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } })
+        // Internal API has no compatibility guarantee, so changing it isn't an API change.
+        annotatedWith.add("org.jetbrains.annotations.ApiStatus.Internal")
+      }
     }
   }
 }

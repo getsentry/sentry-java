@@ -41,90 +41,14 @@ public final class io/sentry/android/core/ActivityLifecycleIntegration : android
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/android/core/AndroidContinuousProfiler : io/sentry/IContinuousProfiler, io/sentry/transport/RateLimiter$IRateLimitObserver {
-	public fun <init> (Lio/sentry/android/core/BuildInfoProvider;Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector;Lio/sentry/ILogger;Ljava/lang/String;ILio/sentry/util/LazyEvaluator$Evaluator;Lio/sentry/time/EpochClock;Lio/sentry/time/MonotonicTicker;)V
-	public fun close (Z)V
-	public fun getChunkId ()Lio/sentry/protocol/SentryId;
-	public fun getProfileRecordingState (Lio/sentry/protocol/SentryId;Lio/sentry/SentryDate;Lio/sentry/SentryDate;)Lio/sentry/profiling/ProfileRecordingState;
-	public fun getProfilerId ()Lio/sentry/protocol/SentryId;
-	public fun getRootSpanCounter ()I
-	public fun isRunning ()Z
-	public fun onRateLimitChanged (Lio/sentry/transport/RateLimiter;)V
-	public fun reevaluateSampling ()V
-	public fun startProfiler (Lio/sentry/ProfileLifecycle;Lio/sentry/TracesSampler;)V
-	public fun stopProfiler (Lio/sentry/ProfileLifecycle;)V
-}
-
-public final class io/sentry/android/core/AndroidCpuCollector : io/sentry/IPerformanceSnapshotCollector {
-	public fun <init> (Lio/sentry/ILogger;)V
-	public fun collect (Lio/sentry/PerformanceCollectionData;)V
-	public fun setup ()V
-}
-
-public final class io/sentry/android/core/AndroidDateUtils {
-	public fun <init> ()V
-	public static fun getCurrentSentryDateTime ()Lio/sentry/SentryDate;
-}
-
-public final class io/sentry/android/core/AndroidDebugManager : io/sentry/IDebugManager {
-	public fun <init> ()V
-	public fun isDebuggerConnected ()Z
-}
-
-public final class io/sentry/android/core/AndroidFatalLogger : io/sentry/ILogger {
-	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;)V
-	public fun isEnabled (Lio/sentry/SentryLevel;)Z
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;[Ljava/lang/Object;)V
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
-}
-
-public final class io/sentry/android/core/AndroidLogger : io/sentry/ILogger {
-	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;)V
-	public fun isEnabled (Lio/sentry/SentryLevel;)Z
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;[Ljava/lang/Object;)V
-	public fun log (Lio/sentry/SentryLevel;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
-}
-
-public final class io/sentry/android/core/AndroidLoggerBatchProcessor : io/sentry/logger/LoggerBatchProcessor, io/sentry/android/core/AppState$AppStateListener {
-	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/ISentryClient;)V
-	public fun close (Z)V
-	public fun onBackground ()V
-	public fun onForeground ()V
-}
-
 public final class io/sentry/android/core/AndroidLoggerBatchProcessorFactory : io/sentry/logger/ILoggerBatchProcessorFactory {
 	public fun <init> ()V
 	public fun create (Lio/sentry/SentryOptions;Lio/sentry/SentryClient;)Lio/sentry/logger/ILoggerBatchProcessor;
 }
 
-public final class io/sentry/android/core/AndroidMemoryCollector : io/sentry/IPerformanceSnapshotCollector {
-	public fun <init> ()V
-	public fun collect (Lio/sentry/PerformanceCollectionData;)V
-	public fun setup ()V
-}
-
-public final class io/sentry/android/core/AndroidMetricsBatchProcessor : io/sentry/metrics/MetricsBatchProcessor, io/sentry/android/core/AppState$AppStateListener {
-	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/ISentryClient;)V
-	public fun close (Z)V
-	public fun onBackground ()V
-	public fun onForeground ()V
-}
-
 public final class io/sentry/android/core/AndroidMetricsBatchProcessorFactory : io/sentry/metrics/IMetricsBatchProcessorFactory {
 	public fun <init> ()V
 	public fun create (Lio/sentry/SentryOptions;Lio/sentry/SentryClient;)Lio/sentry/metrics/IMetricsBatchProcessor;
-}
-
-public final class io/sentry/android/core/AndroidProfiler {
-	public fun <init> (Ljava/lang/String;ILio/sentry/android/core/internal/util/SentryFrameMetricsCollector;Lio/sentry/util/LazyEvaluator$Evaluator;Lio/sentry/ILogger;)V
-	public fun <init> (Ljava/lang/String;ILio/sentry/android/core/internal/util/SentryFrameMetricsCollector;Lio/sentry/util/LazyEvaluator$Evaluator;Lio/sentry/ILogger;Lio/sentry/time/EpochClock;Lio/sentry/time/MonotonicTicker;)V
-	public fun close ()V
-	public fun endAndCollect (ZLjava/util/List;)Lio/sentry/android/core/AndroidProfiler$ProfileEndData;
-	public fun start ()Lio/sentry/android/core/AndroidProfiler$ProfileStartData;
 }
 
 public final class io/sentry/android/core/AndroidProfiler$ProfileEndData {
@@ -143,12 +67,6 @@ public final class io/sentry/android/core/AndroidProfiler$ProfileStartData {
 	public fun <init> (JJLjava/util/Date;)V
 }
 
-public final class io/sentry/android/core/AndroidSocketTagger : io/sentry/ISocketTagger {
-	public static fun getInstance ()Lio/sentry/android/core/AndroidSocketTagger;
-	public fun tagSockets ()V
-	public fun untagSockets ()V
-}
-
 public final class io/sentry/android/core/AnrIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
@@ -156,26 +74,11 @@ public final class io/sentry/android/core/AnrIntegration : io/sentry/internal/In
 	public final fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/android/core/AnrIntegrationFactory {
-	public fun <init> ()V
-	public static fun create (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)Lio/sentry/Integration;
-}
-
 public final class io/sentry/android/core/AnrV2Integration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
-}
-
-public final class io/sentry/android/core/AnrV2Integration$AnrV2Hint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/AbnormalExit, io/sentry/hints/Backfillable {
-	public fun <init> (JLio/sentry/ILogger;JZZ)V
-	public fun ignoreCurrentThread ()Z
-	public fun isFlushable (Lio/sentry/protocol/SentryId;)Z
-	public fun mechanism ()Ljava/lang/String;
-	public fun setFlushable (Lio/sentry/protocol/SentryId;)V
-	public fun shouldEnrich ()Z
-	public fun timestamp ()Ljava/lang/Long;
 }
 
 public final class io/sentry/android/core/AppComponentsBreadcrumbsIntegration : android/content/ComponentCallbacks2, io/sentry/internal/InternalIntegration, java/io/Closeable {
@@ -194,20 +97,6 @@ public final class io/sentry/android/core/AppLifecycleIntegration : io/sentry/In
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
-public final class io/sentry/android/core/AppStartExtension : io/sentry/IAppStartExtender {
-	public fun <init> (Lio/sentry/android/core/performance/AppStartMetrics;)V
-	public fun clear ()V
-	public fun extendAppStart ()V
-	public fun finishExtendedAppStart ()V
-	public fun finishTransaction (Lio/sentry/SentryDate;)V
-	public fun getExtendedAppStartSpan ()Lio/sentry/ISpan;
-	public fun getExtendedEndTime ()Lio/sentry/SentryDate;
-	public fun isActive ()Z
-	public fun isExtended ()Z
-	public fun setData (Ljava/lang/String;Ljava/lang/Object;)V
-	public fun setExtendAppStartListener (Lio/sentry/android/core/AppStartExtension$ExtendAppStartListener;)V
-}
-
 public abstract interface class io/sentry/android/core/AppStartExtension$ExtendAppStartListener {
 	public abstract fun onExtendAppStartRequested ()Lio/sentry/android/core/AppStartExtension$ExtendedAppStart;
 }
@@ -218,40 +107,9 @@ public final class io/sentry/android/core/AppStartExtension$ExtendedAppStart {
 	public fun <init> (Lio/sentry/ITransaction;Lio/sentry/ISpan;)V
 }
 
-public final class io/sentry/android/core/AppState : java/io/Closeable {
-	public fun addAppStateListener (Lio/sentry/android/core/AppState$AppStateListener;)V
-	public fun close ()V
-	public static fun getInstance ()Lio/sentry/android/core/AppState;
-	public fun getLifecycleObserver ()Lio/sentry/android/core/AppState$LifecycleObserver;
-	public fun isInBackground ()Ljava/lang/Boolean;
-	public fun registerLifecycleObserver (Lio/sentry/SentryOptions;)V
-	public fun removeAppStateListener (Lio/sentry/android/core/AppState$AppStateListener;)V
-	public fun resetInstance ()V
-	public fun unregisterLifecycleObserver ()V
-}
-
 public abstract interface class io/sentry/android/core/AppState$AppStateListener {
 	public abstract fun onBackground ()V
 	public abstract fun onForeground ()V
-}
-
-public final class io/sentry/android/core/AppState$LifecycleObserver : androidx/lifecycle/DefaultLifecycleObserver {
-	public fun <init> (Lio/sentry/android/core/AppState;)V
-	public fun getListeners ()Ljava/util/List;
-	public fun onStart (Landroidx/lifecycle/LifecycleOwner;)V
-	public fun onStop (Landroidx/lifecycle/LifecycleOwner;)V
-}
-
-public final class io/sentry/android/core/ApplicationExitInfoEventProcessor : io/sentry/BackfillingEventProcessor, io/sentry/internal/eventprocessor/SentryEventProcessor {
-	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/android/core/BuildInfoProvider;)V
-	public fun getOrder ()Ljava/lang/Long;
-	public fun process (Lio/sentry/SentryEvent;Lio/sentry/Hint;)Lio/sentry/SentryEvent;
-	public fun process (Lio/sentry/protocol/SentryTransaction;Lio/sentry/Hint;)Lio/sentry/protocol/SentryTransaction;
-}
-
-public final class io/sentry/android/core/ApplicationNotResponding : java/lang/RuntimeException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun getThread ()Ljava/lang/Thread;
 }
 
 public final class io/sentry/android/core/BuildConfig {
@@ -261,42 +119,6 @@ public final class io/sentry/android/core/BuildConfig {
 	public static final field SENTRY_ANDROID_SDK_NAME Ljava/lang/String;
 	public static final field VERSION_NAME Ljava/lang/String;
 	public fun <init> ()V
-}
-
-public final class io/sentry/android/core/BuildInfoProvider {
-	public fun <init> (Lio/sentry/ILogger;)V
-	public fun getBuildTags ()Ljava/lang/String;
-	public fun getManufacturer ()Ljava/lang/String;
-	public fun getModel ()Ljava/lang/String;
-	public fun getSdkInfoVersion ()I
-	public fun getVersionRelease ()Ljava/lang/String;
-	public fun isEmulator ()Ljava/lang/Boolean;
-}
-
-public final class io/sentry/android/core/ContextUtils {
-	public static fun appIsLibraryForComposePreview (Landroid/content/Context;)Z
-	public static fun getApplicationContext (Landroid/content/Context;)Landroid/content/Context;
-	public static fun isForegroundImportance ()Z
-}
-
-public final class io/sentry/android/core/CurrentActivityHolder {
-	public fun clearActivity ()V
-	public fun clearActivity (Landroid/app/Activity;)V
-	public fun getActivity ()Landroid/app/Activity;
-	public static fun getInstance ()Lio/sentry/android/core/CurrentActivityHolder;
-	public fun setActivity (Landroid/app/Activity;)V
-}
-
-public final class io/sentry/android/core/DeviceInfoUtil {
-	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;)V
-	public fun collectDeviceInformation (ZZ)Lio/sentry/protocol/Device;
-	public static fun getBatteryLevel (Landroid/content/Intent;Lio/sentry/SentryOptions;)Ljava/lang/Float;
-	public static fun getInstance (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;)Lio/sentry/android/core/DeviceInfoUtil;
-	public fun getOperatingSystem ()Lio/sentry/protocol/OperatingSystem;
-	public fun getSideLoadedInfo ()Lio/sentry/android/core/ContextUtils$SideLoadedInfo;
-	public fun getSplitApksInfo ()Lio/sentry/android/core/ContextUtils$SplitApksInfo;
-	public fun getTotalMemory ()Ljava/lang/Long;
-	public static fun isCharging (Landroid/content/Intent;Lio/sentry/SentryOptions;)Ljava/lang/Boolean;
 }
 
 public abstract class io/sentry/android/core/EnvelopeFileObserverIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
@@ -325,25 +147,6 @@ public final class io/sentry/android/core/FeedbackShakeIntegration : android/app
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public abstract interface class io/sentry/android/core/IDebugImagesLoader {
-	public abstract fun clearDebugImages ()V
-	public abstract fun loadDebugImages ()Ljava/util/List;
-	public abstract fun loadDebugImagesForAddresses (Ljava/util/Set;)Ljava/util/Set;
-}
-
-public final class io/sentry/android/core/InternalSentrySdk {
-	public fun <init> ()V
-	public static fun captureEnvelope ([BZ)Lio/sentry/protocol/SentryId;
-	public static fun captureEnvelopeNonTerminating ([B)Lio/sentry/protocol/SentryId;
-	public static fun getAppStartMeasurement ()Ljava/util/Map;
-	public static fun getCurrentScope ()Lio/sentry/IScope;
-	public static fun getInternalServices ()Lio/sentry/internal/InternalServices;
-	public static fun init (Landroid/content/Context;Lio/sentry/ILogger;Lio/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration;)V
-	public static fun serializeScope (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/IScope;)Ljava/util/Map;
-	public static fun setTrace (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)V
-	public static fun updateSessionForDroppedEventNonTerminating (Z)V
-}
-
 public abstract interface class io/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration {
 	public abstract fun configure (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/internal/InternalServices$HybridSdkServices;)V
 }
@@ -355,42 +158,10 @@ public final class io/sentry/android/core/LoadClass : io/sentry/util/LoadClass {
 	public fun loadClass (Ljava/lang/String;Lio/sentry/ILogger;)Ljava/lang/Class;
 }
 
-public final class io/sentry/android/core/MemoryLimiterIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
-	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)V
-	public fun close ()V
-	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
-	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
-}
-
-public final class io/sentry/android/core/MemoryLimiterIntegration$MemoryLimiterHint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/AbnormalExit, io/sentry/hints/Backfillable {
-	public fun <init> (JLio/sentry/ILogger;JZ)V
-	public fun ignoreCurrentThread ()Z
-	public fun isFlushable (Lio/sentry/protocol/SentryId;)Z
-	public fun mechanism ()Ljava/lang/String;
-	public fun setFlushable (Lio/sentry/protocol/SentryId;)V
-	public fun shouldEnrich ()Z
-	public fun timestamp ()Ljava/lang/Long;
-}
-
-public final class io/sentry/android/core/NativeEventCollector {
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;)V
-	public fun collect ()V
-	public fun deleteNativeEventFile (Lio/sentry/android/core/NativeEventCollector$NativeEventData;)Z
-	public fun findAndRemoveMatchingNativeEvent (J)Lio/sentry/android/core/NativeEventCollector$NativeEventData;
-}
-
 public final class io/sentry/android/core/NativeEventCollector$NativeEventData {
 	public fun getEnvelope ()Lio/sentry/SentryEnvelope;
 	public fun getEvent ()Lio/sentry/SentryEvent;
 	public fun getFile ()Ljava/io/File;
-}
-
-public final class io/sentry/android/core/NdkHandlerStrategy : java/lang/Enum {
-	public static final field SENTRY_HANDLER_STRATEGY_CHAIN_AT_START Lio/sentry/android/core/NdkHandlerStrategy;
-	public static final field SENTRY_HANDLER_STRATEGY_DEFAULT Lio/sentry/android/core/NdkHandlerStrategy;
-	public fun getValue ()I
-	public static fun valueOf (Ljava/lang/String;)Lio/sentry/android/core/NdkHandlerStrategy;
-	public static fun values ()[Lio/sentry/android/core/NdkHandlerStrategy;
 }
 
 public final class io/sentry/android/core/NdkIntegration : io/sentry/Integration, java/io/Closeable {
@@ -407,41 +178,11 @@ public final class io/sentry/android/core/NetworkBreadcrumbsIntegration : io/sen
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
-public final class io/sentry/android/core/PerfettoContinuousProfiler : io/sentry/IContinuousProfiler, io/sentry/transport/RateLimiter$IRateLimitObserver {
-	public fun <init> (Lio/sentry/ILogger;Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector;Lio/sentry/util/LazyEvaluator$Evaluator;Ljava/util/function/Supplier;Lio/sentry/time/EpochClock;Lio/sentry/time/MonotonicTicker;)V
-	public fun close (Z)V
-	public fun getChunkId ()Lio/sentry/protocol/SentryId;
-	public fun getProfileRecordingState (Lio/sentry/protocol/SentryId;Lio/sentry/SentryDate;Lio/sentry/SentryDate;)Lio/sentry/profiling/ProfileRecordingState;
-	public fun getProfilerId ()Lio/sentry/protocol/SentryId;
-	public fun isRunning ()Z
-	public fun onRateLimitChanged (Lio/sentry/transport/RateLimiter;)V
-	public fun reevaluateSampling ()V
-	public fun startProfiler (Lio/sentry/ProfileLifecycle;Lio/sentry/TracesSampler;)V
-	public fun stopProfiler (Lio/sentry/ProfileLifecycle;)V
-}
-
-public final class io/sentry/android/core/PerfettoProfiler {
-	public fun <init> (Landroid/content/Context;Lio/sentry/ILogger;Lio/sentry/ISentryExecutorService;)V
-	public fun endAndCollect (Ljava/util/function/Consumer;)V
-}
-
-public final class io/sentry/android/core/ScreenshotEventProcessor : io/sentry/internal/eventprocessor/SentryEventProcessor {
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/android/core/BuildInfoProvider;Z)V
-	public fun getOrder ()Ljava/lang/Long;
-	public fun process (Lio/sentry/SentryEvent;Lio/sentry/Hint;)Lio/sentry/SentryEvent;
-	public fun process (Lio/sentry/protocol/SentryTransaction;Lio/sentry/Hint;)Lio/sentry/protocol/SentryTransaction;
-}
-
 public final class io/sentry/android/core/SentryAndroid {
 	public static fun init (Landroid/content/Context;)V
 	public static fun init (Landroid/content/Context;Lio/sentry/ILogger;)V
 	public static fun init (Landroid/content/Context;Lio/sentry/ILogger;Lio/sentry/Sentry$OptionsConfiguration;)V
 	public static fun init (Landroid/content/Context;Lio/sentry/Sentry$OptionsConfiguration;)V
-}
-
-public final class io/sentry/android/core/SentryAndroidDateProvider : io/sentry/SentryDateProvider {
-	public fun <init> ()V
-	public fun now ()Lio/sentry/SentryDate;
 }
 
 public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/SentryOptions {
@@ -452,13 +193,8 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun getBeforeScreenshotCaptureCallback ()Lio/sentry/android/core/SentryAndroidOptions$BeforeCaptureCallback;
 	public fun getBeforeViewHierarchyCaptureCallback ()Lio/sentry/android/core/SentryAndroidOptions$BeforeCaptureCallback;
 	public fun getDebugImagesLoader ()Lio/sentry/android/core/IDebugImagesLoader;
-	public fun getFrameMetricsCollector ()Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector;
-	public fun getMonotonicTicker ()Lio/sentry/time/MonotonicTicker;
-	public fun getNativeSdkName ()Ljava/lang/String;
 	public fun getNdkAppHangTimeoutIntervalMillis ()J
-	public fun getNdkHandlerStrategy ()I
 	public fun getScreenshot ()Lio/sentry/android/core/SentryScreenshotOptions;
-	public fun getStartupCrashDurationThresholdMillis ()J
 	public fun getTombstoneMergeTimeThresholdMillis ()J
 	public fun getWebViewTracing ()Lio/sentry/android/core/SentryWebViewTracingOptions;
 	public fun isAnrEnabled ()Z
@@ -522,10 +258,7 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun setEnableStandaloneAppStartTracing (Z)V
 	public fun setEnableSystemEventBreadcrumbs (Z)V
 	public fun setEnableSystemEventBreadcrumbsExtras (Z)V
-	public fun setFrameMetricsCollector (Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector;)V
 	public fun setMemoryLimiterEnabled (Z)V
-	public fun setNativeHandlerStrategy (Lio/sentry/android/core/NdkHandlerStrategy;)V
-	public fun setNativeSdkName (Ljava/lang/String;)V
 	public fun setNdkAppHangTimeoutIntervalMillis (J)V
 	public fun setReportHistoricalAnrs (Z)V
 	public fun setReportHistoricalMemoryLimiterExits (Z)V
@@ -538,59 +271,10 @@ public abstract interface class io/sentry/android/core/SentryAndroidOptions$Befo
 	public abstract fun execute (Lio/sentry/SentryEvent;Lio/sentry/Hint;Z)Z
 }
 
-public final class io/sentry/android/core/SentryFramesDelayResult {
-	public fun <init> (DI)V
-	public fun getDelaySeconds ()D
-	public fun getFramesContributingToDelayCount ()I
-}
-
-public final class io/sentry/android/core/SentryInitProvider {
-	public fun <init> ()V
-	public fun attachInfo (Landroid/content/Context;Landroid/content/pm/ProviderInfo;)V
-	public fun getType (Landroid/net/Uri;)Ljava/lang/String;
-	public fun onCreate ()Z
-	public fun shutdown ()V
-}
-
-public final class io/sentry/android/core/SentryLogcatAdapter {
-	public fun <init> ()V
-	public static fun d (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun d (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun e (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun e (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun i (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun i (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun v (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun v (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun w (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun w (Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun wtf (Ljava/lang/String;Ljava/lang/String;)I
-	public static fun wtf (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-	public static fun wtf (Ljava/lang/String;Ljava/lang/Throwable;)I
-}
-
-public final class io/sentry/android/core/SentryPerformanceProvider {
-	public fun <init> ()V
-	public fun attachInfo (Landroid/content/Context;Landroid/content/pm/ProviderInfo;)V
-	public fun getType (Landroid/net/Uri;)Ljava/lang/String;
-	public fun onCreate ()Z
-	public fun shutdown ()V
-}
-
 public final class io/sentry/android/core/SentryScreenshotOptions : io/sentry/SentryMaskingOptions {
 	public fun <init> ()V
 	public fun setMaskAllImages (Z)V
 	public fun trackCustomMasking ()V
-}
-
-public final class io/sentry/android/core/SentryShakeDetector : android/hardware/SensorEventListener {
-	public fun <init> (Lio/sentry/ILogger;)V
-	public fun close ()V
-	public fun onAccuracyChanged (Landroid/hardware/Sensor;I)V
-	public fun onSensorChanged (Landroid/hardware/SensorEvent;)V
-	public fun start (Landroid/content/Context;Lio/sentry/android/core/SentryShakeDetector$Listener;)V
-	public fun stop ()V
 }
 
 public abstract interface class io/sentry/android/core/SentryShakeDetector$Listener {
@@ -654,23 +338,10 @@ public final class io/sentry/android/core/SentryWebViewTracing {
 	public static fun addTracePropagation (Landroid/webkit/WebView;[Ljava/lang/String;)Z
 }
 
-public final class io/sentry/android/core/SentryWebViewTracingAdapter {
-	public static fun loadUrl (Landroid/webkit/WebView;Ljava/lang/String;)V
-	public static fun loadUrl (Landroid/webkit/WebView;Ljava/lang/String;Ljava/util/Map;)V
-}
-
 public final class io/sentry/android/core/SentryWebViewTracingOptions {
 	public fun <init> ()V
 	public fun getAllowedHosts ()Ljava/util/List;
 	public fun setAllowedHosts (Ljava/util/List;)V
-}
-
-public final class io/sentry/android/core/SpanFrameMetricsCollector : io/sentry/IPerformanceContinuousCollector, io/sentry/android/core/internal/util/SentryFrameMetricsCollector$FrameMetricsCollectorListener {
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector;)V
-	public fun clear ()V
-	public fun onFrameMetricCollected (JJJJZZF)V
-	public fun onSpanFinished (Lio/sentry/ISpan;)V
-	public fun onSpanStarted (Lio/sentry/ISpan;)V
 }
 
 public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable {
@@ -683,32 +354,6 @@ public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : i
 	public fun onForeground ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
-}
-
-public final class io/sentry/android/core/TombstoneIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
-	public fun <init> (Landroid/content/Context;)V
-	public fun close ()V
-	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
-	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
-}
-
-public final class io/sentry/android/core/TombstoneIntegration$TombstoneHint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/Backfillable, io/sentry/hints/NativeCrashExit {
-	public fun <init> (JLio/sentry/ILogger;JZ)V
-	public fun isFlushable (Lio/sentry/protocol/SentryId;)Z
-	public fun setFlushable (Lio/sentry/protocol/SentryId;)V
-	public fun shouldEnrich ()Z
-	public fun timestamp ()Ljava/lang/Long;
-}
-
-public final class io/sentry/android/core/TombstoneIntegration$TombstonePolicy : io/sentry/android/core/ApplicationExitInfoHistoryDispatcher$ApplicationExitInfoPolicy {
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;Landroid/content/Context;)V
-	public fun buildReport (Landroid/app/ApplicationExitInfo;Z)Lio/sentry/android/core/ApplicationExitInfoHistoryDispatcher$Report;
-	public fun getLabel ()Ljava/lang/String;
-	public fun getLastReportedTimestamp ()Ljava/lang/Long;
-	public fun markReported (J)V
-	public fun matches (Landroid/app/ApplicationExitInfo;)Z
-	public static fun mergeNativeCrashes (Lio/sentry/SentryEvent;Lio/sentry/SentryEvent;)V
-	public fun shouldReportHistorical ()Z
 }
 
 public final class io/sentry/android/core/UserInteractionIntegration : android/app/Application$ActivityLifecycleCallbacks, io/sentry/Integration, java/io/Closeable {
@@ -724,60 +369,6 @@ public final class io/sentry/android/core/UserInteractionIntegration : android/a
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
-public final class io/sentry/android/core/ViewHierarchyEventProcessor : io/sentry/internal/eventprocessor/SentryEventProcessor {
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;)V
-	public fun getOrder ()Ljava/lang/Long;
-	public fun process (Lio/sentry/SentryEvent;Lio/sentry/Hint;)Lio/sentry/SentryEvent;
-	public fun process (Lio/sentry/protocol/SentryTransaction;Lio/sentry/Hint;)Lio/sentry/protocol/SentryTransaction;
-	public static fun snapshotViewHierarchy (Landroid/app/Activity;Lio/sentry/ILogger;)Lio/sentry/protocol/ViewHierarchy;
-	public static fun snapshotViewHierarchy (Landroid/app/Activity;Ljava/util/List;Lio/sentry/util/thread/IThreadChecker;Lio/sentry/ILogger;)Lio/sentry/protocol/ViewHierarchy;
-	public static fun snapshotViewHierarchy (Landroid/view/View;)Lio/sentry/protocol/ViewHierarchy;
-	public static fun snapshotViewHierarchy (Landroid/view/View;Ljava/util/List;)Lio/sentry/protocol/ViewHierarchy;
-	public static fun snapshotViewHierarchyAsData (Landroid/app/Activity;Lio/sentry/util/thread/IThreadChecker;Lio/sentry/ISerializer;Lio/sentry/ILogger;)[B
-}
-
-public final class io/sentry/android/core/anr/AggregatedStackTrace {
-	public fun <init> ([Ljava/lang/StackTraceElement;IIJF)V
-	public fun addOccurrence (J)V
-	public fun getStack ()[Ljava/lang/StackTraceElement;
-}
-
-public final class io/sentry/android/core/anr/AnrCulpritEventHelper {
-	public fun <init> (Lio/sentry/SentryExceptionFactory;)V
-	public static fun hasOnlySystemFrames (Ljava/util/List;)Z
-	public fun toSentryExceptions (Lio/sentry/android/core/anr/AggregatedStackTrace;Lio/sentry/protocol/Mechanism;)Ljava/util/List;
-}
-
-public final class io/sentry/android/core/anr/AnrCulpritIdentifier {
-	public fun <init> ()V
-	public static fun identify (Ljava/util/List;)Lio/sentry/android/core/anr/AggregatedStackTrace;
-	public static fun isSystemFrame (Ljava/lang/String;)Z
-}
-
-public final class io/sentry/android/core/anr/AnrProfile {
-	public final field endTimeMs J
-	public final field stacks Ljava/util/List;
-	public final field startTimeMs J
-	public fun <init> (Ljava/util/List;)V
-}
-
-public final class io/sentry/android/core/anr/AnrProfileManager : java/lang/AutoCloseable {
-	public fun <init> (Lio/sentry/SentryOptions;)V
-	public fun <init> (Lio/sentry/SentryOptions;Ljava/io/File;)V
-	public fun add (Lio/sentry/android/core/anr/AnrStackTrace;)V
-	public fun clear ()V
-	public fun close ()V
-	public fun load ()Lio/sentry/android/core/anr/AnrProfile;
-}
-
-public final class io/sentry/android/core/anr/AnrProfileRotationHelper {
-	public fun <init> ()V
-	public static fun deleteLastFile (Ljava/io/File;)Z
-	public static fun getFileForRecording (Ljava/io/File;)Ljava/io/File;
-	public static fun getLastFile (Ljava/io/File;)Ljava/io/File;
-	public static fun rotate ()V
-}
-
 public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable, java/lang/Runnable {
 	public static final field POLLING_INTERVAL_MS J
 	public static final field THRESHOLD_ANR_MS J
@@ -790,43 +381,6 @@ public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentr
 	public fun run ()V
 }
 
-public final class io/sentry/android/core/anr/AnrStackTrace : java/lang/Comparable {
-	public final field stack [Ljava/lang/StackTraceElement;
-	public final field state Ljava/lang/Thread$State;
-	public final field timestampMs J
-	public fun <init> (J[Ljava/lang/StackTraceElement;)V
-	public fun <init> (J[Ljava/lang/StackTraceElement;Ljava/lang/Thread$State;)V
-	public fun compareTo (Lio/sentry/android/core/anr/AnrStackTrace;)I
-	public synthetic fun compareTo (Ljava/lang/Object;)I
-	public static fun deserialize (Ljava/io/DataInputStream;)Lio/sentry/android/core/anr/AnrStackTrace;
-	public fun serialize (Ljava/io/DataOutputStream;)V
-}
-
-public final class io/sentry/android/core/anr/StackTraceConverter {
-	public fun <init> ()V
-	public static fun convert (Lio/sentry/android/core/anr/AnrProfile;)Lio/sentry/protocol/profiling/SentryProfile;
-}
-
-public final class io/sentry/android/core/cache/AndroidEnvelopeCache : io/sentry/cache/EnvelopeCache {
-	public static final field LAST_ANR_MARKER_LABEL Ljava/lang/String;
-	public static final field LAST_ANR_REPORT Ljava/lang/String;
-	public static final field LAST_MEMORY_LIMITER_MARKER_LABEL Ljava/lang/String;
-	public static final field LAST_MEMORY_LIMITER_REPORT Ljava/lang/String;
-	public static final field LAST_TOMBSTONE_MARKER_LABEL Ljava/lang/String;
-	public static final field LAST_TOMBSTONE_REPORT Ljava/lang/String;
-	public fun <init> (Lio/sentry/android/core/SentryAndroidOptions;)V
-	public fun getDirectory ()Ljava/io/File;
-	public static fun hasStartupCrashMarker (Lio/sentry/SentryOptions;)Z
-	public static fun lastReportedAnr (Lio/sentry/SentryOptions;)Ljava/lang/Long;
-	public static fun lastReportedMemoryLimiter (Lio/sentry/SentryOptions;)Ljava/lang/Long;
-	public static fun lastReportedTombstone (Lio/sentry/SentryOptions;)Ljava/lang/Long;
-	public static fun markAnrReported (Lio/sentry/SentryOptions;J)V
-	public static fun markMemoryLimiterReported (Lio/sentry/SentryOptions;J)V
-	public static fun markTombstoneReported (Lio/sentry/SentryOptions;J)V
-	public fun store (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)V
-	public fun storeEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Z
-}
-
 public abstract class io/sentry/android/core/performance/ActivityLifecycleCallbacksAdapter : android/app/Application$ActivityLifecycleCallbacks {
 	public fun <init> ()V
 	public fun onActivityCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
@@ -836,86 +390,6 @@ public abstract class io/sentry/android/core/performance/ActivityLifecycleCallba
 	public fun onActivitySaveInstanceState (Landroid/app/Activity;Landroid/os/Bundle;)V
 	public fun onActivityStarted (Landroid/app/Activity;)V
 	public fun onActivityStopped (Landroid/app/Activity;)V
-}
-
-public final class io/sentry/android/core/performance/ActivityLifecycleSpanHelper {
-	public fun <init> (Ljava/lang/String;)V
-	public fun clear ()V
-	public fun createAndStopOnCreateSpan (Lio/sentry/ISpan;)V
-	public fun createAndStopOnStartSpan (Lio/sentry/ISpan;)V
-	public fun getOnCreateSpan ()Lio/sentry/ISpan;
-	public fun getOnCreateStartTimestamp ()Lio/sentry/SentryDate;
-	public fun getOnStartSpan ()Lio/sentry/ISpan;
-	public fun getOnStartStartTimestamp ()Lio/sentry/SentryDate;
-	public fun saveSpanToAppStartMetrics ()V
-	public fun setOnCreateStartTimestamp (Lio/sentry/SentryDate;)V
-	public fun setOnStartStartTimestamp (Lio/sentry/SentryDate;)V
-}
-
-public final class io/sentry/android/core/performance/ActivityLifecycleTimeSpan : java/lang/Comparable {
-	public fun <init> ()V
-	public fun compareTo (Lio/sentry/android/core/performance/ActivityLifecycleTimeSpan;)I
-	public synthetic fun compareTo (Ljava/lang/Object;)I
-	public final fun getOnCreate ()Lio/sentry/android/core/performance/TimeSpan;
-	public final fun getOnStart ()Lio/sentry/android/core/performance/TimeSpan;
-}
-
-public final class io/sentry/android/core/performance/AppStartMetrics : io/sentry/android/core/performance/ActivityLifecycleCallbacksAdapter {
-	public static final field staticLock Lio/sentry/util/AutoClosableReentrantLock;
-	public fun <init> ()V
-	public fun addActivityLifecycleTimeSpans (Lio/sentry/android/core/performance/ActivityLifecycleTimeSpan;)V
-	public fun canExtendAppStart ()Z
-	public fun clear ()V
-	public fun createProcessInitSpan ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun getActivityLifecycleTimeSpans ()Ljava/util/List;
-	public fun getAppStartBaggageHeader ()Ljava/lang/String;
-	public fun getAppStartContinuousProfiler ()Lio/sentry/IContinuousProfiler;
-	public fun getAppStartEndTime ()Lio/sentry/SentryDate;
-	public fun getAppStartExtension ()Lio/sentry/android/core/AppStartExtension;
-	public fun getAppStartProfiler ()Lio/sentry/ITransactionProfiler;
-	public fun getAppStartReason ()Ljava/lang/String;
-	public fun getAppStartSamplingDecision ()Lio/sentry/TracesSamplingDecision;
-	public fun getAppStartSentryTraceHeader ()Ljava/lang/String;
-	public fun getAppStartTimeSpan ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun getAppStartTimeSpanForHeadless ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun getAppStartTimeSpanWithFallback (Lio/sentry/android/core/SentryAndroidOptions;)Lio/sentry/android/core/performance/TimeSpan;
-	public fun getAppStartTraceId ()Lio/sentry/protocol/SentryId;
-	public fun getAppStartType ()Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
-	public fun getApplicationOnCreateTimeSpan ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun getClassLoadedUptimeMs ()J
-	public fun getContentProviderOnCreateTimeSpans ()Ljava/util/List;
-	public static fun getInstance ()Lio/sentry/android/core/performance/AppStartMetrics;
-	public fun getSdkInitStopwatch ()Lio/sentry/time/Stopwatch;
-	public fun getSdkInitTimeSpan ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun isAppLaunchedInForeground ()Z
-	public fun onActivityCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
-	public fun onActivityDestroyed (Landroid/app/Activity;)V
-	public fun onActivityPaused (Landroid/app/Activity;)V
-	public fun onActivityPreCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
-	public fun onActivityResumed (Landroid/app/Activity;)V
-	public fun onActivityStarted (Landroid/app/Activity;)V
-	public fun onActivityStopped (Landroid/app/Activity;)V
-	public fun onAppStartSpansSent ()V
-	public static fun onApplicationCreate (Landroid/app/Application;)V
-	public static fun onApplicationPostCreate (Landroid/app/Application;)V
-	public static fun onContentProviderCreate (Landroid/content/ContentProvider;)V
-	public static fun onContentProviderPostCreate (Landroid/content/ContentProvider;)V
-	public fun registerLifecycleCallbacks (Landroid/app/Application;)V
-	public fun setAppLaunchedInForeground (Z)V
-	public fun setAppStartBaggageHeader (Ljava/lang/String;)V
-	public fun setAppStartContinuousProfiler (Lio/sentry/IContinuousProfiler;)V
-	public fun setAppStartEndTime (Lio/sentry/SentryDate;)V
-	public fun setAppStartProfiler (Lio/sentry/ITransactionProfiler;)V
-	public fun setAppStartSamplingDecision (Lio/sentry/TracesSamplingDecision;)V
-	public fun setAppStartSentryTraceHeader (Ljava/lang/String;)V
-	public fun setAppStartTraceId (Lio/sentry/protocol/SentryId;)V
-	public fun setAppStartType (Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;)V
-	public fun setCachedStartInfo (Landroid/app/ApplicationStartInfo;)V
-	public fun setClassLoadedUptimeMs (J)V
-	public fun setHeadlessAppStartListener (Lio/sentry/android/core/performance/AppStartMetrics$HeadlessAppStartListener;)V
-	public fun setSdkInitStopwatch (Lio/sentry/time/Stopwatch;)V
-	public fun shouldSendStartMeasurements ()Z
-	public fun shouldSendStartMeasurements (Z)Z
 }
 
 public final class io/sentry/android/core/performance/AppStartMetrics$AppStartType : java/lang/Enum {
@@ -930,42 +404,9 @@ public abstract interface class io/sentry/android/core/performance/AppStartMetri
 	public abstract fun onHeadlessAppStart ()V
 }
 
-public final class io/sentry/android/core/performance/TimeSpan : java/lang/Comparable {
-	public fun <init> ()V
-	public fun compareTo (Lio/sentry/android/core/performance/TimeSpan;)I
-	public synthetic fun compareTo (Ljava/lang/Object;)I
-	public fun getDescription ()Ljava/lang/String;
-	public fun getDurationMs ()J
-	public fun getProjectedStopTimestamp ()Lio/sentry/SentryDate;
-	public fun getProjectedStopTimestampMs ()J
-	public fun getProjectedStopTimestampSecs ()D
-	public fun getStartTimestamp ()Lio/sentry/SentryDate;
-	public fun getStartTimestampMs ()J
-	public fun getStartTimestampSecs ()D
-	public fun getStartUptimeMs ()J
-	public fun hasNotStarted ()Z
-	public fun hasNotStopped ()Z
-	public fun hasStarted ()Z
-	public fun hasStopped ()Z
-	public fun reset ()V
-	public fun setDescription (Ljava/lang/String;)V
-	public fun setStartUnixTimeMs (J)V
-	public fun setStartedAt (J)V
-	public fun setStoppedAt (J)V
-	public fun setup (Ljava/lang/String;JJJ)V
-	public fun stop ()V
-}
-
 public final class io/sentry/android/core/performance/WindowContentChangedCallback : io/sentry/android/core/internal/gestures/WindowCallbackAdapter {
 	public fun <init> (Landroid/view/Window$Callback;Ljava/lang/Runnable;)V
 	public fun onContentChanged ()V
-}
-
-public final class io/sentry/android/core/util/AndroidLazyEvaluator {
-	public fun <init> (Lio/sentry/android/core/util/AndroidLazyEvaluator$AndroidEvaluator;)V
-	public fun getValue (Landroid/content/Context;)Ljava/lang/Object;
-	public fun resetValue ()V
-	public fun setValue (Ljava/lang/Object;)V
 }
 
 public abstract interface class io/sentry/android/core/util/AndroidLazyEvaluator$AndroidEvaluator {
