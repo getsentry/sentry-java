@@ -73,6 +73,13 @@ public final class InternalServices {
     return require(envelopeDiskCache, "envelopeDiskCache");
   }
 
+  // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
+  // The same instance matters, not an equal one.
+  @SuppressWarnings("ReferenceEquality")
+  boolean holdsExecutorService(final @NotNull ISentryExecutorService executorService) {
+    return this.executorService == executorService;
+  }
+
   /**
    * Shuts down the internal services that hold resources. On restart the executor finishes its
    * queued work first, because the previous init may still have tasks on it.

@@ -8,6 +8,7 @@ import io.sentry.cache.IEnvelopeCache;
 import io.sentry.transport.NoOpEnvelopeCache;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps the internal-service accessors on {@link SentryOptions} working until 9.0 removes them.
@@ -46,15 +47,27 @@ public final class LegacyOptionsBridge {
 
   /**
    * The executor a platform's init should hand out: the one already on {@code options}, unless
-   * there is none or a previous init that reused this options object closed it.
+   * there is none or a previous init that reused this options object closed it or is closing it.
    */
   public static @NotNull ISentryExecutorService executorOrNew(
       final @NotNull SentryOptions options) {
     final @NotNull ISentryExecutorService executorService = options.getExecutorService();
-    if (executorService instanceof NoOpSentryExecutorService || executorService.isClosed()) {
+    if (executorService instanceof NoOpSentryExecutorService
+        || executorService.isClosed()
+        || isPreviousInitExecutor(executorService)) {
       return new SentryExecutorService(options);
     }
     return executorService;
+  }
+
+  /**
+   * A re-init closes the previous init's executor by queuing the shutdown behind its pending work,
+   * so it may not report closed yet when the new init picks an executor.
+   */
+  private static boolean isPreviousInitExecutor(
+      final @NotNull ISentryExecutorService executorService) {
+    final @Nullable InternalServices previous = InternalServices.getCurrent();
+    return previous != null && previous.holdsExecutorService(executorService);
   }
 
   /**

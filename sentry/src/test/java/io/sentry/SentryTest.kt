@@ -21,6 +21,7 @@ import io.sentry.protocol.Feedback
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.SentryThread
+import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.NonOverridableNoOpSentryExecutorService
 import io.sentry.test.applyTestOptions
@@ -228,6 +229,24 @@ class SentryTest {
     initForTest { it.dsn = dsn }
 
     verify(previous).close(any())
+  }
+
+  @Test
+  fun `re-init with reused options does not reuse the executor it is closing`() {
+    // holds back the queued shutdown, as an executor still busy with earlier work would
+    val previous = DeferredExecutorService()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.executorService = previous
+      }
+    initForTest(options)
+
+    initForTest(options)
+
+    assertThat(options.executorService).isNotSameInstanceAs(previous)
+    assertThat(InternalServices.getCurrent()?.executorService)
+      .isSameInstanceAs(options.executorService)
   }
 
   @Test
