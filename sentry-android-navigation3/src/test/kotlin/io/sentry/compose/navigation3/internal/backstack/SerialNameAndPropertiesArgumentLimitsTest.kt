@@ -89,8 +89,11 @@ class SerialNameAndPropertiesArgumentLimitsTest {
 
     assertThat(converted)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/Report", droppedBy(ArgumentDropReason.CHARACTER_LIMIT)),
-        NormalizedSentryBackStackEntry("/Cart", mapOf("cartId" to "c-1")),
+        NormalizedSentryBackStackEntry(
+          "/Report",
+          arguments = droppedBy(ArgumentDropReason.CHARACTER_LIMIT),
+        ),
+        NormalizedSentryBackStackEntry("/Cart", arguments = mapOf("cartId" to "c-1")),
       )
       .inOrder()
   }
@@ -109,9 +112,15 @@ class SerialNameAndPropertiesArgumentLimitsTest {
 
     assertThat(converted)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/Catalog", mapOf("itemIds" to List(150) { it })),
-        NormalizedSentryBackStackEntry("/Draft", droppedBy(ArgumentDropReason.ENCODING_FAILED)),
-        NormalizedSentryBackStackEntry("/Cart", mapOf("cartId" to "c-1")),
+        NormalizedSentryBackStackEntry(
+          "/Catalog",
+          arguments = mapOf("itemIds" to List(150) { it }),
+        ),
+        NormalizedSentryBackStackEntry(
+          "/Draft",
+          arguments = droppedBy(ArgumentDropReason.ENCODING_FAILED),
+        ),
+        NormalizedSentryBackStackEntry("/Cart", arguments = mapOf("cartId" to "c-1")),
       )
       .inOrder()
   }

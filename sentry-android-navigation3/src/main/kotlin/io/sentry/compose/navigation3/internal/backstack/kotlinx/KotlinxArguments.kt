@@ -22,8 +22,9 @@ internal object KotlinxArguments {
    *
    * If the entry breaks an argument limit or can't be encoded, reports why to [onFailure] and
    * returns only the reason under [ARGUMENT_DROP_REASON_KEY], e.g., `{"dropped_by_sentry":
-   * "encoding_failed"}`. A host app mapper that copies or filters the arguments then passes the
-   * reason on as an ordinary argument.
+   * "encoding_failed"}`. The reason is an ordinary argument so that it survives if a host app
+   * mapper copies or filters these arguments. Otherwise, Sentry would record the entry as having no
+   * arguments rather than dropped ones.
    */
   fun encode(
     backStackEntry: Any,

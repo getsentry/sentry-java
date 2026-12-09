@@ -8,9 +8,9 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  * The core protocol for the subsystem that converts properties of back stack entries into Sentry
  * arguments.
  *
- * An [ArgumentSource] pushes information about one back stack entry's properties into a sink as the
- * source produces them. Sink implementations are expected to materialize the provided info into a
- * tree of arguments, where the tree has a bounded size and height.
+ * An [ArgumentSource] pushes information about one back stack entry's properties into an
+ * [ArgumentSink] as the source produces them. Sink implementations are expected to materialize the
+ * provided info into a tree of arguments, where the tree has a bounded size and height.
  *
  * Sinks must throw a [DropArgumentsException] if a write violates a constraint or [reject] is
  * called. Every write thereafter will throw the same exception. [TreeArgumentSink.write] runs a
