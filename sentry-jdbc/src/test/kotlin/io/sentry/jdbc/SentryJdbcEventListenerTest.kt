@@ -20,6 +20,7 @@ import io.sentry.TransactionContext
 import io.sentry.jdbc.DatabaseUtils.DatabaseDetails
 import io.sentry.protocol.SdkVersion
 import io.sentry.vendor.otel.sql.OtelSqlSanitizer
+import io.sentry.vendor.otel.sql.SqlQuery
 import java.sql.Driver
 import javax.sql.DataSource
 import kotlin.test.AfterTest
@@ -156,7 +157,7 @@ class SentryJdbcEventListenerTest {
     Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
       sanitizer
         .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
-        .thenThrow(IllegalStateException("lexer bug"))
+        .thenReturn(SqlQuery.create(null, null, null))
 
       sut.execute("jdbc:postgresql://localhost/app", sql)
     }
