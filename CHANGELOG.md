@@ -18,6 +18,7 @@
   - A forward change longer than the session duration (1h) ends a full-session recording, as reaching that duration does. When recording only for errors, such a change drops what was buffered before it.
 - Android: Keep CPU and memory samples aligned with the profile when the device clock changes during profiling ([#6591](https://github.com/getsentry/sentry-java/pull/6591))
 - Android: Keep slow and frozen frames and frame rates aligned with the profile when the device clock changes during profiling ([#6874](https://github.com/getsentry/sentry-java/pull/6874))
+- Android: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 
 ### Internal
 
