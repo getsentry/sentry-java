@@ -168,6 +168,7 @@ public final class ClientReportRecorder implements IClientReportRecorder {
 
   @Nullable
   ClientReport resetCountsAndGenerateClientReport() {
+    @SuppressWarnings("deprecation")
     final Date currentDate = DateUtils.getCurrentDateTime();
     final List<DiscardedEvent> discardedEvents = storage.resetCountsAndGet();
 

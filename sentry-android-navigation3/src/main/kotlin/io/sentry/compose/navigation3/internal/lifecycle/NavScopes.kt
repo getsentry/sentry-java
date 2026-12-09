@@ -10,7 +10,7 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /** The key under which nav context (i.e., the captured back stack) is stored in a scope. */
-internal const val NAVIGATION_CONTEXT_KEY: String = "Navigation"
+internal const val NAVIGATION_CONTEXT_KEY: String = "android_navigation"
 
 /**
  * An [INavScopes] implementation that lets us coordinate updates to navigation state across

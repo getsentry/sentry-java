@@ -509,7 +509,9 @@ public final class ActivityLifecycleIntegration
     }
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPreCreated(
       final @NotNull Activity activity, final @Nullable Bundle savedInstanceState) {
     final ActivityLifecycleSpanHelper helper =
@@ -564,7 +566,9 @@ public final class ActivityLifecycleIntegration
     }
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPreStarted(final @NotNull Activity activity) {
     final ActivityLifecycleSpanHelper helper = activitySpanHelpers.get(activity);
     if (helper != null) {
@@ -623,7 +627,9 @@ public final class ActivityLifecycleIntegration
     // empty override, required to avoid a api-level breaking super.onActivityPostResumed() calls
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPrePaused(@NotNull Activity activity) {
     // only executed if API >= 29 otherwise it happens on onActivityPaused
     // as the SDK may gets (re-)initialized mid activity lifecycle, ensure we set the flag here as
@@ -1074,11 +1080,7 @@ public final class ActivityLifecycleIntegration
     final SpanOptions spanOptions = new SpanOptions();
     setSpanOrigin(spanOptions);
     final @NotNull ISpan extendedSpan =
-        transaction.startChild(
-            APP_START_EXTENDED_OP,
-            APP_START_EXTENDED_DESC,
-            AndroidDateUtils.getCurrentSentryDateTime(),
-            spanOptions);
+        transaction.startChild(APP_START_EXTENDED_OP, APP_START_EXTENDED_DESC, spanOptions);
 
     return new AppStartExtension.ExtendedAppStart(transaction, extendedSpan);
   }

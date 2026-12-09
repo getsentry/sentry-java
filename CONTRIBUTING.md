@@ -91,6 +91,75 @@ or
 
 However, if your change did not intend to modify the public API, consider changing the method/property visibility or removing the change altogether.
 
+# Changelog
+
+If your change is user-facing, add an entry under the `## Unreleased` section of
+[CHANGELOG.md](CHANGELOG.md). Start the entry with the product or integration it affects, so users
+can find the changes relevant to them:
+
+```markdown
+- Session Replay: Fix first recording segment missing for replays in `buffer` mode ([#5753](https://github.com/getsentry/sentry-java/pull/5753))
+```
+
+Pick the prefix from the lists below. Reuse an existing prefix instead of inventing a variant. The
+prefix names a product, not the type of change: the subsection already says whether it is a fix or a
+feature, so don't use prefixes like `Fix:` or `Ref:`.
+
+Products, for changes to a feature that can span several modules:
+
+| Prefix | Covers |
+|---|---|
+| `Session Replay` | Session Replay, including masking |
+| `Tracing` | Transactions, spans, trace propagation and Android app start, TTID and TTFD |
+| `Profiling` | Android and JVM profiling, including `sentry-async-profiler` |
+| `Logs` | `Sentry.logger()` and log forwarding |
+| `Metrics` | `Sentry.metrics()` |
+| `Crons` | Check-ins and monitors |
+| `User Feedback` | The feedback API, widget and shake-to-report |
+| `Feature Flags` | `addFeatureFlag` and the feature flag buffer |
+| `NDK` | `sentry-android-ndk` and `sentry-android-ndk-outproc` |
+| `Distribution` | `sentry-android-distribution` |
+
+Integrations, for changes to one integration module:
+
+| Prefix | Modules |
+|---|---|
+| `Timber` | `sentry-android-timber` |
+| `Fragment` | `sentry-android-fragment` |
+| `Navigation` | `sentry-android-navigation` |
+| `Jetpack Navigation 3` | `sentry-android-navigation3` |
+| `SQLite` | `sentry-android-sqlite` |
+| `Compose` | `sentry-compose` |
+| `Apollo` | `sentry-apollo`, `sentry-apollo-3`, `sentry-apollo-4`, `sentry-apollo-5` |
+| `OkHttp` | `sentry-okhttp` |
+| `Ktor Client` | `sentry-ktor-client` |
+| `Kotlin Extensions` | `sentry-kotlin-extensions` |
+| `LaunchDarkly` | `sentry-launchdarkly-android`, `sentry-launchdarkly-server` |
+| `OpenFeature` | `sentry-openfeature` |
+| `Spring Boot` | `sentry-spring-boot*` |
+| `Spring` | `sentry-spring`, `sentry-spring-jakarta`, `sentry-spring-7` |
+| `Servlet` | `sentry-servlet`, `sentry-servlet-jakarta` |
+| `Logback` | `sentry-logback` |
+| `Log4j2` | `sentry-log4j2` |
+| `JUL` | `sentry-jul` |
+| `OpenTelemetry` | `sentry-opentelemetry-*` |
+| `GraphQL` | `sentry-graphql`, `sentry-graphql-22`, `sentry-graphql-core` |
+| `JDBC` | `sentry-jdbc` |
+| `JCache` | `sentry-jcache` |
+| `Kafka` | `sentry-kafka` |
+| `Quartz` | `sentry-quartz` |
+| `Reactor` | `sentry-reactor` |
+| `OpenFeign` | `sentry-openfeign` |
+| `Apache HTTP Client` | `sentry-apache-http-client-5` |
+
+When none of these fits, use:
+
+- `Android` for a change that only affects Android apps
+- `Backend` for a change that only affects JVM backend apps
+- `Core` for a change to the core workings of the SDK that affects every platform
+
+If your change needs no entry, add `#skip-changelog` to the PR description.
+
 # Linking issues
 
 If a PR should notify a linked issue after release, use a GitHub closing keyword in the PR

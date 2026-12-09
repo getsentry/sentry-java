@@ -399,7 +399,9 @@ final class AndroidOptionsInitializer {
                 () -> options.getExecutorService(),
                 () ->
                     new PerfettoProfiler(
-                        appContext, options.getLogger(), options.getExecutorService())));
+                        appContext, options.getLogger(), options.getExecutorService()),
+                options.getEpochClock(),
+                options.getMonotonicTicker()));
         // Report adoption of the Perfetto continuous profiling backend (API 35+).
         addIntegrationToSdkVersion("PerfettoContinuousProfiling");
       } else if (options.isEnableLegacyProfiling()) {
@@ -416,7 +418,9 @@ final class AndroidOptionsInitializer {
                 options.getLogger(),
                 options.getProfilingTracesDirPath(),
                 options.getProfilingTracesHz(),
-                () -> options.getExecutorService()));
+                () -> options.getExecutorService(),
+                options.getEpochClock(),
+                options.getMonotonicTicker()));
       } else if (options.isContinuousProfilingEnabled()) {
         options
             .getLogger()
@@ -515,6 +519,8 @@ final class AndroidOptionsInitializer {
     options.addIntegration(new SystemEventsBreadcrumbsIntegration(context));
     options.addIntegration(new NetworkBreadcrumbsIntegration(context, buildInfoProvider));
     if (isReplayAvailable) {
+      // TODO [v9]: Remove ICurrentDateProvider from ReplayIntegration (JAVA-827).
+      @SuppressWarnings("deprecation")
       final ReplayIntegration replay =
           new ReplayIntegration(context, CurrentDateProvider.getInstance());
       options.addIntegration(replay);

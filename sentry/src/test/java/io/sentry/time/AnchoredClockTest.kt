@@ -24,6 +24,17 @@ class AnchoredClockTest {
   }
 
   @Test
+  fun `at projects a tick read earlier, across a wall-clock step`() {
+    ticker.advance(120, MILLISECONDS)
+    val tick = ticker.tickNanos()
+    ticker.advance(5, SECONDS)
+    epoch.epochNanos -= SECONDS.toNanos(30)
+
+    assertThat(anchored.at(tick).epochNanos())
+      .isEqualTo(SECONDS.toNanos(1_700_000_000) + MILLISECONDS.toNanos(120))
+  }
+
+  @Test
   fun `a wall-clock step does not move a projected instant`() {
     ticker.advance(120, MILLISECONDS)
     epoch.epochNanos -= SECONDS.toNanos(30)
