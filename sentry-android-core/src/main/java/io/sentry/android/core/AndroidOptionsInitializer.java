@@ -9,12 +9,15 @@ import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import io.sentry.CompositePerformanceCollector;
 import io.sentry.DeduplicateMultithreadedEventProcessor;
 import io.sentry.DefaultCompositePerformanceCollector;
 import io.sentry.DefaultVersionDetector;
 import io.sentry.HybridSdkApi;
 import io.sentry.IContinuousProfiler;
+import io.sentry.IDebugManager;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
@@ -32,8 +35,15 @@ import io.sentry.SendFireAndForgetOutboxSender;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOpenTelemetryMode;
 import io.sentry.android.core.anr.AnrProfileRotationHelper;
+import io.sentry.android.core.anr.AnrProfileStore;
 import io.sentry.android.core.anr.AnrProfilingIntegration;
 import io.sentry.android.core.cache.AndroidEnvelopeCache;
+import io.sentry.android.core.hang.HandlerThreadPoster;
+import io.sentry.android.core.hang.HangCollectorSetup;
+import io.sentry.android.core.hang.HangManager;
+import io.sentry.android.core.hang.ThreadHangSignal;
+import io.sentry.android.core.hang.ThreadPoster;
+import io.sentry.android.core.hang.ThreadSampleCollector;
 import io.sentry.android.core.internal.debugmeta.AssetsDebugMetaLoader;
 import io.sentry.android.core.internal.gestures.AndroidViewGestureTargetLocator;
 import io.sentry.android.core.internal.modules.AssetsModulesLoader;
@@ -56,6 +66,9 @@ import io.sentry.internal.gestures.GestureTargetLocator;
 import io.sentry.internal.modules.NoOpModulesLoader;
 import io.sentry.internal.viewhierarchy.ViewHierarchyExporter;
 import io.sentry.protocol.SentryId;
+import io.sentry.time.EpochClock;
+import io.sentry.time.JavaMonotonicTicker;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.transport.CurrentDateProvider;
 import io.sentry.transport.NoOpTransportGate;
 import io.sentry.util.LazyEvaluator;
@@ -63,6 +76,7 @@ import io.sentry.util.Objects;
 import io.sentry.util.thread.NoOpThreadChecker;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -251,9 +265,12 @@ final class AndroidOptionsInitializer {
     if (options.getThreadChecker() instanceof NoOpThreadChecker) {
       options.setThreadChecker(AndroidThreadChecker.getInstance());
     }
-    if (options.getDebugManager() == null) {
-      options.setDebugManager(new AndroidDebugManager());
+    @Nullable IDebugManager debugManager = options.getDebugManager();
+    if (debugManager == null) {
+      debugManager = new AndroidDebugManager();
+      options.setDebugManager(debugManager);
     }
+    setupHangManager(options, debugManager);
     if (options.getSocketTagger() instanceof NoOpSocketTagger) {
       options.setSocketTagger(AndroidSocketTagger.getInstance());
     }
@@ -477,6 +494,10 @@ final class AndroidOptionsInitializer {
     options.addIntegration(AnrIntegrationFactory.create(context, buildInfoProvider));
 
     options.addIntegration(new AnrProfilingIntegration());
+    // Below API 30, AnrIntegration reports the same hangs.
+    if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.R) {
+      options.addIntegration(new NonFatalAnrIntegration());
+    }
 
     // registerActivityLifecycleCallbacks is only available if Context is an AppContext
     if (context instanceof Application) {
@@ -519,6 +540,38 @@ final class AndroidOptionsInitializer {
     options
         .getFeedbackOptions()
         .setFormHandler(new SentryAndroidOptions.AndroidUserFeedbackFormHandler());
+  }
+
+  private static void setupHangManager(
+      final @NotNull SentryAndroidOptions options, final @NotNull IDebugManager debugManager) {
+    if (options.getCacheDirPath() == null || options.getHangManager() != null) {
+      return;
+    }
+    final @NotNull Looper mainLooper = Looper.getMainLooper();
+    final @NotNull ThreadPoster mainThreadPoster = new HandlerThreadPoster(new Handler(mainLooper));
+    // options.getMonotonicTicker() counts device sleep, which would read as a hang.
+    final @NotNull MonotonicTicker ticker = JavaMonotonicTicker.getInstance();
+    final @NotNull EpochClock epochClock = options.getEpochClock();
+    final @NotNull HangManager manager =
+        new HangManager(
+            options,
+            AppState.getInstance(),
+            ticker,
+            epochClock,
+            HangManager.DEFAULT_POLLING_INTERVAL_MS,
+            HangManager.DEFAULT_MAX_RECORDING_TIME_MS,
+            HangManager.DEFAULT_EXECUTOR_FACTORY,
+            new ThreadHangSignal(
+                ticker,
+                debugManager,
+                mainThreadPoster,
+                HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS),
+            Collections.singletonList(
+                new HangCollectorSetup<>(
+                    new ThreadSampleCollector(mainLooper.getThread()),
+                    (stackTrace, record) -> record.addStackTrace(stackTrace),
+                    new AnrProfileStore(options))));
+    options.setHangManager(manager);
   }
 
   /**

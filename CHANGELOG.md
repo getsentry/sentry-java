@@ -11,6 +11,21 @@
 
 - Nav3: The navigation context is now sent as `android_navigation` with a `back_stack` field, instead of `Navigation` with a `Back Stack` field. Update any `beforeSend` callbacks or data scrubbing rules that use the old keys ([#6860](https://github.com/getsentry/sentry-java/pull/6860))
 
+### Features
+
+- Non-fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6721](https://github.com/getsentry/sentry-java/pull/6721))
+  See the [non-fatal ANR SDK docs](https://docs.sentry.io/platforms/android/) for a complete overview of this feature.
+  - Enable the feature via options:
+  ```kotlin
+  SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = <sample-rate>
+  }
+  ```
+  - Or via `AndroidManifest.xml`:
+  ```xml
+  <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
+  ```
+
 ### Fixes
 
 - Session Replay: Stop dropping or freezing video when the device clock changes mid-recording ([#6542](https://github.com/getsentry/sentry-java/pull/6542))
