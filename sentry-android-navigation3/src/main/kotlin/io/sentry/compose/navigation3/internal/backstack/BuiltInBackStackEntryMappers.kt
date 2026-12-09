@@ -100,8 +100,8 @@ internal class DeferredBackStackEntryMapper(
   create: () -> BackStackEntryMapper<Any>,
 ) : BackStackEntryMapper<Any> {
 
-  // PUBLICATION avoids holding a lock while mapper creation calls the app's logger.
-  private val mapper by lazy(LazyThreadSafetyMode.PUBLICATION, create)
+  // Publication mode lets us avoid holding a lock while mapper creation calls the app's logger.
+  private val mapper by lazy(mode = LazyThreadSafetyMode.PUBLICATION, initializer = create)
 
   override fun map(backStackEntry: Any): SentryBackStackEntry? = mapper.map(backStackEntry)
 }
