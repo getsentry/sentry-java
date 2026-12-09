@@ -50,6 +50,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Needs a monotonic ticker that does not advance during device sleep, so a device suspend does
  * not read as a hang.
+ *
+ * <p>A freeze of the whole process, for example a paused emulator or a sleeping host, still
+ * advances that ticker. The manager thread, a background thread that ticks every polling interval,
+ * stops during the freeze too. So an unexpected gap between two ticks on the manager thread means
+ * that the process was frozen: the manager drops the open hang and the signal measures again from
+ * the end of the freeze. A real hang blocks only the watched thread, not the manager thread. If it
+ * lasts past the freeze, the signal reports it again, with the duration from the end of the freeze.
  */
 @ApiStatus.Internal
 public final class HangManager {
@@ -60,6 +67,18 @@ public final class HangManager {
   public static final long DEFAULT_MAX_RECORDING_TIME_MS = 8_000;
 
   public static final long DEFAULT_SUSPICIOUS_THRESHOLD_MS = 300;
+
+  /**
+   * An unexpected gap of at least this long between two ticks on the manager thread means that the
+   * process was frozen. That background thread ticks every polling interval, even while the watched
+   * thread hangs, so only a freeze of the whole process stops it this long.
+   *
+   * <p>Above the suspicious threshold, so that a manager thread that is only starved on a busy
+   * device drops fewer real hangs. Below the default non-fatal ANR threshold of 700 ms, so that
+   * every freeze long enough to be reported with the default options is detected. A shorter freeze
+   * reads as a hang that ends right after the freeze, too short to be reported.
+   */
+  private static final long PROCESS_FREEZE_THRESHOLD_MS = 500;
 
   /**
    * Creates the executor of the manager thread. It must run one task at a time on one thread, in
@@ -97,6 +116,10 @@ public final class HangManager {
   private final @NotNull Set<HangRecordingListener> subscriptions = new LinkedHashSet<>();
   private boolean signalStarted;
   private @Nullable Future<?> tickFuture;
+
+  /** The next tick on the manager thread runs before this, unless the process was frozen. */
+  private @NotNull Deadline nextTickDeadline;
+
   private @Nullable HangRecorder activeRecorder;
 
   private final @NotNull AppState.AppStateListener appStateListener =
@@ -135,6 +158,7 @@ public final class HangManager {
     this.executorFactory = executorFactory;
     this.signal = signal;
     this.collectors = Collections.unmodifiableList(new ArrayList<>(collectors));
+    this.nextTickDeadline = Deadline.passed(ticker);
   }
 
   /**
@@ -247,6 +271,7 @@ public final class HangManager {
     // next foreground.
     signal.start(nowMs());
     signalStarted = true;
+    nextTickDeadline = processFreezeDeadline();
     tickFuture =
         self.scheduleWithFixedDelay(this::tick, 0, pollingIntervalMs, TimeUnit.MILLISECONDS);
   }
@@ -275,6 +300,12 @@ public final class HangManager {
   private void tick() {
     try {
       final long nowMs = nowMs();
+      final boolean processWasFrozen = nextTickDeadline.hasPassed();
+      nextTickDeadline = processFreezeDeadline();
+      if (processWasFrozen) {
+        restartAfterProcessFreeze(nowMs);
+        return;
+      }
       final @Nullable HangSignal.Change change = signal.check(nowMs);
       if (change != null) {
         handleSignalChange(change, nowMs);
@@ -287,6 +318,30 @@ public final class HangManager {
       // scheduleWithFixedDelay stops all later ticks after an exception.
       ExceptionUtils.rethrowIfFatal(t);
       options.getLogger().log(SentryLevel.ERROR, "HangManager tick failed", t);
+    }
+  }
+
+  private @NotNull Deadline processFreezeDeadline() {
+    return Deadline.after(ticker, PROCESS_FREEZE_THRESHOLD_MS, TimeUnit.MILLISECONDS);
+  }
+
+  /**
+   * The manager thread did not run during the gap either, so the whole process was frozen. The
+   * watched thread could not run in that time, so the gap is not a hang of that thread.
+   */
+  private void restartAfterProcessFreeze(final long nowMs) {
+    options
+        .getLogger()
+        .log(
+            SentryLevel.DEBUG,
+            "The hang manager thread did not tick for at least %d ms, so the process was frozen."
+                + " Hang detection starts again.",
+            PROCESS_FREEZE_THRESHOLD_MS);
+    cancelRecord();
+    try {
+      signal.stop();
+    } finally {
+      signal.start(nowMs);
     }
   }
 

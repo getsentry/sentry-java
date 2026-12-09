@@ -98,10 +98,25 @@ class HangManagerTest {
 
   private fun nowMs(): Long = TimeUnit.NANOSECONDS.toMillis(ticker.tickNanos())
 
-  private fun advance(ms: Long) {
-    ticker.advance(ms, MILLISECONDS)
-    unixTimeMs += ms
+  /**
+   * Moves the clocks by [ms]. While the signal runs, ticks once per polling interval on the way, as
+   * the manager thread does, and leaves the last tick to the test. With [mimicFreeze], moves the
+   * clocks without a tick, as a freeze of the whole process does.
+   */
+  private fun advance(ms: Long, mimicFreeze: Boolean = false) {
+    var remainingMs = ms
+    while (!mimicFreeze && remainingMs > DEFAULT_POLLING_INTERVAL_MS && isTicking()) {
+      ticker.advance(DEFAULT_POLLING_INTERVAL_MS, MILLISECONDS)
+      unixTimeMs += DEFAULT_POLLING_INTERVAL_MS
+      executor.runTick()
+      remainingMs -= DEFAULT_POLLING_INTERVAL_MS
+    }
+    ticker.advance(remainingMs, MILLISECONDS)
+    unixTimeMs += remainingMs
   }
+
+  private fun isTicking(): Boolean =
+    executors.isNotEmpty() && executor.activePeriodicTasks.isNotEmpty()
 
   private fun startInForeground() {
     manager.subscribe(listener)
@@ -201,7 +216,7 @@ class HangManagerTest {
   @Test
   fun `check gets the time of the tick`() {
     startInForeground()
-    advance(100)
+    advance(DEFAULT_POLLING_INTERVAL_MS)
 
     executor.runTick()
 
@@ -253,7 +268,10 @@ class HangManagerTest {
     val record = records.single()
     assertThat(record.durationMs).isEqualTo(idleSinceMs - suspiciousSinceMs)
     assertThat(record.startTimestampMs).isEqualTo(timestampAtOpenMs - 300)
-    assertThat(recordedValues().single()).containsExactly("s1")
+    // One sample at the start of the hang and one at each tick of the 1_000 ms.
+    assertThat(recordedValues().single())
+      .containsExactlyElementsIn((1..16).map { "s$it" })
+      .inOrder()
   }
 
   @Test
@@ -288,16 +306,16 @@ class HangManagerTest {
   fun `sampling stops at maxRecordingTime counted from the monotonic start of the hang`() {
     startInForeground()
     openHangInTick(300)
-    collector.calls.clear()
 
     advance(DEFAULT_MAX_RECORDING_TIME_MS - 300 - 1)
+    val samplesBefore = collector.calls.size
     executor.runTick()
-    assertThat(collector.calls).hasSize(1)
+    assertThat(collector.calls).hasSize(samplesBefore + 1)
 
     advance(1)
     executor.runTick()
     sdkExecutor.runAll()
-    assertThat(collector.calls).hasSize(1)
+    assertThat(collector.calls).hasSize(samplesBefore + 1)
     assertThat(records).isEmpty()
   }
 
@@ -1134,16 +1152,124 @@ class HangManagerTest {
   }
 
   @Test
+  fun `a tick gap longer than the process freeze threshold drops the open hang`() {
+    startInForeground()
+    openHangInTick(300)
+
+    advance(PROCESS_FREEZE_THRESHOLD_MS + 1, mimicFreeze = true)
+    executor.runTick()
+    reportIdle()
+
+    assertThat(recordedValues()).isEmpty()
+  }
+
+  @Test
+  fun `a process freeze restarts the signal from its end without a check`() {
+    startInForeground()
+    executor.runTick()
+    val checks = signal.checksMs.size
+
+    advance(PROCESS_FREEZE_THRESHOLD_MS + 1, mimicFreeze = true)
+    executor.runTick()
+
+    assertThat(signal.startTimesMs.last()).isEqualTo(nowMs())
+    assertThat(signal.startCount).isEqualTo(2)
+    assertThat(signal.isStarted).isTrue()
+    assertThat(signal.checksMs).hasSize(checks)
+    verify(logger)
+      .log(
+        eq(SentryLevel.DEBUG),
+        eq(
+          "The hang manager thread did not tick for at least %d ms, so the process was frozen." +
+            " Hang detection starts again.",
+        ),
+        eq(PROCESS_FREEZE_THRESHOLD_MS),
+      )
+  }
+
+  @Test
+  fun `a hang that the signal reports after a process freeze is recorded`() {
+    startInForeground()
+    advance(PROCESS_FREEZE_THRESHOLD_MS + 1, mimicFreeze = true)
+    executor.runTick()
+
+    advance(DEFAULT_POLLING_INTERVAL_MS)
+    openHangInTick(0)
+    advance(100)
+    reportIdle()
+
+    sdkExecutor.runAll()
+    assertThat(records.single().durationMs).isEqualTo(100)
+  }
+
+  @Test
+  fun `ticks at the polling interval keep the open hang`() {
+    startInForeground()
+    openHangInTick(300)
+
+    tickEvery66Ms(10)
+    reportIdle()
+
+    sdkExecutor.runAll()
+    assertThat(records).hasSize(1)
+    assertThat(signal.startCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `a tick gap just below the process freeze threshold is not a freeze`() {
+    startInForeground()
+    openHangInTick(300)
+
+    advance(PROCESS_FREEZE_THRESHOLD_MS - 1, mimicFreeze = true)
+    reportIdle()
+
+    sdkExecutor.runAll()
+    assertThat(records).hasSize(1)
+    assertThat(signal.startCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `a tick gap of exactly the process freeze threshold is a freeze`() {
+    startInForeground()
+    openHangInTick(300)
+
+    advance(PROCESS_FREEZE_THRESHOLD_MS, mimicFreeze = true)
+    executor.runTick()
+    reportIdle()
+
+    sdkExecutor.runAll()
+    assertThat(records).isEmpty()
+    assertThat(signal.startCount).isEqualTo(2)
+  }
+
+  @Test
+  fun `the first tick after foreground counts its gap from the start of the signal`() {
+    startInForeground()
+    executor.runTick()
+    appStateProvider.background()
+    executor.runPending()
+    advance(10_000)
+
+    appStateProvider.foreground()
+    executor.runPending()
+    executor.runTick()
+
+    assertThat(signal.startCount).isEqualTo(2)
+  }
+
+  @Test
   fun `manager on the default executor records the stack of the watched thread`() {
     val parked = Thread { while (!Thread.currentThread().isInterrupted) LockSupport.park() }
     parked.isDaemon = true
     parked.start()
-    var posts = 0
+    // The probe runs only at the 5th tick after a hang started. A slow machine can delay a tick
+    // long enough to read as a process freeze, which drops the hang; the next hang then starts the
+    // count again. Only the manager thread uses this count.
+    var postsSinceHangStarted = -1
     val poster =
       object : ThreadPoster {
-        // The probe runs only at the 10th tick, so the thread looks blocked for about 600 ms.
         override fun post(runnable: Runnable) {
-          if (++posts == 10) {
+          if (postsSinceHangStarted >= 0 && ++postsSinceHangStarted == 5) {
             runnable.run()
           }
         }
@@ -1180,7 +1306,10 @@ class HangManagerTest {
 
     val recordingListener =
       object : HangRecordingListener {
-        override fun onHangStarted() = HangRecordingRequest(true, false)
+        override fun onHangStarted(): HangRecordingRequest {
+          postsSinceHangStarted = 0
+          return HangRecordingRequest(true, false)
+        }
 
         override fun onHangRecorded(hangRecord: HangRecord) {
           record = hangRecord
@@ -1343,6 +1472,9 @@ class HangManagerTest {
   }
 
   private companion object {
+    // The value of the private constant in HangManager.
+    const val PROCESS_FREEZE_THRESHOLD_MS = 500L
+
     /**
      * Puts each value into the record as the method of a stack frame, so a test can read it back.
      */
