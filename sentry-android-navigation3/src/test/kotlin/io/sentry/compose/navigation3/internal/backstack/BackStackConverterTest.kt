@@ -391,7 +391,10 @@ class BackStackConverterTest {
 
     assertThat(routes)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/SettingsScreen", mapOf("section" to "privacy")),
+        NormalizedSentryBackStackEntry(
+          "/SettingsScreen",
+          arguments = mapOf("section" to "privacy"),
+        ),
         NormalizedSentryBackStackEntry(
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
@@ -436,7 +439,10 @@ class BackStackConverterTest {
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
         ),
-        NormalizedSentryBackStackEntry("/SettingsScreen", mapOf("section" to "privacy")),
+        NormalizedSentryBackStackEntry(
+          "/SettingsScreen",
+          arguments = mapOf("section" to "privacy"),
+        ),
       )
       .inOrder()
   }
@@ -464,7 +470,7 @@ class BackStackConverterTest {
 
     assertThat(routes)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/ProductScreen", mapOf("productId" to "sku-1")),
+        NormalizedSentryBackStackEntry("/ProductScreen", arguments = mapOf("productId" to "sku-1")),
         NormalizedSentryBackStackEntry(
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
@@ -508,7 +514,7 @@ class BackStackConverterTest {
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
         ),
-        NormalizedSentryBackStackEntry("/ProductScreen", mapOf("productId" to "sku-1")),
+        NormalizedSentryBackStackEntry("/ProductScreen", arguments = mapOf("productId" to "sku-1")),
       )
       .inOrder()
   }

@@ -1,6 +1,5 @@
 package io.sentry.compose.navigation3.internal.backstack
 
-import androidx.lifecycle.LifecycleEventObserver
 import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScope
@@ -409,9 +408,9 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Invocations should be confined to the same thread as the
- * [LifecycleEventObserver] callbacks through which the [NavLeaseCoordinator] observes the attached
- * lifecycle.
+ * This class is ***not*** thread-safe. Confine its use to the main thread. The
+ * [NavLeaseCoordinator] it registers with acts on the nav root's lifecycle callbacks, which Android
+ * delivers on the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,
