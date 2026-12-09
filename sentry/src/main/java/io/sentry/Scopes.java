@@ -3,6 +3,7 @@ package io.sentry;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.SessionEndHint;
 import io.sentry.hints.SessionStartHint;
+import io.sentry.internal.InternalServices;
 import io.sentry.logger.ILoggerApi;
 import io.sentry.logger.LoggerApi;
 import io.sentry.metrics.IMetricsApi;
@@ -475,6 +476,14 @@ public final class Scopes implements IScopes {
         // those transactions. It self-terminates once idle (allowCoreThreadTimeOut).
         if (!isRestarting) {
           getOptions().getTimerExecutorService().close(getOptions().getShutdownTimeoutMillis());
+        }
+        // Before the clients, so work still queued on the executor, such as sending cached
+        // envelopes, can send through them. The current services, not this fork's: on the JVM a
+        // thread may still hold a fork from an earlier init.
+        final @Nullable InternalServices services = InternalServices.getCurrent();
+        if (services != null) {
+          services.close(
+              isRestarting, getOptions().getShutdownTimeoutMillis(), getOptions().getLogger());
         }
 
         // TODO: should we end session before closing client?

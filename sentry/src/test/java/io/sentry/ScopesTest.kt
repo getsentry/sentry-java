@@ -8,6 +8,7 @@ import io.sentry.clientreport.DiscardReason
 import io.sentry.clientreport.DiscardedEvent
 import io.sentry.hints.SessionEndHint
 import io.sentry.hints.SessionStartHint
+import io.sentry.internal.InternalServices
 import io.sentry.logger.SentryLogParameters
 import io.sentry.metrics.MetricsUnit
 import io.sentry.metrics.SentryMetricsParameters
@@ -46,6 +47,7 @@ import org.mockito.kotlin.check
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -2043,16 +2045,23 @@ class ScopesTest {
   }
 
   @Test
-  fun `Scopes close leaves the executor for Sentry to close`() {
+  fun `Scopes close shuts down the current internal services' executor before the client`() {
     val executor = mock<ISentryExecutorService>()
     val options =
       SentryOptions().apply {
         dsn = "https://key@sentry.io/proj"
         executorService = executor
       }
-    val sut = createScopes(options)
+    val client = createSentryClientMock()
+    // creating the test scopes inits Sentry, which puts the executor into the current services
+    val sut = createTestScopes(options).also { it.bindClient(client) }
+    assertSame(executor, InternalServices.getCurrent()?.executorService)
+
     sut.close()
-    verify(executor, never()).close(any())
+
+    val inOrder = inOrder(executor, client)
+    inOrder.verify(executor).close(any())
+    inOrder.verify(client).close(eq(false))
   }
 
   @Test
