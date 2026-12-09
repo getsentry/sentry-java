@@ -52,7 +52,9 @@ Spotless skips `io/sentry/vendor/**`, which keeps them byte-identical.
 5. If the vendored files start depending on another upstream file, add it to `paths` and `targets`
    in the script, to the Error Prone and Javadoc exclusion lists in `sentry/build.gradle.kts`, and
    to the notices entry.
-6. Run `./gradlew :sentry:test --tests 'io.sentry.util.sql.*'`. A compile error in an `AutoValue_*`
+6. Run `make format api`: `SqlQuery`, `SqlDialect` and `StringUtils` are public, so an upstream
+   signature change shows in `sentry/api/sentry.api`. Then run
+   `./gradlew :sentry:test --tests 'io.sentry.util.sql.*'`. A compile error in an `AutoValue_*`
    class means upstream changed a property: rewrite the class as AutoValue would generate it.
    Settle `SqlQueryAnalyzerKnownLeakTest` as described under Leak corpus. Then run the
    integration tests that assert literal sanitized queries (`:sentry-jdbc:test`,

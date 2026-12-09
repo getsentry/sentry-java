@@ -11,9 +11,9 @@ import kotlin.test.Test
  * list only shrinks: once removed, a fixed leak that returns fails as a new leak. The grammar is
  * pinned, so this fails only on the sync or change that fixes the leak.
  *
- * Cases are analyzed without a length limit: a cut can hide a leak that production limits (32 KiB
- * for JDBC, 8 KiB for Android SQLite) would not. Every case must also give a text: `null` text
- * means an internal failure, which would hide a leak.
+ * Cases are analyzed without the integrations' length limits (32 KiB for JDBC, 8 KiB for Android
+ * SQLite), as a cut can hide a leak; the grammar's own 32 KiB output cap still applies. Every case
+ * must also give a text: `null` text means an internal failure, which would hide a leak.
  */
 class SqlQueryAnalyzerKnownLeakTest {
 
