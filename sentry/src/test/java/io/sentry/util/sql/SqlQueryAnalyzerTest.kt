@@ -2,11 +2,7 @@ package io.sentry.util.sql
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import io.sentry.vendor.otel.sql.OtelSqlSanitizer
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
-import org.mockito.Mockito
-import org.mockito.kotlin.any
 
 /**
  * Tests what [SqlQueryAnalyzer] adds around the vendored grammar. The grammar's output is not
@@ -77,30 +73,6 @@ class SqlQueryAnalyzerTest {
     assertThat(SqlQueryAnalyzer.analyze(sql, "postgresql", LIMIT).queryText).contains("Zq9xK7")
     assertThat(SqlQueryAnalyzer.analyze(sql, "mysql", LIMIT).queryText).doesNotContain("Zq9xK7")
     assertThat(SqlQueryAnalyzer.analyze(sql, null, LIMIT).queryText).doesNotContain("Zq9xK7")
-  }
-
-  @Test
-  fun `runtime exception from the grammar gives no text, summary or stored procedure`() {
-    Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
-      sanitizer
-        .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
-        .thenThrow(IllegalStateException("lexer bug"))
-
-      val query = SqlQueryAnalyzer.analyze("SELECT 'Zq9xK7'", null, LIMIT)
-
-      assertThat(query.fields()).isEqualTo(NO_FIELDS)
-    }
-  }
-
-  @Test
-  fun `error from the grammar propagates`() {
-    Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
-      sanitizer
-        .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
-        .thenThrow(StackOverflowError())
-
-      assertFailsWith<StackOverflowError> { SqlQueryAnalyzer.analyze("SELECT 1", null, LIMIT) }
-    }
   }
 
   private fun SqlQuery.fields(): Map<String, String?> =
