@@ -3,18 +3,21 @@ package io.sentry.android.core;
 import android.annotation.SuppressLint;
 import android.os.Debug;
 import android.os.Process;
-import android.os.SystemClock;
 import io.sentry.DateUtils;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.PerformanceCollectionData;
 import io.sentry.SentryLevel;
-import io.sentry.SentryNanotimeDate;
 import io.sentry.SentryUUID;
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
 import io.sentry.profilemeasurements.ProfileMeasurement;
 import io.sentry.profilemeasurements.ProfileMeasurementValue;
+import io.sentry.time.AnchoredClock;
+import io.sentry.time.EpochClock;
+import io.sentry.time.MonotonicTicker;
+import io.sentry.time.SystemEpochClock;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
@@ -26,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -80,6 +82,11 @@ public final class AndroidProfiler {
 
   private static final int PROFILING_TIMEOUT_MILLIS = 30_000;
   private long profileStartNanos = 0;
+  // Samples and frames get their timestamps from it rather than from the wall clock when they were
+  // taken, so a clock change during the profile cannot move them.
+  private @Nullable AnchoredClock profileClock = null;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker ticker;
   private final @NotNull File traceFilesDir;
   private final int intervalUs;
   private @Nullable Future<?> scheduledFinish = null;
@@ -99,6 +106,7 @@ public final class AndroidProfiler {
   private volatile boolean isRunning = false;
   final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
 
+  /** Kept for sentry-react-native, which calls this constructor. */
   public AndroidProfiler(
       final @NotNull String tracesFilesDirPath,
       final int intervalUs,
@@ -106,6 +114,29 @@ public final class AndroidProfiler {
       final @Nullable LazyEvaluator.Evaluator<ISentryExecutorService>
               timeoutExecutorServiceSupplier,
       final @NotNull ILogger logger) {
+    this(
+        tracesFilesDirPath,
+        intervalUs,
+        frameMetricsCollector,
+        timeoutExecutorServiceSupplier,
+        logger,
+        SystemEpochClock.getInstance(),
+        AndroidMonotonicTicker.getInstance());
+  }
+
+  /**
+   * @param ticker must be the {@link io.sentry.SentryOptions#getMonotonicTicker()} that stamps the
+   *     {@link PerformanceCollectionData} passed to {@link #endAndCollect}.
+   */
+  public AndroidProfiler(
+      final @NotNull String tracesFilesDirPath,
+      final int intervalUs,
+      final @NotNull SentryFrameMetricsCollector frameMetricsCollector,
+      final @Nullable LazyEvaluator.Evaluator<ISentryExecutorService>
+              timeoutExecutorServiceSupplier,
+      final @NotNull ILogger logger,
+      final @NotNull EpochClock epochClock,
+      final @NotNull MonotonicTicker ticker) {
     this.traceFilesDir =
         new File(Objects.requireNonNull(tracesFilesDirPath, "TracesFilesDirPath is required"));
     this.intervalUs = intervalUs;
@@ -114,6 +145,8 @@ public final class AndroidProfiler {
     this.timeoutExecutorServiceSupplier = timeoutExecutorServiceSupplier;
     this.frameMetricsCollector =
         Objects.requireNonNull(frameMetricsCollector, "SentryFrameMetricsCollector is required");
+    this.epochClock = epochClock;
+    this.ticker = ticker;
   }
 
   @SuppressLint("NewApi")
@@ -139,6 +172,11 @@ public final class AndroidProfiler {
       slowFrameRenderMeasurements.clear();
       frozenFrameRenderMeasurements.clear();
 
+      // Set before the frame listener is registered, since the listener reads both.
+      profileStartNanos = ticker.tickNanos();
+      final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
+      profileClock = clock;
+
       frameMetricsCollectorId =
           frameMetricsCollector.startCollection(
               new SentryFrameMetricsCollector.FrameMetricsCollectorListener() {
@@ -153,15 +191,12 @@ public final class AndroidProfiler {
                     final boolean isSlow,
                     final boolean isFrozen,
                     final float refreshRate) {
-                  // profileStartNanos is calculated through SystemClock.elapsedRealtimeNanos(),
-                  // but frameEndNanos uses System.nanotime(), so we convert it to get the timestamp
-                  // relative to profileStartNanos
-                  final long timestampNanos = new SentryNanotimeDate().nanoTimestamp();
-                  final long frameTimestampRelativeNanos =
-                      frameEndNanos
-                          - System.nanoTime()
-                          + SystemClock.elapsedRealtimeNanos()
-                          - profileStartNanos;
+                  // profileStartNanos is read from the ticker, but frameEndNanos uses
+                  // System.nanotime(), so we convert it to get the timestamp relative to
+                  // profileStartNanos
+                  final long frameEndTick = frameEndNanos - System.nanoTime() + ticker.tickNanos();
+                  final long frameTimestampRelativeNanos = frameEndTick - profileStartNanos;
+                  final long timestampNanos = clock.at(frameEndTick).epochNanos();
 
                   // We don't allow negative relative timestamps.
                   // So we add a check, even if this should never happen.
@@ -201,8 +236,8 @@ public final class AndroidProfiler {
             e);
       }
 
-      profileStartNanos = SystemClock.elapsedRealtimeNanos();
-      final @NotNull Date profileStartTimestamp = DateUtils.getCurrentDateTime();
+      final @NotNull Date profileStartTimestamp =
+          DateUtils.getDateTime(clock.startTime().epochMillis());
       long profileStartCpuMillis = Process.getElapsedCpuTime();
 
       // We don't make any check on the file existence or writeable state, because we don't want to
@@ -247,7 +282,7 @@ public final class AndroidProfiler {
       }
       frameMetricsCollector.stopCollection(frameMetricsCollectorId);
 
-      long transactionEndNanos = SystemClock.elapsedRealtimeNanos();
+      long transactionEndNanos = ticker.tickNanos();
       long transactionEndCpuMillis = Process.getElapsedCpuTime();
 
       if (traceFile == null) {
@@ -303,14 +338,8 @@ public final class AndroidProfiler {
   private void putPerformanceCollectionDataInMeasurements(
       final @Nullable List<PerformanceCollectionData> performanceCollectionData) {
 
-    // This difference is required, since the PerformanceCollectionData timestamps are expressed in
-    // terms of System.currentTimeMillis() and measurements timestamps require the nanoseconds since
-    // the beginning, expressed with SystemClock.elapsedRealtimeNanos()
-    long timestampDiff =
-        SystemClock.elapsedRealtimeNanos()
-            - profileStartNanos
-            - TimeUnit.MILLISECONDS.toNanos(System.currentTimeMillis());
-    if (performanceCollectionData != null) {
+    final @Nullable AnchoredClock clock = profileClock;
+    if (performanceCollectionData != null && clock != null) {
       final @NotNull ArrayDeque<ProfileMeasurementValue> memoryUsageMeasurements =
           new ArrayDeque<>(performanceCollectionData.size());
       final @NotNull ArrayDeque<ProfileMeasurementValue> nativeMemoryUsageMeasurements =
@@ -320,8 +349,8 @@ public final class AndroidProfiler {
 
       synchronized (performanceCollectionData) {
         for (final @NotNull PerformanceCollectionData data : performanceCollectionData) {
-          final long nanoTimestamp = data.getNanoTimestamp();
-          final long relativeStartNs = nanoTimestamp + timestampDiff;
+          final long relativeStartNs = data.getTickNanos() - profileStartNanos;
+          final long nanoTimestamp = clock.at(data.getTickNanos()).epochNanos();
 
           if (data.hasCpuUsagePercentage()) {
             cpuUsageMeasurements.add(

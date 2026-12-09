@@ -161,7 +161,7 @@ private object PlainScreenScopeProbe {
       state =
         "Transaction: ${transaction?.name} (${transaction?.operation})\n" +
           "Screen: ${scope.screen}\n" +
-          "Navigation: ${scope.contexts["Navigation"]}"
+          "Navigation: ${scope.contexts["android_navigation"]}"
     }
     return state
   }

@@ -1,6 +1,7 @@
 package io.sentry
 
 import io.sentry.SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForget
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SdkVersion
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
@@ -38,6 +39,17 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
 
     fun getSut(): SendCachedEnvelopeFireAndForgetIntegration =
       SendCachedEnvelopeFireAndForgetIntegration(callback)
+
+    fun register(
+      integration: SendCachedEnvelopeFireAndForgetIntegration,
+      executorService: ISentryExecutorService,
+    ) {
+      integration.register(
+        scopes,
+        options,
+        InternalServices.builder().executorService(executorService).buildForTest(),
+      )
+    }
   }
 
   private val fixture = Fixture()
@@ -74,8 +86,7 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
   fun `when Factory returns null, register logs and exit`() {
     val sut = SendCachedEnvelopeFireAndForgetIntegration(CustomFactory())
     fixture.options.cacheDirPath = "abc"
-    fixture.options.executorService = ImmediateExecutorService()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
     verify(fixture.logger).log(eq(SentryLevel.ERROR), eq("SendFireAndForget factory is null."))
     verify(fixture.sender, never()).send()
   }
@@ -93,10 +104,11 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
   @Test
   fun `register does not throw on executor shut down`() {
     fixture.options.cacheDirPath = "cache"
-    fixture.options.executorService.close(0)
+    val executorService = SentryExecutorService(fixture.options)
+    executorService.close(0)
     whenever(fixture.callback.create(any(), any())).thenReturn(mock())
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, executorService)
     verify(fixture.logger)
       .log(
         eq(SentryLevel.ERROR),
@@ -110,12 +122,11 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
   @Test
   fun `registers for network connection changes`() {
     val connectionStatusProvider = mock<IConnectionStatusProvider>()
-    fixture.options.executorService = ImmediateExecutorService()
     fixture.options.connectionStatusProvider = connectionStatusProvider
     fixture.options.cacheDirPath = "cache"
 
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
     verify(connectionStatusProvider).addConnectionStatusObserver(any())
   }
 
@@ -139,12 +150,11 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
     val connectionStatusProvider = mock<IConnectionStatusProvider>()
     whenever(connectionStatusProvider.connectionStatus)
       .thenReturn(IConnectionStatusProvider.ConnectionStatus.UNKNOWN)
-    fixture.options.executorService = ImmediateExecutorService()
     fixture.options.connectionStatusProvider = connectionStatusProvider
     fixture.options.cacheDirPath = "cache"
 
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
 
     verify(fixture.sender).send()
   }
@@ -154,12 +164,11 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
     val connectionStatusProvider = mock<IConnectionStatusProvider>()
     whenever(connectionStatusProvider.connectionStatus)
       .thenReturn(IConnectionStatusProvider.ConnectionStatus.DISCONNECTED)
-    fixture.options.executorService = ImmediateExecutorService()
     fixture.options.connectionStatusProvider = connectionStatusProvider
     fixture.options.cacheDirPath = "cache"
 
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
 
     // when there's no connection no factory create call should be done
     verify(fixture.sender, never()).send()
@@ -199,29 +208,26 @@ class SendCachedEnvelopeFireAndForgetIntegrationTest {
 
   @Test
   fun `register runs on executor service`() {
-    fixture.options.executorService = ImmediateExecutorService()
     fixture.options.cacheDirPath = "cache"
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
     verify(fixture.callback).create(eq(fixture.scopes), eq(fixture.options))
   }
 
   @Test
   fun `does not register on fake executor service`() {
-    fixture.options.executorService = mock()
     fixture.options.cacheDirPath = "cache"
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, mock())
     verify(fixture.callback, never()).create(any(), any())
   }
 
   @Test
   fun `when closed after register, does nothing`() {
     val deferredExecutorService = DeferredExecutorService()
-    fixture.options.executorService = deferredExecutorService
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, deferredExecutorService)
     verify(fixture.sender, never()).send()
     sut.close()
 

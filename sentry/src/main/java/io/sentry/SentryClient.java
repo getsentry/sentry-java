@@ -1,5 +1,6 @@
 package io.sentry;
 
+import io.sentry.cache.IEnvelopeCache;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.exception.SentryEnvelopeException;
 import io.sentry.hints.AbnormalExit;
@@ -49,12 +50,19 @@ public final class SentryClient implements ISentryClient {
   }
 
   public SentryClient(final @NotNull SentryOptions options) {
+    this(options, options.getEnvelopeDiskCache());
+  }
+
+  SentryClient(final @NotNull SentryOptions options, final @NotNull IEnvelopeCache envelopeCache) {
     this.options = Objects.requireNonNull(options, "SentryOptions is required.");
     this.enabled = true;
 
     ITransportFactory transportFactory = options.getTransportFactory();
-    if (transportFactory instanceof NoOpTransportFactory) {
-      transportFactory = new AsyncHttpTransportFactory();
+    // The SDK's factory holds the envelope cache of the init that built it, so a re-init that
+    // reuses the options needs a new one.
+    if (transportFactory instanceof NoOpTransportFactory
+        || transportFactory instanceof AsyncHttpTransportFactory) {
+      transportFactory = new AsyncHttpTransportFactory(envelopeCache);
       options.setTransportFactory(transportFactory);
     }
 

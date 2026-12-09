@@ -14,6 +14,7 @@ import io.sentry.Breadcrumb
 import io.sentry.IScopes
 import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import java.util.concurrent.CountDownLatch
@@ -49,6 +50,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val context = mock<Context>()
     var options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
+    lateinit var services: InternalServices
     lateinit var shadowActivityManager: ShadowActivityManager
 
     fun getSut(
@@ -62,8 +64,8 @@ class SystemEventsBreadcrumbsIntegrationTest {
         SentryAndroidOptions().apply {
           isEnableSystemEventBreadcrumbs = enableSystemEventBreadcrumbs
           isEnableSystemEventBreadcrumbsExtras = enableSystemEventBreadcrumbsExtras
-          this.executorService = executorService
         }
+      services = InternalServices.builder().executorService(executorService).buildForTest()
       return SystemEventsBreadcrumbsIntegration(
         contextForSut,
         SystemEventsBreadcrumbsIntegration.getDefaultActions().toTypedArray(),
@@ -94,7 +96,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When system events breadcrumb is enabled, it registers callback`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.context).registerReceiver(any(), any(), anyOrNull(), anyOrNull(), any())
     assertNotNull(sut.receiver)
@@ -104,7 +106,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `system events callback is registered in the executorService`() {
     val sut = fixture.getSut(executorService = mock())
     val scopes = mock<IScopes>()
-    sut.register(scopes, fixture.options)
+    sut.register(scopes, fixture.options, fixture.services)
 
     assertNull(sut.receiver)
   }
@@ -113,7 +115,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When system events breadcrumb is disabled, it doesn't register callback`() {
     val sut = fixture.getSut(enableSystemEventBreadcrumbs = false)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.context, never()).registerReceiver(any(), any(), any())
     assertNull(sut.receiver)
@@ -123,7 +125,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When ActivityBreadcrumbsIntegration is closed, it should unregister the callback`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     sut.close()
 
     verify(fixture.context).unregisterReceiver(any())
@@ -134,7 +136,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when scopes is closed right after start, integration is not registered`() {
     val deferredExecutorService = DeferredExecutorService()
     val sut = fixture.getSut(executorService = deferredExecutorService)
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     assertNull(sut.receiver)
     sut.close()
     deferredExecutorService.runAll()
@@ -145,7 +147,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When broadcast received, added breadcrumb with type and category`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     val intent =
       Intent().apply {
         action = Intent.ACTION_TIME_CHANGED
@@ -170,7 +172,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `handles battery changes`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     val intent =
       Intent().apply {
         action = Intent.ACTION_BATTERY_CHANGED
@@ -197,7 +199,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `battery changes are debounced`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     val intent1 =
       Intent().apply {
         action = Intent.ACTION_BATTERY_CHANGED
@@ -229,7 +231,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   @Test
   fun `battery changes with identical values do not generate breadcrumbs`() {
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     val intent1 =
       Intent().apply {
@@ -267,7 +269,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   @Test
   fun `battery changes with minor level differences do not generate breadcrumbs`() {
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     val intent1 =
       Intent().apply {
@@ -309,7 +311,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     whenever(fixture.context.registerReceiver(any(), any(), anyOrNull(), anyOrNull(), any()))
       .thenThrow(SecurityException())
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertFalse(fixture.options.isEnableSystemEventBreadcrumbs)
   }
@@ -319,7 +321,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val realContext = ApplicationProvider.getApplicationContext<Context>()
     val sut = fixture.getSut(realContext)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     realContext.unregisterReceiver(sut.receiver)
 
@@ -332,7 +334,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when str has full package, return last string after dot`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertEquals(
       "DEVICE_IDLE_MODE_CHANGED",
@@ -348,7 +350,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when str is null, return null`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertNull(sut.receiver?.getStringAfterDotFast(null))
   }
@@ -357,7 +359,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when str is empty, return the original str`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertEquals("", sut.receiver?.getStringAfterDotFast(""))
   }
@@ -366,7 +368,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when str ends with a dot, return empty str`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertEquals("", sut.receiver?.getStringAfterDotFast("io.sentry."))
   }
@@ -375,7 +377,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when str has no dots, return the original str`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertEquals("iosentry", sut.receiver?.getStringAfterDotFast("iosentry"))
   }
@@ -384,7 +386,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When integration is added, should subscribe for app state events`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertTrue(
       AppState.getInstance().lifecycleObserver!!.listeners.any {
@@ -398,7 +400,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val sut = fixture.getSut()
     fixture.options.apply { isEnableSystemEventBreadcrumbs = false }
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertFalse(
       AppState.getInstance().lifecycleObserver!!.listeners.any {
@@ -411,7 +413,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `When integration is closed, should unsubscribe from app state events`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertTrue(
       AppState.getInstance().lifecycleObserver!!.listeners.any {
@@ -433,7 +435,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val sut = fixture.getSut()
     val latch = CountDownLatch(1)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     Thread {
       sut.close()
@@ -457,7 +459,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when enters background unregisters receiver`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     sut.onBackground()
 
@@ -469,7 +471,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when enters foreground registers receiver`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(fixture.context).registerReceiver(any(), any(), anyOrNull(), anyOrNull(), any())
 
     sut.onBackground()
@@ -484,7 +486,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when enters foreground after register does not recreate the receiver`() {
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(fixture.context).registerReceiver(any(), any(), anyOrNull(), anyOrNull(), any())
     val receiver = sut.receiver
 
@@ -496,7 +498,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `when goes background right after entering foreground, receiver is not registered`() {
     val deferredExecutorService = DeferredExecutorService()
     val sut = fixture.getSut(executorService = deferredExecutorService)
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     deferredExecutorService.runAll()
     assertNotNull(sut.receiver)
 
@@ -515,7 +517,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val latch = CountDownLatch(1)
 
     val sut = fixture.getSut(executorService = deferredExecutorService)
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     deferredExecutorService.runAll()
     assertNotNull(sut.receiver)
 
@@ -545,7 +547,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     fixture.shadowActivityManager.setProcesses(processes)
 
     val sut = fixture.getSut()
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     assertNull(sut.receiver)
   }
@@ -554,7 +556,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `system event breadcrumbs include extras when enableSystemEventBreadcrumbsExtras is true`() {
     val sut = fixture.getSut(enableSystemEventBreadcrumbsExtras = true)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     val intent =
       Intent().apply {
         action = Intent.ACTION_TIME_CHANGED
@@ -583,7 +585,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
   fun `system event breadcrumbs do not include extras when enableSystemEventBreadcrumbsExtras is false`() {
     val sut = fixture.getSut(enableSystemEventBreadcrumbsExtras = false)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     val intent =
       Intent().apply {
         action = Intent.ACTION_TIME_CHANGED
@@ -610,7 +612,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
     val customHandler = object : Handler(Looper.getMainLooper()) {}
     val sut = fixture.getSut(handler = customHandler)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.context)
       .registerReceiver(any(), any(), anyOrNull(), argThat { this == customHandler }, any())

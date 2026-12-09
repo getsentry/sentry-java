@@ -91,7 +91,7 @@ class CoordinatedBackStackObserverTest {
     assertThat(pageBTransaction.contexts[NAVIGATION_CONTEXT_KEY])
       .isEqualTo(
         mapOf(
-          "Back Stack" to
+          "back_stack" to
             listOf(mapOf("entry" to "/PageB", "entry_arguments" to mapOf("page" to "PageB"))),
         ),
       )
@@ -282,7 +282,7 @@ class CoordinatedBackStackObserverTest {
     assertThat(restarted.contexts[NAVIGATION_CONTEXT_KEY])
       .isEqualTo(
         mapOf(
-          "Back Stack" to
+          "back_stack" to
             listOf(
               mapOf("entry" to "/PageA", "entry_arguments" to mapOf("page" to "PageA")),
               mapOf("entry" to "/Home", "entry_arguments" to mapOf("page" to "Home")),
@@ -314,7 +314,7 @@ class CoordinatedBackStackObserverTest {
     assertThat(restarted.name).isEqualTo("/PageA")
     assertThat(restarted.contexts[NAVIGATION_CONTEXT_KEY])
       .isEqualTo(
-        mapOf("Back Stack" to listOf(mapOf("entry" to "/PageA"), mapOf("entry" to "/Settings"))),
+        mapOf("back_stack" to listOf(mapOf("entry" to "/PageA"), mapOf("entry" to "/Settings"))),
       )
   }
 
@@ -404,7 +404,7 @@ class CoordinatedBackStackObserverTest {
 
     assertThat(fixture.scope.screen).isEqualTo("/Settings")
     assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY])
-      .isEqualTo(mapOf("Back Stack" to listOf(mapOf("entry" to "/Settings"))))
+      .isEqualTo(mapOf("back_stack" to listOf(mapOf("entry" to "/Settings"))))
     assertThat(fixture.scope.transaction).isSameInstanceAs(settingsTransaction)
     assertThat(settingsTransaction.isFinished).isFalse()
   }
@@ -427,7 +427,7 @@ class CoordinatedBackStackObserverTest {
 
     assertThat(fixture.scope.screen).isEqualTo("/Settings")
     assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY])
-      .isEqualTo(mapOf("Back Stack" to listOf(mapOf("entry" to "/Settings"))))
+      .isEqualTo(mapOf("back_stack" to listOf(mapOf("entry" to "/Settings"))))
     assertThat(fixture.scope.transaction).isSameInstanceAs(settingsTransaction)
     assertThat(settingsTransaction.isFinished).isFalse()
   }

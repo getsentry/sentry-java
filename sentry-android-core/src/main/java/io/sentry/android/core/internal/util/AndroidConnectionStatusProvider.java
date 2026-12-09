@@ -14,12 +14,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import io.sentry.IConnectionStatusProvider;
 import io.sentry.ILogger;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.AppState;
 import io.sentry.android.core.BuildInfoProvider;
 import io.sentry.android.core.ContextUtils;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.Deadline;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -86,6 +88,7 @@ public final class AndroidConnectionStatusProvider
 
   private final @NotNull Context context;
   private final @NotNull SentryOptions options;
+  private final @Nullable ISentryExecutorService executorService;
   private final @NotNull BuildInfoProvider buildInfoProvider;
   private final @NotNull MonotonicTicker ticker;
 
@@ -179,18 +182,33 @@ public final class AndroidConnectionStatusProvider
       @NotNull SentryOptions options,
       @NotNull BuildInfoProvider buildInfoProvider,
       @NotNull MonotonicTicker ticker) {
-    this(context, options, buildInfoProvider, ticker, null);
+    this(context, options, buildInfoProvider, ticker, null, null);
   }
 
-  @SuppressLint("InlinedApi")
   public AndroidConnectionStatusProvider(
       @NotNull Context context,
       @NotNull SentryOptions options,
       @NotNull BuildInfoProvider buildInfoProvider,
       @NotNull MonotonicTicker ticker,
       @Nullable Handler handler) {
+    this(context, options, buildInfoProvider, ticker, handler, null);
+  }
+
+  /**
+   * @param executorService runs the provider's background work; {@code null} reads it from the
+   *     options on each use, as the deprecated constructors do
+   */
+  @SuppressLint("InlinedApi")
+  public AndroidConnectionStatusProvider(
+      @NotNull Context context,
+      @NotNull SentryOptions options,
+      @NotNull BuildInfoProvider buildInfoProvider,
+      @NotNull MonotonicTicker ticker,
+      @Nullable Handler handler,
+      @Nullable ISentryExecutorService executorService) {
     this.context = ContextUtils.getApplicationContext(context);
     this.options = options;
+    this.executorService = executorService;
     this.buildInfoProvider = buildInfoProvider;
     this.ticker = ticker;
     this.snapshot = new AtomicReference<>(ConnectionSnapshot.unknown(ticker));
@@ -1098,7 +1116,8 @@ public final class AndroidConnectionStatusProvider
   @SuppressWarnings("FutureReturnValueIgnored")
   private void submitSafe(@NotNull Runnable r) {
     try {
-      options.getExecutorService().submit(r);
+      (executorService != null ? executorService : LegacyOptionsBridge.executorOf(options))
+          .submit(r);
     } catch (Throwable e) {
       options
           .getLogger()

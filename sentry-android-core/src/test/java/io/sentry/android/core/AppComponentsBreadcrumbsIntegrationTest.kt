@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.sentry.Breadcrumb
 import io.sentry.IScopes
 import io.sentry.SentryLevel
+import io.sentry.internal.InternalServices
 import io.sentry.test.ImmediateExecutorService
 import java.lang.NullPointerException
 import kotlin.test.Test
@@ -26,6 +27,8 @@ import org.mockito.kotlin.whenever
 class AppComponentsBreadcrumbsIntegrationTest {
   private class Fixture {
     val context = mock<Context>()
+    val services =
+      InternalServices.builder().executorService(ImmediateExecutorService()).buildForTest()
 
     fun getSut(): AppComponentsBreadcrumbsIntegration = AppComponentsBreadcrumbsIntegration(context)
   }
@@ -35,42 +38,38 @@ class AppComponentsBreadcrumbsIntegrationTest {
   @Test
   fun `When app components breadcrumb is enabled, it registers callback`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     verify(fixture.context).registerComponentCallbacks(any())
   }
 
   @Test
   fun `When app components breadcrumb is enabled, but ComponentCallbacks is not ready, do not throw`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     whenever(fixture.context.registerComponentCallbacks(any())).thenThrow(NullPointerException())
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     assertFalse(options.isEnableAppComponentBreadcrumbs)
   }
 
   @Test
   fun `When app components breadcrumb is disabled, it doesn't register callback`() {
     val sut = fixture.getSut()
-    val options =
-      SentryAndroidOptions().apply {
-        isEnableAppComponentBreadcrumbs = false
-        executorService = ImmediateExecutorService()
-      }
+    val options = SentryAndroidOptions().apply { isEnableAppComponentBreadcrumbs = false }
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     verify(fixture.context, never()).registerComponentCallbacks(any())
   }
 
   @Test
   fun `When AppComponentsBreadcrumbsIntegrationTest is closed, it should unregister the callback`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     sut.close()
     verify(fixture.context).unregisterComponentCallbacks(any())
   }
@@ -78,20 +77,20 @@ class AppComponentsBreadcrumbsIntegrationTest {
   @Test
   fun `When app components breadcrumb is closed, but ComponentCallbacks is not ready, do not throw`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
     whenever(fixture.context.registerComponentCallbacks(any())).thenThrow(NullPointerException())
     whenever(fixture.context.unregisterComponentCallbacks(any())).thenThrow(NullPointerException())
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     sut.close()
   }
 
   @Test
   fun `When trim memory event with level, a breadcrumb with type, category and level should be set`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     sut.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
     verify(scopes)
       .addBreadcrumb(
@@ -107,9 +106,9 @@ class AppComponentsBreadcrumbsIntegrationTest {
   @Test
   fun `When trim memory event with level not so high, do not add a breadcrumb`() {
     val sut = fixture.getSut()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     sut.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
     verify(scopes, never()).addBreadcrumb(any<Breadcrumb>())
   }
@@ -117,9 +116,9 @@ class AppComponentsBreadcrumbsIntegrationTest {
   @Test
   fun `When device orientation event, a breadcrumb with type, category and level should be set`() {
     val sut = AppComponentsBreadcrumbsIntegration(ApplicationProvider.getApplicationContext())
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
+    val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
-    sut.register(scopes, options)
+    sut.register(scopes, options, fixture.services)
     sut.onConfigurationChanged(mock())
     verify(scopes)
       .addBreadcrumb(
@@ -138,8 +137,8 @@ class AppComponentsBreadcrumbsIntegrationTest {
     val sut = fixture.getSut()
 
     val scopes = mock<IScopes>()
-    val options = SentryAndroidOptions().apply { executorService = ImmediateExecutorService() }
-    sut.register(scopes, options)
+    val options = SentryAndroidOptions()
+    sut.register(scopes, options, fixture.services)
     sut.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
     sut.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
 

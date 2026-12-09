@@ -25,6 +25,8 @@ import io.sentry.TracesSampler;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
 import io.sentry.profiling.ProfileRecordingState;
 import io.sentry.protocol.SentryId;
+import io.sentry.time.EpochClock;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.transport.RateLimiter;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.LazyEvaluator;
@@ -53,6 +55,8 @@ public final class AndroidContinuousProfiler
   private final @Nullable String profilingTracesDirPath;
   private final int profilingTracesHz;
   private final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker ticker;
   private final @NotNull BuildInfoProvider buildInfoProvider;
   private boolean isInitialized = false;
   private final @NotNull SentryFrameMetricsCollector frameMetricsCollector;
@@ -80,13 +84,17 @@ public final class AndroidContinuousProfiler
       final @NotNull ILogger logger,
       final @Nullable String profilingTracesDirPath,
       final int profilingTracesHz,
-      final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier) {
+      final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier,
+      final @NotNull EpochClock epochClock,
+      final @NotNull MonotonicTicker ticker) {
     this.logger = logger;
     this.frameMetricsCollector = frameMetricsCollector;
     this.buildInfoProvider = buildInfoProvider;
     this.profilingTracesDirPath = profilingTracesDirPath;
     this.profilingTracesHz = profilingTracesHz;
     this.executorServiceSupplier = executorServiceSupplier;
+    this.epochClock = epochClock;
+    this.ticker = ticker;
   }
 
   private void init() {
@@ -115,7 +123,9 @@ public final class AndroidContinuousProfiler
             (int) SECONDS.toMicros(1) / profilingTracesHz,
             frameMetricsCollector,
             null,
-            logger);
+            logger,
+            epochClock,
+            ticker);
   }
 
   @Override
@@ -377,8 +387,8 @@ public final class AndroidContinuousProfiler
   @SuppressWarnings("FutureReturnValueIgnored")
   private void sendChunks(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     try {
-      options
-          .getExecutorService()
+      executorServiceSupplier
+          .evaluate()
           .submit(() -> {
             // SDK is closed, we don't send the chunks
             if (isClosed.get()) {
