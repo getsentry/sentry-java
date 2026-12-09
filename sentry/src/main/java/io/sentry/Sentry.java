@@ -369,6 +369,7 @@ public final class Sentry {
 
         final IScopes scopes = getCurrentScopes();
         scopes.close(true);
+        closeInternalServices(InternalServices.getCurrent(), true);
 
         globalScope.replaceOptions(options);
 
@@ -382,8 +383,7 @@ public final class Sentry {
 
         final IScope rootScope = new Scope(options);
         final IScope rootIsolationScope = new Scope(options);
-        rootScopes =
-            new Scopes(rootScope, rootIsolationScope, globalScope, services, "Sentry.init");
+        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
 
         initForOpenTelemetryMaybe(options);
         getScopesStorage().set(rootScopes);
@@ -782,12 +782,28 @@ public final class Sentry {
   public static void close() {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
+      final @Nullable InternalServices services = InternalServices.getCurrent();
       rootScopes = NoOpScopes.getInstance();
       InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
       scopes.close(false);
+      closeInternalServices(services, false);
     }
+  }
+
+  /**
+   * Sentry builds the internal services, so it closes them, not Scopes. On the JVM a thread may
+   * still hold a fork from an earlier init, and closing through that fork would leave the current
+   * services running.
+   */
+  private static void closeInternalServices(
+      final @Nullable InternalServices services, final boolean isRestarting) {
+    if (services == null) {
+      return;
+    }
+    final @NotNull SentryOptions options = globalScope.getOptions();
+    services.close(isRestarting, options.getShutdownTimeoutMillis(), options.getLogger());
   }
 
   /**

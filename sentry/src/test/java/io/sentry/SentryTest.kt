@@ -23,6 +23,7 @@ import io.sentry.protocol.SentryId
 import io.sentry.protocol.SentryThread
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.NonOverridableNoOpSentryExecutorService
+import io.sentry.test.applyTestOptions
 import io.sentry.test.createSentryClientMock
 import io.sentry.test.initForTest
 import io.sentry.test.injectForField
@@ -65,6 +66,7 @@ import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.same
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -182,6 +184,67 @@ class SentryTest {
 
     Sentry.close()
     assertNull(InternalServices.getCurrent())
+  }
+
+  @Test
+  fun `close shuts down the internal services' executor`() {
+    val executor = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = dsn
+      it.executorService = executor
+    }
+
+    Sentry.close()
+
+    verify(executor).close(any())
+  }
+
+  @Test
+  fun `close shuts down an executor injected through the internal services`() {
+    val executor = mock<ISentryExecutorService>()
+    Sentry.init(
+      OptionsContainer.create(SentryOptions::class.java),
+      { options: SentryOptions ->
+        applyTestOptions(options)
+        options.dsn = dsn
+      },
+      InternalServices.builder().executorService(executor),
+      false,
+    )
+
+    Sentry.close()
+
+    verify(executor).close(any())
+  }
+
+  @Test
+  fun `re-init shuts down the previous internal services' executor`() {
+    val previous = spy(ImmediateExecutorService())
+    initForTest {
+      it.dsn = dsn
+      it.executorService = previous
+    }
+
+    initForTest { it.dsn = dsn }
+
+    verify(previous).close(any())
+  }
+
+  @Test
+  fun `close through a fork made before a re-init shuts down the current executor`() {
+    initForTest { it.dsn = dsn }
+    val stale = Sentry.forkedScopes("stale")
+    val current = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = dsn
+      it.executorService = current
+    }
+    // a thread that forked before the re-init still holds that fork
+    Sentry.setCurrentScopes(stale)
+
+    Sentry.close()
+
+    verify(current).close(any())
   }
 
   interface CloseableIntegration : Integration, Closeable
@@ -871,7 +934,7 @@ class SentryTest {
       it.isDebug = true
     }
 
-    assertNotSame(closed, Sentry.getCurrentScopes().options.executorService)
+    assertThat(Sentry.getCurrentScopes().options.executorService).isNotSameInstanceAs(closed)
     verify(logger, never())
       .log(
         eq(SentryLevel.ERROR),
@@ -1263,7 +1326,7 @@ class SentryTest {
 
     val secondMonitor = options.backpressureMonitor
     assertIs<BackpressureMonitor>(secondMonitor)
-    assertNotSame(firstMonitor, secondMonitor)
+    assertThat(secondMonitor).isNotSameInstanceAs(firstMonitor)
     verify(newExecutor).schedule(same(secondMonitor), any())
   }
 
