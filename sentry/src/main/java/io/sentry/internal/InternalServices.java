@@ -1,5 +1,6 @@
 package io.sentry.internal;
 
+import io.sentry.HybridSdkApi;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializer;
@@ -83,6 +84,7 @@ public final class InternalServices {
    * callback runs, so an executor set there would replace one that is never closed. Until 9.0,
    * hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
    */
+  @HybridSdkApi
   public interface HybridSdkServices {
     @NotNull
     HybridSdkServices envelopeDiskCache(@NotNull IEnvelopeCache envelopeDiskCache);
