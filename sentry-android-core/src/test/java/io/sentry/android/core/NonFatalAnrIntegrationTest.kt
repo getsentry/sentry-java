@@ -236,6 +236,27 @@ class NonFatalAnrIntegrationTest {
   }
 
   @Test
+  fun `exception value names the class of the top culprit frame`() {
+    val listener = subscribed()
+
+    listener.onHangRecorded(record())
+
+    assertThat(capturedEvent().exceptions!!.single().value)
+      .isEqualTo("Non-fatal ANR in java.lang.Object")
+  }
+
+  @Test
+  fun `culprit exception has the NonFatalAnr type`() {
+    val listener = subscribed()
+
+    listener.onHangRecorded(record())
+
+    val exception = capturedEvent().exceptions!!.single()
+    assertThat(exception.type).isEqualTo("NonFatalAnr")
+    assertThat(exception.module).isEqualTo("io.sentry.android.core")
+  }
+
+  @Test
   fun `no samples gives one exception without stack`() {
     val listener = subscribed()
 
@@ -245,7 +266,29 @@ class NonFatalAnrIntegrationTest {
     val exception = event.exceptions!!.single()
     assertThat(exception.value).isEqualTo("Non-fatal ANR")
     assertThat(exception.mechanism!!.type).isEqualTo("NonFatalANR")
+    assertThat(exception.type).isEqualTo("NonFatalAnr")
     assertThat(event.threads!!.single().state).isNull()
+  }
+
+  @Test
+  fun `samples too short for a culprit give one exception without stack`() {
+    val listener = subscribed()
+
+    listener.onHangRecorded(
+      record(
+        samples =
+          listOf(
+            AnrStackTrace(1_100, emptyArray()),
+            AnrStackTrace(1_200, arrayOf(frame("java.lang.Object", "wait"))),
+          ),
+      ),
+    )
+
+    val event = capturedEvent()
+    val exception = event.exceptions!!.single()
+    assertThat(exception.value).isEqualTo("Non-fatal ANR")
+    assertThat(exception.stacktrace).isNull()
+    assertThat(event.threads!!.single().stacktrace).isNull()
   }
 
   @Test

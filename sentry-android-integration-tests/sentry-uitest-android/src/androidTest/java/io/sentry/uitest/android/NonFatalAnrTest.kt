@@ -29,6 +29,10 @@ class NonFatalAnrTest : BaseUiTest() {
         val mechanismTypes = event.exceptions?.mapNotNull { e -> e.mechanism?.type }
         assertTrue(mechanismTypes?.contains("NonFatalANR") == true, "mechanisms: $mechanismTypes")
         assertTrue(event.exceptions!!.all { e -> e.mechanism?.isHandled == true })
+        assertTrue(
+          event.exceptions!!.all { e -> e.type == "NonFatalAnr" },
+          "types: ${event.exceptions!!.map { e -> e.type }}",
+        )
 
         val context = event.contexts["non_fatal_anr"] as Map<*, *>
         val durationMs = assertNotNull(context["duration_ms"] as? Number)
