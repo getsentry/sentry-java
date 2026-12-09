@@ -50,8 +50,7 @@ public final class InternalServices {
   /**
    * The internal services of the current {@code Sentry.init}, for hybrid SDKs that call in from
    * outside and have no other way to reach them. SDK code gets its internal services passed in
-   * instead, except {@code Scopes.close}, which closes the current ones even when called through a
-   * fork from an earlier init.
+   * instead.
    */
   public static @Nullable InternalServices getCurrent() {
     return current;

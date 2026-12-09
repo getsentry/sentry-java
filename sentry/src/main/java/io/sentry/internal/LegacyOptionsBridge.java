@@ -48,13 +48,18 @@ public final class LegacyOptionsBridge {
   /**
    * The executor a platform's init should hand out: the one already on {@code options}, unless
    * there is none or a previous init that reused this options object closed it or is closing it.
+   *
+   * <p>Call it before {@link InternalServices#setCurrent} for the new init: it recognizes the
+   * previous init's executor through the current services.
    */
   public static @NotNull ISentryExecutorService executorOrNew(
       final @NotNull SentryOptions options) {
     final @NotNull ISentryExecutorService executorService = options.getExecutorService();
+    // isPreviousInitExecutor before isClosed: while the queued shutdown waits for the executor to
+    // terminate, isClosed blocks for up to the shutdown timeout.
     if (executorService instanceof NoOpSentryExecutorService
-        || executorService.isClosed()
-        || isPreviousInitExecutor(executorService)) {
+        || isPreviousInitExecutor(executorService)
+        || executorService.isClosed()) {
       return new SentryExecutorService(options);
     }
     return executorService;
@@ -80,7 +85,7 @@ public final class LegacyOptionsBridge {
 
   /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
-   * without them. It creates nothing.
+   * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */
   public static @NotNull InternalServices servicesOf(final @NotNull SentryOptions options) {
     return InternalServices.builder()

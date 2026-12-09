@@ -7,14 +7,16 @@ import io.sentry.NoOpLogger
 import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
-import io.sentry.test.ImmediateExecutorService
+import io.sentry.test.DeferredExecutorService
 import io.sentry.transport.NoOpEnvelopeCache
 import java.nio.file.Files
+import java.util.concurrent.RejectedExecutionException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -69,15 +71,45 @@ class InternalServicesTest {
 
   @Test
   fun `close on restart lets the executor finish its queued work first`() {
-    val executor = ImmediateExecutorService()
-    val closing = spy(executor)
-    val services = InternalServices.builder().executorService(closing).buildForTest()
+    val executor = spy(DeferredExecutorService())
+    val queuedWork = mock<Runnable>()
+    executor.submit(queuedWork)
+    val services = InternalServices.builder().executorService(executor).buildForTest()
+
+    services.close(true, 123, NoOpLogger.getInstance())
+    verify(executor, never()).close(any())
+
+    executor.runAll()
+    inOrder(queuedWork, executor) {
+      verify(queuedWork).run()
+      verify(executor).close(123)
+    }
+  }
+
+  @Test
+  fun `close on restart shuts down right away when the executor rejects the shutdown task`() {
+    val executor = mock<ISentryExecutorService>()
+    whenever(executor.submit(any<Runnable>())).thenThrow(RejectedExecutionException())
+    val services = InternalServices.builder().executorService(executor).buildForTest()
 
     services.close(true, 123, NoOpLogger.getInstance())
 
-    inOrder(closing) {
-      verify(closing).submit(any<Runnable>())
-      verify(closing).close(123)
+    verify(executor).close(123)
+  }
+
+  @Test
+  fun `executorOrNew does not wait on the executor a re-init is closing`() {
+    val closing = mock<ISentryExecutorService>()
+    val options = SentryOptions().apply { executorService = closing }
+    InternalServices.setCurrent(InternalServices.builder().executorService(closing).buildForTest())
+    try {
+      val executor = LegacyOptionsBridge.executorOrNew(options)
+
+      assertThat(executor).isNotSameInstanceAs(closing)
+      verify(closing, never()).isClosed
+      executor.close(0)
+    } finally {
+      InternalServices.setCurrent(null)
     }
   }
 

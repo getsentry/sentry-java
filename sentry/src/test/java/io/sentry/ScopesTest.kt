@@ -8,7 +8,6 @@ import io.sentry.clientreport.DiscardReason
 import io.sentry.clientreport.DiscardedEvent
 import io.sentry.hints.SessionEndHint
 import io.sentry.hints.SessionStartHint
-import io.sentry.internal.InternalServices
 import io.sentry.logger.SentryLogParameters
 import io.sentry.metrics.MetricsUnit
 import io.sentry.metrics.SentryMetricsParameters
@@ -2045,7 +2044,7 @@ class ScopesTest {
   }
 
   @Test
-  fun `Scopes close shuts down the current internal services' executor before the client`() {
+  fun `Scopes close shuts down the executor before the client`() {
     val executor = mock<ISentryExecutorService>()
     val options =
       SentryOptions().apply {
@@ -2053,15 +2052,37 @@ class ScopesTest {
         executorService = executor
       }
     val client = createSentryClientMock()
-    // creating the test scopes inits Sentry, which puts the executor into the current services
     val sut = createTestScopes(options).also { it.bindClient(client) }
-    assertSame(executor, InternalServices.getCurrent()?.executorService)
 
     sut.close()
 
     val inOrder = inOrder(executor, client)
     inOrder.verify(executor).close(any())
     inOrder.verify(client).close(eq(false))
+  }
+
+  @Test
+  fun `closing a Scopes built outside Sentry init leaves the SDK's executor running`() {
+    val sdkExecutor = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = "https://key@sentry.io/proj"
+      it.executorService = sdkExecutor
+    }
+    val ownExecutor = mock<ISentryExecutorService>()
+    val ownOptions =
+      SentryOptions().apply {
+        dsn = "https://key@sentry.io/proj"
+        executorService = ownExecutor
+      }
+    val sut =
+      Scopes(Scope(ownOptions), Scope(ownOptions), Scope(ownOptions), "test").also {
+        it.bindClient(createSentryClientMock())
+      }
+
+    sut.close()
+
+    verify(ownExecutor).close(any())
+    verify(sdkExecutor, never()).close(any())
   }
 
   @Test
