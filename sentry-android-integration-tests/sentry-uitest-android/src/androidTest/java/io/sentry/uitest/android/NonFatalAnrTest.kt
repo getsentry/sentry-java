@@ -25,7 +25,7 @@ class NonFatalAnrTest : BaseUiTest() {
         val event = it.assertEvent()
         it.assertNoOtherItems()
 
-        assertEquals(SentryLevel.ERROR, event.level)
+        assertEquals(SentryLevel.WARNING, event.level)
         val mechanismTypes = event.exceptions?.mapNotNull { e -> e.mechanism?.type }
         assertTrue(mechanismTypes?.contains("NonFatalANR") == true, "mechanisms: $mechanismTypes")
         assertTrue(event.exceptions!!.all { e -> e.mechanism?.isHandled == true })
