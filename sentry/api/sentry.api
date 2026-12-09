@@ -5361,9 +5361,6 @@ public abstract interface class io/sentry/hints/NativeCrashExit {
 	public abstract fun timestamp ()Ljava/lang/Long;
 }
 
-public abstract interface class io/sentry/hints/NonErrored {
-}
-
 public abstract interface class io/sentry/hints/Resettable {
 	public abstract fun reset ()V
 }
@@ -5507,6 +5504,9 @@ public final class io/sentry/internal/gestures/UiElement$Type : java/lang/Enum {
 	public static final field SCROLLABLE Lio/sentry/internal/gestures/UiElement$Type;
 	public static fun valueOf (Ljava/lang/String;)Lio/sentry/internal/gestures/UiElement$Type;
 	public static fun values ()[Lio/sentry/internal/gestures/UiElement$Type;
+}
+
+public abstract interface class io/sentry/internal/hints/NonErrored {
 }
 
 public final class io/sentry/internal/modules/CompositeModulesLoader : io/sentry/internal/modules/ModulesLoader {

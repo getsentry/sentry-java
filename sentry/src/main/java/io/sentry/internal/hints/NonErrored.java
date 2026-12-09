@@ -1,4 +1,4 @@
-package io.sentry.hints;
+package io.sentry.internal.hints;
 
 import org.jetbrains.annotations.ApiStatus;
 

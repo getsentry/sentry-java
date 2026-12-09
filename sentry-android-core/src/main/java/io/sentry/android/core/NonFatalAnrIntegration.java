@@ -23,7 +23,7 @@ import io.sentry.android.core.hang.HangRecordingListener;
 import io.sentry.android.core.hang.HangRecordingRequest;
 import io.sentry.android.core.internal.util.AndroidThreadChecker;
 import io.sentry.exception.ExceptionMechanismException;
-import io.sentry.hints.NonErrored;
+import io.sentry.internal.hints.NonErrored;
 import io.sentry.protocol.Mechanism;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.SentryThread;
