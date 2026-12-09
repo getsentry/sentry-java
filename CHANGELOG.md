@@ -169,6 +169,7 @@
 ### Behavioral Changes
 
 - Nav3: The navigation context is now sent as `android_navigation` with a `back_stack` field, instead of `Navigation` with a `Back Stack` field. Update any `beforeSend` callbacks or data scrubbing rules that use the old keys ([#6860](https://github.com/getsentry/sentry-java/pull/6860))
+- Profiling: The continuous profiler ID is now sent in span and transaction data as `sentry.profiler_id` instead of `profiler_id`. Update any `beforeSendTransaction` callbacks or queries that use the old key ([#6893](https://github.com/getsentry/sentry-java/pull/6893))
 
 ### Fixes
 
