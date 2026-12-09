@@ -4,8 +4,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Thrown by the generated lexer on an internal JFlex error ({@code %scanerror}) instead of {@link
- * Error}, so that {@link io.sentry.util.sql.SqlQueryAnalyzer} can fail closed. No input is known to
- * reach it: the grammar's catch-all rule matches every character.
+ * Error}, so that {@link OtelSqlSanitizer} can fail closed. No input is known to reach it: the
+ * grammar's catch-all rule matches every character.
  */
 final class SqlLexerException extends RuntimeException {
 
