@@ -145,10 +145,15 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
       if (!profilingOptions.isEnableLegacyProfiling()) {
         logger.log(
             SentryLevel.WARNING,
-            "enableLegacyProfiling is disabled and device is below API 35. "
-                + "App start profiling will not start.");
+            "App start profiling is unavailable below API 35 unless the deprecated "
+                + "enableLegacyProfiling option is explicitly set to true.");
         return;
       }
+
+      logger.log(
+          SentryLevel.WARNING,
+          "The legacy Android profiler is enabled. It is deprecated and will be removed in "
+              + "version 10.");
 
       if (profilingOptions.isContinuousProfilingEnabled()
           && profilingOptions.isStartProfilerOnAppStart()) {

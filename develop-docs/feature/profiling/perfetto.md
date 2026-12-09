@@ -84,12 +84,16 @@ flowchart TD
 ## SDK (getsentry/sentry-java)
 
 On API 35+, [`AndroidOptionsInitializer`](../../../sentry-android-core/src/main/java/io/sentry/android/core/AndroidOptionsInitializer.java)
-wires up `PerfettoContinuousProfiler` automatically. On older devices the SDK falls back
-to the legacy `Debug`-based [`AndroidContinuousProfiler`](../../../sentry-android-core/src/main/java/io/sentry/android/core/AndroidContinuousProfiler.java),
-gated by the `enableLegacyProfiling` option (manifest key
-`io.sentry.profiling.enable-legacy-profiling`, defaults to `true`). Only **continuous
-profiling** is supported on the Perfetto path — transaction-based and app-start profiling
-are not.
+wires up `PerfettoContinuousProfiler` automatically. On older devices profiling is disabled
+by default. Applications can temporarily opt into the legacy `Debug`-based
+[`AndroidContinuousProfiler`](../../../sentry-android-core/src/main/java/io/sentry/android/core/AndroidContinuousProfiler.java)
+with the deprecated `enableLegacyProfiling` option (manifest key
+`io.sentry.profiling.enable-legacy-profiling`). The legacy profiler can cause Android Runtime
+crashes and will be removed in version 10. Only **continuous profiling** is supported on the
+Perfetto path — transaction-based and app-start profiling are not. When both transaction and
+continuous profiling are configured on API 35 and newer, continuous UI Profiling takes precedence
+and the transaction profiling options are ignored. Below API 35, transaction profiling keeps its
+existing precedence when the legacy profiler is explicitly enabled.
 
 ### Capturing chunks
 

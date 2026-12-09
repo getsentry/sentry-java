@@ -88,6 +88,10 @@
 - Android: Remove the deprecated `io.sentry.android.core.LoadClass`. Use `io.sentry.util.LoadClass` instead ([#6594](https://github.com/getsentry/sentry-java/pull/6594))
 - Tracing: Remove the deprecated public `SamplingContext(TransactionContext, CustomSamplingContext)` constructor. Only the SDK creates a `SamplingContext`; mock it if your tests need one ([#6847](https://github.com/getsentry/sentry-java/pull/6847))
 - Core: `SentryOptions.getIgnoredErrors()`, `getIgnoredTransactions()`, `getIgnoredCheckIns()` and `getIgnoredSpanOrigins()` now return `List<String>` instead of `List<FilterString>`, matching their setters ([#6489](https://github.com/getsentry/sentry-java/pull/6489))
+- Android: Disable the legacy `Debug`-based profiler by default. Set `enableLegacyProfiling` or the `io.sentry.profiling.enable-legacy-profiling` manifest option to `true` to continue profiling below API 35 or switch to using [UI Profiling](https://docs.sentry.io/platforms/android/profiling/) ([#6837](https://github.com/getsentry/sentry-java/pull/6837))
+  - `enableLegacyProfiling` is deprecated and will be removed in version 10. Perfetto continuous profiling on API 35 and newer is unaffected.
+  - When transaction profiling and UI Profiling are both configured on API 35 and newer, UI Profiling takes precedence and the transaction profiling options are ignored ([#6850](https://github.com/getsentry/sentry-java/pull/6850)).
+
 
 ### Behavioral Changes
 
