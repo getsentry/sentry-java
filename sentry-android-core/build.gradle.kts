@@ -154,7 +154,4 @@ dependencies {
   testRuntimeOnly(libs.timber)
 }
 
-sentryApiValidation {
-  ignoredPackages.add("io.sentry.android.core.internal")
-  hybridSdkApi = true
-}
+sentryApiValidation { ignoredPackages.add("io.sentry.android.core.internal") }

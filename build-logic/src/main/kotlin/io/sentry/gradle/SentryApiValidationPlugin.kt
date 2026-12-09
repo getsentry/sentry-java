@@ -20,14 +20,13 @@ private val KOTLIN_PLUGIN_IDS =
 /**
  * Checks the public ABI of a module against the dump checked into its `api` directory, using the
  * Kotlin Gradle plugin's own ABI validation. Adds `checkKotlinAbi`, which `check` depends on, and
- * `updateKotlinAbi`, which rewrites the dump. Both also cover the hybrid SDK API dump of a module
- * that sets [ApiValidationExtension.hybridSdkApi].
+ * `updateKotlinAbi`, which rewrites the dump. Both also cover the hybrid SDK API dump, see
+ * [registerHybridSdkApiDump].
  */
 @OptIn(ExperimentalAbiValidation::class)
 class SentryApiValidationPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     val extension = project.extensions.create<ApiValidationExtension>("sentryApiValidation")
-    extension.hybridSdkApi.convention(false)
 
     // The abiValidation extension only exists once a Kotlin plugin has been applied, and a module
     // may list this plugin before that one.
@@ -48,7 +47,7 @@ class SentryApiValidationPlugin : Plugin<Project> {
     }
     // Multiplatform modules have no hybrid SDK API.
     if (kotlin is KotlinSingleTargetExtension<*>) {
-      registerHybridSdkApiDump(project, kotlin.target, extension.hybridSdkApi)
+      registerHybridSdkApiDump(project, kotlin.target)
     }
   }
 }

@@ -99,7 +99,4 @@ tasks.jar {
   }
 }
 
-sentryApiValidation {
-  ignoredPackages.add("io.sentry.internal")
-  hybridSdkApi = true
-}
+sentryApiValidation { ignoredPackages.add("io.sentry.internal") }
