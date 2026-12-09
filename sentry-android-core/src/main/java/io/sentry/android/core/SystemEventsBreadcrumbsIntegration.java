@@ -30,6 +30,7 @@ import android.os.HandlerThread;
 import android.os.Process;
 import io.sentry.Breadcrumb;
 import io.sentry.Hint;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScopes;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
@@ -83,6 +84,7 @@ public final class SystemEventsBreadcrumbsIntegration
     this(context, getDefaultActionsInternal(), null);
   }
 
+  @HybridSdkApi
   public SystemEventsBreadcrumbsIntegration(
       final @NotNull Context context, final @NotNull Handler handler) {
     this(context, getDefaultActionsInternal(), handler);
