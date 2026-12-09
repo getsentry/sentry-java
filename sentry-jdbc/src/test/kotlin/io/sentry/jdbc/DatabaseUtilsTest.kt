@@ -286,6 +286,11 @@ class DatabaseUtilsTest {
         "jdbc:p6spy:sqlite:sample.db?password=secret" to "sample.db",
         "jdbc:hsqldb:file:db?password=secret" to "db",
         "jdbc:h2:file:/data/app?key=secret" to "/data/app",
+        // a colon in the properties is not the separator of a third part
+        "jdbc:sqlite:app.db?key=foo:secret" to "app.db",
+        "jdbc:sqlite:app.db#foo:secret" to "app.db",
+        "jdbc:h2:~/test;PASSWORD=my:secret" to "~/test",
+        "jdbc:h2:mem:test;PASSWORD=my:secret" to "test",
       )
 
     cases.forEach { (url, dbName) ->
