@@ -782,11 +782,10 @@ public final class Sentry {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
       rootScopes = NoOpScopes.getInstance();
+      InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
-      // Closes the current internal services too, so they're cleared only afterwards.
       scopes.close(false);
-      InternalServices.setCurrent(null);
     }
   }
 
