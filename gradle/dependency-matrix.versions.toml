@@ -56,6 +56,23 @@
 kotlinxSerialization-floor = "1.7.3"
 kotlinxSerialization-latestStable = "1.13.0"
 
+# The oldest Compose sentry-compose supports, as a Compose BOM: 2024.06.00 is Compose 1.6.8 and
+# material3 1.2.1. sentry-compose's composables compile against it, because the Compose compiler
+# emits calls into the Compose runtime it compiles against, and older runtimes don't have the newer
+# methods. Compiling against Compose 1.9 from 8.32.0 on made them crash on Compose 1.7 and older.
+composeBom-floor = "2024.06.00"
+composeBom-latestStable = "2026.12.00"
+# The oldest navigation-compose sentry-compose supports. 2.7.7 needs only Compose 1.5.1, so it
+# doesn't raise the Compose floor.
+navigationCompose-floor = "2.7.7"
+navigationCompose-latestStable = "2.10.2"
+
 [libraries]
 kotlinxSerialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core" }
 kotlinxSerialization-latestStable = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerialization-latestStable" }
+composeBom = { module = "androidx.compose:compose-bom" }
+composeBom-latestStable = { module = "androidx.compose:compose-bom", version.ref = "composeBom-latestStable" }
+navigationCompose = { module = "androidx.navigation:navigation-compose" }
+# Tracks the -android artifact because libs.versions.toml's navigation-compose is also updated by
+# Dependabot (see "Additional rules" above).
+navigationCompose-latestStable = { module = "androidx.navigation:navigation-compose-android", version.ref = "navigationCompose-latestStable" }

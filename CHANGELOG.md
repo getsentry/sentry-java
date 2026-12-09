@@ -18,6 +18,7 @@
 
 ### Fixes
 
+- Compose: Fix `NoSuchMethodError` in `SentryTraced` and the SDK's other composables on Compose older than 1.8, which started in 8.32.0 ([#6876](https://github.com/getsentry/sentry-java/pull/6876))
 - Session Replay: Stop dropping or freezing video when the device clock changes mid-recording ([#6542](https://github.com/getsentry/sentry-java/pull/6542))
   - Breadcrumbs and errors stay aligned with the video. In a full-session recording, the video since the last segment sent before the change (up to 5s) is dropped. When recording only for errors, what was buffered before the change is kept, and the replay of a later error shows the change as a gap or an overlap.
   - A forward change longer than the session duration (1h) ends a full-session recording, as reaching that duration does. When recording only for errors, such a change drops what was buffered before it.
