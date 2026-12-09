@@ -108,7 +108,7 @@ class SqlSpanDataTest {
     Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
       sanitizer
         .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
-        .thenThrow(IllegalStateException("lexer bug"))
+        .thenReturn(io.sentry.vendor.otel.sql.SqlQuery.create(null, null, null))
 
       val data = SqlSpanData.analyze("SELECT 'Zq9xK7'", "postgresql", LIMIT, logger)
       val span = span()
