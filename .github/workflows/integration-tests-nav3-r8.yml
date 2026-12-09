@@ -51,9 +51,13 @@ env:
   APK_ARTIFACT_NAME: "nav3-r8-check-apks"
 
 jobs:
+  # The Build workflow runs these unit tests against the kotlinx.serialization version that
+  # sentry-android-navigation3 compiles against (the floor). Apps may ship a newer one, so this job
+  # runs them against the latest stable release.
+  #
   # Runs separately from the APK builds, so a unit test failure doesn't hide the R8 check's results.
   unit-tests:
-    name: Unit tests
+    name: Unit tests (latest stable kotlinx.serialization)
     runs-on: ubuntu-latest
 
     steps:
@@ -69,8 +73,6 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Apps may ship a newer kotlinx.serialization than sentry-android-navigation3 compiles
-      # against. The Build workflow runs the unit tests against the floor.
       - name: Run unit tests against the latest stable kotlinx.serialization
         run: ./gradlew :sentry-android-navigation3:testReleaseUnitTest -Pnav3TestKotlinx=latestStable
 
