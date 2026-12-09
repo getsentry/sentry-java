@@ -8,8 +8,8 @@ import java.util.IdentityHashMap
  * An [ArgumentSource] for writing [the argument map][arguments] produced by a host app to an
  * [ArgumentSink].
  *
- * Nested maps are traversed recursively, collections and arrays become lists, and enums use their
- * names. Map keys and unsupported values are stringified; unsupported types are reported to
+ * Nested maps are traversed recursively, collections and arrays become lists, and enums use
+ * [Enum.name]. Map keys and unsupported values are stringified; unsupported types are reported to
  * [onUnsupportedValue].
  *
  * Traversal and string conversion may invoke host app code.
@@ -17,8 +17,8 @@ import java.util.IdentityHashMap
  * **Rejects cycles**
  *
  * A map, collection, or array that contains itself, directly or through nested values, is a cycle,
- * which this source [rejects][ArgumentSink.reject] as `INVALID_STRUCTURE` rather than writing the
- * same object again until the depth limit is reached.
+ * which this source [rejects][ArgumentSink.reject] as an `INVALID_STRUCTURE` rather than writing
+ * the same object again until the depth limit is reached.
  *
  * An object that appears more than once without containing itself is written each time.
  */
