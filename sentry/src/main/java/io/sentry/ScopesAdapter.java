@@ -65,6 +65,7 @@ public final class ScopesAdapter implements IScopes {
     return Sentry.feedback().capture(feedback, hint, callback);
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   @Override
   public @NotNull SentryId captureEnvelope(@NotNull SentryEnvelope envelope, @Nullable Hint hint) {

@@ -275,6 +275,7 @@ public final class Scopes implements IScopes {
     return sentryId;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   @Override
   public @NotNull SentryId captureEnvelope(

@@ -957,6 +957,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.maxDepth = maxDepth;
   }
 
+  @HybridSdkApi
   public @NotNull IEnvelopeReader getEnvelopeReader() {
     return envelopeReader.getValue();
   }
@@ -1116,11 +1117,13 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the cache dir. path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getCacheDirPath() {
     if (cacheDirPath == null || cacheDirPath.isEmpty()) {
       return null;
     }
 
+    // Unity takes the last path segment as the DSN hash folder that holds the persisted scope.
     return dsnHash != null ? new File(cacheDirPath, dsnHash).getAbsolutePath() : cacheDirPath;
   }
 
