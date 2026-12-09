@@ -150,6 +150,38 @@ class ChunkMeasurementCollectorTest {
     )
   }
 
+  @Test
+  fun `frames keep their place when the clock changes during the chunk`() {
+    val ticker = TestMonotonicTicker(SECONDS.toNanos(5_000))
+    var wallNanos = SECONDS.toNanos(1_700_000_000)
+    val frameMetricsCollector: SentryFrameMetricsCollector = mock()
+    val collector =
+      PerfettoContinuousProfiler.ChunkMeasurementCollector(
+        frameMetricsCollector,
+        { Timestamp.ofEpochNanos(wallNanos) },
+        ticker,
+      )
+    val listenerCaptor = argumentCaptor<SentryFrameMetricsCollector.FrameMetricsCollectorListener>()
+    collector.start(null, "chunk")
+    verify(frameMetricsCollector).startCollection(listenerCaptor.capture())
+    wallNanos -= HOURS.toNanos(1)
+    ticker.advance(3, SECONDS)
+
+    // A frame that just ended, 3s into the chunk.
+    listenerCaptor.firstValue.onFrameMetricCollected(
+      0L,
+      System.nanoTime(),
+      100L,
+      0L,
+      true,
+      false,
+      60.0f,
+    )
+
+    val frame = collector.stop()[ProfileMeasurement.ID_SLOW_FRAME_RENDERS]!!.values.single()
+    assertEquals(DateUtils.nanosToSeconds(SECONDS.toNanos(1_700_000_003)), frame.timestamp, 0.001)
+  }
+
   private fun systemClockCollector(frameMetricsCollector: SentryFrameMetricsCollector) =
     PerfettoContinuousProfiler.ChunkMeasurementCollector(
       frameMetricsCollector,
