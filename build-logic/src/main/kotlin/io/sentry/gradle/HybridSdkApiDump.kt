@@ -8,20 +8,24 @@ import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.register
+import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.abi.tools.AbiFilters
 import org.jetbrains.kotlin.abi.tools.AbiTools
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 
 private const val HYBRID_SDK_API = "io.sentry.HybridSdkApi"
 
@@ -36,36 +40,65 @@ private const val HYBRID_SDK_API = "io.sentry.HybridSdkApi"
  */
 internal fun registerHybridSdkApiDump(project: Project, target: KotlinTarget) {
   val fileName = "${project.name}-hybrid.api"
-  // The ABI tools that KGP resolves for the main dump, so both dumps have the same format.
-  val abiTools = project.configurations.named("kotlinInternalAbiValidation")
+  val referenceDump = project.layout.projectDirectory.file("api/$fileName")
+  val updateTaskPath = project.path.removeSuffix(":") + ":updateKotlinAbi"
+  val abiTools = abiToolsClasspath(project)
   // The same compilation that KGP dumps.
   val compilationName =
     if (target.platformType == KotlinPlatformType.androidJvm) "release" else "main"
+  val updateKotlinAbi = project.tasks.named("updateKotlinAbi")
   val compiledClasses = project.files()
   target.compilations
     .matching { it.name == compilationName }
-    .all { compiledClasses.from(output.classesDirs) }
+    .configureEach { compiledClasses.from(output.classesDirs) }
 
   val dump =
     project.tasks.register<DumpHybridSdkApiTask>("dumpHybridSdkApi") {
+      description = "Dumps the API that hybrid SDKs use into the build directory."
       abiToolsClasspath.from(abiTools)
       classes.from(compiledClasses)
       dumpFile.set(project.layout.buildDirectory.file("kotlin/abi-hybrid/$fileName"))
     }
-  val check =
-    project.tasks.register<CheckHybridSdkApiTask>("checkHybridSdkApi") {
-      abiToolsClasspath.from(abiTools)
-      actualDump.set(dump.flatMap { it.dumpFile })
-      referenceDump.set(project.layout.projectDirectory.file("api/$fileName"))
-    }
   val update =
     project.tasks.register<UpdateHybridSdkApiTask>("updateHybridSdkApi") {
+      group = LifecycleBasePlugin.VERIFICATION_GROUP
+      description = "Writes the API that hybrid SDKs use to api/$fileName."
       actualDump.set(dump.flatMap { it.dumpFile })
-      referenceDump.set(project.layout.projectDirectory.file("api/$fileName"))
+      this.referenceDump.set(referenceDump)
+    }
+  val check =
+    project.tasks.register<CheckHybridSdkApiTask>("checkHybridSdkApi") {
+      group = LifecycleBasePlugin.VERIFICATION_GROUP
+      description = "Checks that the API that hybrid SDKs use matches api/$fileName."
+      abiToolsClasspath.from(abiTools)
+      actualDump.set(dump.flatMap { it.dumpFile })
+      this.referenceDump.set(referenceDump)
+      this.updateTaskPath.set(updateTaskPath)
+      // It reads a file in the api directory that updateKotlinAbi (and so update) writes, so
+      // `updateKotlinAbi check` must update first.
+      mustRunAfter(updateKotlinAbi)
     }
 
   project.tasks.named("checkKotlinAbi") { dependsOn(check) }
-  project.tasks.named("updateKotlinAbi") { dependsOn(update) }
+  updateKotlinAbi.configure { dependsOn(update) }
+}
+
+/**
+ * The same ABI tools, at the same version, that KGP resolves for the main dump, so both dumps have
+ * the same format. KGP's own configuration for them is internal.
+ */
+private fun abiToolsClasspath(project: Project): FileCollection {
+  val tools =
+    project.configurations.dependencyScope("hybridSdkApiTools") {
+      dependencies.add(
+        project.dependencies.create(
+          "org.jetbrains.kotlin:abi-tools:${project.getKotlinPluginVersion()}",
+        ),
+      )
+    }
+  val classpath =
+    project.configurations.resolvable("hybridSdkApiToolsClasspath") { extendsFrom(tools.get()) }
+  return project.files(classpath)
 }
 
 @CacheableTask
@@ -79,7 +112,13 @@ abstract class DumpHybridSdkApiTask : DefaultTask() {
   @TaskAction
   fun dump() {
     val classFiles = classes.asFileTree.matching { include("**/*.class") }
-    val filters = AbiFilters(emptySet(), emptySet(), setOf(HYBRID_SDK_API), emptySet())
+    val filters =
+      AbiFilters(
+        includedClasses = emptySet(),
+        excludedClasses = emptySet(),
+        includedAnnotatedWith = setOf(HYBRID_SDK_API),
+        excludedAnnotatedWith = emptySet(),
+      )
     withAbiTools(abiToolsClasspath) { tools ->
       dumpFile.get().asFile.bufferedWriter().use { tools.printJvmDump(it, classFiles, filters) }
     }
@@ -99,18 +138,23 @@ abstract class CheckHybridSdkApiTask : DefaultTask() {
   @get:PathSensitive(PathSensitivity.NONE)
   abstract val referenceDump: RegularFileProperty
 
+  @get:Internal abstract val updateTaskPath: Property<String>
+
   @TaskAction
   fun check() {
     val actual = actualDump.get().asFile
     val reference = referenceDump.get().asFile
+    val update = updateTaskPath.get()
     if (!reference.isFile) {
       if (actual.isEmptyDump()) return
-      throw GradleException("$reference doesn't exist. Run updateKotlinAbi to create it.")
+      throw GradleException("$reference doesn't exist. Run $update to create it.")
     }
+    // The task has no outputs, so it runs on every check. Only load the tools to print a diff.
+    if (reference.readText() == actual.readText()) return
     val diff = withAbiTools(abiToolsClasspath) { it.filesDiff(reference, actual) } ?: return
     throw GradleException(
       "The API that hybrid SDKs use has changed. Coordinate with the hybrid SDKs that use it, " +
-        "then run updateKotlinAbi.\n\n$diff",
+        "then run $update.\n\n$diff",
     )
   }
 }

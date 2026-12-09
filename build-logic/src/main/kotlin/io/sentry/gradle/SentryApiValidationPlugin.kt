@@ -45,6 +45,10 @@ class SentryApiValidationPlugin : Plugin<Project> {
       // Lazy, because the module configures the extension after this plugin has been applied.
       exclude { byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } }) }
     }
+    // KGP's check reads the api directory that its update writes but doesn't order the two, so
+    // Gradle fails `updateKotlinAbi check` for using an output without a dependency.
+    val update = project.tasks.named("updateKotlinAbi")
+    project.tasks.named("checkKotlinAbi") { mustRunAfter(update) }
     // Multiplatform modules have no hybrid SDK API.
     if (kotlin is KotlinSingleTargetExtension<*>) {
       registerHybridSdkApiDump(project, kotlin.target)
