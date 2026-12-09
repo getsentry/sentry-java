@@ -13,7 +13,7 @@
 
 ### Features
 
-- Non-Fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6726](https://github.com/getsentry/sentry-java/pull/6726))
+- Non-Fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6721](https://github.com/getsentry/sentry-java/pull/6721))
   See the [Non-Fatal ANR SDK docs](https://docs.sentry.io/platforms/android/) for a complete overview of this feature.
   - Enable the feature via options:
   ```kotlin
