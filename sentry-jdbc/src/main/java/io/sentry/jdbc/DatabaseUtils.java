@@ -41,10 +41,10 @@ public final class DatabaseUtils {
     try {
       final @NotNull String rawUrl =
           removeP6SpyPrefix(databaseConnectionUrl.toLowerCase(Locale.ROOT));
-      final @NotNull String[] urlParts = rawUrl.split(":", -1);
-      if (urlParts.length > 1) {
-        final @NotNull String dbSystem = urlParts[0];
-        return parseDbSystemSpecific(dbSystem, urlParts, rawUrl);
+      final int systemEnd = rawUrl.indexOf(':');
+      if (systemEnd >= 0) {
+        final @NotNull String dbSystem = rawUrl.substring(0, systemEnd);
+        return parseDbSystemSpecific(dbSystem, rawUrl);
       }
     } catch (Throwable t) {
       // ignore
@@ -54,9 +54,7 @@ public final class DatabaseUtils {
   }
 
   private static @NotNull DatabaseDetails parseDbSystemSpecific(
-      final @NotNull String dbSystem,
-      final @NotNull String[] urlParts,
-      final @NotNull String urlString) {
+      final @NotNull String dbSystem, final @NotNull String urlString) {
     if ("hsqldb".equalsIgnoreCase(dbSystem)
         || "h2".equalsIgnoreCase(dbSystem)
         || "derby".equalsIgnoreCase(dbSystem)
@@ -64,14 +62,7 @@ public final class DatabaseUtils {
       if (urlString.contains("//")) {
         return parseAsUri(dbSystem, StringUtils.removePrefix(urlString, dbSystem + ":"));
       }
-      if (urlParts.length > 2) {
-        String dbNameAndMaybeMore = urlParts[2];
-        return new DatabaseDetails(dbSystem, StringUtils.substringBefore(dbNameAndMaybeMore, ";"));
-      }
-      if (urlParts.length > 1) {
-        String dbNameAndMaybeMore = urlParts[1];
-        return new DatabaseDetails(dbSystem, StringUtils.substringBefore(dbNameAndMaybeMore, ";"));
-      }
+      return new DatabaseDetails(dbSystem, fileDbName(urlString.substring(dbSystem.length() + 1)));
     }
     if ("mariadb".equalsIgnoreCase(dbSystem)
         || "mysql".equalsIgnoreCase(dbSystem)
@@ -119,13 +110,38 @@ public final class DatabaseUtils {
     return new DatabaseDetails(dbSystem, null);
   }
 
+  private static final char[] FILE_DB_NAME_PROPERTY_SEPARATORS = {';', '?', '#'};
+
+  /**
+   * The name of a file or in-memory database: the second {@code :}-separated part of {@code
+   * location}, or the first if there is no second, after cutting off the connection properties:
+   * {@code ;} (H2, HSQLDB, Derby) and {@code ?} or {@code #} (SQLite and HSQLDB URIs). The
+   * properties can hold a database key or password, also with a {@code :} in it, so they are cut
+   * off before the split.
+   *
+   * @param location the URL after the database system and its {@code :}
+   */
+  private static @Nullable String fileDbName(final @NotNull String location) {
+    int end = location.length();
+    for (final char separator : FILE_DB_NAME_PROPERTY_SEPARATORS) {
+      final int index = location.indexOf(separator);
+      if (index >= 0 && index < end) {
+        end = index;
+      }
+    }
+    final @NotNull String[] parts = location.substring(0, end).split(":", -1);
+    final @NotNull String name = parts.length > 1 ? parts[1] : parts[0];
+    return name.isEmpty() ? null : name;
+  }
+
   private static @NotNull DatabaseDetails parseAsUri(
       final @NotNull String dbSystem, final @NotNull String urlString) {
     try {
       final @NotNull URI url = new URI(urlString);
       String path = StringUtils.removePrefix(url.getPath(), "/");
       String pathWithoutProperties = StringUtils.substringBefore(path, ";");
-      return new DatabaseDetails(dbSystem, pathWithoutProperties);
+      return new DatabaseDetails(
+          dbSystem, pathWithoutProperties.isEmpty() ? null : pathWithoutProperties);
     } catch (Throwable t) {
       // ignore
     }
