@@ -31,7 +31,8 @@ class NormalizedSentryBackStackEntryTest {
 
   @Test
   fun `serialize() - returns the name and arguments of a named entry`() {
-    val entry = NormalizedSentryBackStackEntry("/SettingsScreen", mapOf("section" to "privacy"))
+    val entry =
+      NormalizedSentryBackStackEntry("/SettingsScreen", arguments = mapOf("section" to "privacy"))
 
     assertThat(entry.serialize())
       .isEqualTo(
@@ -84,7 +85,7 @@ class NormalizedSentryBackStackEntryTest {
 
   @Test
   fun `transactionData() - returns the arguments of an entry with arguments`() {
-    val entry = NormalizedSentryBackStackEntry("/HomeScreen", mapOf("tab" to "home"))
+    val entry = NormalizedSentryBackStackEntry("/HomeScreen", arguments = mapOf("tab" to "home"))
 
     assertThat(entry.transactionData()).isEqualTo(mapOf("arguments" to mapOf("tab" to "home")))
   }

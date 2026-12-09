@@ -115,9 +115,9 @@ internal class BackStackConverter<T : Any>(
       warningState.logInvalidNameWarning(logger)
       NormalizedSentryBackStackEntry(
         name = UNKNOWN_ENTRY_NAME,
+        unknownEntryReason = UnknownEntryReason.BLANK_NAME,
         arguments = sanitizedArguments.values,
         argumentDropReason = sanitizedArguments.dropReason,
-        unknownEntryReason = UnknownEntryReason.BLANK_NAME,
       )
     } else {
       NormalizedSentryBackStackEntry(
@@ -263,12 +263,12 @@ internal class BackStackConverter<T : Any>(
 internal data class NormalizedSentryBackStackEntry(
   /** A [SentryBackStackEntry.name] trimmed and formatted to include a leading "/". */
   val name: String,
+  /** Why the entry was recorded as [UNKNOWN_ENTRY_NAME]. `null` if the entry has a name. */
+  val unknownEntryReason: UnknownEntryReason? = null,
   /** Sanitized [SentryBackStackEntry.arguments] (i.e., bounded in size and depth). */
   val arguments: Map<String, Any?> = emptyMap(),
   /** The reason why the SDK dropped the entry's arguments, or null if no arguments were dropped. */
   val argumentDropReason: ArgumentDropReason? = null,
-  /** Why the entry was recorded as [UNKNOWN_ENTRY_NAME], or `null` if it has a name. */
-  val unknownEntryReason: UnknownEntryReason? = null,
 ) {
 
   companion object {
