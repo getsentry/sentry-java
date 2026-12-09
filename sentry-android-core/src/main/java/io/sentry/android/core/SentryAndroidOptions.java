@@ -1023,6 +1023,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the non-fatal ANR sample rate, or {@code null} when reporting is disabled (default)
    */
+  @ApiStatus.Experimental
   public @Nullable Double getNonFatalAnrSampleRate() {
     return nonFatalAnrSampleRate;
   }
@@ -1034,6 +1035,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @param nonFatalAnrSampleRate the sample rate, or {@code null} to disable
    */
+  @ApiStatus.Experimental
   public void setNonFatalAnrSampleRate(final @Nullable Double nonFatalAnrSampleRate) {
     if (!SampleRateUtils.isValidSampleRate(nonFatalAnrSampleRate)) {
       throw new IllegalArgumentException(
@@ -1048,6 +1050,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns the minimum duration in milliseconds a main-thread hang needs to be reported as a
    * non-fatal ANR. Defaults to 700.
    */
+  @ApiStatus.Experimental
   public long getNonFatalAnrThresholdMs() {
     return nonFatalAnrThresholdMs;
   }
@@ -1061,6 +1064,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @param nonFatalAnrThresholdMs the threshold in milliseconds
    */
+  @ApiStatus.Experimental
   public void setNonFatalAnrThresholdMs(final long nonFatalAnrThresholdMs) {
     if (nonFatalAnrThresholdMs < 0) {
       getLogger()
