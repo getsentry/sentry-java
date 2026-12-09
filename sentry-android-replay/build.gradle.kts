@@ -137,3 +137,5 @@ tasks.withType<Detekt>().configureEach {
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
   compilerOptions.freeCompilerArgs.add("-opt-in=androidx.compose.ui.ExperimentalComposeUiApi")
 }
+
+sentryApiValidation { hybridSdkApi = true }
