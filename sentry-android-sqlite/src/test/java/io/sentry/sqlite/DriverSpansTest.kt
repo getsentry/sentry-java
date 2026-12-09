@@ -15,6 +15,7 @@ import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.util.thread.IThreadChecker
 import io.sentry.vendor.otel.sql.OtelSqlSanitizer
+import io.sentry.vendor.otel.sql.SqlQuery
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -178,7 +179,7 @@ class DriverSpansTest {
     Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
       sanitizer
         .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
-        .thenThrow(IllegalStateException("lexer bug"))
+        .thenReturn(SqlQuery.create(null, null, null))
 
       sut.record(sql, sut.startTimestamp(), 1_000_000, SpanStatus.OK)
     }
