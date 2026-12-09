@@ -5506,6 +5506,9 @@ public final class io/sentry/internal/gestures/UiElement$Type : java/lang/Enum {
 	public static fun values ()[Lio/sentry/internal/gestures/UiElement$Type;
 }
 
+public abstract interface class io/sentry/internal/hints/NonErrored {
+}
+
 public final class io/sentry/internal/modules/CompositeModulesLoader : io/sentry/internal/modules/ModulesLoader {
 	public fun <init> (Ljava/util/List;Lio/sentry/ILogger;)V
 }

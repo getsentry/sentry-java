@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.sentry.Breadcrumb
+import io.sentry.Hint
 import io.sentry.IScopes
 import io.sentry.SentryEvent
 import io.sentry.SentryIntegrationPackageStorage
@@ -13,6 +14,8 @@ import io.sentry.android.core.hang.HangManager
 import io.sentry.android.core.hang.HangRecord
 import io.sentry.android.core.hang.HangRecordingListener
 import io.sentry.android.core.internal.util.AndroidThreadChecker
+import io.sentry.internal.hints.NonErrored
+import io.sentry.util.HintUtils
 import io.sentry.util.Random
 import io.sentry.util.SentryRandom
 import kotlin.test.BeforeTest
@@ -80,8 +83,14 @@ class NonFatalAnrIntegrationTest {
 
   private fun capturedEvent(): SentryEvent {
     val event = argumentCaptor<SentryEvent>()
-    verify(scopes).captureEvent(event.capture())
+    verify(scopes).captureEvent(event.capture(), any<Hint>())
     return event.firstValue
+  }
+
+  private fun capturedHint(): Hint {
+    val hint = argumentCaptor<Hint>()
+    verify(scopes).captureEvent(any<SentryEvent>(), hint.capture())
+    return hint.firstValue
   }
 
   @Test
@@ -189,7 +198,7 @@ class NonFatalAnrIntegrationTest {
 
     listener.onHangRecorded(record(durationMs = 699))
 
-    verify(scopes, never()).captureEvent(any<SentryEvent>())
+    verify(scopes, never()).captureEvent(any<SentryEvent>(), any<Hint>())
   }
 
   @Test
@@ -199,7 +208,7 @@ class NonFatalAnrIntegrationTest {
 
     listener.onHangRecorded(record(durationMs = 1_999))
 
-    verify(scopes, never()).captureEvent(any<SentryEvent>())
+    verify(scopes, never()).captureEvent(any<SentryEvent>(), any<Hint>())
   }
 
   @Test
@@ -213,8 +222,17 @@ class NonFatalAnrIntegrationTest {
     assertThat(exception.mechanism!!.type).isEqualTo("NonFatalANR")
     assertThat(exception.mechanism!!.isHandled).isTrue()
     assertThat(exception.mechanism!!.data.orEmpty()).doesNotContainKey("abnormal_mechanism")
-    assertThat(event.level).isEqualTo(SentryLevel.ERROR)
+    assertThat(event.level).isEqualTo(SentryLevel.WARNING)
     assertThat(event.timestamp.time).isEqualTo(2_000)
+  }
+
+  @Test
+  fun `event is captured with a non-errored hint`() {
+    val listener = subscribed()
+
+    listener.onHangRecorded(record())
+
+    assertThat(HintUtils.hasType(capturedHint(), NonErrored::class.java)).isTrue()
   }
 
   @Test

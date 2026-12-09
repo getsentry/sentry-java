@@ -22,9 +22,11 @@ import io.sentry.android.core.hang.HangRecord;
 import io.sentry.android.core.hang.HangRecordingListener;
 import io.sentry.android.core.hang.HangRecordingRequest;
 import io.sentry.android.core.internal.util.AndroidThreadChecker;
+import io.sentry.internal.hints.NonErrored;
 import io.sentry.protocol.Mechanism;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.SentryThread;
+import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
 import io.sentry.util.SentryRandom;
 import java.io.Closeable;
@@ -119,7 +121,9 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
         return;
       }
       final long endTimestampMs = record.getStartTimestampMs() + record.getDurationMs();
-      scopes.captureEvent(buildEvent(record, endTimestampMs));
+      scopes.captureEvent(
+          buildEvent(record, endTimestampMs),
+          HintUtils.createWithTypeCheckHint(new NonFatalAnrHint()));
 
       final @NotNull Breadcrumb breadcrumb = new Breadcrumb();
       breadcrumb.setCategory("anr");
@@ -157,7 +161,7 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
       }
 
       final @NotNull SentryEvent event = new SentryEvent(DateUtils.getDateTime(endTimestampMs));
-      event.setLevel(SentryLevel.ERROR);
+      event.setLevel(SentryLevel.WARNING);
       event.setExceptions(exceptions);
       event.setThreads(Arrays.asList(mainThread(mainThreadId, culprit, exceptions)));
 
@@ -196,4 +200,7 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
       return thread;
     }
   }
+
+  /** A non-fatal ANR is a recovered hang, not an error. */
+  private static final class NonFatalAnrHint implements NonErrored {}
 }
