@@ -71,10 +71,14 @@ public final class HangManager {
   /**
    * An unexpected gap of at least this long between two ticks on the manager thread means that the
    * process was frozen. That background thread ticks every polling interval, even while the watched
-   * thread hangs, so only a freeze of the whole process stops it this long. Equal to the suspicious
-   * threshold, so that every freeze long enough to read as a hang is detected.
+   * thread hangs, so only a freeze of the whole process stops it this long.
+   *
+   * <p>Above the suspicious threshold, so that a manager thread that is only starved on a busy
+   * device drops fewer real hangs. Below the default non-fatal ANR threshold of 700 ms, so that
+   * every freeze long enough to be reported with the default options is detected. A shorter freeze
+   * reads as a hang that ends right after the freeze, too short to be reported.
    */
-  private static final long PROCESS_FREEZE_THRESHOLD_MS = DEFAULT_SUSPICIOUS_THRESHOLD_MS;
+  private static final long PROCESS_FREEZE_THRESHOLD_MS = 500;
 
   /**
    * Creates the executor of the manager thread. It must run one task at a time on one thread, in

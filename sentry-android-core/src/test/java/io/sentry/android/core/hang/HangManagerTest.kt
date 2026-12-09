@@ -1472,7 +1472,8 @@ class HangManagerTest {
   }
 
   private companion object {
-    const val PROCESS_FREEZE_THRESHOLD_MS = HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS
+    // The value of the private constant in HangManager.
+    const val PROCESS_FREEZE_THRESHOLD_MS = 500L
 
     /**
      * Puts each value into the record as the method of a stack frame, so a test can read it back.
