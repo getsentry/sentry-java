@@ -219,7 +219,7 @@ class NonFatalAnrIntegrationTest {
 
     val event = capturedEvent()
     val exception = event.exceptions!!.single()
-    assertThat(exception.mechanism!!.type).isEqualTo("NonFatalANR")
+    assertThat(exception.mechanism!!.type).isEqualTo("NonFatalAnr")
     assertThat(exception.mechanism!!.isHandled).isTrue()
     assertThat(exception.mechanism!!.data.orEmpty()).doesNotContainKey("abnormal_mechanism")
     assertThat(event.level).isEqualTo(SentryLevel.WARNING)
@@ -265,7 +265,7 @@ class NonFatalAnrIntegrationTest {
     val event = capturedEvent()
     val exception = event.exceptions!!.single()
     assertThat(exception.value).isEqualTo("Non-fatal ANR")
-    assertThat(exception.mechanism!!.type).isEqualTo("NonFatalANR")
+    assertThat(exception.mechanism!!.type).isEqualTo("NonFatalAnr")
     assertThat(exception.type).isEqualTo("NonFatalAnr")
     assertThat(event.threads!!.single().state).isNull()
   }

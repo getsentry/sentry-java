@@ -140,7 +140,7 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
           samples.isEmpty() ? null : AnrCulpritIdentifier.identify(samples);
 
       final @NotNull Mechanism mechanism = new Mechanism();
-      mechanism.setType("NonFatalANR");
+      mechanism.setType("NonFatalAnr");
       mechanism.setHandled(true);
 
       final @NotNull StackTraceElement[] stack =
