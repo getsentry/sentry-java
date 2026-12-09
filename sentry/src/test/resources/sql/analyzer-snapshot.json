@@ -1,0 +1,1810 @@
+{
+  "regenerate": "./gradlew :sentry:updateSqlAnalyzerSnapshot",
+  "cases": {
+    "literal.string.basic": {
+      "text": "SELECT * FROM users WHERE email = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "procedure.call.basic": {
+      "text": "CALL get_user(?, ?)",
+      "summary": "CALL get_user",
+      "storedProcedure": "get_user"
+    },
+    "dialect.conservative.backslash": {
+      "text": "SELECT * FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.string.doubled_quote": {
+      "text": "SELECT * FROM users WHERE name = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.string.multiline": {
+      "text": "SELECT * FROM notes WHERE body = ?",
+      "summary": "SELECT notes",
+      "storedProcedure": null
+    },
+    "literal.string.backslash.sqlite": {
+      "text": "SELECT * FROM files WHERE path = ?",
+      "summary": "SELECT files",
+      "storedProcedure": null
+    },
+    "literal.string.backslash.postgresql": {
+      "text": "SELECT * FROM files WHERE path = ?",
+      "summary": "SELECT files",
+      "storedProcedure": null
+    },
+    "literal.string.backslash.mysql": {
+      "text": "SELECT * FROM users WHERE name = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.string.backslash_same_boundary.postgresql": {
+      "text": "SELECT * FROM files WHERE name LIKE ? AND path = ? AND note = ? AND quote = ? AND owner = ?",
+      "summary": "SELECT files",
+      "storedProcedure": null
+    },
+    "literal.string.backslash_same_boundary.mysql": {
+      "text": "SELECT * FROM files WHERE name LIKE ? AND path = ? AND note = ? AND quote = ? AND owner = ?",
+      "summary": "SELECT files",
+      "storedProcedure": null
+    },
+    "literal.string.backslash_same_boundary.conservative": {
+      "text": "SELECT * FROM files WHERE name LIKE ? AND path = ? AND note = ? AND quote = ? AND owner = ?",
+      "summary": "SELECT files",
+      "storedProcedure": null
+    },
+    "literal.hex": {
+      "text": "SELECT * FROM t WHERE a = ? AND b = ? AND c = X? AND d = x?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.number.word_suffix.postgresql": {
+      "text": "SELECT * FROM t WHERE a = ?_456_789 AND b = ?o1234567 AND c = ?x_DEAD_BEEF AND d = ?_876?_2",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.national.sqlserver": {
+      "text": "SELECT * FROM [Users] WHERE [Name] = N?",
+      "summary": "SELECT [Users]",
+      "storedProcedure": null
+    },
+    "literal.escape_string.postgresql": {
+      "text": "SELECT * FROM users WHERE name = E?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.escape_string.backslash.postgresql": {
+      "text": "SELECT * FROM users WHERE nick = E?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.charset_introducer.mysql": {
+      "text": "SELECT * FROM users WHERE name = _utf8mb4?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.unicode_escape.postgresql": {
+      "text": "SELECT U&? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar.postgresql": {
+      "text": "SELECT * FROM t WHERE body = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar.dash_dash_inside.postgresql": {
+      "text": "SELECT * FROM t WHERE body = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar_tag.postgresql": {
+      "text": "SELECT * FROM t WHERE body = ? AND id = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar.mysql": {
+      "text": "SELECT ??Zq9xK7m'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "literal.dollar.conservative": {
+      "text": "SELECT * FROM t WHERE body = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar_tag.conservative": {
+      "text": "SELECT * FROM t WHERE body = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar.h2": {
+      "text": "SELECT * FROM t WHERE body = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar_tag.h2": {
+      "text": "SELECT * FROM t WHERE a = ??Zq9xK7h2b'",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.dollar_tag.inside_identifier.postgresql": {
+      "text": "SELECT a?Zq9xK7si'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "literal.dollar.inside_identifier.h2": {
+      "text": "SELECT a?Zq9xK7sj'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "literal.dollar_tag.inside_identifier.conservative": {
+      "text": "SELECT a? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "shape.dollar_in_identifier.oracle": {
+      "text": "SELECT sid FROM V$SESSION WHERE username = ?",
+      "summary": "SELECT V",
+      "storedProcedure": null
+    },
+    "literal.q_quote.oracle": {
+      "text": "SELECT * FROM users WHERE nick = q?s me]?Zq9xK7o'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.q_quote.delimiters.oracle": {
+      "text": "SELECT * FROM users WHERE a = Q?s Zq9xK7p}?!Zq9xK7q!'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.q_quote.conservative": {
+      "text": "SELECT * FROM users WHERE nick = q?s me]?Zq9xK7r'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "literal.q_quote.postgresql": {
+      "text": "SELECT q? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.q_quote.paired_inner_quotes.oracle": {
+      "text": "SELECT q?Zq9xK7qa? FROM dual",
+      "summary": "SELECT dual",
+      "storedProcedure": null
+    },
+    "literal.q_quote.other_delimiter.oracle": {
+      "text": "SELECT q?s Zq9xK7qc#' FROM dual",
+      "summary": "SELECT dual",
+      "storedProcedure": null
+    },
+    "literal.q_quote.paired_inner_quotes.conservative": {
+      "text": "SELECT q?Zq9xK7qb? FROM dual",
+      "summary": "SELECT dual",
+      "storedProcedure": null
+    },
+    "literal.q_quote.other_closer_inside.oracle": {
+      "text": "SELECT q?Zq9xK7ss]' FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.q_quote.after_number.oracle": {
+      "text": "SELECT ?q?s Zq9xK7st]' FROM dual",
+      "summary": "SELECT dual",
+      "storedProcedure": null
+    },
+    "literal.q_quote.after_dot.oracle": {
+      "text": "SELECT x.q?s Zq9xK7sq!' FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.q_quote.after_dot.conservative": {
+      "text": "SELECT x.nq?Zq9xK7sr]' FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.keyword_before_quote": {
+      "text": "SELECT CASE WHEN a = ? THEN ? ELSE? END FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.prefix_after_dot.sqlite": {
+      "text": "SELECT \"a\".N? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.in_list.collapse": {
+      "text": "SELECT * FROM t WHERE a IN (?) AND b IN (?) AND c IN(?) AND d IN (x, ?)",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "literal.values.multi_row_kept": {
+      "text": "INSERT INTO t (a, b) VALUES (?, ?), (?, ?)",
+      "summary": "INSERT t",
+      "storedProcedure": null
+    },
+    "comment.line": {
+      "text": "SELECT a -- Zq9xK7aa FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.block": {
+      "text": "SELECT a /* Zq9xK7ab */ FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.block.no_space": {
+      "text": "SELECT a/*Zq9xK7ac*/FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.leading": {
+      "text": "/* Zq9xK7ad */ SELECT a FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.end_without_newline": {
+      "text": "SELECT a FROM t -- Zq9xK7ae",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.nested.postgresql": {
+      "text": "SELECT a /* outer ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "comment.nested.sqlite": {
+      "text": "SELECT a /* outer ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "comment.nested.mysql": {
+      "text": "SELECT a /* outer ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "comment.nested.overlapping": {
+      "text": "SELECT a /*?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "comment.hash.mysql": {
+      "text": "SELECT a FROM t # Zq9xK7ak WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.hash.mariadb": {
+      "text": "SELECT a FROM t #Zq9xK7al",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.hash.conservative": {
+      "text": "SELECT * FROM #orders WHERE id = ?",
+      "summary": "SELECT orders",
+      "storedProcedure": null
+    },
+    "comment.mysql_executable": {
+      "text": "SELECT /*!? SQL_NO_CACHE Zq9xK7an */ a FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.optimizer_hint": {
+      "text": "SELECT /*+ INDEX(t idx_Zq9xK7ao) */ a FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.markers_inside_string": {
+      "text": "SELECT ?, ?, ? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.quote_inside": {
+      "text": "SELECT a /* it's */ FROM t -- don't WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.before_comment.mysql": {
+      "text": "SELECT a--/* Zq9xK7sf */b FROM t",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.conservative": {
+      "text": "SELECT ? FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.after_number.postgresql": {
+      "text": "SELECT ?Zq9xK7wa FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.after_number.mysql": {
+      "text": "SELECT ? Zq9xK7wb FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.after_number.sqlite": {
+      "text": "SELECT ?Zq9xK7wc FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.sign_prefix.postgresql": {
+      "text": "SELECT a? Zq9xK7we FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.double_slash.h2": {
+      "text": "SELECT a // Zq9xK7at FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.double_slash.conservative": {
+      "text": "SELECT a // Zq9xK7au FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.bare_cr.sqlite": {
+      "text": "SELECT a FROM t -- note WHERE b = Zq9xK7xm",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.bare_cr.postgresql": {
+      "text": "SELECT a FROM t -- c WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.bare_cr_empty.sqlite": {
+      "text": "SELECT a FROM t -- Zq9xK7xo",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.crlf.sqlite": {
+      "text": "SELECT a FROM t -- Zq9xK7xp WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.dash_dash.cr_at_end.sqlite": {
+      "text": "SELECT a FROM t -- Zq9xK7xq ",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.hash.bare_cr.mysql": {
+      "text": "SELECT a FROM t # note WHERE b = Zq9xK7xr",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.hash.bare_cr_empty.mysql": {
+      "text": "SELECT a FROM t # Zq9xK7xs",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.hash.crlf.mysql": {
+      "text": "SELECT a FROM t # Zq9xK7xt WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.double_slash.bare_cr.h2": {
+      "text": "SELECT a FROM t // note WHERE b = Zq9xK7xu",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.block.after_star.postgresql": {
+      "text": "SELECT */* Zq9xK7sa */ FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "comment.double_slash.after_star.h2": {
+      "text": "SELECT a*// Zq9xK7sb FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "jdbc.call_return": {
+      "text": "{? = call calc_total(?, ?)}",
+      "summary": "call calc_total",
+      "storedProcedure": "calc_total"
+    },
+    "jdbc.temporal": {
+      "text": "SELECT * FROM t WHERE created > {ts ?} AND day = {d ?}",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "jdbc.fn": {
+      "text": "SELECT {fn UCASE(name)}, {fn CONCAT(?, name)} FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "prepared.mixed_constant": {
+      "text": "SELECT * FROM orders WHERE user_id = ? AND status = ? AND total > ?",
+      "summary": "SELECT orders",
+      "storedProcedure": null
+    },
+    "prepared.in_memory": {
+      "text": "SELECT * FROM [cache] WHERE key = ? AND tag = ?",
+      "summary": "SELECT [cache]",
+      "storedProcedure": null
+    },
+    "credentials.create_user.oracle": {
+      "text": "CREATE USER Zq9xK7bb IDENTIFIED BY ?",
+      "summary": "CREATE USER Zq9xK7bb",
+      "storedProcedure": null
+    },
+    "credentials.alter_user_replace.oracle": {
+      "text": "ALTER USER Zq9xK7bc IDENTIFIED BY ?",
+      "summary": "ALTER USER Zq9xK7bc",
+      "storedProcedure": null
+    },
+    "credentials.create_user.mysql": {
+      "text": "CREATE USER ?@? IDENTIFIED BY ?",
+      "summary": "CREATE USER",
+      "storedProcedure": null
+    },
+    "credentials.create_user.postgresql": {
+      "text": "CREATE USER Zq9xK7bh WITH PASSWORD ?",
+      "summary": "CREATE USER Zq9xK7bh",
+      "storedProcedure": null
+    },
+    "credentials.unquoted_password": {
+      "text": "ALTER USER Zq9xK7bj PASSWORD ?",
+      "summary": "ALTER USER Zq9xK7bj",
+      "storedProcedure": null
+    },
+    "credentials.create_login.sqlserver": {
+      "text": "CREATE LOGIN [CONTOSO\\Zq9xK7bl] FROM WINDOWS",
+      "summary": "CREATE LOGIN",
+      "storedProcedure": null
+    },
+    "credentials.create_login_password.sqlserver": {
+      "text": "CREATE LOGIN Zq9xK7bm WITH PASSWORD ?",
+      "summary": "CREATE LOGIN",
+      "storedProcedure": null
+    },
+    "credentials.drop_user_if_exists.postgresql": {
+      "text": "DROP USER IF EXISTS \"Zq9xK7bo\"",
+      "summary": "DROP USER \"Zq9xK7bo\"",
+      "storedProcedure": null
+    },
+    "credentials.grant_grantees": {
+      "text": "GRANT SELECT, INSERT ON orders TO Zq9xK7bp, Zq9xK7bq",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "credentials.revoke_grantee": {
+      "text": "REVOKE SELECT ON orders FROM Zq9xK7br",
+      "summary": "REVOKE",
+      "storedProcedure": null
+    },
+    "credentials.grant_identified_by.mysql": {
+      "text": "GRANT ALL PRIVILEGES ON db.* TO ?@? IDENTIFIED BY ?",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "credentials.create_role": {
+      "text": "CREATE ROLE Zq9xK7by",
+      "summary": "CREATE ROLE",
+      "storedProcedure": null
+    },
+    "credentials.set_password.mysql": {
+      "text": "SET PASSWORD FOR ?@? = ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.pragma_key.sqlite": {
+      "text": "PRAGMA key = Zq9xK7xa",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.pragma_key_call.sqlite": {
+      "text": "PRAGMA key(Zq9xK7xb)",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.pragma_schema_key.sqlite": {
+      "text": "PRAGMA main.key = Zq9xK7xc",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.attach_key.sqlite": {
+      "text": "ATTACH DATABASE ? AS other KEY Zq9xK7xe",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.set_custom.postgresql": {
+      "text": "SET app.tenant = Zq9xK7xf",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.set_local_to.postgresql": {
+      "text": "SET LOCAL app.tenant TO Zq9xK7xg",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.set_session_authorization.postgresql": {
+      "text": "SET SESSION AUTHORIZATION Zq9xK7xh",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.alter_system.postgresql": {
+      "text": "ALTER SYSTEM SET app.k = Zq9xK7xi",
+      "summary": "ALTER SYSTEM",
+      "storedProcedure": null
+    },
+    "credentials.config_value.set_list.mysql": {
+      "text": "SET sql_mode = TRADITIONAL, @a = Zq9xK7xj",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.config_value.alter_session.oracle": {
+      "text": "ALTER SESSION SET CURRENT_SCHEMA = Zq9xK7xk",
+      "summary": "ALTER SESSION",
+      "storedProcedure": null
+    },
+    "credentials.config_value.multi_statement.postgresql": {
+      "text": "SET app.tenant = Zq9xK7xl; SELECT a FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "credentials.reduction_ends_at_statement_end.postgresql": {
+      "text": "CREATE USER Zq9xK7ne WITH PASSWORD ?",
+      "summary": "CREATE USER Zq9xK7ne",
+      "storedProcedure": null
+    },
+    "credentials.unterminated_in_reduced_part.postgresql": {
+      "text": "CREATE ROLE Zq9xK7nj VALID UNTIL 'Zq9xK7nk",
+      "summary": "CREATE ROLE",
+      "storedProcedure": null
+    },
+    "credentials.identified_by.database_link.oracle": {
+      "text": "CREATE DATABASE LINK remote CONNECT TO scott IDENTIFIED BY ?",
+      "summary": "CREATE DATABASE LINK",
+      "storedProcedure": null
+    },
+    "credentials.identified_by_quoted.database_link.oracle": {
+      "text": "CREATE DATABASE LINK remote CONNECT TO scott IDENTIFIED BY ?",
+      "summary": "CREATE DATABASE LINK",
+      "storedProcedure": null
+    },
+    "credentials.identified_by.set_role.oracle": {
+      "text": "SET ROLE app_role IDENTIFIED BY Zq9xK7pa",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.identified_by.comment_between.oracle": {
+      "text": "SET ROLE app_role IDENTIFIED /* role password */ BY Zq9xK7pb",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.password_stop.double_quoted.postgresql": {
+      "text": "CREATE DATABASE db SYSTEM USER PASSWORD ?",
+      "summary": "CREATE DATABASE db",
+      "storedProcedure": null
+    },
+    "credentials.password_stop.equals.sqlserver": {
+      "text": "CREATE CERTIFICATE billing ENCRYPTION BY PASSWORD ?",
+      "summary": "CREATE CERTIFICATE",
+      "storedProcedure": null
+    },
+    "credentials.connect_not_allowlisted": {
+      "text": "CONNECT Zq9xK7bu PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "credentials.password_update": {
+      "text": "UPDATE users SET password = ? WHERE id = ?",
+      "summary": "UPDATE users",
+      "storedProcedure": null
+    },
+    "shape.insert": {
+      "text": "INSERT INTO users (id, name) VALUES (?, ?)",
+      "summary": "INSERT users",
+      "storedProcedure": null
+    },
+    "shape.update": {
+      "text": "UPDATE users SET name = ? WHERE id = ?",
+      "summary": "UPDATE users",
+      "storedProcedure": null
+    },
+    "shape.upsert": {
+      "text": "UPSERT INTO users (id, name) VALUES (?, ?)",
+      "summary": "VALUES",
+      "storedProcedure": null
+    },
+    "shape.insert_on_conflict.postgresql": {
+      "text": "INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name",
+      "summary": "INSERT users",
+      "storedProcedure": null
+    },
+    "shape.replace.mysql": {
+      "text": "REPLACE INTO users VALUES (?, ?)",
+      "summary": "REPLACE users",
+      "storedProcedure": null
+    },
+    "shape.create_table": {
+      "text": "CREATE TABLE orders (id INT PRIMARY KEY, status VARCHAR(?) DEFAULT ?)",
+      "summary": "CREATE TABLE orders",
+      "storedProcedure": null
+    },
+    "shape.call": {
+      "text": "CALL update_stats(?, ?)",
+      "summary": "CALL update_stats",
+      "storedProcedure": "update_stats"
+    },
+    "shape.execute.lowercase": {
+      "text": "execute sp_refresh ?",
+      "summary": "execute sp_refresh",
+      "storedProcedure": "sp_refresh"
+    },
+    "allowlist.prepare.postgresql": {
+      "text": "PREPARE find_user (int) AS SELECT * FROM users WHERE id = $1 AND tenant = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "allowlist.copy.postgresql": {
+      "text": "COPY users (id, email) FROM ? WITH (FORMAT csv)",
+      "summary": "SELECT FORMAT",
+      "storedProcedure": null
+    },
+    "allowlist.copy_query.postgresql": {
+      "text": "COPY (SELECT * FROM users WHERE tenant = ?) TO STDOUT",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "allowlist.kill.mysql": {
+      "text": "KILL QUERY ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "allowlist.xa.mysql": {
+      "text": "XA START ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.hsqldb": {
+      "text": "SELECT \"Name\" FROM \"PUBLIC\".\"Users\" WHERE \"Id\" = ?",
+      "summary": "SELECT \"PUBLIC\".\"Users\"",
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.derby": {
+      "text": "INSERT INTO \"Users\" (\"Name\") VALUES (?)",
+      "summary": "INSERT \"Users\"",
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.mysql": {
+      "text": "SELECT * FROM users WHERE name = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.unknown_target_after_quoted_names.sqlite": {
+      "text": "SELECT * FROM [a\"b], `c\"d`, ?",
+      "summary": "SELECT [a\"b] `c\"d` \"Zq9xK7og\"",
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.backslash.mysql": {
+      "text": "SELECT * FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.double_quotes.backslash_same_boundary.mysql": {
+      "text": "SELECT * FROM t WHERE a LIKE ? AND b = ? AND c = ? AND d = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.quote_inside.sqlserver": {
+      "text": "SELECT [O'Brien] FROM [Users] WHERE [Note] = N?",
+      "summary": "SELECT [Users]",
+      "storedProcedure": null
+    },
+    "dialect.brackets.bracket_inside.sqlserver": {
+      "text": "SELECT [a[b] FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.escaped_close.sqlserver": {
+      "text": "SELECT [a]]?Zq9xK7sm'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "dialect.brackets.escaped_close_dotted.sqlserver": {
+      "text": "SELECT [dbo].[a]]?Zq9xK7sn'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "dialect.brackets.escaped_close.sqlite": {
+      "text": "SELECT [a]]? FROM [t]",
+      "summary": "SELECT [t]",
+      "storedProcedure": null
+    },
+    "dialect.brackets.escaped_close.conservative": {
+      "text": "SELECT [a]]?Zq9xK7sp'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "dialect.brackets.postgresql": {
+      "text": "SELECT tags[1] FROM t WHERE tags[2] = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.quote_inside.conservative": {
+      "text": "SELECT [O'Brien] FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.comment_inside.conservative": {
+      "text": "SELECT [-- ] ? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.double_slash_inside.h2": {
+      "text": "SELECT [// ] ? FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.dotted_quote_inside.conservative": {
+      "text": "SELECT [a].[O'Brien] FROM t WHERE b = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "dialect.brackets.unterminated_after_literal.mysql": {
+      "text": "SELECT a[ 'Zq9xK7sc]'",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "dialect.brackets.unterminated_quote_inside.conservative": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "bracket.array_literal.postgresql": {
+      "text": "SELECT * FROM t WHERE tags = ARRAY['Zq9xK7dg', 'x']",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "bracket.subscript_string.postgresql": {
+      "text": "SELECT data['Zq9xK7dh'] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "bracket.array_literal.conservative": {
+      "text": "SELECT * FROM t WHERE tags = ARRAY['Zq9xK7di']",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "bracket.subscript_string.conservative": {
+      "text": "SELECT data['Zq9xK7dj'] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.single_quote": {
+      "text": "SELECT * FROM users WHERE name = 'Zq9xK7ea",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.double_quote.postgresql": {
+      "text": "SELECT * FROM \"Zq9xK7eb",
+      "summary": "SELECT Zq9xK7eb",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.backtick.mysql": {
+      "text": "SELECT * FROM `Zq9xK7ec",
+      "summary": "SELECT Zq9xK7ec",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.bracket.sqlserver": {
+      "text": "SELECT * FROM ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.block_comment": {
+      "text": "SELECT a FROM t /* Zq9xK7ee",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.unterminated.dollar_tag.postgresql": {
+      "text": "SELECT * FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.unbalanced.open_paren": {
+      "text": "SELECT * FROM t WHERE a IN (?, ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.control_char": {
+      "text": "SELECT a\u0000b FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.control_char_in_literal": {
+      "text": "SELECT * FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "malformed.lone_surrogate_in_literal": {
+      "text": "SELECT * FROM t WHERE a = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.sentence": {
+      "text": "Please email Zq9xK7ek@example.com about the report",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "unrecognized.command": {
+      "text": "AUTH Zq9xK7el",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "unrecognized.after_semicolon": {
+      "text": "SELECT * FROM t; AUTH Zq9xK7em",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.after_semicolon.double_quoted_name.postgresql": {
+      "text": "SELECT \"a;b\" FROM t; AUTH Zq9xK7oc",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.after_semicolon.bracket_name.sqlserver": {
+      "text": "SELECT [a;b] FROM t; AUTH Zq9xK7od",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.after_semicolon.backtick_name.mysql": {
+      "text": "SELECT `a;b` FROM t; AUTH Zq9xK7oe",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.after_semicolon.inside_subscript.postgresql": {
+      "text": "SELECT a[1; AUTH Zq9xK7of]",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "unrecognized.backslash_outside_literal": {
+      "text": "SELECT a \\ Zq9xK7en FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.symbol": {
+      "text": "SELECT 😀, Zq9xK7eo FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "unrecognized.unicode_identifier_kept": {
+      "text": "SELECT ąś FROM źćļ WHERE x = ?",
+      "summary": "SELECT źćļ",
+      "storedProcedure": null
+    },
+    "size.summary.over_255": {
+      "text": "SELECT * FROM table_with_a_long_name_00, table_with_a_long_name_01, table_with_a_long_name_02, table_with_a_long_name_03, table_with_a_long_name_04, table_with_a_long_name_05, table_with_a_long_name_06, table_with_a_long_name_07, table_with_a_long_name_08, table_with_a_long_name_09, table_with_a_long_name_10, table_with_a_long_name_11 WHERE x = ?",
+      "summary": "SELECT table_with_a_long_name_00 table_with_a_long_name_01 table_with_a_long_name_02 table_with_a_long_name_03 table_with_a_long_name_04 table_with_a_long_name_05 table_with_a_long_name_06 table_with_a_long_name_07 table_with_a_long_name_08",
+      "storedProcedure": null
+    },
+    "workload.room.master_table_insert": {
+      "text": "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(?, ?)",
+      "summary": "INSERT room_master_table",
+      "storedProcedure": null
+    },
+    "workload.hibernate.sequence": {
+      "text": "select nextval(?)",
+      "summary": "select",
+      "storedProcedure": null
+    },
+    "workload.hibernate.hql_comment": {
+      "text": "/* select p from Person p where p.email = ? */ select p1_0.id from person p1_0 where p1_0.email=?",
+      "summary": "select person",
+      "storedProcedure": null
+    },
+    "workload.postgresql.upsert_jsonb": {
+      "text": "INSERT INTO user_settings (user_id, setting, value) VALUES (?, ?, ?::jsonb) ON CONFLICT (user_id, setting) DO UPDATE SET value = EXCLUDED.value, updated_at = now() RETURNING id",
+      "summary": "INSERT user_settings",
+      "storedProcedure": null
+    },
+    "workload.postgresql.jsonb_filter": {
+      "text": "SELECT id, payload->>? AS status FROM events WHERE payload @> ?::jsonb AND created_at > ? ORDER BY created_at DESC LIMIT ?",
+      "summary": "SELECT events",
+      "storedProcedure": null
+    },
+    "workload.postgresql.job_claim": {
+      "text": "UPDATE jobs SET status = ?, locked_at = now() WHERE id = (SELECT id FROM jobs WHERE status = ? ORDER BY priority DESC FOR UPDATE SKIP LOCKED LIMIT ?) RETURNING id, payload",
+      "summary": "UPDATE jobs SELECT jobs",
+      "storedProcedure": null
+    },
+    "workload.postgresql.do_block": {
+      "text": "DO ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "workload.postgresql.notify": {
+      "text": "NOTIFY order_events, ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "workload.mysql.double_quoted_string": {
+      "text": "SELECT id FROM users WHERE status = ? AND email = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "workload.mysql.backslash_escaped_quote": {
+      "text": "SELECT id FROM customers WHERE last_name = ?",
+      "summary": "SELECT customers",
+      "storedProcedure": null
+    },
+    "workload.mysql.json": {
+      "text": "SELECT JSON_UNQUOTE(JSON_EXTRACT(attrs, ?)) AS color FROM products WHERE JSON_CONTAINS(tags, ?)",
+      "summary": "SELECT products",
+      "storedProcedure": null
+    },
+    "workload.sqlserver.insert_audit": {
+      "text": "INSERT INTO [dbo].[AuditLog] ([UserId], [Action], [CreatedAt]) VALUES (?, N?, SYSUTCDATETIME())",
+      "summary": "INSERT [dbo].[AuditLog]",
+      "storedProcedure": null
+    },
+    "workload.sqlserver.exec_procedure": {
+      "text": "EXEC [dbo].[usp_GetOrders] @CustomerId = ?, @Status = N?",
+      "summary": "EXEC [dbo].[usp_GetOrders]",
+      "storedProcedure": "[dbo].[usp_GetOrders]"
+    },
+    "workload.tooling.liquibase_lock.mysql": {
+      "text": "UPDATE DATABASECHANGELOGLOCK SET `LOCKED` = ?, LOCKEDBY = ?, LOCKGRANTED = NOW() WHERE ID = ? AND `LOCKED` = ?",
+      "summary": "UPDATE DATABASECHANGELOGLOCK",
+      "storedProcedure": null
+    },
+    "workload.tooling.quartz_lock.postgresql": {
+      "text": "SELECT * FROM QRTZ_LOCKS WHERE SCHED_NAME = ? AND LOCK_NAME = ? FOR UPDATE",
+      "summary": "SELECT QRTZ_LOCKS",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.001": {
+      "text": "SELECT * FROM TABLE WHERE FIELD=?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.002": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.003": {
+      "text": "SELECT * FROM TABLE WHERE FIELD>=?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.004": {
+      "text": "SELECT * FROM TABLE WHERE FIELD<?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.005": {
+      "text": "SELECT * FROM TABLE WHERE FIELD <?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.016": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.017": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.024": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.027": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.028": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.030": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.031": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.032": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.034": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.035": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.036": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.040": {
+      "text": "SELECT * FROM TABLE WHERE FIELD1 = ? AND FIELD2 = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sql.041": {
+      "text": "from TABLE WHERE FIELD=?",
+      "summary": "select TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.034": {
+      "text": "select ?",
+      "summary": "select",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.054": {
+      "text": "delete from ?",
+      "summary": "delete",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.101": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.102": {
+      "text": "SELECT * FROM TABLE WHERE FIELD = ?",
+      "summary": "SELECT TABLE",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.109": {
+      "text": "REPLACE INTO users VALUES (?, ?)",
+      "summary": "REPLACE users",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.123": {
+      "text": "GRANT SELECT ON users TO some_user",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.124": {
+      "text": "GRANT ALL PRIVILEGES ON database.* TO ?@?",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.125": {
+      "text": "REVOKE SELECT ON users FROM some_user",
+      "summary": "REVOKE",
+      "storedProcedure": null
+    },
+    "otel_java.simplify_sql.126": {
+      "text": "REVOKE ALL PRIVILEGES ON database.* FROM ?@?",
+      "summary": "REVOKE",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.001": {
+      "text": "CREATE USER new_user PASSWORD ?",
+      "summary": "CREATE USER new_user",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.002": {
+      "text": "ALTER USER user PASSWORD ?",
+      "summary": "ALTER USER user",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.003": {
+      "text": "CONNECT user PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.004": {
+      "text": "VALIDATE USER user PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.005": {
+      "text": "CHECK USER user PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.006": {
+      "text": "CREATE DATABASE db SYSTEM USER PASSWORD ?",
+      "summary": "CREATE DATABASE db",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.007": {
+      "text": "ALTER SYSTEM SET SECURE STORE BACKUP PASSWORD ?",
+      "summary": "ALTER SYSTEM",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.008": {
+      "text": "EXPORT table AS BINARY ENCRYPTION PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.009": {
+      "text": "IMPORT MY_SCHEMA1.T1 FROM ? WITH ENCRYPTION PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.010": {
+      "text": "RECOVER ENCRYPTION ROOT KEYS USING ? PASSWORD ?",
+      "summary": null,
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.011": {
+      "text": "GRANT SELECT ON users TO admin /* PASSWORD Password1 */",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.012": {
+      "text": "CREATE USER new_user IDENTIFIED BY ?",
+      "summary": "CREATE USER new_user",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.013": {
+      "text": "ALTER USER user IDENTIFIED BY ?",
+      "summary": "ALTER USER user",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.014": {
+      "text": "GRANT ALL PRIVILEGES ON database.* TO user IDENTIFIED BY ?",
+      "summary": "GRANT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_sensitive.023": {
+      "text": "UPDATE users SET password = ?",
+      "summary": "UPDATE users",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_grant_identified_by_after_previous_statement.001": {
+      "text": "SELECT ?; GRANT ALL PRIVILEGES ON database.* TO user IDENTIFIED BY ?",
+      "summary": "SELECT; GRANT",
+      "storedProcedure": null
+    },
+    "otel_java.sanitize_ddl_object_named_password.001": {
+      "text": "CREATE USER password PASSWORD ?",
+      "summary": "CREATE USER password",
+      "storedProcedure": null
+    },
+    "otel_java.subqueries_in_clause_positions.009": {
+      "text": "SELECT COALESCE((SELECT name FROM t1 WHERE id = ?), ?) FROM dual",
+      "summary": "SELECT SELECT t1 dual",
+      "storedProcedure": null
+    },
+    "otel_java.expressions.004": {
+      "text": "SELECT CASE WHEN status = ? THEN ? ELSE ? END FROM users",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_java.expressions.005": {
+      "text": "SELECT CASE WHEN price > (SELECT AVG(price) FROM products) THEN ? ELSE ? END FROM products",
+      "summary": "SELECT SELECT products products",
+      "storedProcedure": null
+    },
+    "otel_java.lexical_edge_cases.002": {
+      "text": "SELECT * FROM users WHERE name = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_java.vendor_specific_syntax.008": {
+      "text": "SELECT * FROM sales MODEL DIMENSION BY (product) MEASURES (amount) RULES (amount['Total'] = amount['A'] + amount['B'])",
+      "summary": "SELECT sales",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.numeric_literal_with_decimal_point": {
+      "text": "SELECT ?, ?, ?, ?, ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.numeric_literal_exponential": {
+      "text": "SELECT ?, ?, ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.numeric_literal_negative_exponential": {
+      "text": "SELECT ?, ?, ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.hex_literal": {
+      "text": "SELECT ?, ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.string_literal": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.string_literal_escaped_single_quote": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.string_with_embedded_newline": {
+      "text": "SELECT ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.numbers_in_identifiers": {
+      "text": "SELECT c3po, r2d2 FROM covid19 WHERE n1h1=?",
+      "summary": "SELECT covid19",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.insert_into": {
+      "text": "INSERT INTO X VALUES(?, ?, ?, ?)",
+      "summary": "INSERT X",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.uuid": {
+      "text": "SELECT { guid ? }",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.json.comments": {
+      "text": "SELECT column -- end of line comment FROM /* block comment */ table",
+      "summary": "SELECT table",
+      "storedProcedure": null
+    },
+    "otel_dotnet.line_comment_crlf.01": {
+      "text": "SELECT * FROM table -- comment WHERE id = ?",
+      "summary": "SELECT table",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_bracket.01": {
+      "text": "SELECT * FROM ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.01": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.02": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.03": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.04": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.05": {
+      "text": "SELECT * FROM Users WHERE Name IN (? /* don't */, ?, ?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.06": {
+      "text": "SELECT * FROM Users WHERE Name IN (? /* ) */, ?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.07": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, -- don't ) ?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.08": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.09": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.10": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, E?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.11": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, q?s)]?secret-name')",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.12": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, /* ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.13": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, [b)c], ?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.14": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren.15": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, `b)c`, ?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_backslash.01": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_backslash.01.control": {
+      "text": "SELECT * FROM Users WHERE Name IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_backslash.02": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_backslash.02.control": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_backslash.03": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, ? # don?secret-name')",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_in_clause_identifier.01": {
+      "text": "SELECT * FROM Users WHERE Id IN (?, [Manager's Approval] = ? AND Name = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_in_clause_identifier.02": {
+      "text": "SELECT * FROM Users WHERE Id IN (?, \"Manager's Approval\" = ? AND Name = \"",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_in_clause_identifier.03": {
+      "text": "SELECT * FROM Users WHERE Id IN (?, `Manager's Approval` = ? AND Name = `",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.in_clause_close_paren_personal_data.01": {
+      "text": "SELECT Id FROM Users WHERE Email IN (?)",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_in_clause_close_paren.01": {
+      "text": "SELECT * FROM Users WHERE Name IN (?, ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.backslash_quote_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Password = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.backslash_quote_in_clause_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Name IN (?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.doubled_quote.01": {
+      "text": "SELECT * FROM Users WHERE Password = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.doubled_quote.02": {
+      "text": "SELECT * FROM Users WHERE Password = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.backslash_before_doubled_quote.01": {
+      "text": "SELECT * FROM Users WHERE Password = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dollar_quoted.01": {
+      "text": "SELECT * FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dollar_quoted.02": {
+      "text": "SELECT * FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_dollar.01": {
+      "text": "SELECT * FROM t WHERE c = $$secret-name",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.double_quoted_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Name = ? AND Id = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.doubled_double_quote_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Name = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.backslash_double_quote_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Name = ?",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_double_quote_backslash_dialect.01": {
+      "text": "SELECT * FROM Users WHERE Name = \"secret-value",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.unterminated_in_clause_literal.01": {
+      "text": "SELECT * FROM Users WHERE Name IN ('secret-name",
+      "summary": "SELECT Users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.01": {
+      "text": "SELECT [a].[Id], [a].[Nom de l'enterprise], [a].[Token] FROM [Accounts] AS [a] WHERE [a].[Token] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.01.control": {
+      "text": "SELECT [a].[Id], [a].[NomEnterprise], [a].[Token] FROM [Accounts] AS [a] WHERE [a].[Token] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.02": {
+      "text": "SELECT \"a\".\"Id\", \"a\".\"Nom de l'enterprise\", \"a\".\"Token\" FROM \"Accounts\" AS \"a\" WHERE \"a\".\"Token\" = ?",
+      "summary": "SELECT \"Accounts\"",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.02.control": {
+      "text": "SELECT \"a\".\"Id\", \"a\".\"NomEnterprise\", \"a\".\"Token\" FROM \"Accounts\" AS \"a\" WHERE \"a\".\"Token\" = ?",
+      "summary": "SELECT \"Accounts\"",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.03": {
+      "text": "SELECT `a`.`Id`, `a`.`Nom de l'enterprise`, `a`.`Token` FROM `Accounts` AS `a` WHERE `a`.`Token` = ?",
+      "summary": "SELECT `Accounts`",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.03.control": {
+      "text": "SELECT `a`.`Id`, `a`.`NomEnterprise`, `a`.`Token` FROM `Accounts` AS `a` WHERE `a`.`Token` = ?",
+      "summary": "SELECT `Accounts`",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.04": {
+      "text": "SELECT [a].[Nom de l'enterprise] FROM [Accounts] AS [a] WHERE [a].[Token] = N? AND [a].[Nom de l'enterprise] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier.04.control": {
+      "text": "SELECT [a].[NomEnterprise] FROM [Accounts] AS [a] WHERE [a].[Token] = N? AND [a].[NomEnterprise] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier_summary.01": {
+      "text": "SELECT [a].[Nom de l'enterprise] FROM [Accounts] AS [a] WHERE [a].[Note] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.quote_in_quoted_identifier_summary.01.control": {
+      "text": "SELECT [a].[NomEnterprise] FROM [Accounts] AS [a] WHERE [a].[Note] = N?",
+      "summary": "SELECT [Accounts]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.01": {
+      "text": "INSERT INTO audit_recipients (email) SELECT e FROM unnest(ARRAY['alice@example.com', 'bob@example.com', 'carol@example.com']) AS t(e)",
+      "summary": "INSERT audit_recipients SELECT unnest",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.02": {
+      "text": "SELECT * FROM unnest(ARRAY ['alice@example.com', 'bob@example.com'])",
+      "summary": "SELECT unnest",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.03": {
+      "text": "SELECT * FROM UNNEST(['alice@example.com', 'bob@example.com'])",
+      "summary": "SELECT UNNEST",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.04": {
+      "text": "SELECT * FROM UNNEST([12345, 67890])",
+      "summary": "SELECT UNNEST",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.05": {
+      "text": "SELECT * FROM UNNEST([Email, 'alice@example.com'])",
+      "summary": "SELECT UNNEST",
+      "storedProcedure": null
+    },
+    "otel_dotnet.array_in_from.06": {
+      "text": "SELECT * FROM UNNEST(['alice]@example.com?bob@example.com'])",
+      "summary": "SELECT UNNEST",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_identifier_and_array.01": {
+      "text": "SELECT [Manager's Approval] FROM [Requests] WHERE [Tags] = ARRAY['secret-name'] AND [Owner] = ?",
+      "summary": "SELECT [Requests]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_identifier_and_array.02": {
+      "text": "SELECT * FROM Requests WHERE [Owner] >[Manager's Approval] AND [Owner] = ?",
+      "summary": "SELECT Requests",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_identifier_and_array.03": {
+      "text": "SELECT * FROM [1st Manager's Requests] WHERE [Owner] = ?",
+      "summary": "SELECT [1st Manager's Requests]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.01": {
+      "text": "SELECT * FROM t WHERE Tags = ARRAY[E'it\\'s', 'secret-name']",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.02": {
+      "text": "SELECT * FROM t WHERE Tags = ARRAY [E'it\\'s', 'secret-name']",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.03": {
+      "text": "SELECT Tags[E'secret-name\\''] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.04": {
+      "text": "SELECT (Tags)[E'secret-name\\''] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.05": {
+      "text": "SELECT Tags[1][E'secret-name\\''] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.06": {
+      "text": "SELECT \"Tags\"[E'secret-name\\''] FROM t",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.bracket_after_expression.07": {
+      "text": "SELECT * FROM[O'Brien] WHERE [Owner] = ?",
+      "summary": "SELECT [O'Brien]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.double_quoted_number.01": {
+      "text": "SELECT * FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.double_quoted_number.02": {
+      "text": "SELECT * FROM t WHERE c = ? AND d = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.double_quoted_number.03": {
+      "text": "SELECT * FROM t WHERE c = ?",
+      "summary": "SELECT t",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.01": {
+      "text": "SELECT * FROM users WHERE nickname = E?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.02": {
+      "text": "SELECT * FROM users WHERE nickname = e?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.03": {
+      "text": "SELECT * FROM users WHERE nickname = q?s me]?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.04": {
+      "text": "SELECT * FROM users WHERE nickname = Q?s me}?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.05": {
+      "text": "SELECT * FROM users WHERE nickname = q?s me)?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.06": {
+      "text": "SELECT * FROM users WHERE nickname = q?s me>?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.07": {
+      "text": "SELECT * FROM users WHERE nickname = q?s me!?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.08": {
+      "text": "SELECT * FROM users WHERE nickname = nq?s me]?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.09": {
+      "text": "SELECT * FROM users WHERE nickname = q?s me?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.10": {
+      "text": "SELECT * FROM users /* disabled: ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.11": {
+      "text": "SELECT * FROM users /* disabled: ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment.12": {
+      "text": "SELECT * FROM users # don?secret-name'",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment_where_valid.01": {
+      "text": "SELECT * FROM #users WHERE api_key = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment_where_valid.02": {
+      "text": "SELECT * FROM users /* a ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment_where_valid.03": {
+      "text": "SELECT CASE WHEN x = ? THEN ? ELSE?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.dialect_literal_or_comment_where_valid.04": {
+      "text": "SELECT e, q FROM users WHERE e = ?",
+      "summary": "SELECT users",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.01": {
+      "text": "CREATE LOGIN [CONTOSO\\alice.smith] FROM WINDOWS",
+      "summary": "CREATE LOGIN",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.02": {
+      "text": "CREATE USER [Alice Smith] WITH PASSWORD ?",
+      "summary": "CREATE USER [Alice Smith]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.03": {
+      "text": "CREATE USER [svc-payments] WITH PASSWORD ?",
+      "summary": "CREATE USER [svc-payments]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.04": {
+      "text": "CREATE USER [alice@contoso.com] FROM EXTERNAL PROVIDER",
+      "summary": "CREATE USER [alice@contoso.com]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.05": {
+      "text": "CREATE USER [alice]]smith] WITHOUT LOGIN",
+      "summary": "CREATE USER [alice]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.06": {
+      "text": "DROP USER IF EXISTS [Alice Smith]",
+      "summary": "DROP USER [Alice Smith]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.07": {
+      "text": "ALTER LOGIN ? DISABLE",
+      "summary": "ALTER LOGIN",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_or_user_name.08": {
+      "text": "CREATE LOGIN alice WITH PASSWORD ?",
+      "summary": "CREATE LOGIN",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_escaped_brackets_max_length.01": {
+      "text": "CREATE USER [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]] WITHOUT LOGIN",
+      "summary": "CREATE USER [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_escaped_brackets_max_length.02": {
+      "text": "CREATE USER [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] WITHOUT LOGIN",
+      "summary": "CREATE USER [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+      "storedProcedure": null
+    },
+    "otel_dotnet.login_escaped_brackets_max_length.03": {
+      "text": "CREATE USER []]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] WITHOUT LOGIN",
+      "summary": "CREATE USER []",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.01": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Password=?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.02": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Password=N?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.03": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Password = ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.04": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Email IN (?)",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.05": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Email LIKE?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.string_after_summary_limit.06": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INSERT INTO Credentials (User, Password) VALUES (?,?)",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.number_after_summary_limit.01": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE SocialSecurityNumber=?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.number_after_summary_limit.02": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE SocialSecurityNumber = ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.number_after_summary_limit.03": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE ApiToken=?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.number_after_summary_limit.04": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE ApiToken = ?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    },
+    "otel_dotnet.many_joins_summary_limit.01": {
+      "text": "SELECT o.OrderId, c.Email FROM Orders AS o INNER JOIN CustomerOrderDetails0 AS d0 ON d0.OrderId = o.OrderId INNER JOIN CustomerOrderDetails1 AS d1 ON d1.OrderId = o.OrderId INNER JOIN CustomerOrderDetails2 AS d2 ON d2.OrderId = o.OrderId INNER JOIN CustomerOrderDetails3 AS d3 ON d3.OrderId = o.OrderId INNER JOIN CustomerOrderDetails4 AS d4 ON d4.OrderId = o.OrderId INNER JOIN CustomerOrderDetails5 AS d5 ON d5.OrderId = o.OrderId INNER JOIN CustomerOrderDetails6 AS d6 ON d6.OrderId = o.OrderId INNER JOIN CustomerOrderDetails7 AS d7 ON d7.OrderId = o.OrderId INNER JOIN CustomerOrderDetails8 AS d8 ON d8.OrderId = o.OrderId INNER JOIN CustomerOrderDetails9 AS d9 ON d9.OrderId = o.OrderId INNER JOIN CustomerOrderDetails10 AS d10 ON d10.OrderId = o.OrderId INNER JOIN CustomerOrderDetails11 AS d11 ON d11.OrderId = o.OrderId WHERE c.Email=?",
+      "summary": "SELECT Orders CustomerOrderDetails0 CustomerOrderDetails1 CustomerOrderDetails2 CustomerOrderDetails3 CustomerOrderDetails4 CustomerOrderDetails5 CustomerOrderDetails6 CustomerOrderDetails7 CustomerOrderDetails8 CustomerOrderDetails9",
+      "storedProcedure": null
+    },
+    "otel_dotnet.many_tables_summary_limit.01": {
+      "text": "SELECT * FROM CustomerOrderDetails0,CustomerOrderDetails1,CustomerOrderDetails2,CustomerOrderDetails3,CustomerOrderDetails4,CustomerOrderDetails5,CustomerOrderDetails6,CustomerOrderDetails7,CustomerOrderDetails8,CustomerOrderDetails9,CustomerOrderDetails10,CustomerOrderDetails11 WHERE Email=?",
+      "summary": "SELECT CustomerOrderDetails0 CustomerOrderDetails1 CustomerOrderDetails2 CustomerOrderDetails3 CustomerOrderDetails4 CustomerOrderDetails5 CustomerOrderDetails6 CustomerOrderDetails7 CustomerOrderDetails8 CustomerOrderDetails9 CustomerOrderDetails10",
+      "storedProcedure": null
+    },
+    "otel_dotnet.summary_limit_text_unchanged.01.short": {
+      "text": "SELECT * FROM Orders WHERE Password=? AND Id=? AND Token=?",
+      "summary": "SELECT Orders",
+      "storedProcedure": null
+    },
+    "otel_dotnet.summary_limit_text_unchanged.01.long": {
+      "text": "SELECT * FROM TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT WHERE Password=? AND Id=? AND Token=?",
+      "summary": "SELECT",
+      "storedProcedure": null
+    }
+  }
+}

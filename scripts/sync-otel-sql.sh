@@ -14,8 +14,9 @@
 #
 # Every change to an upstream file is applied here, never by hand. A change whose expected text
 # is missing upstream fails the run, so an upstream edit that touches a changed line shows up
-# here instead of silently. After a sync, run
-#   ./gradlew :sentry:test --tests 'io.sentry.util.sql.*'
+# here instead of silently. After a sync, follow "Syncing to a newer upstream" in
+# .cursor/rules/sql_sanitizing.mdc, starting with
+#   ./gradlew :sentry:updateSqlAnalyzerSnapshot
 # Exit status: 0 on success, 1 on a failed check or a missing expected text, 2 on usage or
 # download errors.
 set -euo pipefail
@@ -250,12 +251,12 @@ sync() {
   if [[ -n "$old_commit" && "$old_commit" != "$commit" ]]; then
     mkdir -p "$tmp/old"
     fetch "$old_commit" "$tmp/old"
-    echo "upstream changes $old_commit..$commit (review them; the tests do not assert outputs):"
+    echo "upstream changes $old_commit..$commit (the reasons for the behaviour changes in the snapshot diff):"
     for i in "${!paths[@]}"; do
       diff -u --label "a/${paths[$i]}" --label "b/${paths[$i]}" "$tmp/old/$i" "$tmp/new/$i" || true
     done
   fi
-  echo "next: ./gradlew :sentry:test --tests 'io.sentry.util.sql.*'"
+  echo "next: ./gradlew :sentry:updateSqlAnalyzerSnapshot, then review its diff (.cursor/rules/sql_sanitizing.mdc)"
 }
 
 case "${1:-}" in
