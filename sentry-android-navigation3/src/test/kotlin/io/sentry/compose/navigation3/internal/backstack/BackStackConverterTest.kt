@@ -9,6 +9,7 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
@@ -44,6 +45,12 @@ class BackStackConverterTest {
   private val defaultEntryMapper =
     BackStackEntryMapper<Any> { entry ->
       SentryBackStackEntry(entry::class.simpleName ?: "<unknown>")
+    }
+
+  /** Throws like a built-in mapper that can't name an entry. */
+  private val entryNotAnnotatedMapper =
+    BackStackEntryMapper<Any> {
+      throw UnknownEntryException(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
     }
 
   @Test
@@ -235,6 +242,48 @@ class BackStackConverterTest {
   }
 
   @Test
+  fun `convert() - returns unknown name with the exception's reason if mapper throws an UnknownEntryException`() {
+    val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
+
+    assertThat(converter.convert(HomeScreen()))
+      .isEqualTo(
+        NormalizedSentryBackStackEntry(
+          UNKNOWN_ENTRY_NAME,
+          unknownEntryReason = UnknownEntryReason.ENTRY_NOT_ANNOTATED,
+        ),
+      )
+  }
+
+  @Test
+  fun `convert() - doesn't log the mapper failure warning if mapper throws an UnknownEntryException`() {
+    val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
+
+    converter.convert(HomeScreen())
+
+    verify(logger, never()).log(eq(WARNING), eq(MAPPER_FAILURE_WARNING), any<Throwable>())
+  }
+
+  @Test
+  fun `convert() - does not carry an UnknownEntryException's reason over to the next back stack entry`() {
+    val converter =
+      newConverter(
+        entryMapper = { entry ->
+          when (entry) {
+            is HomeScreen -> entryNotAnnotatedMapper.map(entry)
+            else -> null
+          }
+        },
+      )
+
+    val routes =
+      converter.convert(listOf(HomeScreen(), ProfileScreen("123")), RetentionPolicy.KEEP_FIRST)
+
+    assertThat(routes.map { it.unknownEntryReason })
+      .containsExactly(UnknownEntryReason.ENTRY_NOT_ANNOTATED, UnknownEntryReason.UNMAPPED)
+      .inOrder()
+  }
+
+  @Test
   fun `convert() - returns unknown name with the mapping failed reason and no arguments if mapper throws`() {
     val converter = newConverter(entryMapper = { error("boom") })
 
@@ -251,6 +300,23 @@ class BackStackConverterTest {
         eq(MAPPER_FAILURE_WARNING),
         any<Throwable>(),
       )
+  }
+
+  @Test
+  fun `convert() - returns the mapping failed reason if mapper wraps an UnknownEntryException in another exception`() {
+    val converter =
+      newConverter(
+        entryMapper = { entry ->
+          try {
+            entryNotAnnotatedMapper.map(entry)
+          } catch (e: UnknownEntryException) {
+            throw IllegalStateException("boom", e)
+          }
+        },
+      )
+
+    assertThat(converter.convert(HomeScreen()).unknownEntryReason)
+      .isEqualTo(UnknownEntryReason.MAPPING_FAILED)
   }
 
   @Test
@@ -325,7 +391,10 @@ class BackStackConverterTest {
 
     assertThat(routes)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/SettingsScreen", mapOf("section" to "privacy")),
+        NormalizedSentryBackStackEntry(
+          "/SettingsScreen",
+          arguments = mapOf("section" to "privacy"),
+        ),
         NormalizedSentryBackStackEntry(
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
@@ -370,7 +439,10 @@ class BackStackConverterTest {
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
         ),
-        NormalizedSentryBackStackEntry("/SettingsScreen", mapOf("section" to "privacy")),
+        NormalizedSentryBackStackEntry(
+          "/SettingsScreen",
+          arguments = mapOf("section" to "privacy"),
+        ),
       )
       .inOrder()
   }
@@ -398,7 +470,7 @@ class BackStackConverterTest {
 
     assertThat(routes)
       .containsExactly(
-        NormalizedSentryBackStackEntry("/ProductScreen", mapOf("productId" to "sku-1")),
+        NormalizedSentryBackStackEntry("/ProductScreen", arguments = mapOf("productId" to "sku-1")),
         NormalizedSentryBackStackEntry(
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
@@ -442,7 +514,7 @@ class BackStackConverterTest {
           "/ProfileScreen",
           argumentDropReason = ArgumentDropReason.MAX_COUNT,
         ),
-        NormalizedSentryBackStackEntry("/ProductScreen", mapOf("productId" to "sku-1")),
+        NormalizedSentryBackStackEntry("/ProductScreen", arguments = mapOf("productId" to "sku-1")),
       )
       .inOrder()
   }
