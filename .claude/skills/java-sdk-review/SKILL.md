@@ -141,6 +141,12 @@ Internal refactors that keep behavior the same do not need new tests.
   running early, such as background native library loading.
 - When a change weakens a guarantee that a class's Javadoc states (atomicity, durability,
   thread-safety), the Javadoc must be updated.
+- New code that reads a clock uses the `io.sentry.time` type that `AGENTS.md` ("Measuring Time")
+  picks for its purpose, such as `Deadline` for a timeout or window and `Stopwatch` for a duration,
+  taken from the options as a constructor parameter. Wall-clock or `SentryDateProvider` diffs jump
+  when the device clock changes, raw tick arithmetic and static clock calls cannot be faked in
+  tests, and in hang detection a clock that counts device sleep reads a suspend as a hang. If no
+  type fits, the fix is a new `io.sentry.time` type, not an inline stopgap.
 
 ## Severity
 

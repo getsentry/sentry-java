@@ -12,7 +12,6 @@ import io.sentry.DateUtils;
 import io.sentry.Hint;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
-import io.sentry.Integration;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryEvent;
@@ -28,6 +27,9 @@ import io.sentry.android.core.internal.util.NativeEventUtils;
 import io.sentry.hints.Backfillable;
 import io.sentry.hints.BlockingFlushHint;
 import io.sentry.hints.NativeCrashExit;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.DebugMeta;
 import io.sentry.protocol.Mechanism;
 import io.sentry.protocol.SentryException;
@@ -48,7 +50,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @ApiStatus.Internal
-public final class TombstoneIntegration implements Integration, Closeable {
+public final class TombstoneIntegration implements InternalIntegration, Closeable {
   private final @NotNull Context context;
   private @Nullable SentryAndroidOptions options;
 
@@ -57,8 +59,16 @@ public final class TombstoneIntegration implements Integration, Closeable {
   }
 
   @Override
-  @SuppressWarnings("FutureReturnValueIgnored")
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -80,13 +90,14 @@ public final class TombstoneIntegration implements Integration, Closeable {
       }
 
       try {
-        options
+        services
             .getExecutorService()
             .submit(
                 new ApplicationExitInfoHistoryDispatcher(
                     context,
                     scopes,
                     this.options,
+                    services.getEnvelopeDiskCache(),
                     new TombstonePolicy(this.options, this.context)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start tombstone processor.", e);

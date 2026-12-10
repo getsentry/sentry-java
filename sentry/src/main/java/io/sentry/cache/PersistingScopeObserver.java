@@ -5,11 +5,14 @@ import static io.sentry.SentryLevel.INFO;
 import static io.sentry.cache.CacheUtils.ensureCacheDir;
 
 import io.sentry.Breadcrumb;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScope;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ScopeObserverAdapter;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanContext;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryId;
@@ -37,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,8 +54,8 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   /** Sentinel value marking a breadcrumb clear in the pending breadcrumb operations. */
   private static final Object CLEAR_MARKER = new Object();
 
-  public static final String SCOPE_CACHE = ".scope-cache";
-  public static final String USER_FILENAME = "user.json";
+  @HybridSdkApi public static final String SCOPE_CACHE = ".scope-cache";
+  @HybridSdkApi public static final String USER_FILENAME = "user.json";
   public static final String BREADCRUMBS_FILENAME = "breadcrumbs.json";
   public static final String TAGS_FILENAME = "tags.json";
   public static final String EXTRAS_FILENAME = "extras.json";
@@ -61,10 +65,11 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   public static final String ENVIRONMENT_FILENAME = "environment.json";
   public static final String FINGERPRINT_FILENAME = "fingerprint.json";
   public static final String TRANSACTION_FILENAME = "transaction.json";
-  public static final String TRACE_FILENAME = "trace.json";
+  @HybridSdkApi public static final String TRACE_FILENAME = "trace.json";
   public static final String REPLAY_FILENAME = "replay.json";
 
   private @NotNull SentryOptions options;
+  private final @Nullable ISentryExecutorService executorService;
   private final @NotNull LazyEvaluator<ObjectQueue<Breadcrumb>> breadcrumbsQueue =
       new LazyEvaluator<>(() -> {
         final File cacheDir = ensureCacheDir(options, SCOPE_CACHE);
@@ -139,6 +144,14 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
 
   public PersistingScopeObserver(final @NotNull SentryOptions options) {
     this.options = options;
+    this.executorService = null;
+  }
+
+  @ApiStatus.Internal
+  public PersistingScopeObserver(
+      final @NotNull SentryOptions options, final @NotNull ISentryExecutorService executorService) {
+    this.options = options;
+    this.executorService = executorService;
   }
 
   @Override
@@ -243,7 +256,11 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
       return;
     }
     try {
-      final @NotNull Future<?> future = options.getExecutorService().submit(this::flush);
+      final @NotNull ISentryExecutorService executorService =
+          this.executorService != null
+              ? this.executorService
+              : LegacyOptionsBridge.executorOf(options);
+      final @NotNull Future<?> future = executorService.submit(this::flush);
       if (future.isCancelled()) {
         // the executor rejects tasks without throwing once its queue is full, so clear the flag or
         // no later mutation would ever be able to queue a flush again

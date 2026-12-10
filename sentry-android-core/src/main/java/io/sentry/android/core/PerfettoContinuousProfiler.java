@@ -19,7 +19,6 @@ import io.sentry.ProfileLifecycle;
 import io.sentry.Sentry;
 import io.sentry.SentryDate;
 import io.sentry.SentryLevel;
-import io.sentry.SentryNanotimeDate;
 import io.sentry.SentryOptions;
 import io.sentry.TracesSampler;
 import io.sentry.android.core.internal.profiling.ChunkRecord;
@@ -593,8 +592,8 @@ public final class PerfettoContinuousProfiler
     // Measurements are placed on the chunk's timeline relative to it.
     private long profileStartElapsedRealtimeNanos = 0;
 
-    // CPU and memory samples get their timestamps from it rather than from the wall clock when
-    // they were taken, so a clock change during the chunk cannot move them.
+    // Samples and frames get their timestamps from it rather than from the wall clock when they
+    // were taken, so a clock change during the chunk cannot move them.
     private @Nullable AnchoredClock profileClock = null;
 
     /**
@@ -617,7 +616,8 @@ public final class PerfettoContinuousProfiler
       this.performanceCollector = performanceCollector;
       this.chunkId = chunkId;
       this.profileStartElapsedRealtimeNanos = ticker.tickNanos();
-      this.profileClock = AnchoredClock.create(epochClock, ticker);
+      final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
+      this.profileClock = clock;
 
       // Start frame metrics collection (runs on the FrameMetrics HandlerThread)
       slowFrameRenderMeasurements.clear();
@@ -637,11 +637,11 @@ public final class PerfettoContinuousProfiler
                     final boolean isSlow,
                     final boolean isFrozen,
                     final float refreshRate) {
-                  final long timestampNanos = new SentryNanotimeDate().nanoTimestamp();
                   // Convert frameEndNanos (reported by FrameMetricsCollector using System.nanoTime
                   // / SystemClock.uptimeMillis) onto the ticker, to report nanos since chunk start
                   final long frameEndElapsedRealtimeNanos =
                       frameEndNanos - System.nanoTime() + ticker.tickNanos();
+                  final long timestampNanos = clock.at(frameEndElapsedRealtimeNanos).epochNanos();
                   final long frameTimestampRelativeNanos =
                       frameEndElapsedRealtimeNanos - profileStartElapsedRealtimeNanos;
 

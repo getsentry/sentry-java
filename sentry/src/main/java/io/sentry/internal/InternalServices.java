@@ -1,14 +1,18 @@
 package io.sentry.internal;
 
+import io.sentry.HybridSdkApi;
+import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializer;
 import io.sentry.SentryExecutorService;
+import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.IEnvelopeCache;
 import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.LazyEvaluator;
+import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,6 +72,38 @@ public final class InternalServices {
     return require(envelopeDiskCache, "envelopeDiskCache");
   }
 
+  // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
+  // The same instance matters, not an equal one.
+  @SuppressWarnings("ReferenceEquality")
+  boolean holdsExecutorService(final @NotNull ISentryExecutorService executorService) {
+    return this.executorService == executorService;
+  }
+
+  /**
+   * Shuts down the internal services that hold resources. On restart the executor finishes its
+   * queued work first, because the previous init may still have tasks on it.
+   */
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void close(
+      final boolean isRestarting, final long shutdownTimeoutMillis, final @NotNull ILogger logger) {
+    if (executorService == null) {
+      return;
+    }
+    if (isRestarting) {
+      try {
+        executorService.submit(() -> executorService.close(shutdownTimeoutMillis));
+      } catch (RejectedExecutionException e) {
+        logger.log(
+            SentryLevel.WARNING,
+            "Failed to submit executor service shutdown task during restart. Shutting down synchronously.",
+            e);
+        executorService.close(shutdownTimeoutMillis);
+      }
+    } else {
+      executorService.close(shutdownTimeoutMillis);
+    }
+  }
+
   private static <T> @NotNull T require(final @Nullable T value, final @NotNull String name) {
     if (value == null) {
       // Only buildForTest() leaves internal services unset.
@@ -83,6 +119,7 @@ public final class InternalServices {
    * callback runs, so an executor set there would replace one that is never closed. Until 9.0,
    * hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
    */
+  @HybridSdkApi
   public interface HybridSdkServices {
     @NotNull
     HybridSdkServices envelopeDiskCache(@NotNull IEnvelopeCache envelopeDiskCache);
@@ -117,6 +154,10 @@ public final class InternalServices {
     public @NotNull Builder envelopeDiskCache(final @NotNull IEnvelopeCache envelopeDiskCache) {
       this.envelopeDiskCache = envelopeDiskCache;
       return this;
+    }
+
+    public boolean hasEnvelopeDiskCache() {
+      return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {

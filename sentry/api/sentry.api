@@ -712,6 +712,9 @@ public final class io/sentry/HttpStatusCodeRange {
 	public static fun valueOf (Ljava/lang/String;)Lio/sentry/HttpStatusCodeRange;
 }
 
+public abstract interface annotation class io/sentry/HybridSdkApi : java/lang/annotation/Annotation {
+}
+
 public abstract interface class io/sentry/IAppStartExtender {
 	public abstract fun extendAppStart ()V
 	public abstract fun finishExtendedAppStart ()V
@@ -2590,11 +2593,12 @@ public final class io/sentry/ScreenshotStrategyType : java/lang/Enum {
 	public static fun values ()[Lio/sentry/ScreenshotStrategyType;
 }
 
-public final class io/sentry/SendCachedEnvelopeFireAndForgetIntegration : io/sentry/IConnectionStatusProvider$IConnectionStatusObserver, io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/SendCachedEnvelopeFireAndForgetIntegration : io/sentry/IConnectionStatusProvider$IConnectionStatusObserver, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Lio/sentry/SendCachedEnvelopeFireAndForgetIntegration$SendFireAndForgetFactory;)V
 	public fun close ()V
 	public fun onConnectionStatusChanged (Lio/sentry/IConnectionStatusProvider$ConnectionStatus;)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public abstract interface class io/sentry/SendCachedEnvelopeFireAndForgetIntegration$SendFireAndForget {
@@ -4682,6 +4686,7 @@ public final class io/sentry/W3CTraceparentHeader {
 
 public final class io/sentry/backpressure/BackpressureMonitor : io/sentry/backpressure/IBackpressureMonitor, java/lang/Runnable {
 	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/IScopes;)V
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/IScopes;Lio/sentry/ISentryExecutorService;)V
 	public fun close ()V
 	public fun getDownsampleFactor ()I
 	public fun run ()V
@@ -4770,6 +4775,7 @@ public final class io/sentry/cache/PersistingScopeObserver : io/sentry/ScopeObse
 	public static final field TRANSACTION_FILENAME Ljava/lang/String;
 	public static final field USER_FILENAME Ljava/lang/String;
 	public fun <init> (Lio/sentry/SentryOptions;)V
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/ISentryExecutorService;)V
 	public fun addBreadcrumb (Lio/sentry/Breadcrumb;)V
 	public fun read (Lio/sentry/SentryOptions;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;
 	public fun resetCache ()V
@@ -7318,7 +7324,9 @@ public final class io/sentry/time/Timestamp {
 }
 
 public final class io/sentry/transport/AsyncHttpTransport : io/sentry/transport/ITransport {
+	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/cache/IEnvelopeCache;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/RequestDetails;)V
 	public fun <init> (Lio/sentry/SentryOptions;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/RequestDetails;)V
+	public fun <init> (Lio/sentry/transport/QueuedThreadPoolExecutor;Lio/sentry/SentryOptions;Lio/sentry/cache/IEnvelopeCache;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/transport/HttpConnection;)V
 	public fun <init> (Lio/sentry/transport/QueuedThreadPoolExecutor;Lio/sentry/SentryOptions;Lio/sentry/transport/RateLimiter;Lio/sentry/transport/ITransportGate;Lio/sentry/transport/HttpConnection;)V
 	public fun close ()V
 	public fun close (Z)V
@@ -7558,6 +7566,7 @@ public final class io/sentry/util/InitUtil {
 	public fun <init> ()V
 	public static fun initializeProfileConverter (Lio/sentry/SentryOptions;)Lio/sentry/IProfileConverter;
 	public static fun initializeProfiler (Lio/sentry/SentryOptions;)Lio/sentry/IContinuousProfiler;
+	public static fun initializeProfiler (Lio/sentry/SentryOptions;Lio/sentry/ISentryExecutorService;)Lio/sentry/IContinuousProfiler;
 	public static fun shouldInit (Lio/sentry/SentryOptions;Lio/sentry/SentryOptions;Z)Z
 }
 

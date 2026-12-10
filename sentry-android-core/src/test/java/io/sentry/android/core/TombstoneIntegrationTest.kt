@@ -107,7 +107,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -132,7 +132,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), argThat<Hint> { this.tombstone == null })
   }
@@ -144,7 +144,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
       .writeText(newTimestamp.toString())
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -163,7 +163,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
     // Add tombstone with timestamp matching the native event
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -193,7 +193,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
     // Add tombstone with timestamp matching the native event
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -249,7 +249,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
       }
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -278,7 +278,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
       }
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -306,7 +306,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
       }
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -335,7 +335,7 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
       }
 
     fixture.addAppExitInfo(timestamp = newTimestamp)
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(

@@ -15,7 +15,6 @@ import io.sentry.protocol.Feedback
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
-import io.sentry.test.DeferredExecutorService
 import io.sentry.test.callMethod
 import io.sentry.test.createSentryClientMock
 import io.sentry.test.createTestScopes
@@ -47,6 +46,7 @@ import org.mockito.kotlin.check
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -1961,8 +1961,7 @@ class ScopesTest {
   }
 
   @Test
-  fun `Scopes should close the sentry executor processor, profiler and performance collector on close call`() {
-    val executor = mock<ISentryExecutorService>()
+  fun `Scopes should close the processor, profiler and performance collector on close call`() {
     val profiler = mock<ITransactionProfiler>()
     val backpressureMonitorMock = mock<IBackpressureMonitor>()
     val continuousProfiler = mock<IContinuousProfiler>()
@@ -1971,7 +1970,6 @@ class ScopesTest {
       SentryOptions().apply {
         dsn = "https://key@sentry.io/proj"
         cacheDirPath = file.absolutePath
-        executorService = executor
         setTransactionProfiler(profiler)
         compositePerformanceCollector = performanceCollector
         setContinuousProfiler(continuousProfiler)
@@ -1981,38 +1979,51 @@ class ScopesTest {
     val sut = createScopes(options)
     sut.close()
     verify(backpressureMonitorMock).close()
-    verify(executor).close(any())
     verify(profiler).close()
     verify(continuousProfiler).close(eq(true))
     verify(performanceCollector).close()
   }
 
   @Test
-  fun `Scopes with isRestarting true should close the sentry executor in the background`() {
-    val executor = spy(DeferredExecutorService())
-    val options =
-      SentryOptions().apply {
-        dsn = "https://key@sentry.io/proj"
-        executorService = executor
-      }
-    val sut = createScopes(options)
-    sut.close(true)
-    verify(executor, never()).close(any())
-    executor.runAll()
-    verify(executor).close(any())
-  }
-
-  @Test
-  fun `Scopes with isRestarting false should close the sentry executor in the background`() {
+  fun `Scopes close shuts down the executor before the client`() {
     val executor = mock<ISentryExecutorService>()
     val options =
       SentryOptions().apply {
         dsn = "https://key@sentry.io/proj"
         executorService = executor
       }
-    val sut = createScopes(options)
-    sut.close(false)
-    verify(executor).close(any())
+    val client = createSentryClientMock()
+    val sut = createTestScopes(options).also { it.bindClient(client) }
+
+    sut.close()
+
+    val inOrder = inOrder(executor, client)
+    inOrder.verify(executor).close(any())
+    inOrder.verify(client).close(eq(false))
+  }
+
+  @Test
+  fun `closing a Scopes built outside Sentry init leaves the SDK's executor running`() {
+    val sdkExecutor = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = "https://key@sentry.io/proj"
+      it.executorService = sdkExecutor
+    }
+    val ownExecutor = mock<ISentryExecutorService>()
+    val ownOptions =
+      SentryOptions().apply {
+        dsn = "https://key@sentry.io/proj"
+        executorService = ownExecutor
+      }
+    val sut =
+      Scopes(Scope(ownOptions), Scope(ownOptions), Scope(ownOptions), "test").also {
+        it.bindClient(createSentryClientMock())
+      }
+
+    sut.close()
+
+    verify(ownExecutor).close(any())
+    verify(sdkExecutor, never()).close(any())
   }
 
   @Test

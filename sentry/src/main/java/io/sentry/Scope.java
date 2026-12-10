@@ -122,6 +122,7 @@ public final class Scope implements IScope {
    *
    * @param options the options
    */
+  @HybridSdkApi
   public Scope(final @NotNull SentryOptions options) {
     this.options = Objects.requireNonNull(options, "SentryOptions is required.");
     this.breadcrumbs = createBreadcrumbsList(this.options.getMaxBreadcrumbs());
@@ -1045,6 +1046,7 @@ public final class Scope implements IScope {
   }
 
   /** The IWithSession callback */
+  @HybridSdkApi
   @ApiStatus.Internal
   public interface IWithSession {
 

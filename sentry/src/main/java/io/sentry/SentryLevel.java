@@ -5,7 +5,9 @@ import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
 /** the SentryLevel */
+@HybridSdkApi
 public enum SentryLevel implements JsonSerializable {
+  // Unreal maps the constants by ordinal, so keep their order.
   DEBUG,
   INFO,
   WARNING,

@@ -3,12 +3,12 @@ package io.sentry.android.core;
 import android.os.Debug;
 import android.os.Process;
 import io.sentry.DateUtils;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.PerformanceCollectionData;
 import io.sentry.SentryLevel;
-import io.sentry.SentryNanotimeDate;
 import io.sentry.SentryUUID;
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
@@ -33,6 +33,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public final class AndroidProfiler {
   public static final class ProfileStartData {
@@ -82,8 +83,8 @@ public final class AndroidProfiler {
 
   private static final int PROFILING_TIMEOUT_MILLIS = 30_000;
   private long profileStartNanos = 0;
-  // CPU and memory samples get their timestamps from it rather than from the wall clock when they
-  // were taken, so a clock change during the profile cannot move them.
+  // Samples and frames get their timestamps from it rather than from the wall clock when they were
+  // taken, so a clock change during the profile cannot move them.
   private @Nullable AnchoredClock profileClock = null;
   private final @NotNull EpochClock epochClock;
   private final @NotNull MonotonicTicker ticker;
@@ -171,6 +172,11 @@ public final class AndroidProfiler {
       slowFrameRenderMeasurements.clear();
       frozenFrameRenderMeasurements.clear();
 
+      // Set before the frame listener is registered, since the listener reads both.
+      profileStartNanos = ticker.tickNanos();
+      final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
+      profileClock = clock;
+
       frameMetricsCollectorId =
           frameMetricsCollector.startCollection(
               new SentryFrameMetricsCollector.FrameMetricsCollectorListener() {
@@ -188,9 +194,9 @@ public final class AndroidProfiler {
                   // profileStartNanos is read from the ticker, but frameEndNanos uses
                   // System.nanotime(), so we convert it to get the timestamp relative to
                   // profileStartNanos
-                  final long timestampNanos = new SentryNanotimeDate().nanoTimestamp();
-                  final long frameTimestampRelativeNanos =
-                      frameEndNanos - System.nanoTime() + ticker.tickNanos() - profileStartNanos;
+                  final long frameEndTick = frameEndNanos - System.nanoTime() + ticker.tickNanos();
+                  final long frameTimestampRelativeNanos = frameEndTick - profileStartNanos;
+                  final long timestampNanos = clock.at(frameEndTick).epochNanos();
 
                   // We don't allow negative relative timestamps.
                   // So we add a check, even if this should never happen.
@@ -230,9 +236,6 @@ public final class AndroidProfiler {
             e);
       }
 
-      profileStartNanos = ticker.tickNanos();
-      final @NotNull AnchoredClock clock = AnchoredClock.create(epochClock, ticker);
-      profileClock = clock;
       final @NotNull Date profileStartTimestamp =
           DateUtils.getDateTime(clock.startTime().epochMillis());
       long profileStartCpuMillis = Process.getElapsedCpuTime();
