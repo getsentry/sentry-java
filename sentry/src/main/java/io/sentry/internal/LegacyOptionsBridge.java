@@ -6,6 +6,7 @@ import io.sentry.ISentryExecutorService;
 import io.sentry.NoOpDistributionApi;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
+import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryOptions;
 import io.sentry.cache.IEnvelopeCache;
 import io.sentry.transport.NoOpEnvelopeCache;
@@ -48,6 +49,12 @@ public final class LegacyOptionsBridge {
       builder.appStartExtender(options.getAppStartExtender());
     }
 
+    // The platform's wins, even though the customer's configuration used to run after the platform
+    // set it: the options' default can't be told apart from one the customer set.
+    if (!builder.hasFeedbackFormHandler()) {
+      builder.feedbackFormHandler(options.getFeedbackOptions().getFormHandler());
+    }
+
     final @NotNull IDistributionApi distributionController = options.getDistributionController();
     if (!(distributionController instanceof NoOpDistributionApi)) {
       builder.distributionController(distributionController);
@@ -58,6 +65,7 @@ public final class LegacyOptionsBridge {
     options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
     options.setAppStartExtender(services.getAppStartExtender());
     options.setDistributionController(services.getDistributionController());
+    options.getFeedbackOptions().setFormHandler(services.getFeedbackFormHandler());
     return services;
   }
 
@@ -118,6 +126,15 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The feedback form handler for the feedback API, which can't have it injected on 8.x. Each
+   * caller needs a replacement in 9.0.
+   */
+  public static @NotNull SentryFeedbackOptions.IFormHandler feedbackFormHandlerOf(
+      final @NotNull SentryOptions options) {
+    return options.getFeedbackOptions().getFormHandler();
+  }
+
+  /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
    * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */
@@ -128,6 +145,7 @@ public final class LegacyOptionsBridge {
         .envelopeDiskCache(options.getEnvelopeDiskCache())
         .appStartExtender(options.getAppStartExtender())
         .distributionController(options.getDistributionController())
+        .feedbackFormHandler(options.getFeedbackOptions().getFormHandler())
         .build(options);
   }
 }

@@ -1,5 +1,6 @@
 package io.sentry;
 
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.Feedback;
 import io.sentry.protocol.SentryId;
 import org.jetbrains.annotations.NotNull;
@@ -27,8 +28,8 @@ final class FeedbackApi implements IFeedbackApi {
   public void show(
       final @Nullable SentryId associatedEventId,
       final @Nullable SentryFeedbackOptions.OptionsConfigurator configurator) {
-    final @NotNull SentryOptions options = scopes.getOptions();
-    options.getFeedbackOptions().getFormHandler().showForm(associatedEventId, configurator);
+    LegacyOptionsBridge.feedbackFormHandlerOf(scopes.getOptions())
+        .showForm(associatedEventId, configurator);
   }
 
   @Override
