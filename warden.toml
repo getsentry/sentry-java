@@ -39,6 +39,10 @@ mode = "whole-file"
 pattern = "THIRD_PARTY_NOTICES.md"
 mode = "whole-file"
 
+[[defaults.chunking.filePatterns]]
+pattern = "**/proguard-rules.pro"
+mode = "whole-file"
+
 # Coalesce hunks aggressively for any remaining per-hunk files
 [defaults.chunking.coalesce]
 enabled = true
@@ -108,7 +112,7 @@ type = "local"
 # Rules that a model can check from one file belong in decision-model-linter instead.
 [[skills]]
 name = "java-sdk-review"
-paths = ["**/src/main/**", "**/src/androidMain/**"]
+paths = ["**/src/main/**", "**/src/androidMain/**", "**/proguard-rules.pro"]
 ignorePaths = [
   # Samples and test helpers ship no SDK API.
   "sentry-samples/**",
