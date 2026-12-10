@@ -36,8 +36,6 @@ import org.jetbrains.annotations.TestOnly;
 @ApiStatus.Internal
 public final class InternalServices {
 
-  private static volatile @Nullable InternalServices current;
-
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
@@ -56,19 +54,6 @@ public final class InternalServices {
 
   public static @NotNull Builder builder() {
     return new Builder();
-  }
-
-  /**
-   * The internal services of the current {@code Sentry.init}, for hybrid SDKs that call in from
-   * outside and have no other way to reach them. SDK code gets its internal services passed in
-   * instead.
-   */
-  public static @Nullable InternalServices getCurrent() {
-    return current;
-  }
-
-  public static void setCurrent(final @Nullable InternalServices services) {
-    current = services;
   }
 
   public @NotNull ISerializer getSerializer() {

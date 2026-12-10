@@ -6,17 +6,20 @@ import io.sentry.IDistributionApi
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
+import io.sentry.Sentry
 import io.sentry.SentryFeedbackOptions
 import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
 import io.sentry.test.DeferredExecutorService
+import io.sentry.test.initForTest
 import io.sentry.transport.NoOpEnvelopeCache
 import java.nio.file.Files
 import java.util.concurrent.RejectedExecutionException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -102,9 +105,15 @@ class InternalServicesTest {
 
   @Test
   fun `executorOrNew does not wait on the executor a re-init is closing`() {
-    val closing = mock<ISentryExecutorService>()
-    val options = SentryOptions().apply { executorService = closing }
-    InternalServices.setCurrent(InternalServices.builder().executorService(closing).buildForTest())
+    // holds back the queued shutdown, as an executor still busy with earlier work would
+    val closing = spy(DeferredExecutorService())
+    val options =
+      SentryOptions().apply {
+        dsn = "https://key@sentry.io/proj"
+        executorService = closing
+      }
+    initForTest(options)
+    clearInvocations(closing)
     try {
       val executor = LegacyOptionsBridge.executorOrNew(options)
 
@@ -112,7 +121,7 @@ class InternalServicesTest {
       verify(closing, never()).isClosed
       executor.close(0)
     } finally {
-      InternalServices.setCurrent(null)
+      Sentry.close()
     }
   }
 

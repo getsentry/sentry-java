@@ -4,6 +4,7 @@ import io.sentry.IDistributionApi;
 import io.sentry.ISentryExecutorService;
 import io.sentry.NoOpDistributionApi;
 import io.sentry.NoOpSentryExecutorService;
+import io.sentry.Sentry;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryOptions;
 import io.sentry.cache.IEnvelopeCache;
@@ -71,8 +72,8 @@ public final class LegacyOptionsBridge {
    * The executor a platform's init should hand out: the one already on {@code options}, unless
    * there is none or a previous init that reused this options object closed it or is closing it.
    *
-   * <p>Call it before {@link InternalServices#setCurrent} for the new init: it recognizes the
-   * previous init's executor through the current services.
+   * <p>Call it before the new init puts its services on the global scope: it recognizes the
+   * previous init's executor through the services still there.
    */
   public static @NotNull ISentryExecutorService executorOrNew(
       final @NotNull SentryOptions options) {
@@ -93,7 +94,7 @@ public final class LegacyOptionsBridge {
    */
   private static boolean isPreviousInitExecutor(
       final @NotNull ISentryExecutorService executorService) {
-    final @Nullable InternalServices previous = InternalServices.getCurrent();
+    final @Nullable InternalServices previous = Sentry.getInternalServices();
     return previous != null && previous.holdsExecutorService(executorService);
   }
 

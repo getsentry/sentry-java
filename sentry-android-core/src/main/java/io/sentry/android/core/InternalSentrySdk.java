@@ -76,7 +76,7 @@ public final class InternalSentrySdk {
 
   /** The SDK's internal services, or {@code null} before init and after close. */
   public static @Nullable InternalServices getInternalServices() {
-    return InternalServices.getCurrent();
+    return Sentry.getInternalServices();
   }
 
   /**
@@ -322,7 +322,7 @@ public final class InternalSentrySdk {
   private static void updateSessionNonTerminating(final boolean unhandled) {
     final @NotNull IScopes scopes = ScopesAdapter.getInstance();
     final @NotNull SentryOptions options = scopes.getOptions();
-    final @Nullable InternalServices services = InternalServices.getCurrent();
+    final @Nullable InternalServices services = Sentry.getInternalServices();
     final @Nullable IEnvelopeCache cache =
         services != null ? services.getEnvelopeDiskCache() : null;
     scopes.configureScope(scope ->

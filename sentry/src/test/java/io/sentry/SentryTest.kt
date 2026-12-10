@@ -169,7 +169,7 @@ class SentryTest {
       it.addIntegration(integration)
     }
 
-    val services = assertNotNull(InternalServices.getCurrent())
+    val services = assertNotNull(Sentry.getInternalServices())
     verify(internalIntegration).register(any(), any(), eq(services))
     verify(internalIntegration, never()).register(any(), any())
     verify(integration).register(any(), any())
@@ -177,14 +177,14 @@ class SentryTest {
 
   @Test
   fun `the current internal services are set by init and cleared by close`() {
-    assertNull(InternalServices.getCurrent())
+    assertNull(Sentry.getInternalServices())
 
     initForTest { it.dsn = dsn }
-    val services = assertNotNull(InternalServices.getCurrent())
+    val services = assertNotNull(Sentry.getInternalServices())
     assertSame(Sentry.getCurrentScopes().options.executorService, services.executorService)
 
     Sentry.close()
-    assertNull(InternalServices.getCurrent())
+    assertNull(Sentry.getInternalServices())
   }
 
   @Test
@@ -245,7 +245,7 @@ class SentryTest {
     initForTest(options)
 
     assertThat(options.executorService).isNotSameInstanceAs(previous)
-    assertThat(InternalServices.getCurrent()?.executorService)
+    assertThat(Sentry.getInternalServices()?.executorService)
       .isSameInstanceAs(options.executorService)
   }
 
@@ -273,7 +273,7 @@ class SentryTest {
 
     initForTest { it.dsn = dsn }
 
-    assertSame(InternalServices.getCurrent(), stale.globalScope.internalServices)
+    assertSame(Sentry.getInternalServices(), stale.globalScope.internalServices)
   }
 
   @Test

@@ -185,9 +185,16 @@ public final class Sentry {
     return globalScope;
   }
 
-  /** The static API's way to the internal services, which can't be injected into it. */
-  private static @NotNull InternalServices internalServices() {
-    return globalScope.getInternalServices();
+  /**
+   * The internal services of the current {@code Sentry.init}, or {@code null} before init and after
+   * close. They live on the global scope, next to the options they were built from.
+   *
+   * <p>For code that calls in from outside and has no other way to reach them, such as hybrid SDKs.
+   * SDK code gets its internal services passed in, or reads them from its global scope.
+   */
+  @ApiStatus.Internal
+  public static @Nullable InternalServices getInternalServices() {
+    return rootScopes instanceof NoOpScopes ? null : globalScope.getInternalServices();
   }
 
   /**
@@ -381,7 +388,6 @@ public final class Sentry {
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
-        InternalServices.setCurrent(services);
 
         // In one call, so the global scope never holds the new options with the old services.
         globalScope.replaceOptions(options, services);
@@ -788,7 +794,6 @@ public final class Sentry {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
       rootScopes = NoOpScopes.getInstance();
-      InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
       scopes.close(false);
@@ -1373,7 +1378,7 @@ public final class Sentry {
    * deadline and no extended measurement is reported.
    */
   public static void extendAppStart() {
-    internalServices().getAppStartExtender().extendAppStart();
+    globalScope.getInternalServices().getAppStartExtender().extendAppStart();
   }
 
   /**
@@ -1381,7 +1386,7 @@ public final class Sentry {
    * transaction to complete. No-ops if the app start was not extended or this was already called.
    */
   public static void finishExtendedAppStart() {
-    internalServices().getAppStartExtender().finishExtendedAppStart();
+    globalScope.getInternalServices().getAppStartExtender().finishExtendedAppStart();
   }
 
   /**
@@ -1390,7 +1395,7 @@ public final class Sentry {
    * not called, the app start window already passed, or standalone app start tracing is disabled).
    */
   public static @Nullable ISpan getExtendedAppStartSpan() {
-    return internalServices().getAppStartExtender().getExtendedAppStartSpan();
+    return globalScope.getInternalServices().getAppStartExtender().getExtendedAppStartSpan();
   }
 
   /**
@@ -1464,7 +1469,7 @@ public final class Sentry {
    */
   @NotNull
   public static IDistributionApi distribution() {
-    return internalServices().getDistributionController();
+    return globalScope.getInternalServices().getDistributionController();
   }
 
   @NotNull

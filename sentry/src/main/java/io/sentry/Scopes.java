@@ -478,7 +478,7 @@ public final class Scopes implements IScopes {
         }
         // Before the clients, so work still queued on the executor, such as sending cached
         // envelopes, can send through them. The services on this Scopes' global scope, not
-        // InternalServices.getCurrent(): a Scopes built outside Sentry.init must not shut down the
+        // Sentry.getInternalServices(): a Scopes built outside Sentry.init must not shut down the
         // SDK's executor. A fork from an earlier init still reaches the current executor, because
         // its global scope is the SDK's.
         getGlobalScope()
