@@ -1,10 +1,12 @@
 package io.sentry.internal;
 
 import io.sentry.HybridSdkApi;
+import io.sentry.IAppStartExtender;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializer;
+import io.sentry.NoOpAppStartExtender;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
@@ -36,11 +38,13 @@ public final class InternalServices {
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
+  private final @Nullable IAppStartExtender appStartExtender;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
+    this.appStartExtender = builder.appStartExtender;
   }
 
   public static @NotNull Builder builder() {
@@ -70,6 +74,10 @@ public final class InternalServices {
 
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return require(envelopeDiskCache, "envelopeDiskCache");
+  }
+
+  public @NotNull IAppStartExtender getAppStartExtender() {
+    return require(appStartExtender, "appStartExtender");
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -129,6 +137,7 @@ public final class InternalServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
+    private @Nullable IAppStartExtender appStartExtender;
 
     private Builder() {}
 
@@ -156,12 +165,21 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder appStartExtender(final @NotNull IAppStartExtender appStartExtender) {
+      this.appStartExtender = appStartExtender;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {
       return executorService != null;
+    }
+
+    public boolean hasAppStartExtender() {
+      return appStartExtender != null;
     }
 
     /** Creates the default for every internal service that wasn't set. */
@@ -177,6 +195,9 @@ public final class InternalServices {
             options.getCacheDirPath() != null
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
+      }
+      if (appStartExtender == null) {
+        appStartExtender = NoOpAppStartExtender.getInstance();
       }
       return new InternalServices(this);
     }

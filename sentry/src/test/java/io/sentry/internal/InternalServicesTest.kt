@@ -1,6 +1,7 @@
 package io.sentry.internal
 
 import com.google.common.truth.Truth.assertThat
+import io.sentry.IAppStartExtender
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
@@ -176,5 +177,32 @@ class InternalServicesTest {
 
     assertThat(services.executorService).isSameInstanceAs(executor)
     assertThat(services.envelopeDiskCache).isSameInstanceAs(cache)
+  }
+
+  @Test
+  fun `the platform's app start extender wins over the options'`() {
+    val platformExtender = mock<IAppStartExtender>()
+    val options = SentryOptions().apply { setAppStartExtender(mock()) }
+
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().executorService(mock()).appStartExtender(platformExtender),
+        options,
+      )
+
+    assertThat(services.appStartExtender).isSameInstanceAs(platformExtender)
+    assertThat(options.appStartExtender).isSameInstanceAs(platformExtender)
+  }
+
+  @Test
+  fun `the options' app start extender is used when the platform sets none`() {
+    val extender = mock<IAppStartExtender>()
+    val options = SentryOptions().apply { setAppStartExtender(extender) }
+
+    val services =
+      LegacyOptionsBridge.buildServices(InternalServices.builder().executorService(mock()), options)
+
+    assertThat(services.appStartExtender).isSameInstanceAs(extender)
+    assertThat(LegacyOptionsBridge.servicesOf(options).appStartExtender).isSameInstanceAs(extender)
   }
 }
