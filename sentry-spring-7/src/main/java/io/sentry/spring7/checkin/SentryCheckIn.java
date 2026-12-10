@@ -33,9 +33,10 @@ public @interface SentryCheckIn {
    * Whether to send the schedule and zone from the method's {@code @Scheduled} with check-ins, so
    * Sentry creates or updates the monitor.
    *
-   * <p>Heartbeat check-ins never send a monitor config.
+   * <p>Set to false to not send the schedule as the monitor config. Defaults to true. Heartbeat
+   * check-ins never send a monitor config.
    *
-   * @return true to send a monitor config, true by default
+   * @return whether to send a monitor config
    */
   boolean upsertMonitorConfig() default true;
 
