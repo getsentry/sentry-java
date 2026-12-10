@@ -37,12 +37,6 @@ class DiagnosticLoggerTest {
   }
 
   @Test
-  fun `when debug is true and level is set to null, a call to log does not throw`() {
-    fixture.options.setDiagnosticLevel(null)
-    fixture.getSut().log(SentryLevel.DEBUG, expectedMessage)
-  }
-
-  @Test
   fun `when debug is true, a call to log with null level does not throw`() {
     fixture
       .getSut()

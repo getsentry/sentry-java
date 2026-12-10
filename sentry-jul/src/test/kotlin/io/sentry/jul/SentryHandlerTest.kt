@@ -59,9 +59,9 @@ class SentryHandlerTest {
       contextTags?.forEach { options.addContextTag(it) }
       logger = Logger.getLogger("jul.SentryHandlerTest")
       handler = SentryHandler(options, configureWithLogManager, true)
-      handler.setMinimumBreadcrumbLevel(minimumBreadcrumbLevel)
-      handler.setMinimumEventLevel(minimumEventLevel)
-      handler.setMinimumLevel(minimumLevel)
+      minimumBreadcrumbLevel?.let { handler.minimumBreadcrumbLevel = it }
+      minimumEventLevel?.let { handler.minimumEventLevel = it }
+      minimumLevel?.let { handler.minimumLevel = it }
       if (logsEnabled != null) {
         handler.setLogsEnabled(logsEnabled)
       }

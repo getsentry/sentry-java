@@ -64,7 +64,7 @@ public final class Feedback implements JsonUnknown, JsonSerializable {
     return associatedEventId;
   }
 
-  public void setAssociatedEventId(final @NotNull SentryId associatedEventId) {
+  public void setAssociatedEventId(final @Nullable SentryId associatedEventId) {
     this.associatedEventId = associatedEventId;
   }
 
@@ -72,7 +72,7 @@ public final class Feedback implements JsonUnknown, JsonSerializable {
     return replayId;
   }
 
-  public void setReplayId(final @NotNull SentryId replayId) {
+  public void setReplayId(final @Nullable SentryId replayId) {
     this.replayId = replayId;
   }
 

@@ -160,4 +160,14 @@ class ContextsTest {
 
     assertThat(contexts.profile).isNull()
   }
+
+  @Test
+  fun `set null app removes the previous app context`() {
+    val contexts = Contexts()
+    contexts.app = App()
+
+    contexts.app = null
+
+    assertThat(contexts.app).isNull()
+  }
 }
