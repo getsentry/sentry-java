@@ -907,6 +907,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the log level
    */
+  @ApiStatus.Internal
   public @NotNull SentryLevel getDiagnosticLevel() {
     return diagnosticLevel;
   }
@@ -944,6 +945,8 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the max depth
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public int getMaxDepth() {
     return maxDepth;
   }
@@ -972,6 +975,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the timeout in Millis
    */
+  @ApiStatus.Internal
   public long getShutdownTimeoutMillis() {
     return shutdownTimeoutMillis;
   }
@@ -990,6 +994,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the Sentry client name or null if not set
    */
+  @ApiStatus.Internal
   public @Nullable String getSentryClientName() {
     return sentryClientName;
   }
@@ -1117,6 +1122,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the cache dir. path or null if not set
    */
+  @ApiStatus.Internal
   @HybridSdkApi
   public @Nullable String getCacheDirPath() {
     if (cacheDirPath == null || cacheDirPath.isEmpty()) {
@@ -1150,6 +1156,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the outbox path or null if not set
    */
+  @ApiStatus.Internal
   @HybridSdkApi
   public @Nullable String getOutboxPath() {
     final String cacheDirPath = getCacheDirPath();
@@ -1173,6 +1180,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the max breadcrumbs
    */
+  @ApiStatus.Internal
   public int getMaxBreadcrumbs() {
     return maxBreadcrumbs;
   }
@@ -1191,6 +1199,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the max feature flags
    */
+  @ApiStatus.Internal
   public int getMaxFeatureFlags() {
     return maxFeatureFlags;
   }
@@ -1263,6 +1272,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the sample rate
    */
+  @ApiStatus.Internal
   public @Nullable Double getSampleRate() {
     return sampleRate;
   }
@@ -1287,6 +1297,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the sample rate
    */
+  @ApiStatus.Internal
   public @Nullable Double getTracesSampleRate() {
     return tracesSampleRate;
   }
@@ -1432,6 +1443,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isAttachStacktrace() {
     return attachStacktrace;
   }
@@ -1450,6 +1462,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isAttachThreads() {
     return attachThreads;
   }
@@ -1468,6 +1481,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isEnableAutoSessionTracking() {
     return enableAutoSessionTracking;
   }
@@ -1486,6 +1500,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the default server name or null if none set
    */
+  @ApiStatus.Internal
   public @Nullable String getServerName() {
     return serverName;
   }
@@ -1504,6 +1519,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled false if otherwise
    */
+  @ApiStatus.Internal
   public boolean isAttachServerName() {
     return attachServerName;
   }
@@ -1522,6 +1538,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the interval in millis
    */
+  @ApiStatus.Internal
   public long getSessionTrackingIntervalMillis() {
     return sessionTrackingIntervalMillis;
   }
@@ -1540,6 +1557,8 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the distinct Id
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public @Nullable String getDistinctId() {
     return distinctId;
   }
@@ -1558,6 +1577,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the timeout in millis
    */
+  @ApiStatus.Internal
   public long getFlushTimeoutMillis() {
     return flushTimeoutMillis;
   }
@@ -1576,6 +1596,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise.
    */
+  @ApiStatus.Internal
   public boolean isEnableUncaughtExceptionHandler() {
     return enableUncaughtExceptionHandler;
   }
@@ -1594,6 +1615,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise.
    */
+  @ApiStatus.Internal
   public boolean isPrintUncaughtStackTrace() {
     return printUncaughtStackTrace;
   }
@@ -1661,6 +1683,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the connectionTimeoutMillis
    */
+  @ApiStatus.Internal
   public int getConnectionTimeoutMillis() {
     return connectionTimeoutMillis;
   }
@@ -1679,6 +1702,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the readTimeoutMillis
    */
+  @ApiStatus.Internal
   public int getReadTimeoutMillis() {
     return readTimeoutMillis;
   }
@@ -1717,6 +1741,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the max queue size
    */
+  @ApiStatus.Internal
   public int getMaxQueueSize() {
     return maxQueueSize;
   }
@@ -1737,6 +1762,8 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the SdkVersion object or null
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public @Nullable SdkVersion getSdkVersion() {
     return sdkVersion;
   }
@@ -1746,6 +1773,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return SSLSocketFactory object or null
    */
+  @ApiStatus.Internal
   public @Nullable SSLSocketFactory getSslSocketFactory() {
     return sslSocketFactory;
   }
@@ -1882,6 +1910,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isEnableExternalConfiguration() {
     return enableExternalConfiguration;
   }
@@ -1927,6 +1956,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the maximum attachment size in MiB.
    */
+  @ApiStatus.Internal
   public long getMaxAttachmentSize() {
     return maxAttachmentSize;
   }
@@ -1947,6 +1977,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return if event deduplication is turned on.
    */
+  @ApiStatus.Internal
   public boolean isEnableDeduplication() {
     return enableDeduplication;
   }
@@ -1965,6 +1996,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if event size limiting is enabled, false otherwise
    */
+  @ApiStatus.Internal
   public boolean isEnableEventSizeLimiting() {
     return enableEventSizeLimiting;
   }
@@ -2004,6 +2036,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return if tracing is enabled.
    */
+  @ApiStatus.Internal
   public boolean isTracingEnabled() {
     return getTracesSampleRate() != null || getTracesSampler() != null;
   }
@@ -2082,6 +2115,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the maximum number of spans that can be attached to single transaction.
    */
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public int getMaxSpans() {
     return maxSpans;
@@ -2102,6 +2136,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled or false otherwise.
    */
+  @ApiStatus.Internal
   public boolean isEnableShutdownHook() {
     return enableShutdownHook;
   }
@@ -2120,6 +2155,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the maxCacheItems
    */
+  @ApiStatus.Internal
   public int getMaxCacheItems() {
     return maxCacheItems;
   }
@@ -2133,6 +2169,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.maxCacheItems = maxCacheItems;
   }
 
+  @ApiStatus.Internal
   public @NotNull RequestSize getMaxRequestBodySize() {
     return maxRequestBodySize;
   }
@@ -2173,6 +2210,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the maximum attachment size in bytes.
    */
+  @ApiStatus.Internal
   public long getMaxTraceFileSize() {
     return maxTraceFileSize;
   }
@@ -2237,6 +2275,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return if profiling is enabled for transactions.
    */
+  @ApiStatus.Internal
   public boolean isProfilingEnabled() {
     return (profilesSampleRate != null && profilesSampleRate > 0) || profilesSampler != null;
   }
@@ -2278,6 +2317,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the sample rate
    */
+  @ApiStatus.Internal
   public @Nullable Double getProfilesSampleRate() {
     return profilesSampleRate;
   }
@@ -2306,6 +2346,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the sample rate
    */
+  @ApiStatus.Internal
   public @Nullable Double getProfileSessionSampleRate() {
     return profileSessionSampleRate;
   }
@@ -2331,6 +2372,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the profile lifecycle
    */
+  @ApiStatus.Internal
   public @NotNull ProfileLifecycle getProfileLifecycle() {
     return profileLifecycle;
   }
@@ -2349,6 +2391,7 @@ public class SentryOptions implements RateLimiterConfig {
   /**
    * Whether profiling can automatically be started as early as possible during the app lifecycle.
    */
+  @ApiStatus.Internal
   public boolean isStartProfilerOnAppStart() {
     return startProfilerOnAppStart;
   }
@@ -2371,6 +2414,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if legacy profiling is enabled (default).
    */
+  @ApiStatus.Internal
   public boolean isEnableLegacyProfiling() {
     return enableLegacyProfiling;
   }
@@ -2390,6 +2434,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.enableLegacyProfiling = enableLegacyProfiling;
   }
 
+  @ApiStatus.Internal
   public long getDeadlineTimeout() {
     return deadlineTimeout;
   }
@@ -2413,6 +2458,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the profiling traces dir. path or null if not set
    */
+  @ApiStatus.Internal
   public @Nullable String getProfilingTracesDirPath() {
     if (profilingTracesDirPath != null && !profilingTracesDirPath.isEmpty()) {
       return dsnHash != null
@@ -2465,6 +2511,8 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled false otherwise
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public boolean isPropagateTraceparent() {
     return propagateTraceparent;
   }
@@ -2478,6 +2526,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.propagateTraceparent = propagateTraceparent;
   }
 
+  @ApiStatus.Internal
   public boolean isStrictTraceContinuation() {
     return strictTraceContinuation;
   }
@@ -2486,6 +2535,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.strictTraceContinuation = strictTraceContinuation;
   }
 
+  @ApiStatus.Internal
   public @Nullable String getOrgId() {
     return orgId;
   }
@@ -2519,6 +2569,8 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the Proguard UUIDs.
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public @Nullable String getProguardUuid() {
     return proguardUuid;
   }
@@ -2580,6 +2632,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the idle timeout in millis or null.
    */
+  @ApiStatus.Internal
   public @Nullable Long getIdleTimeout() {
     return idleTimeout;
   }
@@ -2598,6 +2651,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if enabled; false if disabled
    */
+  @ApiStatus.Internal
   public boolean isSendClientReports() {
     return sendClientReports;
   }
@@ -2617,6 +2671,7 @@ public class SentryOptions implements RateLimiterConfig {
     }
   }
 
+  @ApiStatus.Internal
   public boolean isEnableUserInteractionTracing() {
     return enableUserInteractionTracing;
   }
@@ -2625,6 +2680,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.enableUserInteractionTracing = enableUserInteractionTracing;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableUserInteractionBreadcrumbs() {
     return enableUserInteractionBreadcrumbs;
   }
@@ -2789,6 +2845,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return if the time-to-full-display is tracked.
    */
+  @ApiStatus.Internal
   public boolean isEnableTimeToFullDisplayTracing() {
     return enableTimeToFullDisplayTracing;
   }
@@ -2840,6 +2897,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if OPTIONS requests should be traced
    */
+  @ApiStatus.Internal
   public boolean isTraceOptionsRequests() {
     return traceOptionsRequests;
   }
@@ -2858,6 +2916,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if database transaction spans should be traced
    */
+  @ApiStatus.Internal
   public boolean isEnableDatabaseTransactionTracing() {
     return enableDatabaseTransactionTracing;
   }
@@ -2876,6 +2935,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if cache operations should be traced
    */
+  @ApiStatus.Internal
   public boolean isEnableCacheTracing() {
     return enableCacheTracing;
   }
@@ -2895,6 +2955,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if queue tracing is enabled
    */
+  @ApiStatus.Internal
   public boolean isEnableQueueTracing() {
     return enableQueueTracing;
   }
@@ -2932,6 +2993,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if data should be pretty printed
    */
+  @ApiStatus.Internal
   public boolean isEnablePrettySerializationOutput() {
     return enablePrettySerializationOutput;
   }
@@ -2941,6 +3003,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if modules should be sent.
    */
+  @ApiStatus.Internal
   public boolean isSendModules() {
     return sendModules;
   }
@@ -2961,6 +3024,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return true if app launches should be profiled.
    */
+  @ApiStatus.Internal
   public boolean isEnableAppStartProfiling() {
     return (isProfilingEnabled() || isContinuousProfilingEnabled()) && enableAppStartProfiling;
   }
@@ -3246,6 +3310,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.profilingTracesHz = profilingTracesHz;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isEnableBackpressureHandling() {
     return enableBackpressureHandling;
@@ -3273,6 +3338,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.beforeEnvelopeCallback = beforeEnvelopeCallback;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   @Nullable
   public String getSpotlightConnectionUrl() {
@@ -3284,6 +3350,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.spotlightConnectionUrl = spotlightConnectionUrl;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isEnableSpotlight() {
     return enableSpotlight;
@@ -3294,6 +3361,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.enableSpotlight = enableSpotlight;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableScopePersistence() {
     return enableScopePersistence;
   }
@@ -3338,6 +3406,7 @@ public class SentryOptions implements RateLimiterConfig {
         distributionController != null ? distributionController : NoOpDistributionApi.getInstance();
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isEnableScreenTracking() {
     return enableScreenTracking;
@@ -3352,6 +3421,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.defaultScopeType = scopeType;
   }
 
+  @ApiStatus.Internal
   public @NotNull ScopeType getDefaultScopeType() {
     return defaultScopeType;
   }
@@ -3379,6 +3449,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.forceInit = forceInit;
   }
 
+  @ApiStatus.Internal
   public boolean isForceInit() {
     return forceInit;
   }
@@ -3400,6 +3471,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.globalHubMode = globalHubMode;
   }
 
+  @ApiStatus.Internal
   public @Nullable Boolean isGlobalHubMode() {
     return globalHubMode;
   }
@@ -3419,6 +3491,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.openTelemetryMode = openTelemetryMode;
   }
 
+  @ApiStatus.Internal
   public @NotNull SentryOpenTelemetryMode getOpenTelemetryMode() {
     return openTelemetryMode;
   }
@@ -3445,6 +3518,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.captureOpenTelemetryEvents = captureOpenTelemetryEvents;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isCaptureOpenTelemetryEvents() {
     return captureOpenTelemetryEvents;

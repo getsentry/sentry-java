@@ -2410,18 +2410,12 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getBeforeSendReplay ()Lio/sentry/SentryOptions$BeforeSendReplayCallback;
 	public fun getBeforeSendTransaction ()Lio/sentry/SentryOptions$BeforeSendTransactionCallback;
 	public fun getBundleIds ()Ljava/util/Set;
-	public fun getCacheDirPath ()Ljava/lang/String;
 	public fun getConnectionStatusProvider ()Lio/sentry/IConnectionStatusProvider;
-	public fun getConnectionTimeoutMillis ()I
 	public fun getContextTags ()Ljava/util/List;
 	public fun getContinuousProfiler ()Lio/sentry/IContinuousProfiler;
 	public fun getCron ()Lio/sentry/SentryOptions$Cron;
 	public fun getDataCollection ()Lio/sentry/DataCollection;
-	public fun getDeadlineTimeout ()J
-	public fun getDefaultScopeType ()Lio/sentry/ScopeType;
-	public fun getDiagnosticLevel ()Lio/sentry/SentryLevel;
 	public fun getDist ()Ljava/lang/String;
-	public fun getDistinctId ()Ljava/lang/String;
 	public fun getDistribution ()Lio/sentry/SentryOptions$DistributionOptions;
 	public fun getDistributionController ()Lio/sentry/IDistributionApi;
 	public fun getDsn ()Ljava/lang/String;
@@ -2432,9 +2426,7 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getExperimental ()Lio/sentry/ExperimentalOptions;
 	public fun getFatalLogger ()Lio/sentry/ILogger;
 	public fun getFeedbackOptions ()Lio/sentry/SentryFeedbackOptions;
-	public fun getFlushTimeoutMillis ()J
 	public fun getGestureTargetLocators ()Ljava/util/List;
-	public fun getIdleTimeout ()Ljava/lang/Long;
 	public fun getIgnoredCheckIns ()Ljava/util/List;
 	public fun getIgnoredErrors ()Ljava/util/List;
 	public fun getIgnoredExceptionsForType ()Ljava/util/Set;
@@ -2446,93 +2438,32 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getIntegrations ()Ljava/util/List;
 	public fun getLogger ()Lio/sentry/ILogger;
 	public fun getLogs ()Lio/sentry/SentryOptions$Logs;
-	public fun getMaxAttachmentSize ()J
-	public fun getMaxBreadcrumbs ()I
-	public fun getMaxCacheItems ()I
-	public fun getMaxDepth ()I
-	public fun getMaxFeatureFlags ()I
-	public fun getMaxQueueSize ()I
-	public fun getMaxRequestBodySize ()Lio/sentry/SentryOptions$RequestSize;
-	public fun getMaxSpans ()I
-	public fun getMaxTraceFileSize ()J
 	public fun getMetrics ()Lio/sentry/SentryOptions$Metrics;
 	public fun getOnDiscard ()Lio/sentry/SentryOptions$OnDiscardCallback;
 	public fun getOnOversizedEvent ()Lio/sentry/SentryOptions$OnOversizedEventCallback;
-	public fun getOpenTelemetryMode ()Lio/sentry/SentryOpenTelemetryMode;
 	public fun getOptionsObservers ()Ljava/util/List;
-	public fun getOrgId ()Ljava/lang/String;
-	public fun getOutboxPath ()Ljava/lang/String;
-	public fun getProfileLifecycle ()Lio/sentry/ProfileLifecycle;
-	public fun getProfileSessionSampleRate ()Ljava/lang/Double;
 	public fun getProfilerConverter ()Lio/sentry/IProfileConverter;
-	public fun getProfilesSampleRate ()Ljava/lang/Double;
 	public fun getProfilesSampler ()Lio/sentry/SentryOptions$ProfilesSamplerCallback;
-	public fun getProfilingTracesDirPath ()Ljava/lang/String;
-	public fun getProguardUuid ()Ljava/lang/String;
 	public fun getProxy ()Lio/sentry/SentryOptions$Proxy;
-	public fun getReadTimeoutMillis ()I
 	public fun getRelease ()Ljava/lang/String;
 	public fun getReplayController ()Lio/sentry/ReplayController;
-	public fun getSampleRate ()Ljava/lang/Double;
 	public fun getScopeObservers ()Ljava/util/List;
 	public fun getScopesStorageFactory ()Lio/sentry/IScopesStorageFactory;
-	public fun getSdkVersion ()Lio/sentry/protocol/SdkVersion;
-	public fun getSentryClientName ()Ljava/lang/String;
 	public fun getSerializer ()Lio/sentry/ISerializer;
-	public fun getServerName ()Ljava/lang/String;
 	public fun getSessionReplay ()Lio/sentry/SentryReplayOptions;
-	public fun getSessionTrackingIntervalMillis ()J
-	public fun getShutdownTimeoutMillis ()J
 	public fun getSocketTagger ()Lio/sentry/ISocketTagger;
-	public fun getSpotlightConnectionUrl ()Ljava/lang/String;
-	public fun getSslSocketFactory ()Ljavax/net/ssl/SSLSocketFactory;
 	public fun getTags ()Ljava/util/Map;
 	public fun getThreadChecker ()Lio/sentry/util/thread/IThreadChecker;
 	public fun getTracePropagationTargets ()Ljava/util/List;
-	public fun getTracesSampleRate ()Ljava/lang/Double;
 	public fun getTracesSampler ()Lio/sentry/SentryOptions$TracesSamplerCallback;
 	public fun getTransactionProfiler ()Lio/sentry/ITransactionProfiler;
 	public fun getTransportFactory ()Lio/sentry/ITransportFactory;
 	public fun getTransportGate ()Lio/sentry/transport/ITransportGate;
 	public final fun getViewHierarchyExporters ()Ljava/util/List;
-	public fun isAttachServerName ()Z
-	public fun isAttachStacktrace ()Z
-	public fun isAttachThreads ()Z
-	public fun isCaptureOpenTelemetryEvents ()Z
 	public fun isDebug ()Z
-	public fun isEnableAppStartProfiling ()Z
-	public fun isEnableAutoSessionTracking ()Z
-	public fun isEnableBackpressureHandling ()Z
-	public fun isEnableCacheTracing ()Z
-	public fun isEnableDatabaseTransactionTracing ()Z
-	public fun isEnableDeduplication ()Z
-	public fun isEnableEventSizeLimiting ()Z
-	public fun isEnableExternalConfiguration ()Z
-	public fun isEnableLegacyProfiling ()Z
-	public fun isEnablePrettySerializationOutput ()Z
-	public fun isEnableQueueTracing ()Z
-	public fun isEnableScopePersistence ()Z
-	public fun isEnableScreenTracking ()Z
-	public fun isEnableShutdownHook ()Z
-	public fun isEnableSpotlight ()Z
-	public fun isEnableTimeToFullDisplayTracing ()Z
-	public fun isEnableUncaughtExceptionHandler ()Z
-	public fun isEnableUserInteractionBreadcrumbs ()Z
-	public fun isEnableUserInteractionTracing ()Z
 	public fun isEnabled ()Z
-	public fun isForceInit ()Z
-	public fun isGlobalHubMode ()Ljava/lang/Boolean;
-	public fun isPrintUncaughtStackTrace ()Z
-	public fun isProfilingEnabled ()Z
-	public fun isPropagateTraceparent ()Z
-	public fun isSendClientReports ()Z
 	public fun isSendDefaultPii ()Z
-	public fun isSendModules ()Z
-	public fun isStartProfilerOnAppStart ()Z
-	public fun isStrictTraceContinuation ()Z
-	public fun isTraceOptionsRequests ()Z
 	public fun isTraceSampling ()Z
-	public fun isTracingEnabled ()Z
 	public fun merge (Lio/sentry/ExternalOptions;)V
 	public fun setAttachServerName (Z)V
 	public fun setAttachStacktrace (Z)V
