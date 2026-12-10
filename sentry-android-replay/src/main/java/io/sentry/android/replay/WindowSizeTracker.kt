@@ -24,18 +24,17 @@ internal class WindowSizeTracker(
   private val rootViewsLock = AutoClosableReentrantLock()
 
   val currentRoot: View?
-    get() = rootViews.lastOrNull()?.get()
+    get() = rootViewsLock.acquire().use { rootViews.lastOrNull()?.get() }
 
   override fun onRootViewsChanged(root: View, added: Boolean) {
+    if (added && root.phoneWindow == null) {
+      options.logger.log(WARNING, "Root view does not have a phone window, skipping.")
+      return
+    }
     // sized outside the lock: the size callback reaches the recorder, which may call back in
     val rootToSize: View?
     rootViewsLock.acquire().use {
       if (added) {
-        if (root.phoneWindow == null) {
-          options.logger.log(WARNING, "Root view does not have a phone window, skipping.")
-          return
-        }
-
         rootViews.add(WeakReference(root))
         attachLayoutListener(root)
         rootToSize = root

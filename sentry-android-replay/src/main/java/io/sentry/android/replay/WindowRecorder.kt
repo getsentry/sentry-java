@@ -107,8 +107,9 @@ internal class WindowRecorder(
   }
 
   override fun onRootViewsChanged(root: View, added: Boolean) {
+    // outside rootViewsLock: the tracker logs and reports the window size, which may call back in
+    windowSizeTracker.onRootViewsChanged(root, added)
     rootViewsLock.acquire().use {
-      windowSizeTracker.onRootViewsChanged(root, added)
       val newRoot = windowSizeTracker.currentRoot
       if (added) {
         // a root without a phone window isn't tracked, and isn't recorded either
