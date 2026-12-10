@@ -1,0 +1,726 @@
+public final class io/sentry/Baggage {
+	public fun <init> (Lio/sentry/ILogger;)V
+	public fun setSampleRand (Ljava/lang/Double;)V
+}
+
+public final class io/sentry/Breadcrumb : io/sentry/JsonSerializable, io/sentry/JsonUnknown, java/lang/Comparable {
+	public fun getData ()Ljava/util/Map;
+}
+
+public final class io/sentry/Breadcrumb$Deserializer : io/sentry/JsonDeserializer {
+	public fun <init> ()V
+	public fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Lio/sentry/Breadcrumb;
+	public synthetic fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Ljava/lang/Object;
+}
+
+public abstract interface class io/sentry/CompositePerformanceCollector {
+	public abstract fun close ()V
+	public abstract fun onSpanFinished (Lio/sentry/ISpan;)V
+	public abstract fun onSpanStarted (Lio/sentry/ISpan;)V
+	public abstract fun start (Lio/sentry/ITransaction;)V
+	public abstract fun start (Ljava/lang/String;)V
+	public abstract fun stop (Lio/sentry/ITransaction;)Ljava/util/List;
+	public abstract fun stop (Ljava/lang/String;)Ljava/util/List;
+}
+
+public final class io/sentry/DateUtils {
+	public static fun dateToSeconds (Ljava/util/Date;)D
+	public static fun doubleToBigDecimal (D)Ljava/math/BigDecimal;
+	public static fun getCurrentDateTime ()Ljava/util/Date;
+	public static fun getDateTime (J)Ljava/util/Date;
+	public static fun getDateTime (Ljava/lang/String;)Ljava/util/Date;
+	public static fun getDateTimeWithMillisPrecision (Ljava/lang/String;)Ljava/util/Date;
+	public static fun getTimestamp (Ljava/util/Date;)Ljava/lang/String;
+	public static fun millisToNanos (J)J
+	public static fun millisToSeconds (D)D
+	public static fun nanosToDate (J)Ljava/util/Date;
+	public static fun nanosToMillis (D)D
+	public static fun nanosToSeconds (J)D
+	public static fun secondsToNanos (J)J
+	public static fun toUtilDate (Lio/sentry/SentryDate;)Ljava/util/Date;
+	public static fun toUtilDateNotNull (Lio/sentry/SentryDate;)Ljava/util/Date;
+}
+
+public abstract interface class io/sentry/IConnectionStatusProvider : java/io/Closeable {
+	public abstract fun addConnectionStatusObserver (Lio/sentry/IConnectionStatusProvider$IConnectionStatusObserver;)Z
+	public abstract fun getConnectionStatus ()Lio/sentry/IConnectionStatusProvider$ConnectionStatus;
+	public abstract fun getConnectionType ()Ljava/lang/String;
+	public abstract fun removeConnectionStatusObserver (Lio/sentry/IConnectionStatusProvider$IConnectionStatusObserver;)V
+}
+
+public abstract interface class io/sentry/IContinuousProfiler {
+	public abstract fun close (Z)V
+	public abstract fun getChunkId ()Lio/sentry/protocol/SentryId;
+	public abstract fun getProfileRecordingState (Lio/sentry/protocol/SentryId;Lio/sentry/SentryDate;Lio/sentry/SentryDate;)Lio/sentry/profiling/ProfileRecordingState;
+	public abstract fun getProfilerId ()Lio/sentry/protocol/SentryId;
+	public abstract fun isRunning ()Z
+	public abstract fun reevaluateSampling ()V
+	public abstract fun startProfiler (Lio/sentry/ProfileLifecycle;Lio/sentry/TracesSampler;)V
+	public abstract fun stopProfiler (Lio/sentry/ProfileLifecycle;)V
+}
+
+public abstract interface class io/sentry/IEnvelopeReader {
+	public abstract fun read (Ljava/io/InputStream;)Lio/sentry/SentryEnvelope;
+}
+
+public abstract interface class io/sentry/IScope {
+	public abstract fun clearSession ()V
+	public abstract fun getExtras ()Ljava/util/Map;
+	public abstract fun getFingerprint ()Ljava/util/List;
+	public abstract fun getPropagationContext ()Lio/sentry/PropagationContext;
+	public abstract fun getReplayId ()Lio/sentry/protocol/SentryId;
+	public abstract fun getTags ()Ljava/util/Map;
+	public abstract fun setActiveSpan (Lio/sentry/ISpan;)V
+	public abstract fun setPropagationContext (Lio/sentry/PropagationContext;)V
+	public abstract fun setScreen (Ljava/lang/String;)V
+	public abstract fun withSession (Lio/sentry/Scope$IWithSession;)Lio/sentry/Session;
+}
+
+public abstract interface class io/sentry/IScopes {
+	public fun captureEnvelope (Lio/sentry/SentryEnvelope;)Lio/sentry/protocol/SentryId;
+	public abstract fun captureEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Lio/sentry/protocol/SentryId;
+	public abstract fun getGlobalScope ()Lio/sentry/IScope;
+	public abstract fun getIsolationScope ()Lio/sentry/IScope;
+	public abstract fun getScope ()Lio/sentry/IScope;
+}
+
+public abstract interface class io/sentry/ISentryExecutorService {
+	public abstract fun close (J)V
+	public abstract fun isClosed ()Z
+	public abstract fun schedule (Ljava/lang/Runnable;J)Ljava/util/concurrent/Future;
+	public abstract fun submit (Ljava/lang/Runnable;)Ljava/util/concurrent/Future;
+	public abstract fun submit (Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;
+}
+
+public abstract interface class io/sentry/ISerializer {
+	public abstract fun deserialize (Ljava/io/Reader;Ljava/lang/Class;)Ljava/lang/Object;
+	public abstract fun deserializeCollection (Ljava/io/Reader;Ljava/lang/Class;Lio/sentry/JsonDeserializer;)Ljava/lang/Object;
+	public abstract fun deserializeEnvelope (Ljava/io/InputStream;)Lio/sentry/SentryEnvelope;
+	public abstract fun serialize (Lio/sentry/SentryEnvelope;Ljava/io/OutputStream;)V
+	public abstract fun serialize (Ljava/lang/Object;Ljava/io/Writer;)V
+	public abstract fun serialize (Ljava/util/Map;)Ljava/lang/String;
+}
+
+public abstract interface class io/sentry/ISpan {
+	public abstract fun isNoOp ()Z
+}
+
+public final class io/sentry/JsonObjectReader : io/sentry/ObjectReader {
+	public fun <init> (Ljava/io/Reader;)V
+	public fun beginArray ()V
+	public fun beginObject ()V
+	public fun close ()V
+	public fun endArray ()V
+	public fun endObject ()V
+	public fun hasNext ()Z
+	public fun nextBoolean ()Z
+	public fun nextBooleanOrNull ()Ljava/lang/Boolean;
+	public fun nextDateOrNull (Lio/sentry/ILogger;)Ljava/util/Date;
+	public fun nextDouble ()D
+	public fun nextDoubleOrNull ()Ljava/lang/Double;
+	public fun nextFloat ()F
+	public fun nextFloatOrNull ()Ljava/lang/Float;
+	public fun nextInt ()I
+	public fun nextIntegerOrNull ()Ljava/lang/Integer;
+	public fun nextListOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/List;
+	public fun nextLong ()J
+	public fun nextLongOrNull ()Ljava/lang/Long;
+	public fun nextMapOfListOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/Map;
+	public fun nextMapOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/Map;
+	public fun nextName ()Ljava/lang/String;
+	public fun nextNull ()V
+	public fun nextObjectOrNull ()Ljava/lang/Object;
+	public fun nextOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/lang/Object;
+	public fun nextString ()Ljava/lang/String;
+	public fun nextStringOrNull ()Ljava/lang/String;
+	public fun nextTimeZoneOrNull (Lio/sentry/ILogger;)Ljava/util/TimeZone;
+	public fun nextUnknown (Lio/sentry/ILogger;Ljava/util/Map;Ljava/lang/String;)V
+	public fun peek ()Lio/sentry/vendor/gson/stream/JsonToken;
+	public fun setLenient (Z)V
+	public fun skipValue ()V
+}
+
+public final class io/sentry/JsonObjectWriter : io/sentry/ObjectWriter {
+	public fun <init> (Ljava/io/Writer;I)V
+	public fun beginArray ()Lio/sentry/JsonObjectWriter;
+	public synthetic fun beginArray ()Lio/sentry/ObjectWriter;
+	public fun beginObject ()Lio/sentry/JsonObjectWriter;
+	public synthetic fun beginObject ()Lio/sentry/ObjectWriter;
+	public fun endArray ()Lio/sentry/JsonObjectWriter;
+	public synthetic fun endArray ()Lio/sentry/ObjectWriter;
+	public fun endObject ()Lio/sentry/JsonObjectWriter;
+	public synthetic fun endObject ()Lio/sentry/ObjectWriter;
+	public fun getIndent ()Ljava/lang/String;
+	public fun jsonValue (Ljava/lang/String;)Lio/sentry/ObjectWriter;
+	public fun name (Ljava/lang/String;)Lio/sentry/JsonObjectWriter;
+	public synthetic fun name (Ljava/lang/String;)Lio/sentry/ObjectWriter;
+	public fun nullValue ()Lio/sentry/JsonObjectWriter;
+	public synthetic fun nullValue ()Lio/sentry/ObjectWriter;
+	public fun setIndent (Ljava/lang/String;)V
+	public fun setLenient (Z)V
+	public fun value (D)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (D)Lio/sentry/ObjectWriter;
+	public fun value (J)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (J)Lio/sentry/ObjectWriter;
+	public fun value (Lio/sentry/ILogger;Ljava/lang/Object;)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (Lio/sentry/ILogger;Ljava/lang/Object;)Lio/sentry/ObjectWriter;
+	public fun value (Ljava/lang/Boolean;)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (Ljava/lang/Boolean;)Lio/sentry/ObjectWriter;
+	public fun value (Ljava/lang/Number;)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (Ljava/lang/Number;)Lio/sentry/ObjectWriter;
+	public fun value (Ljava/lang/String;)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (Ljava/lang/String;)Lio/sentry/ObjectWriter;
+	public fun value (Z)Lio/sentry/JsonObjectWriter;
+	public synthetic fun value (Z)Lio/sentry/ObjectWriter;
+}
+
+public abstract interface class io/sentry/JsonUnknown {
+	public abstract fun getUnknown ()Ljava/util/Map;
+	public abstract fun setUnknown (Ljava/util/Map;)V
+}
+
+public final class io/sentry/NoOpLogger : io/sentry/ILogger {
+	public static fun getInstance ()Lio/sentry/NoOpLogger;
+	public fun isEnabled (Lio/sentry/SentryLevel;)Z
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;)V
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;[Ljava/lang/Object;)V
+	public fun log (Lio/sentry/SentryLevel;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
+}
+
+public final class io/sentry/PerformanceCollectionData {
+	public fun <init> (J)V
+	public fun getCpuUsagePercentage ()D
+	public fun getTickNanos ()J
+	public fun getUsedHeapMemory ()J
+	public fun getUsedNativeMemory ()J
+	public fun hasCpuUsagePercentage ()Z
+	public fun hasUsedHeapMemory ()Z
+	public fun hasUsedNativeMemory ()Z
+	public fun setCpuUsagePercentage (D)V
+	public fun setUsedHeapMemory (J)V
+	public fun setUsedNativeMemory (J)V
+}
+
+public final class io/sentry/PropagationContext {
+	public fun <init> ()V
+	public fun <init> (Lio/sentry/PropagationContext;)V
+	public fun <init> (Lio/sentry/protocol/SentryId;Lio/sentry/SpanId;Lio/sentry/SpanId;Lio/sentry/Baggage;Ljava/lang/Boolean;)V
+	public static fun fromExistingTrace (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)Lio/sentry/PropagationContext;
+	public static fun fromHeaders (Lio/sentry/ILogger;Ljava/lang/String;Ljava/lang/String;Lio/sentry/SentryOptions;)Lio/sentry/PropagationContext;
+	public static fun fromHeaders (Lio/sentry/ILogger;Ljava/lang/String;Ljava/util/List;Lio/sentry/SentryOptions;)Lio/sentry/PropagationContext;
+	public static fun fromHeaders (Lio/sentry/SentryTraceHeader;Lio/sentry/Baggage;Lio/sentry/SpanId;Lio/sentry/SentryOptions;)Lio/sentry/PropagationContext;
+	public fun getBaggage ()Lio/sentry/Baggage;
+	public fun getParentSpanId ()Lio/sentry/SpanId;
+	public fun getSampleRand ()Ljava/lang/Double;
+	public fun getSpanId ()Lio/sentry/SpanId;
+	public fun getTraceId ()Lio/sentry/protocol/SentryId;
+	public fun isSampled ()Ljava/lang/Boolean;
+	public fun setParentSpanId (Lio/sentry/SpanId;)V
+	public fun setSampled (Ljava/lang/Boolean;)V
+	public fun setSpanId (Lio/sentry/SpanId;)V
+	public fun setTraceId (Lio/sentry/protocol/SentryId;)V
+	public fun toSpanContext ()Lio/sentry/SpanContext;
+	public fun traceContext ()Lio/sentry/TraceContext;
+}
+
+public abstract interface class io/sentry/ReplayBreadcrumbConverter {
+	public abstract fun convert (Lio/sentry/Breadcrumb;)Lio/sentry/rrweb/RRWebEvent;
+}
+
+public abstract interface class io/sentry/ReplayController : io/sentry/IReplayApi {
+	public abstract fun captureReplay (Ljava/lang/Boolean;)Lio/sentry/protocol/SentryId;
+	public abstract fun getBreadcrumbConverter ()Lio/sentry/ReplayBreadcrumbConverter;
+	public abstract fun getReplayId ()Lio/sentry/protocol/SentryId;
+	public abstract fun isDebugMaskingOverlayEnabled ()Z
+	public abstract fun isRecording ()Z
+	public abstract fun onAppBackgrounded ()V
+	public abstract fun onAppForegrounded (Z)V
+	public abstract fun onAppSessionEnded ()V
+	public abstract fun registerSegmentName (Ljava/lang/String;)V
+	public abstract fun registerTraceId (Lio/sentry/protocol/SentryId;)V
+	public abstract fun setBreadcrumbConverter (Lio/sentry/ReplayBreadcrumbConverter;)V
+}
+
+public final class io/sentry/Scope : io/sentry/IScope {
+	public fun <init> (Lio/sentry/SentryOptions;)V
+}
+
+public abstract interface class io/sentry/Scope$IWithSession {
+	public abstract fun accept (Lio/sentry/Session;)V
+}
+
+public final class io/sentry/Scopes : io/sentry/IScopes {
+	public fun <init> (Lio/sentry/IScope;Lio/sentry/IScope;Lio/sentry/IScope;Ljava/lang/String;)V
+	public fun captureEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Lio/sentry/protocol/SentryId;
+}
+
+public final class io/sentry/ScopesAdapter : io/sentry/IScopes {
+	public fun captureEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Lio/sentry/protocol/SentryId;
+	public fun getGlobalScope ()Lio/sentry/IScope;
+	public fun getIsolationScope ()Lio/sentry/IScope;
+	public fun getScope ()Lio/sentry/IScope;
+}
+
+public final class io/sentry/Sentry {
+	public static fun getCurrentHub ()Lio/sentry/IHub;
+	public static fun getCurrentScopes ()Lio/sentry/IScopes;
+}
+
+public abstract class io/sentry/SentryBaseEvent {
+	public fun getTags ()Ljava/util/Map;
+}
+
+public abstract interface class io/sentry/SentryDateProvider {
+	public abstract fun now ()Lio/sentry/SentryDate;
+}
+
+public final class io/sentry/SentryEnvelope {
+	public fun <init> (Lio/sentry/SentryEnvelopeHeader;Ljava/lang/Iterable;)V
+	public fun getHeader ()Lio/sentry/SentryEnvelopeHeader;
+	public fun getItems ()Ljava/lang/Iterable;
+}
+
+public final class io/sentry/SentryEnvelopeHeader : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
+	public fun <init> ()V
+	public fun <init> (Lio/sentry/protocol/SentryId;)V
+	public fun <init> (Lio/sentry/protocol/SentryId;Lio/sentry/protocol/SdkVersion;)V
+	public fun <init> (Lio/sentry/protocol/SentryId;Lio/sentry/protocol/SdkVersion;Lio/sentry/TraceContext;)V
+	public fun getEventId ()Lio/sentry/protocol/SentryId;
+	public fun getSdkVersion ()Lio/sentry/protocol/SdkVersion;
+	public fun getSentAt ()Ljava/util/Date;
+	public fun getTraceContext ()Lio/sentry/TraceContext;
+	public fun getUnknown ()Ljava/util/Map;
+	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
+	public fun setSentAt (Ljava/util/Date;)V
+	public fun setUnknown (Ljava/util/Map;)V
+}
+
+public final class io/sentry/SentryEnvelopeItem {
+	public static fun fromAttachment (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/Attachment;J)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromCheckIn (Lio/sentry/ISerializer;Lio/sentry/CheckIn;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromClientReport (Lio/sentry/ISerializer;Lio/sentry/clientreport/ClientReport;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromEvent (Lio/sentry/ISerializer;Lio/sentry/SentryBaseEvent;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromLogs (Lio/sentry/ISerializer;Lio/sentry/SentryLogEvents;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromMetrics (Lio/sentry/ISerializer;Lio/sentry/SentryMetricsEvents;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromPerfettoProfileChunk (Lio/sentry/ProfileChunk;Lio/sentry/ISerializer;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromProfileChunk (Lio/sentry/ProfileChunk;Lio/sentry/ISerializer;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromProfileChunk (Lio/sentry/ProfileChunk;Lio/sentry/ISerializer;Lio/sentry/IProfileConverter;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromProfilingTrace (Lio/sentry/ProfilingTraceData;JLio/sentry/ISerializer;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromReplay (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/SentryReplayEvent;Lio/sentry/ReplayRecording;Z)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromSession (Lio/sentry/ISerializer;Lio/sentry/Session;)Lio/sentry/SentryEnvelopeItem;
+	public static fun fromUserFeedback (Lio/sentry/ISerializer;Lio/sentry/UserFeedback;)Lio/sentry/SentryEnvelopeItem;
+	public fun getClientReport (Lio/sentry/ISerializer;)Lio/sentry/clientreport/ClientReport;
+	public fun getData ()[B
+	public fun getEvent (Lio/sentry/ISerializer;)Lio/sentry/SentryEvent;
+	public fun getHeader ()Lio/sentry/SentryEnvelopeItemHeader;
+	public fun getLogs (Lio/sentry/ISerializer;)Lio/sentry/SentryLogEvents;
+	public fun getMetrics (Lio/sentry/ISerializer;)Lio/sentry/SentryMetricsEvents;
+	public fun getTransaction (Lio/sentry/ISerializer;)Lio/sentry/protocol/SentryTransaction;
+}
+
+public final class io/sentry/SentryEvent$Deserializer : io/sentry/JsonDeserializer {
+	public fun <init> ()V
+	public fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Lio/sentry/SentryEvent;
+	public synthetic fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Ljava/lang/Object;
+}
+
+public final class io/sentry/SentryExecutorService : io/sentry/ISentryExecutorService {
+	public fun <init> ()V
+	public fun <init> (Lio/sentry/SentryOptions;)V
+	public fun close (J)V
+	public fun isClosed ()Z
+	public static fun isSentryExecutorThread ()Z
+	public fun schedule (Ljava/lang/Runnable;J)Ljava/util/concurrent/Future;
+	public fun submit (Ljava/lang/Runnable;)Ljava/util/concurrent/Future;
+	public fun submit (Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;
+}
+
+public final class io/sentry/SentryLevel : java/lang/Enum, io/sentry/JsonSerializable {
+	public static final field DEBUG Lio/sentry/SentryLevel;
+	public static final field ERROR Lio/sentry/SentryLevel;
+	public static final field FATAL Lio/sentry/SentryLevel;
+	public static final field INFO Lio/sentry/SentryLevel;
+	public static final field WARNING Lio/sentry/SentryLevel;
+	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
+	public static fun valueOf (Ljava/lang/String;)Lio/sentry/SentryLevel;
+	public static fun values ()[Lio/sentry/SentryLevel;
+}
+
+public final class io/sentry/SentryLogLevel : java/lang/Enum, io/sentry/JsonSerializable {
+	public static final field DEBUG Lio/sentry/SentryLogLevel;
+	public static final field ERROR Lio/sentry/SentryLogLevel;
+	public static final field FATAL Lio/sentry/SentryLogLevel;
+	public static final field INFO Lio/sentry/SentryLogLevel;
+	public static final field TRACE Lio/sentry/SentryLogLevel;
+	public static final field WARN Lio/sentry/SentryLogLevel;
+	public fun getSeverityNumber ()I
+	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
+	public static fun valueOf (Ljava/lang/String;)Lio/sentry/SentryLogLevel;
+	public static fun values ()[Lio/sentry/SentryLogLevel;
+}
+
+public abstract class io/sentry/SentryMaskingOptions {
+	public fun setMaskViewContainerClass (Ljava/lang/String;)V
+	public fun setUnmaskViewContainerClass (Ljava/lang/String;)V
+}
+
+public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
+	public fun getCacheDirPath ()Ljava/lang/String;
+	public fun getCompositePerformanceCollector ()Lio/sentry/CompositePerformanceCollector;
+	public fun getConnectionStatusProvider ()Lio/sentry/IConnectionStatusProvider;
+	public fun getContinuousProfiler ()Lio/sentry/IContinuousProfiler;
+	public fun getEnvelopeDiskCache ()Lio/sentry/cache/IEnvelopeCache;
+	public fun getEnvelopeReader ()Lio/sentry/IEnvelopeReader;
+	public fun getMonotonicTicker ()Lio/sentry/time/MonotonicTicker;
+	public fun getOutboxPath ()Ljava/lang/String;
+	public fun getReplayController ()Lio/sentry/ReplayController;
+	public fun getSerializer ()Lio/sentry/ISerializer;
+	public fun setConnectionStatusProvider (Lio/sentry/IConnectionStatusProvider;)V
+	public fun setReplayController (Lio/sentry/ReplayController;)V
+	public fun setSdkVersion (Lio/sentry/protocol/SdkVersion;)V
+}
+
+public final class io/sentry/SentryReplayOptions : io/sentry/SentryMaskingOptions {
+	public fun <init> (ZLio/sentry/protocol/SdkVersion;)V
+	public fun setSdkVersion (Lio/sentry/protocol/SdkVersion;)V
+	public fun setTrackConfiguration (Z)V
+}
+
+public class io/sentry/SpanContext : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
+	public fun getParentSpanId ()Lio/sentry/SpanId;
+}
+
+public abstract interface class io/sentry/SpanDataConvention {
+	public static final field BLOCKED_MAIN_THREAD_KEY Ljava/lang/String;
+	public static final field CACHE_HIT Ljava/lang/String;
+	public static final field CACHE_KEY Ljava/lang/String;
+	public static final field CACHE_OPERATION Ljava/lang/String;
+	public static final field CACHE_WRITE Ljava/lang/String;
+	public static final field CALL_STACK_KEY Ljava/lang/String;
+	public static final field CONTRIBUTES_TTFD Ljava/lang/String;
+	public static final field CONTRIBUTES_TTID Ljava/lang/String;
+	public static final field DB_NAME_KEY Ljava/lang/String;
+	public static final field DB_SYSTEM_KEY Ljava/lang/String;
+	public static final field FRAMES_DELAY Ljava/lang/String;
+	public static final field FRAMES_FROZEN Ljava/lang/String;
+	public static final field FRAMES_SLOW Ljava/lang/String;
+	public static final field FRAMES_TOTAL Ljava/lang/String;
+	public static final field HTTP_END_TIMESTAMP Ljava/lang/String;
+	public static final field HTTP_FRAGMENT_KEY Ljava/lang/String;
+	public static final field HTTP_METHOD_KEY Ljava/lang/String;
+	public static final field HTTP_QUERY_KEY Ljava/lang/String;
+	public static final field HTTP_RESPONSE_CONTENT_LENGTH_KEY Ljava/lang/String;
+	public static final field HTTP_START_TIMESTAMP Ljava/lang/String;
+	public static final field HTTP_STATUS_CODE_KEY Ljava/lang/String;
+	public static final field MESSAGING_DESTINATION_NAME Ljava/lang/String;
+	public static final field MESSAGING_MESSAGE_BODY_SIZE Ljava/lang/String;
+	public static final field MESSAGING_MESSAGE_ENVELOPE_SIZE Ljava/lang/String;
+	public static final field MESSAGING_MESSAGE_ID Ljava/lang/String;
+	public static final field MESSAGING_MESSAGE_RECEIVE_LATENCY Ljava/lang/String;
+	public static final field MESSAGING_MESSAGE_RETRY_COUNT Ljava/lang/String;
+	public static final field MESSAGING_OPERATION_TYPE Ljava/lang/String;
+	public static final field MESSAGING_SYSTEM Ljava/lang/String;
+	public static final field PROFILER_ID Ljava/lang/String;
+	public static final field THREAD_ID Ljava/lang/String;
+	public static final field THREAD_NAME Ljava/lang/String;
+}
+
+public final class io/sentry/TransactionContext : io/sentry/SpanContext {
+	public fun <init> (Lio/sentry/protocol/SentryId;Lio/sentry/SpanId;Lio/sentry/SpanId;Lio/sentry/TracesSamplingDecision;Lio/sentry/Baggage;)V
+}
+
+public final class io/sentry/TypeCheckHint {
+	public static final field SENTRY_REPLAY_NETWORK_DETAILS Ljava/lang/String;
+}
+
+public class io/sentry/UncaughtExceptionHandlerIntegration$UncaughtExceptionHint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/SessionEnd, io/sentry/hints/TransactionEnd {
+	public fun <init> (JLio/sentry/ILogger;)V
+	public fun isFlushable (Lio/sentry/protocol/SentryId;)Z
+	public fun setFlushable (Lio/sentry/protocol/SentryId;)V
+}
+
+public class io/sentry/cache/EnvelopeCache : io/sentry/cache/IEnvelopeCache {
+	public static final field CRASH_MARKER_FILE Ljava/lang/String;
+	public static final field NATIVE_CRASH_MARKER_FILE Ljava/lang/String;
+	public static final field PREFIX_CURRENT_SESSION_FILE Ljava/lang/String;
+	public static final field PREFIX_PREVIOUS_SESSION_FILE Ljava/lang/String;
+	public static final field STARTUP_CRASH_MARKER_FILE Ljava/lang/String;
+	public static final field SUFFIX_ENVELOPE_FILE Ljava/lang/String;
+	protected static final field UTF_8 Ljava/nio/charset/Charset;
+	protected final field cacheLock Lio/sentry/util/AutoClosableReentrantLock;
+	protected final field sessionLock Lio/sentry/util/AutoClosableReentrantLock;
+	public fun <init> (Lio/sentry/SentryOptions;Ljava/lang/String;I)V
+	public static fun create (Lio/sentry/SentryOptions;)Lio/sentry/cache/IEnvelopeCache;
+	public fun discard (Lio/sentry/SentryEnvelope;)V
+	public fun flushPreviousSession ()V
+	public static fun getCurrentSessionFile (Ljava/lang/String;)Ljava/io/File;
+	public static fun getPreviousSessionFile (Ljava/lang/String;)Ljava/io/File;
+	public fun iterator ()Ljava/util/Iterator;
+	public fun movePreviousSession (Ljava/io/File;Ljava/io/File;)V
+	public fun persistCurrentSession (Lio/sentry/Session;)V
+	public fun store (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)V
+	public fun storeEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Z
+	public fun waitPreviousSessionFlush ()Z
+}
+
+public abstract interface class io/sentry/cache/IEnvelopeCache : java/lang/Iterable {
+	public fun storeEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Z
+}
+
+public final class io/sentry/cache/PersistingOptionsObserver : io/sentry/IOptionsObserver {
+	public static final field DIST_FILENAME Ljava/lang/String;
+	public static final field ENVIRONMENT_FILENAME Ljava/lang/String;
+	public static final field OPTIONS_CACHE Ljava/lang/String;
+	public static final field RELEASE_FILENAME Ljava/lang/String;
+}
+
+public final class io/sentry/cache/PersistingScopeObserver : io/sentry/ScopeObserverAdapter {
+	public static final field SCOPE_CACHE Ljava/lang/String;
+	public static final field TRACE_FILENAME Ljava/lang/String;
+	public static final field USER_FILENAME Ljava/lang/String;
+}
+
+public final class io/sentry/exception/ExceptionMechanismException : java/lang/RuntimeException {
+	public fun <init> (Lio/sentry/protocol/Mechanism;Ljava/lang/Throwable;Ljava/lang/Thread;)V
+	public fun <init> (Lio/sentry/protocol/Mechanism;Ljava/lang/Throwable;Ljava/lang/Thread;Z)V
+	public fun getExceptionMechanism ()Lio/sentry/protocol/Mechanism;
+	public fun getThread ()Ljava/lang/Thread;
+	public fun getThrowable ()Ljava/lang/Throwable;
+	public fun isSnapshot ()Z
+}
+
+public abstract interface class io/sentry/internal/InternalServices$HybridSdkServices {
+	public abstract fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
+}
+
+public final class io/sentry/profilemeasurements/ProfileMeasurement : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
+	public static final field ID_CPU_USAGE Ljava/lang/String;
+	public static final field ID_FROZEN_FRAME_RENDERS Ljava/lang/String;
+	public static final field ID_MEMORY_FOOTPRINT Ljava/lang/String;
+	public static final field ID_MEMORY_NATIVE_FOOTPRINT Ljava/lang/String;
+	public static final field ID_SCREEN_FRAME_RATES Ljava/lang/String;
+	public static final field ID_SLOW_FRAME_RENDERS Ljava/lang/String;
+	public static final field ID_UNKNOWN Ljava/lang/String;
+	public static final field UNIT_BYTES Ljava/lang/String;
+	public static final field UNIT_HZ Ljava/lang/String;
+	public static final field UNIT_NANOSECONDS Ljava/lang/String;
+	public static final field UNIT_PERCENT Ljava/lang/String;
+	public static final field UNIT_UNKNOWN Ljava/lang/String;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/util/Collection;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getUnit ()Ljava/lang/String;
+	public fun getUnknown ()Ljava/util/Map;
+	public fun getValues ()Ljava/util/Collection;
+	public fun hashCode ()I
+	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
+	public fun setUnit (Ljava/lang/String;)V
+	public fun setUnknown (Ljava/util/Map;)V
+	public fun setValues (Ljava/util/Collection;)V
+}
+
+public final class io/sentry/profilemeasurements/ProfileMeasurementValue : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Long;Ljava/lang/Number;J)V
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRelativeStartNs ()Ljava/lang/String;
+	public fun getTimestamp ()D
+	public fun getUnknown ()Ljava/util/Map;
+	public fun getValue ()D
+	public fun hashCode ()I
+	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
+	public fun setUnknown (Ljava/util/Map;)V
+}
+
+public final class io/sentry/protocol/TransactionNameSource : java/lang/Enum {
+	public static final field COMPONENT Lio/sentry/protocol/TransactionNameSource;
+	public static final field CUSTOM Lio/sentry/protocol/TransactionNameSource;
+	public static final field ROUTE Lio/sentry/protocol/TransactionNameSource;
+	public static final field TASK Lio/sentry/protocol/TransactionNameSource;
+	public static final field URL Lio/sentry/protocol/TransactionNameSource;
+	public static final field VIEW Lio/sentry/protocol/TransactionNameSource;
+	public fun apiName ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/sentry/protocol/TransactionNameSource;
+	public static fun values ()[Lio/sentry/protocol/TransactionNameSource;
+}
+
+public final class io/sentry/protocol/User$Deserializer : io/sentry/JsonDeserializer {
+	public fun <init> ()V
+	public fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Lio/sentry/protocol/User;
+	public synthetic fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Ljava/lang/Object;
+}
+
+public abstract interface class io/sentry/time/MonotonicTicker {
+	public abstract fun tickNanos ()J
+}
+
+public final class io/sentry/transport/CurrentDateProvider : io/sentry/transport/ICurrentDateProvider {
+	public final fun getCurrentTimeMillis ()J
+	public static fun getInstance ()Lio/sentry/transport/ICurrentDateProvider;
+}
+
+public abstract interface class io/sentry/transport/ICurrentDateProvider {
+	public abstract fun getCurrentTimeMillis ()J
+}
+
+public final class io/sentry/transport/NoOpEnvelopeCache : io/sentry/cache/IEnvelopeCache {
+	public fun <init> ()V
+	public fun discard (Lio/sentry/SentryEnvelope;)V
+	public static fun getInstance ()Lio/sentry/transport/NoOpEnvelopeCache;
+	public fun iterator ()Ljava/util/Iterator;
+	public fun store (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)V
+	public fun storeEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Z
+}
+
+public final class io/sentry/util/DebugMetaPropertiesApplier {
+	public static field DEBUG_META_PROPERTIES_FILENAME Ljava/lang/String;
+	public fun <init> ()V
+	public static fun apply (Lio/sentry/SentryOptions;Ljava/util/List;)V
+	public static fun applyToOptions (Lio/sentry/SentryOptions;Ljava/util/List;)V
+	public static fun getBuildTool (Ljava/util/Properties;)Ljava/lang/String;
+	public static fun getBuildToolVersion (Ljava/util/Properties;)Ljava/lang/String;
+	public static fun getProguardUuid (Ljava/util/Properties;)Ljava/lang/String;
+}
+
+public final class io/sentry/util/FileUtils {
+	public fun <init> ()V
+	public static fun createDirectory (Ljava/io/File;)Z
+	public static fun deleteRecursively (Ljava/io/File;)Z
+	public static fun inputStreamToByteArray (Ljava/io/InputStream;J)[B
+	public static fun readBytesFromFile (Ljava/lang/String;J)[B
+	public static fun readText (Ljava/io/File;)Ljava/lang/String;
+}
+
+public final class io/sentry/util/HintUtils {
+	public static fun createWithTypeCheckHint (Ljava/lang/Object;)Lio/sentry/Hint;
+	public static fun getEventDropReason (Lio/sentry/Hint;)Lio/sentry/hints/EventDropReason;
+	public static fun getSentrySdkHint (Lio/sentry/Hint;)Ljava/lang/Object;
+	public static fun hasType (Lio/sentry/Hint;Ljava/lang/Class;)Z
+	public static fun isCaptureFailed (Lio/sentry/Hint;)Z
+	public static fun isFromHybridSdk (Lio/sentry/Hint;)Z
+	public static fun runIfDoesNotHaveType (Lio/sentry/Hint;Ljava/lang/Class;Lio/sentry/util/HintUtils$SentryNullableConsumer;)V
+	public static fun runIfHasType (Lio/sentry/Hint;Ljava/lang/Class;Lio/sentry/util/HintUtils$SentryConsumer;)V
+	public static fun runIfHasType (Lio/sentry/Hint;Ljava/lang/Class;Lio/sentry/util/HintUtils$SentryConsumer;Lio/sentry/util/HintUtils$SentryHintFallback;)V
+	public static fun runIfHasTypeLogIfNot (Lio/sentry/Hint;Ljava/lang/Class;Lio/sentry/ILogger;Lio/sentry/util/HintUtils$SentryConsumer;)V
+	public static fun setCaptureFailed (Lio/sentry/Hint;)V
+	public static fun setEventDropReason (Lio/sentry/Hint;Lio/sentry/hints/EventDropReason;)V
+	public static fun setIsFromHybridSdk (Lio/sentry/Hint;Ljava/lang/String;)V
+	public static fun setTypeCheckHint (Lio/sentry/Hint;Ljava/lang/Object;)V
+	public static fun shouldApplyScopeData (Lio/sentry/Hint;)Z
+}
+
+public final class io/sentry/util/JsonSerializationUtils {
+	public fun <init> ()V
+	public static fun atomicIntegerArrayToList (Ljava/util/concurrent/atomic/AtomicIntegerArray;)Ljava/util/List;
+	public static fun byteSizeOf (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/JsonSerializable;)J
+	public static fun bytesFrom (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/JsonSerializable;)[B
+	public static fun calendarToMap (Ljava/util/Calendar;)Ljava/util/Map;
+}
+
+public class io/sentry/util/LoadClass {
+	public fun <init> ()V
+	public fun isClassAvailable (Ljava/lang/String;Lio/sentry/ILogger;)Z
+	public fun isClassAvailable (Ljava/lang/String;Lio/sentry/SentryOptions;)Z
+	public fun isClassAvailableLazy (Ljava/lang/String;Lio/sentry/ILogger;)Lio/sentry/util/LazyEvaluator;
+	public fun isClassAvailableLazy (Ljava/lang/String;Lio/sentry/SentryOptions;)Lio/sentry/util/LazyEvaluator;
+	public fun loadClass (Ljava/lang/String;Lio/sentry/ILogger;)Ljava/lang/Class;
+}
+
+public final class io/sentry/util/MapObjectReader : io/sentry/ObjectReader {
+	public fun <init> (Ljava/util/Map;)V
+	public fun beginArray ()V
+	public fun beginObject ()V
+	public fun close ()V
+	public fun endArray ()V
+	public fun endObject ()V
+	public fun hasNext ()Z
+	public fun nextBoolean ()Z
+	public fun nextBooleanOrNull ()Ljava/lang/Boolean;
+	public fun nextDateOrNull (Lio/sentry/ILogger;)Ljava/util/Date;
+	public fun nextDouble ()D
+	public fun nextDoubleOrNull ()Ljava/lang/Double;
+	public fun nextFloat ()F
+	public fun nextFloatOrNull ()Ljava/lang/Float;
+	public fun nextInt ()I
+	public fun nextIntegerOrNull ()Ljava/lang/Integer;
+	public fun nextListOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/List;
+	public fun nextLong ()J
+	public fun nextLongOrNull ()Ljava/lang/Long;
+	public fun nextMapOfListOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/Map;
+	public fun nextMapOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/util/Map;
+	public fun nextName ()Ljava/lang/String;
+	public fun nextNull ()V
+	public fun nextObjectOrNull ()Ljava/lang/Object;
+	public fun nextOrNull (Lio/sentry/ILogger;Lio/sentry/JsonDeserializer;)Ljava/lang/Object;
+	public fun nextString ()Ljava/lang/String;
+	public fun nextStringOrNull ()Ljava/lang/String;
+	public fun nextTimeZoneOrNull (Lio/sentry/ILogger;)Ljava/util/TimeZone;
+	public fun nextUnknown (Lio/sentry/ILogger;Ljava/util/Map;Ljava/lang/String;)V
+	public fun peek ()Lio/sentry/vendor/gson/stream/JsonToken;
+	public fun setLenient (Z)V
+	public fun skipValue ()V
+}
+
+public final class io/sentry/util/TracingUtils {
+	public fun <init> ()V
+	public static fun ensureBaggage (Lio/sentry/Baggage;Lio/sentry/TracesSamplingDecision;)Lio/sentry/Baggage;
+	public static fun ensureBaggage (Lio/sentry/Baggage;Ljava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;)Lio/sentry/Baggage;
+	public static fun isIgnored (Ljava/util/List;Ljava/lang/String;)Z
+	public static fun maybeUpdateBaggage (Lio/sentry/IScope;Lio/sentry/SentryOptions;)Lio/sentry/PropagationContext;
+	public static fun setTrace (Lio/sentry/IScopes;Lio/sentry/PropagationContext;)V
+	public static fun shouldContinueTrace (Lio/sentry/SentryOptions;Lio/sentry/Baggage;)Z
+	public static fun startNewTrace (Lio/sentry/IScopes;)V
+	public static fun trace (Lio/sentry/IScopes;Ljava/util/List;Lio/sentry/ISpan;)Lio/sentry/util/TracingUtils$TracingHeaders;
+	public static fun traceIfAllowed (Lio/sentry/IScopes;Ljava/lang/String;Ljava/util/List;Lio/sentry/ISpan;)Lio/sentry/util/TracingUtils$TracingHeaders;
+}
+
+public final class io/sentry/util/network/NetworkBody {
+	public fun <init> (Ljava/lang/Object;)V
+	public fun <init> (Ljava/lang/Object;Ljava/util/List;)V
+	public fun getBody ()Ljava/lang/Object;
+	public fun getWarnings ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/sentry/util/network/NetworkRequestData {
+	public fun <init> (Ljava/lang/String;)V
+	public fun getMethod ()Ljava/lang/String;
+	public fun getRequest ()Lio/sentry/util/network/ReplayNetworkRequestOrResponse;
+	public fun getRequestBodySize ()Ljava/lang/Long;
+	public fun getResponse ()Lio/sentry/util/network/ReplayNetworkRequestOrResponse;
+	public fun getResponseBodySize ()Ljava/lang/Long;
+	public fun getStatusCode ()Ljava/lang/Integer;
+	public fun setRequestDetails (Lio/sentry/util/network/ReplayNetworkRequestOrResponse;)V
+	public fun setResponseDetails (Lio/sentry/util/network/ReplayNetworkRequestOrResponse;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/sentry/util/network/ReplayNetworkRequestOrResponse {
+	public fun <init> (Ljava/lang/Integer;Ljava/lang/Long;Lio/sentry/util/network/NetworkBody;Ljava/util/Map;)V
+	public fun <init> (Ljava/lang/Long;Lio/sentry/util/network/NetworkBody;Ljava/util/Map;)V
+	public fun getBody ()Lio/sentry/util/network/NetworkBody;
+	public fun getHeaders ()Ljava/util/Map;
+	public fun getSize ()Ljava/lang/Long;
+	public fun getStatusCode ()Ljava/lang/Integer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public class io/sentry/vendor/Base64 {
+	public static final field CRLF I
+	public static final field DEFAULT I
+	public static final field NO_CLOSE I
+	public static final field NO_PADDING I
+	public static final field NO_WRAP I
+	public static final field URL_SAFE I
+	public static fun decode (Ljava/lang/String;I)[B
+	public static fun decode ([BI)[B
+	public static fun decode ([BIII)[B
+	public static fun encode ([BI)[B
+	public static fun encode ([BIII)[B
+	public static fun encodeToString ([BI)Ljava/lang/String;
+	public static fun encodeToString ([BIII)Ljava/lang/String;
+}
+
