@@ -102,6 +102,7 @@ constructor(
     val replayIdsOfThisProcess = CopyOnWriteArraySet<String>()
   }
 
+  @HybridSdkApi
   @JvmOverloads
   @Suppress("DEPRECATION")
   public constructor(
