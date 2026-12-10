@@ -81,7 +81,6 @@ constructor(
   Integration,
   Closeable,
   ScreenshotRecorderCallback,
-  ReplayFrameReceiver,
   TouchRecorderCallback,
   ReplayController,
   IConnectionStatusObserver,
@@ -126,7 +125,7 @@ constructor(
   private lateinit var options: SentryOptions
   private var scopes: IScopes? = null
   private var recorder: Recorder? = null
-  @Volatile private var recorderFactory: ReplayRecorderFactory? = null
+  @Volatile private var customRecorder: Recorder? = null
   private var windowSizeTracker: WindowSizeTracker? = null
   private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
@@ -162,15 +161,19 @@ constructor(
   private val state = AtomicReference(ReplayState())
 
   /**
-   * Sets the factory of the [Recorder] that captures frames in place of the replay's own one, which
-   * draws the app's views. It takes effect when this integration registers, so it must be set
-   * before, e.g. in the options configuration callback of `SentryAndroid.init`. The recorder hands
-   * its frames to [onFrame], in the size [Recorder.onConfigurationChanged] gives it, which the
-   * replay works out from the app's window as it does for its own recorder.
+   * Sets the [Recorder] that captures frames in place of the replay's own one, which draws the
+   * app's views. It takes effect when this integration registers, so it must be set before, e.g. in
+   * the options configuration callback of `SentryAndroid.init`. The recorder hands its frames to
+   * this integration's [onScreenshotRecorded] overloads, in the size
+   * [Recorder.onConfigurationChanged] gives it. While
+   * [io.sentry.SentryReplayOptions.isTrackConfiguration] is on (the default), the replay works out
+   * that size from the app's window, as it does for its own recorder. With it off, nothing sizes
+   * the recorder until [onConfigurationChanged] is called.
    */
   @ApiStatus.Internal
-  public fun setRecorderFactory(factory: ReplayRecorderFactory?) {
-    recorderFactory = factory
+  @HybridSdkApi
+  public fun setRecorder(recorder: Recorder?) {
+    customRecorder = recorder
   }
 
   override fun register(scopes: IScopes, options: SentryOptions) {
@@ -184,10 +187,14 @@ constructor(
     this.scopes = scopes
     recorder =
       recorderProvider?.invoke()
-        ?: recorderFactory?.create(this)
+        ?: customRecorder
         ?: WindowRecorder(options, this, this, mainLooperHandler, replayExecutor)
     windowSizeTracker =
-      if (recorder is OnRootViewsChangedListener) null else WindowSizeTracker(options, this)
+      if (recorder is OnRootViewsChangedListener || !options.sessionReplay.isTrackConfiguration) {
+        null
+      } else {
+        WindowSizeTracker(options, this)
+      }
     gestureRecorder = gestureRecorderProvider?.invoke() ?: GestureRecorder(options, this)
     isEnabled.set(true)
 
@@ -511,11 +518,13 @@ constructor(
   }
 
   /**
-   * Records a frame the recorder of [setRecorderFactory] captured. The calling thread only hands it
-   * over: the pixels are copied into a bitmap and stored on the replay's own thread. A frame that
-   * arrives while the replay is stopped or paused is dropped.
+   * Records a frame the recorder of [setRecorder] captured. The calling thread only hands it over:
+   * the pixels are copied into a bitmap and stored on the replay's own thread. A frame that arrives
+   * while the replay is stopped or paused is dropped.
    */
-  override fun onFrame(pixels: ByteArray, width: Int, height: Int) {
+  @ApiStatus.Internal
+  @HybridSdkApi
+  override fun onScreenshotRecorded(pixels: ByteArray, width: Int, height: Int) {
     val current = state.get()
     if (current.lifecycleState != STARTED && current.lifecycleState != RESUMED) {
       return

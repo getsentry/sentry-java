@@ -1978,28 +1978,23 @@ class ReplayIntegrationTest {
   }
 
   @Test
-  fun `registers the recorder of the recorder factory, which hands frames to the integration`() {
+  fun `records with the recorder set with setRecorder`() {
     val recorder = mock<Recorder>()
-    var receiver: ReplayFrameReceiver? = null
     val replay = fixture.getSut(context)
-    replay.setRecorderFactory { frames ->
-      receiver = frames
-      recorder
-    }
+    replay.setRecorder(recorder)
 
     replay.register(fixture.scopes, fixture.options)
     replay.start()
 
-    assertThat(receiver).isSameInstanceAs(replay)
     verify(recorder).start()
   }
 
   @Test
-  fun `sizes the recorder of the recorder factory from the app's window on each start`() {
+  fun `sizes the recorder set with setRecorder from the app's window on each start`() {
     val recorder = mock<Recorder>()
     val replay =
       fixture.getSut(context, replayCaptureStrategyProvider = { mock<CaptureStrategy>() })
-    replay.setRecorderFactory { recorder }
+    replay.setRecorder(recorder)
     replay.register(fixture.scopes, fixture.options)
     val root = buildActivity(Activity::class.java).setup().get().window.decorView
     val config =
@@ -2021,7 +2016,7 @@ class ReplayIntegrationTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun `onFrame stores the pixels as a frame of their size`() {
+  fun `pixel frames are stored as frames of their size`() {
     val frames = mutableListOf<Bitmap>()
     whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
       val bitmap = it.arguments[0] as Bitmap
@@ -2046,8 +2041,9 @@ class ReplayIntegrationTest {
     // Red and blue equal in both colours: Robolectric's native bitmaps use the host's byte order.
     val green = byteArrayOf(0, -1, 0, -1)
     val white = byteArrayOf(-1, -1, -1, -1)
-    replay.onFrame(green + white, 2, 1)
-    replay.onFrame(white + green, 1, 2)
+    val callback: ScreenshotRecorderCallback = replay
+    callback.onScreenshotRecorded(green + white, 2, 1)
+    callback.onScreenshotRecorded(white + green, 1, 2)
 
     verify(fixture.replayCache, times(2))
       .addFrame(any<Bitmap>(), eq(1720693523997), eq("MainActivity"))
@@ -2059,17 +2055,17 @@ class ReplayIntegrationTest {
   }
 
   @Test
-  fun `onFrame drops frames while stopped or paused, or of the wrong size`() {
+  fun `pixel frames are dropped while stopped or paused, or of the wrong size`() {
     val captureStrategy = mock<CaptureStrategy>()
     val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
     replay.register(fixture.scopes, fixture.options)
 
-    replay.onFrame(ByteArray(8), 2, 1)
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
     replay.start()
-    replay.onFrame(ByteArray(4), 2, 1)
-    replay.onFrame(ByteArray(0), 0, 0)
+    replay.onScreenshotRecorded(ByteArray(4), 2, 1)
+    replay.onScreenshotRecorded(ByteArray(0), 0, 0)
     replay.pause()
-    replay.onFrame(ByteArray(8), 2, 1)
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
 
     verify(captureStrategy, never()).onScreenshotRecorded(anyOrNull<Bitmap>(), any())
   }
