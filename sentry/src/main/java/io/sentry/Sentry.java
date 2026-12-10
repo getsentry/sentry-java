@@ -1367,7 +1367,7 @@ public final class Sentry {
    * deadline and no extended measurement is reported.
    */
   public static void extendAppStart() {
-    getCurrentScopes().getOptions().getAppStartExtender().extendAppStart();
+    LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions()).extendAppStart();
   }
 
   /**
@@ -1375,7 +1375,8 @@ public final class Sentry {
    * transaction to complete. No-ops if the app start was not extended or this was already called.
    */
   public static void finishExtendedAppStart() {
-    getCurrentScopes().getOptions().getAppStartExtender().finishExtendedAppStart();
+    LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions())
+        .finishExtendedAppStart();
   }
 
   /**
@@ -1384,7 +1385,8 @@ public final class Sentry {
    * not called, the app start window already passed, or standalone app start tracing is disabled).
    */
   public static @Nullable ISpan getExtendedAppStartSpan() {
-    return getCurrentScopes().getOptions().getAppStartExtender().getExtendedAppStartSpan();
+    return LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions())
+        .getExtendedAppStartSpan();
   }
 
   /**

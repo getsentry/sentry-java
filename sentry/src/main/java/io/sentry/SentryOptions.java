@@ -2823,12 +2823,18 @@ public class SentryOptions implements RateLimiterConfig {
    * Gets the app start extender, which bridges the app start extension API to its implementation.
    *
    * @return the app start extender.
+   * @deprecated the app start extender is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   public @NotNull IAppStartExtender getAppStartExtender() {
     return appStartExtender;
   }
 
+  /**
+   * @deprecated the app start extender is SDK-internal; it will be removed in 9.0.
+   */
+  @Deprecated
   @ApiStatus.Internal
   public void setAppStartExtender(final @Nullable IAppStartExtender appStartExtender) {
     this.appStartExtender =

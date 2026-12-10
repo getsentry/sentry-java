@@ -205,7 +205,7 @@ final class AndroidOptionsInitializer {
     }
 
     final @NotNull AppStartMetrics appStartMetrics = AppStartMetrics.getInstance();
-    options.setAppStartExtender(appStartMetrics.getAppStartExtension());
+    services.appStartExtender(appStartMetrics.getAppStartExtension());
 
     if (options.getModulesLoader() instanceof NoOpModulesLoader) {
       options.setModulesLoader(
