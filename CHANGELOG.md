@@ -11,6 +11,10 @@
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 
+### Internal
+
+- Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
+
 ## 8.68.0
 
 ### Behavioral Changes
