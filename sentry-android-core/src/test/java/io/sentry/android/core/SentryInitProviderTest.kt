@@ -155,6 +155,7 @@ class SentryInitProviderTest {
     AndroidOptionsInitializer.installDefaultIntegrations(
       mockContext,
       sentryOptions,
+      InternalServices.builder(),
       BuildInfoProvider(AndroidLogger()),
       loadClass,
       activityFramesTracker,

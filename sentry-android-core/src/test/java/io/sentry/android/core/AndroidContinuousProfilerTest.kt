@@ -118,6 +118,7 @@ class AndroidContinuousProfilerTest {
     AndroidOptionsInitializer.installDefaultIntegrations(
       context,
       fixture.options,
+      InternalServices.builder(),
       buildInfoProvider,
       loadClass,
       activityFramesTracker,

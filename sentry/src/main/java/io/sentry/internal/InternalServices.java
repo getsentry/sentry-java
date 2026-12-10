@@ -2,11 +2,13 @@ package io.sentry.internal;
 
 import io.sentry.HybridSdkApi;
 import io.sentry.IAppStartExtender;
+import io.sentry.IDistributionApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializer;
 import io.sentry.NoOpAppStartExtender;
+import io.sentry.NoOpDistributionApi;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
@@ -46,6 +48,7 @@ public final class InternalServices {
   private final @NotNull EpochClock epochClock;
   private final @NotNull MonotonicTicker monotonicTicker;
   private final @Nullable IAppStartExtender appStartExtender;
+  private final @Nullable IDistributionApi distributionController;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
@@ -55,6 +58,7 @@ public final class InternalServices {
     this.monotonicTicker =
         Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
     this.appStartExtender = builder.appStartExtender;
+    this.distributionController = builder.distributionController;
   }
 
   public static @NotNull Builder builder() {
@@ -98,6 +102,10 @@ public final class InternalServices {
 
   public @NotNull IAppStartExtender getAppStartExtender() {
     return require(appStartExtender, "appStartExtender");
+  }
+
+  public @NotNull IDistributionApi getDistributionController() {
+    return require(distributionController, "distributionController");
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -160,6 +168,7 @@ public final class InternalServices {
     private @Nullable EpochClock epochClock;
     private @Nullable MonotonicTicker monotonicTicker;
     private @Nullable IAppStartExtender appStartExtender;
+    private @Nullable IDistributionApi distributionController;
 
     private Builder() {}
 
@@ -202,6 +211,12 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder distributionController(
+        final @NotNull IDistributionApi distributionController) {
+      this.distributionController = distributionController;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
@@ -239,6 +254,9 @@ public final class InternalServices {
       setDefaultClocks();
       if (appStartExtender == null) {
         appStartExtender = NoOpAppStartExtender.getInstance();
+      }
+      if (distributionController == null) {
+        distributionController = NoOpDistributionApi.getInstance();
       }
       return new InternalServices(this);
     }

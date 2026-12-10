@@ -107,6 +107,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.installDefaultIntegrations(
         if (useRealContext) context else mockContext,
         sentryOptions,
+        services,
         BuildInfoProvider(AndroidLogger()),
         loadClass,
         activityFramesTracker,
@@ -160,6 +161,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.installDefaultIntegrations(
         context,
         sentryOptions,
+        services,
         buildInfo,
         loadClass,
         activityFramesTracker,
@@ -1035,6 +1037,7 @@ class AndroidOptionsInitializerTest {
     AndroidOptionsInitializer.installDefaultIntegrations(
       fixture.context,
       mockOptions,
+      InternalServices.builder(),
       mock(),
       mock(),
       mock(),
@@ -1070,6 +1073,7 @@ class AndroidOptionsInitializerTest {
     AndroidOptionsInitializer.installDefaultIntegrations(
       fixture.context,
       options,
+      InternalServices.builder(),
       buildInfo,
       loadClass,
       activityFramesTracker,
@@ -1095,6 +1099,7 @@ class AndroidOptionsInitializerTest {
     AndroidOptionsInitializer.installDefaultIntegrations(
       fixture.context,
       options,
+      InternalServices.builder(),
       buildInfo,
       loadClass,
       activityFramesTracker,

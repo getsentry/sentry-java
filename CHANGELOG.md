@@ -15,6 +15,7 @@
 
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
 - Core: Deprecate `SentryOptions.getAppStartExtender()` and `setAppStartExtender()`. The SDK installs its app start extender itself, and 9.0 removes these accessors
+- Distribution: Deprecate `SentryOptions.getDistributionController()` and `setDistributionController()`. Use `Sentry.distribution()` instead; 9.0 removes these accessors
 
 ## 8.68.0
 
