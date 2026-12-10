@@ -30,7 +30,6 @@
     <ID>ForbiddenComment:ComposeViewHierarchyNode.kt$ComposeViewHierarchyNode$// TODO: traverse the ViewHierarchyNode here again. For now we can recommend</ID>
     <ID>ForbiddenComment:ComposeViewHierarchyNode.kt$ComposeViewHierarchyNode$// TODO: using custom modifiers to obscure the entire node if it's sensitive</ID>
     <ID>ForbiddenComment:Nodes.kt$// TODO: probably most of the below we can do via bytecode instrumentation and speed up at runtime</ID>
-    <ID>ForbiddenComment:Persistable.kt$PersistableLinkedList$// TODO: enable this back after we are able to serialize individual touches to disk to not overload</ID>
     <ID>ForbiddenComment:PixelCopyStrategy.kt$PixelCopyStrategy$// TODO: disableAllMasking here and dont traverse?</ID>
     <ID>ForbiddenComment:ReplayCache.kt$ReplayCache$// TODO: it's awful, choose a better serialization format</ID>
     <ID>ForbiddenComment:ReplaySmokeTest.kt$ReplaySmokeTest$// TODO: figure out why there's more than 10</ID>
@@ -82,7 +81,6 @@
     <ID>MagicNumber:ComposeViewHierarchyNode.kt$ComposeViewHierarchyNode$26</ID>
     <ID>MagicNumber:DebugOverlayDrawable.kt$DebugOverlayDrawable$6f</ID>
     <ID>MagicNumber:DefaultReplayBreadcrumbConverter.kt$DefaultReplayBreadcrumbConverter$1000.0</ID>
-    <ID>MagicNumber:Persistable.kt$PersistableLinkedList$26</ID>
     <ID>MagicNumber:ReplayCache.kt$ReplayCache$1000</ID>
     <ID>MagicNumber:ReplayCache.kt$ReplayCache.Companion$1000</ID>
     <ID>MagicNumber:ReplayGestureConverter.kt$ReplayGestureConverter$10</ID>
@@ -100,7 +98,6 @@
     <ID>MagicNumber:WindowRecorder.kt$WindowRecorder.Capturer$1000L</ID>
     <ID>MatchingDeclarationName:ModifierExtensions.kt$SentryReplayModifiers</ID>
     <ID>MatchingDeclarationName:Nodes.kt$ComposeTextLayout : TextLayout</ID>
-    <ID>MatchingDeclarationName:Persistable.kt$PersistableLinkedList : ConcurrentLinkedDeque</ID>
     <ID>MatchingDeclarationName:ReplayLifecycle.kt$ReplayLifecycleState</ID>
     <ID>MaxLineLength:ComposeMaskingOptionsTest.kt$ComposeMaskingOptionsTest$"Flaky: Robolectric intermittently reports zero bounds for nodes, causing isVisible=false and making the assertion non-deterministic"</ID>
     <ID>NestedBlockDepth:CaptureStrategy.kt$CaptureStrategy.Companion$private fun buildReplay( options: SentryOptions, video: File, currentReplayId: SentryId, segmentTimestamp: Date, segmentId: Int, height: Int, width: Int, frameCount: Int, frameRate: Int, videoDuration: Long, replayType: ReplayType, screenAtStart: String?, breadcrumbs: List&lt;Breadcrumb>, events: Deque&lt;RRWebEvent>, traceIds: List&lt;String>, segmentNames: List&lt;String>, ): ReplaySegment</ID>
