@@ -32,6 +32,9 @@ public interface SpanDataConvention {
   String CACHE_KEY = "cache.key";
   String CACHE_OPERATION = "cache.operation";
   String CACHE_WRITE = "cache.write";
+  String GRAPHQL_OPERATION_NAME = "graphql.operation.name";
+  String GRAPHQL_OPERATION_TYPE = "graphql.operation.type";
+  String GRAPHQL_PROCESSING_TYPE = "graphql.processing.type";
   String MESSAGING_SYSTEM = "messaging.system";
   String MESSAGING_DESTINATION_NAME = "messaging.destination.name";
   String MESSAGING_MESSAGE_ID = "messaging.message.id";

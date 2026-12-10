@@ -24,6 +24,7 @@ import io.sentry.ISpan;
 import io.sentry.NoOpScopes;
 import io.sentry.Sentry;
 import io.sentry.SentryLevel;
+import io.sentry.SpanDataConvention;
 import io.sentry.SpanOptions;
 import io.sentry.SpanStatus;
 import io.sentry.TypeCheckHint;
@@ -397,6 +398,21 @@ public final class SentryGraphqlInstrumentation {
             "graphql",
             parent.getName() + "." + parameters.getExecutionStepInfo().getPath().getSegmentName(),
             spanOptions);
+    span.setData(SpanDataConvention.GRAPHQL_PROCESSING_TYPE, "resolve");
+
+    final @Nullable OperationDefinition operationDefinition =
+        parameters.getExecutionContext().getOperationDefinition();
+    if (operationDefinition != null) {
+      final @Nullable OperationDefinition.Operation operation = operationDefinition.getOperation();
+      if (operation != null) {
+        span.setData(
+            SpanDataConvention.GRAPHQL_OPERATION_TYPE, operation.name().toLowerCase(Locale.ROOT));
+      }
+      final @Nullable String operationName = operationDefinition.getName();
+      if (operationName != null) {
+        span.setData(SpanDataConvention.GRAPHQL_OPERATION_NAME, operationName);
+      }
+    }
 
     return span;
   }
