@@ -6,7 +6,6 @@ import io.sentry.IScopes
 import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
 import io.sentry.android.core.AnrIntegration.AnrHint
-import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
@@ -35,10 +34,7 @@ class AnrIntegrationTest {
       integration.register(
         scopes,
         options,
-        InternalServices.builder()
-          .executorService(executorService)
-          .monotonicTicker(AndroidMonotonicTicker.getInstance())
-          .buildForTest(),
+        InternalServices.builder().executorService(executorService).buildForTest(),
       )
     }
   }

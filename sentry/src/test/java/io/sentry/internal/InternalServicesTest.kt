@@ -191,6 +191,14 @@ class InternalServicesTest {
   }
 
   @Test
+  fun `buildForTest uses the system clocks when none are set`() {
+    val services = InternalServices.builder().buildForTest()
+
+    assertThat(services.epochClock).isSameInstanceAs(SystemEpochClock.getInstance())
+    assertThat(services.monotonicTicker).isSameInstanceAs(JavaMonotonicTicker.getInstance())
+  }
+
+  @Test
   fun `clocks overridden on an options subclass win over the defaults`() {
     val epochClock = mock<EpochClock>()
     val ticker = mock<MonotonicTicker>()

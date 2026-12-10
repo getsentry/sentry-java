@@ -7,7 +7,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.sentry.Breadcrumb
 import io.sentry.IScopes
 import io.sentry.SentryLevel
-import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.internal.InternalServices
 import io.sentry.test.ImmediateExecutorService
 import java.lang.NullPointerException
@@ -29,10 +28,7 @@ class AppComponentsBreadcrumbsIntegrationTest {
   private class Fixture {
     val context = mock<Context>()
     val services =
-      InternalServices.builder()
-        .executorService(ImmediateExecutorService())
-        .monotonicTicker(AndroidMonotonicTicker.getInstance())
-        .buildForTest()
+      InternalServices.builder().executorService(ImmediateExecutorService()).buildForTest()
 
     fun getSut(): AppComponentsBreadcrumbsIntegration = AppComponentsBreadcrumbsIntegration(context)
   }

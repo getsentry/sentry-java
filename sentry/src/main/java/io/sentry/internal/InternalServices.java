@@ -40,15 +40,21 @@ public final class InternalServices {
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
-  private final @Nullable EpochClock epochClock;
-  private final @Nullable MonotonicTicker monotonicTicker;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker monotonicTicker;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
-    this.epochClock = builder.epochClock;
-    this.monotonicTicker = builder.monotonicTicker;
+    // Unlike the other services, the clocks default even in buildForTest(): they hold no resources,
+    // and a test that doesn't control time is fine with the real clocks.
+    this.epochClock =
+        builder.epochClock != null ? builder.epochClock : SystemEpochClock.getInstance();
+    this.monotonicTicker =
+        builder.monotonicTicker != null
+            ? builder.monotonicTicker
+            : JavaMonotonicTicker.getInstance();
   }
 
   public static @NotNull Builder builder() {
@@ -82,12 +88,12 @@ public final class InternalServices {
 
   /** The wall clock, for stamping an instant that will be serialized. */
   public @NotNull EpochClock getEpochClock() {
-    return require(epochClock, "epochClock");
+    return epochClock;
   }
 
   /** The ticker for measuring elapsed time, such as debounce windows and ANR thresholds. */
   public @NotNull MonotonicTicker getMonotonicTicker() {
-    return require(monotonicTicker, "monotonicTicker");
+    return monotonicTicker;
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -216,18 +222,12 @@ public final class InternalServices {
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
       }
-      if (epochClock == null) {
-        epochClock = SystemEpochClock.getInstance();
-      }
-      if (monotonicTicker == null) {
-        monotonicTicker = JavaMonotonicTicker.getInstance();
-      }
       return new InternalServices(this);
     }
 
     /**
-     * Leaves unset internal services unset, so a test that reads one it didn't set fails instead of
-     * silently getting a default.
+     * Leaves unset internal services other than the clocks unset, so a test that reads one it
+     * didn't set fails instead of silently getting a default.
      */
     @TestOnly
     public @NotNull InternalServices buildForTest() {

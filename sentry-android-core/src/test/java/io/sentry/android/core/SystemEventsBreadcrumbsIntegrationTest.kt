@@ -14,7 +14,6 @@ import io.sentry.Breadcrumb
 import io.sentry.IScopes
 import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
-import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
@@ -66,11 +65,7 @@ class SystemEventsBreadcrumbsIntegrationTest {
           isEnableSystemEventBreadcrumbs = enableSystemEventBreadcrumbs
           isEnableSystemEventBreadcrumbsExtras = enableSystemEventBreadcrumbsExtras
         }
-      services =
-        InternalServices.builder()
-          .executorService(executorService)
-          .monotonicTicker(AndroidMonotonicTicker.getInstance())
-          .buildForTest()
+      services = InternalServices.builder().executorService(executorService).buildForTest()
       return SystemEventsBreadcrumbsIntegration(
         contextForSut,
         SystemEventsBreadcrumbsIntegration.getDefaultActions().toTypedArray(),
