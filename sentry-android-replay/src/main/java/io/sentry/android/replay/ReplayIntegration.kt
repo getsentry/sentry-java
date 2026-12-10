@@ -108,6 +108,7 @@ constructor(
     private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
+  @HybridSdkApi
   @JvmOverloads
   @Suppress("DEPRECATION")
   public constructor(
