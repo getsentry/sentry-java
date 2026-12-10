@@ -1,6 +1,7 @@
 package io.sentry;
 
 import io.sentry.featureflags.IFeatureFlagBuffer;
+import io.sentry.internal.InternalServices;
 import io.sentry.internal.eventprocessor.EventProcessorAndOrder;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.FeatureFlags;
@@ -447,8 +448,29 @@ public interface IScope {
       final @NotNull ISpan span,
       final @NotNull String transactionName);
 
+  /** Replaces the options and forgets the internal services that belonged to the old ones. */
   @ApiStatus.Internal
   void replaceOptions(final @NotNull SentryOptions options);
+
+  /**
+   * Replaces the options together with the internal services built from them.
+   *
+   * <p>Only {@code Sentry.init} calls this, on the global scope. The two always change together, so
+   * a {@code Scopes} forked before a re-init reaches the new services the same way it reaches the
+   * new options: through the global scope it shares.
+   */
+  @ApiStatus.Internal
+  void replaceOptions(
+      final @NotNull SentryOptions options, final @NotNull InternalServices internalServices);
+
+  /**
+   * The internal services that belong to this scope's options.
+   *
+   * <p>Read them from the global scope, the only scope {@code Sentry.init} gives them to.
+   */
+  @ApiStatus.Internal
+  @NotNull
+  InternalServices getInternalServices();
 
   /**
    * Sets an attribute on the Scope.

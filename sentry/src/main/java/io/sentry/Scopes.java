@@ -3,7 +3,6 @@ package io.sentry;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.SessionEndHint;
 import io.sentry.hints.SessionStartHint;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.logger.ILoggerApi;
 import io.sentry.logger.LoggerApi;
 import io.sentry.metrics.IMetricsApi;
@@ -478,11 +477,12 @@ public final class Scopes implements IScopes {
           getOptions().getTimerExecutorService().close(getOptions().getShutdownTimeoutMillis());
         }
         // Before the clients, so work still queued on the executor, such as sending cached
-        // envelopes, can send through them. The services on this Scopes' options, not
+        // envelopes, can send through them. The services on this Scopes' global scope, not
         // InternalServices.getCurrent(): a Scopes built outside Sentry.init must not shut down the
         // SDK's executor. A fork from an earlier init still reaches the current executor, because
-        // its options are the global ones.
-        LegacyOptionsBridge.servicesOf(getOptions())
+        // its global scope is the SDK's.
+        getGlobalScope()
+            .getInternalServices()
             .close(isRestarting, getOptions().getShutdownTimeoutMillis(), getOptions().getLogger());
 
         // TODO: should we end session before closing client?

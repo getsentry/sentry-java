@@ -1,12 +1,10 @@
 package io.sentry.internal;
 
-import io.sentry.IAppStartExtender;
 import io.sentry.IDistributionApi;
 import io.sentry.ISentryExecutorService;
 import io.sentry.NoOpDistributionApi;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
-import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryOptions;
 import io.sentry.cache.IEnvelopeCache;
 import io.sentry.transport.NoOpEnvelopeCache;
@@ -105,33 +103,6 @@ public final class LegacyOptionsBridge {
    */
   public static @NotNull ISentryExecutorService executorOf(final @NotNull SentryOptions options) {
     return options.getExecutorService();
-  }
-
-  /**
-   * The app start extender for the static {@code Sentry} API, which can't have it injected on 8.x.
-   * Each caller needs a replacement in 9.0.
-   */
-  public static @NotNull IAppStartExtender appStartExtenderOf(
-      final @NotNull SentryOptions options) {
-    return options.getAppStartExtender();
-  }
-
-  /**
-   * The distribution API for the static {@code Sentry} API, which can't have it injected on 8.x.
-   * Each caller needs a replacement in 9.0.
-   */
-  public static @NotNull IDistributionApi distributionControllerOf(
-      final @NotNull SentryOptions options) {
-    return options.getDistributionController();
-  }
-
-  /**
-   * The feedback form handler for the feedback API, which can't have it injected on 8.x. Each
-   * caller needs a replacement in 9.0.
-   */
-  public static @NotNull SentryFeedbackOptions.IFormHandler feedbackFormHandlerOf(
-      final @NotNull SentryOptions options) {
-    return options.getFeedbackOptions().getFormHandler();
   }
 
   /**

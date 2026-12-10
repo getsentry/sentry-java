@@ -266,6 +266,32 @@ class SentryTest {
     verify(current).close(any())
   }
 
+  @Test
+  fun `a fork made before a re-init reaches the new internal services`() {
+    initForTest { it.dsn = dsn }
+    val stale = Sentry.forkedScopes("stale")
+
+    initForTest { it.dsn = dsn }
+
+    assertSame(InternalServices.getCurrent(), stale.globalScope.internalServices)
+  }
+
+  @Test
+  fun `the static API reads the internal services init built`() {
+    val distribution = mock<IDistributionApi>()
+    Sentry.init(
+      OptionsContainer.create(SentryOptions::class.java),
+      { options: SentryOptions ->
+        applyTestOptions(options)
+        options.dsn = dsn
+      },
+      InternalServices.builder().distributionController(distribution),
+      false,
+    )
+
+    assertSame(distribution, Sentry.distribution())
+  }
+
   interface CloseableIntegration : Integration, Closeable
 
   @Test

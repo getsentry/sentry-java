@@ -4,6 +4,7 @@ import static io.sentry.Scope.createBreadcrumbsList;
 
 import io.sentry.featureflags.FeatureFlagBuffer;
 import io.sentry.featureflags.IFeatureFlagBuffer;
+import io.sentry.internal.InternalServices;
 import io.sentry.internal.eventprocessor.EventProcessorAndOrder;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.FeatureFlags;
@@ -665,6 +666,19 @@ public final class CombinedScopeView implements IScope {
   @Override
   public void replaceOptions(@NotNull SentryOptions options) {
     globalScope.replaceOptions(options);
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public void replaceOptions(
+      @NotNull SentryOptions options, @NotNull InternalServices internalServices) {
+    globalScope.replaceOptions(options, internalServices);
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public @NotNull InternalServices getInternalServices() {
+    return globalScope.getInternalServices();
   }
 
   @Override

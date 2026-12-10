@@ -185,6 +185,11 @@ public final class Sentry {
     return globalScope;
   }
 
+  /** The static API's way to the internal services, which can't be injected into it. */
+  private static @NotNull InternalServices internalServices() {
+    return globalScope.getInternalServices();
+  }
+
   /**
    * Check if Sentry is enabled/active.
    *
@@ -370,8 +375,6 @@ public final class Sentry {
         final IScopes scopes = getCurrentScopes();
         scopes.close(true);
 
-        globalScope.replaceOptions(options);
-
         // Before the internal services, so that what they create logs to the logger the customer
         // configured.
         initLogger(options);
@@ -379,6 +382,9 @@ public final class Sentry {
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        // In one call, so the global scope never holds the new options with the old services.
+        globalScope.replaceOptions(options, services);
 
         final IScope rootScope = new Scope(options);
         final IScope rootIsolationScope = new Scope(options);
@@ -1367,7 +1373,7 @@ public final class Sentry {
    * deadline and no extended measurement is reported.
    */
   public static void extendAppStart() {
-    LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions()).extendAppStart();
+    internalServices().getAppStartExtender().extendAppStart();
   }
 
   /**
@@ -1375,8 +1381,7 @@ public final class Sentry {
    * transaction to complete. No-ops if the app start was not extended or this was already called.
    */
   public static void finishExtendedAppStart() {
-    LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions())
-        .finishExtendedAppStart();
+    internalServices().getAppStartExtender().finishExtendedAppStart();
   }
 
   /**
@@ -1385,8 +1390,7 @@ public final class Sentry {
    * not called, the app start window already passed, or standalone app start tracing is disabled).
    */
   public static @Nullable ISpan getExtendedAppStartSpan() {
-    return LegacyOptionsBridge.appStartExtenderOf(getCurrentScopes().getOptions())
-        .getExtendedAppStartSpan();
+    return internalServices().getAppStartExtender().getExtendedAppStartSpan();
   }
 
   /**
@@ -1460,7 +1464,7 @@ public final class Sentry {
    */
   @NotNull
   public static IDistributionApi distribution() {
-    return LegacyOptionsBridge.distributionControllerOf(getCurrentScopes().getScope().getOptions());
+    return internalServices().getDistributionController();
   }
 
   @NotNull

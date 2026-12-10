@@ -2,6 +2,8 @@ package io.sentry;
 
 import io.sentry.featureflags.IFeatureFlagBuffer;
 import io.sentry.featureflags.NoOpFeatureFlagBuffer;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.eventprocessor.EventProcessorAndOrder;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.FeatureFlags;
@@ -308,6 +310,15 @@ public final class NoOpScope implements IScope {
 
   @Override
   public void replaceOptions(@NotNull SentryOptions options) {}
+
+  @Override
+  public void replaceOptions(
+      @NotNull SentryOptions options, @NotNull InternalServices internalServices) {}
+
+  @Override
+  public @NotNull InternalServices getInternalServices() {
+    return LegacyOptionsBridge.servicesOf(getOptions());
+  }
 
   @Override
   public void setAttribute(@Nullable String key, @Nullable Object value) {}

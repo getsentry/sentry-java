@@ -3,6 +3,7 @@ package io.sentry
 import com.google.common.truth.Truth.assertThat
 import io.sentry.SentryLevel.WARNING
 import io.sentry.clientreport.ClientReportTestHelper.Companion.assertClientReport
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.Request
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.User
@@ -29,6 +30,27 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 class ScopeTest {
+  @Test
+  fun `replacing the options with internal services keeps them together`() {
+    val scope = Scope(SentryOptions())
+    val services = InternalServices.builder().buildForTest()
+
+    scope.replaceOptions(SentryOptions(), services)
+
+    assertSame(services, scope.internalServices)
+  }
+
+  @Test
+  fun `replacing only the options drops the internal services of the old ones`() {
+    val scope = Scope(SentryOptions())
+    val services = InternalServices.builder().buildForTest()
+    scope.replaceOptions(SentryOptions(), services)
+
+    scope.replaceOptions(SentryOptions())
+
+    assertNotSame(services, scope.internalServices)
+  }
+
   @Test
   fun `copying scope wont have the same references`() {
     val scope = Scope(SentryOptions())

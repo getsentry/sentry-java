@@ -2,6 +2,8 @@ package io.sentry;
 
 import io.sentry.featureflags.FeatureFlagBuffer;
 import io.sentry.featureflags.IFeatureFlagBuffer;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.eventprocessor.EventProcessorAndOrder;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Contexts;
@@ -81,6 +83,9 @@ public final class Scope implements IScope {
   /** Scope's SentryOptions */
   private volatile @NotNull SentryOptions options;
 
+  /** Null until {@code Sentry.init} hands this scope the services built from {@link #options}. */
+  private volatile @Nullable InternalServices internalServices;
+
   // TODO Consider: Scope clone doesn't clone sessions
 
   /** Scope's current session */
@@ -135,6 +140,7 @@ public final class Scope implements IScope {
     this.activeSpan = scope.activeSpan;
     this.session = scope.session;
     this.options = scope.options;
+    this.internalServices = scope.internalServices;
     this.level = scope.level;
     this.client = scope.client;
     this.lastEventId = scope.getLastEventId();
@@ -1316,6 +1322,28 @@ public final class Scope implements IScope {
   @ApiStatus.Internal
   @Override
   public void replaceOptions(final @NotNull SentryOptions options) {
+    replaceOptionsAndServices(options, null);
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public void replaceOptions(
+      final @NotNull SentryOptions options, final @NotNull InternalServices internalServices) {
+    replaceOptionsAndServices(options, internalServices);
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public @NotNull InternalServices getInternalServices() {
+    final @Nullable InternalServices services = internalServices;
+    // A scope Sentry.init never set up, such as the global scope of a Scopes a customer builds,
+    // falls back to the services its options still hold.
+    return services != null ? services : LegacyOptionsBridge.servicesOf(options);
+  }
+
+  private void replaceOptionsAndServices(
+      final @NotNull SentryOptions options, final @Nullable InternalServices internalServices) {
+    this.internalServices = internalServices;
     this.options = options;
     final Queue<Breadcrumb> oldBreadcrumbs = breadcrumbs;
     breadcrumbs = createBreadcrumbsList(options.getMaxBreadcrumbs());
