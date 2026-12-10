@@ -10,7 +10,7 @@
 
 ### Breaking Changes
 
-- Core: Getters and setters now agree on nullability, so Kotlin can assign these properties directly, for example `options.logger = myLogger`. Java code is not affected ([#6188](https://github.com/getsentry/sentry-java/issues/6188))
+- Core: Getters and setters now agree on nullability, so Kotlin can assign these properties directly, for example `options.logger = myLogger`. Java code is not affected ([#6915](https://github.com/getsentry/sentry-java/pull/6915))
   - These setters no longer take `null` from Kotlin: `setLogger`, `setFatalLogger`, `setDiagnosticLevel`, `setTracePropagationTargets`, `setTransportFactory`, `setTransportGate`, `setSocketTagger` and `setDistributionController` on `SentryOptions`, and `setMinimumLevel`, `setMinimumEventLevel` and `setMinimumBreadcrumbLevel` on the JUL `SentryHandler` and Logback `SentryAppender`
   - These setters now take `null`: the `Contexts` setters other than `setTrace`, where `null` removes the context, `setAssociatedEventId` and `setReplayId` on `Feedback`, and `setBeforeScreenshotCaptureCallback` and `setBeforeViewHierarchyCaptureCallback` on `SentryAndroidOptions`
 
