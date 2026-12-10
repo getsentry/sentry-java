@@ -39,5 +39,6 @@ public interface SpanDataConvention {
   String MESSAGING_MESSAGE_BODY_SIZE = "messaging.message.body.size";
   String MESSAGING_MESSAGE_ENVELOPE_SIZE = "messaging.message.envelope.size";
   String MESSAGING_MESSAGE_RECEIVE_LATENCY = "messaging.message.receive.latency";
+  String MESSAGING_OPERATION_NAME = "messaging.operation.name";
   String MESSAGING_OPERATION_TYPE = "messaging.operation.type";
 }
