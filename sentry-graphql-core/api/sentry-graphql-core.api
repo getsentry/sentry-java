@@ -3,11 +3,6 @@ public final class io/sentry/graphql/BuildConfig {
 	public static final field VERSION_NAME Ljava/lang/String;
 }
 
-public final class io/sentry/graphql/ExceptionReporter {
-	public fun <init> (Z)V
-	public fun captureThrowable (Ljava/lang/Throwable;Lio/sentry/graphql/ExceptionReporter$ExceptionDetails;Lgraphql/ExecutionResult;)V
-}
-
 public final class io/sentry/graphql/ExceptionReporter$ExceptionDetails {
 	public fun <init> (Lio/sentry/IScopes;Lgraphql/execution/instrumentation/parameters/InstrumentationExecutionParameters;Z)V
 	public fun <init> (Lio/sentry/IScopes;Lgraphql/schema/DataFetchingEnvironment;Z)V
@@ -18,28 +13,11 @@ public final class io/sentry/graphql/ExceptionReporter$ExceptionDetails {
 	public fun isSubscription ()Z
 }
 
-public final class io/sentry/graphql/GraphqlStringUtils {
-	public fun <init> ()V
-	public static fun fieldToString (Lgraphql/execution/MergedField;)Ljava/lang/String;
-	public static fun objectTypeToString (Lgraphql/schema/GraphQLObjectType;)Ljava/lang/String;
-	public static fun typeToString (Lgraphql/schema/GraphQLOutputType;)Ljava/lang/String;
-}
-
-public final class io/sentry/graphql/NoOpSubscriptionHandler : io/sentry/graphql/SentrySubscriptionHandler {
-	public static fun getInstance ()Lio/sentry/graphql/NoOpSubscriptionHandler;
-	public fun onSubscriptionResult (Ljava/lang/Object;Lio/sentry/IScopes;Lio/sentry/graphql/ExceptionReporter;Lgraphql/execution/instrumentation/parameters/InstrumentationFieldFetchParameters;)Ljava/lang/Object;
-}
-
 public final class io/sentry/graphql/SentryGenericDataFetcherExceptionHandler : graphql/execution/DataFetcherExceptionHandler {
 	public fun <init> (Lgraphql/execution/DataFetcherExceptionHandler;)V
 	public fun <init> (Lio/sentry/IScopes;Lgraphql/execution/DataFetcherExceptionHandler;)V
 	public fun handleException (Lgraphql/execution/DataFetcherExceptionHandlerParameters;)Ljava/util/concurrent/CompletableFuture;
 	public fun onException (Lgraphql/execution/DataFetcherExceptionHandlerParameters;)Lgraphql/execution/DataFetcherExceptionHandlerResult;
-}
-
-public final class io/sentry/graphql/SentryGraphqlExceptionHandler {
-	public fun <init> (Lgraphql/execution/DataFetcherExceptionHandler;)V
-	public fun handleException (Ljava/lang/Throwable;Lgraphql/schema/DataFetchingEnvironment;Lgraphql/execution/DataFetcherExceptionHandlerParameters;)Ljava/util/concurrent/CompletableFuture;
 }
 
 public final class io/sentry/graphql/SentryGraphqlInstrumentation {
