@@ -35,9 +35,9 @@ public @interface SentryCheckIn {
    *
    * <p>Heartbeat check-ins never send a monitor config.
    *
-   * @return true to send a monitor config, false by default
+   * @return true to send a monitor config, true by default
    */
-  boolean upsertMonitorConfig() default false;
+  boolean upsertMonitorConfig() default true;
 
   /**
    * Monitor slug. If not set, no check-in will be sent.

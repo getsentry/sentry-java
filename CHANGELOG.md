@@ -6,6 +6,14 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 > - Apps that compile Kotlin will need Kotlin 2.0+. See [#6473](https://github.com/getsentry/sentry-java/issues/6473).
 
+## Unreleased
+
+### Breaking Changes
+
+- Crons: Send the monitor config by default, so Sentry creates or updates monitors from the schedule in code ([#PR](https://github.com/getsentry/sentry-java/pull/PR))
+  - `@SentryCheckIn(upsertMonitorConfig)` now defaults to `true` for Spring `@Scheduled` methods. Set `@SentryCheckIn(upsertMonitorConfig = false)` if you don't want Sentry to create or update the monitor.
+  - Quartz `SentryJobListener` now sends the trigger's schedule when the `sentry-upsert-monitor-config` job or trigger data key is missing. Set it to `"false"` if you don't want Sentry to create or update the monitor.
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
