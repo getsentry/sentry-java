@@ -92,7 +92,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
         try {
           final Map<String, Object> dataRef = crumb.getData();
           if (!dataRef.isEmpty()) {
-            data = options.getSerializer().serialize(dataRef);
+            data = LegacyOptionsBridge.serializerOf(options).serialize(dataRef);
           }
         } catch (Throwable e) {
           options.getLogger().log(SentryLevel.ERROR, e, "Breadcrumb data is not serializable.");

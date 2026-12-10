@@ -7,6 +7,7 @@ import static java.net.HttpURLConnection.HTTP_OK;
 import io.sentry.RequestDetails;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -155,7 +156,7 @@ final class HttpConnection {
 
     try (final OutputStream outputStream = connection.getOutputStream();
         final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-      options.getSerializer().serialize(envelope, gzip);
+      LegacyOptionsBridge.serializerOf(options).serialize(envelope, gzip);
     } catch (Throwable e) {
       options
           .getLogger()

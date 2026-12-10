@@ -11,6 +11,7 @@ import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryEvent;
 import io.sentry.SentryItemType;
 import io.sentry.SentryLevel;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.vendor.gson.stream.JsonToken;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -363,7 +364,7 @@ public final class NativeEventCollector {
             new BufferedReader(
                 new InputStreamReader(new ByteArrayInputStream(item.getData()), UTF_8))) {
           final SentryEvent event =
-              options.getSerializer().deserialize(eventReader, SentryEvent.class);
+              LegacyOptionsBridge.serializerOf(options).deserialize(eventReader, SentryEvent.class);
           if (event != null && NATIVE_PLATFORM.equals(event.getPlatform())) {
             return new NativeEventData(event, file, envelope);
           }

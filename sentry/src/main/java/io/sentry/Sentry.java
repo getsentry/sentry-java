@@ -435,7 +435,8 @@ public final class Sentry {
 
         finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, services.getExecutorService());
+        handleAppStartProfilingConfig(
+            options, services.getExecutorService(), services.getSerializer());
 
         options
             .getLogger()
@@ -499,7 +500,8 @@ public final class Sentry {
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void handleAppStartProfilingConfig(
       final @NotNull SentryOptions options,
-      final @NotNull ISentryExecutorService sentryExecutorService) {
+      final @NotNull ISentryExecutorService sentryExecutorService,
+      final @NotNull ISerializer serializer) {
     try {
       sentryExecutorService.submit(() -> {
         final String cacheDirPath = options.getCacheDirPathWithoutDsn();
@@ -545,7 +547,7 @@ public final class Sentry {
                       new FileOutputStream(appStartProfilingConfigFile);
                   final Writer writer =
                       new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-                options.getSerializer().serialize(appStartProfilingOptions, writer);
+                serializer.serialize(appStartProfilingOptions, writer);
               }
             }
           } catch (Throwable e) {

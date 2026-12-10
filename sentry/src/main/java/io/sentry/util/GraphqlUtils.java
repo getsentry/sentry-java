@@ -4,6 +4,7 @@ import io.sentry.DataCollectionResolver;
 import io.sentry.JsonObjectReader;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -55,7 +56,7 @@ public final class GraphqlUtils {
         return null;
       }
       final @NotNull StringWriter writer = new StringWriter();
-      options.getSerializer().serialize(filtered, writer);
+      LegacyOptionsBridge.serializerOf(options).serialize(filtered, writer);
       return writer.toString();
     } catch (IOException | NumberFormatException e) {
       options.getLogger().log(SentryLevel.ERROR, "Failed to filter GraphQL request body.", e);

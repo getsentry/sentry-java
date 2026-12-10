@@ -10,6 +10,7 @@ import io.sentry.SentryLogEvent;
 import io.sentry.SentryLogEvents;
 import io.sentry.SentryOptions;
 import io.sentry.clientreport.DiscardReason;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.transport.ReusableCountLatch;
 import io.sentry.util.JsonSerializationUtils;
 import java.util.ArrayList;
@@ -68,7 +69,8 @@ public class LoggerBatchProcessor implements ILoggerBatchProcessor {
           .getClientReportRecorder()
           .recordLostEvent(DiscardReason.QUEUE_OVERFLOW, DataCategory.LogItem);
       final long lostBytes =
-          JsonSerializationUtils.byteSizeOf(options.getSerializer(), options.getLogger(), logEvent);
+          JsonSerializationUtils.byteSizeOf(
+              LegacyOptionsBridge.serializerOf(options), options.getLogger(), logEvent);
       options
           .getClientReportRecorder()
           .recordLostEvent(DiscardReason.QUEUE_OVERFLOW, DataCategory.LogByte, lostBytes);

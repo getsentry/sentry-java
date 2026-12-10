@@ -6,6 +6,7 @@ import io.sentry.ILogger;
 import io.sentry.IScopes;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
+import io.sentry.ISerializer;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.OutboxSender;
 import io.sentry.SentryLevel;
@@ -71,7 +72,7 @@ public abstract class EnvelopeFileObserverIntegration implements InternalIntegra
         executorService.submit(() -> {
           try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
             if (!isClosed) {
-              startOutboxSender(scopes, options, path);
+              startOutboxSender(scopes, options, services.getSerializer(), path);
             }
           }
         });
@@ -87,6 +88,7 @@ public abstract class EnvelopeFileObserverIntegration implements InternalIntegra
   private void startOutboxSender(
       final @NotNull IScopes scopes,
       final @NotNull SentryOptions options,
+      final @NotNull ISerializer serializer,
       final @NotNull String path) {
     // Create the outbox dir here (on the executor) so the observer can watch it for envelopes
     // written by hybrid SDKs, instead of blocking Sentry.init on the mkdirs.
@@ -98,7 +100,7 @@ public abstract class EnvelopeFileObserverIntegration implements InternalIntegra
         new OutboxSender(
             scopes,
             options.getEnvelopeReader(),
-            options.getSerializer(),
+            serializer,
             options.getLogger(),
             options.getFlushTimeoutMillis(),
             options.getMaxQueueSize());

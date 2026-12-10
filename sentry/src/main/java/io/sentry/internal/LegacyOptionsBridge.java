@@ -1,6 +1,7 @@
 package io.sentry.internal;
 
 import io.sentry.ISentryExecutorService;
+import io.sentry.ISerializer;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryOptions;
@@ -82,6 +83,14 @@ public final class LegacyOptionsBridge {
    */
   public static @NotNull ISentryExecutorService executorOf(final @NotNull SentryOptions options) {
     return options.getExecutorService();
+  }
+
+  /**
+   * The serializer for code that can't have it injected on 8.x, such as a public constructor that
+   * only takes {@link SentryOptions}. Each caller needs a replacement in 9.0.
+   */
+  public static @NotNull ISerializer serializerOf(final @NotNull SentryOptions options) {
+    return options.getSerializer();
   }
 
   /**

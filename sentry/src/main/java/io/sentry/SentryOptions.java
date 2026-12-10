@@ -924,7 +924,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the Serializer interface
    *
    * @return the serializer
+   * @deprecated the serializer is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
@@ -934,7 +936,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the Serializer interface if null, Serializer will be NoOp
    *
    * @param serializer the serializer
+   * @deprecated the serializer is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   public void setSerializer(@Nullable ISerializer serializer) {
     this.serializer.setValue(serializer != null ? serializer : NoOpSerializer.getInstance());
   }
