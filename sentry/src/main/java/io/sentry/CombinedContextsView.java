@@ -84,7 +84,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setApp(@NotNull App app) {
+  public void setApp(@Nullable App app) {
     getDefaultContexts().setApp(app);
   }
 
@@ -102,7 +102,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setBrowser(@NotNull Browser browser) {
+  public void setBrowser(@Nullable Browser browser) {
     getDefaultContexts().setBrowser(browser);
   }
 
@@ -120,7 +120,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setDevice(@NotNull Device device) {
+  public void setDevice(@Nullable Device device) {
     getDefaultContexts().setDevice(device);
   }
 
@@ -138,7 +138,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setOperatingSystem(@NotNull OperatingSystem operatingSystem) {
+  public void setOperatingSystem(@Nullable OperatingSystem operatingSystem) {
     getDefaultContexts().setOperatingSystem(operatingSystem);
   }
 
@@ -156,7 +156,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setRuntime(@NotNull SentryRuntime runtime) {
+  public void setRuntime(@Nullable SentryRuntime runtime) {
     getDefaultContexts().setRuntime(runtime);
   }
 
@@ -174,7 +174,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setGpu(@NotNull Gpu gpu) {
+  public void setGpu(@Nullable Gpu gpu) {
     getDefaultContexts().setGpu(gpu);
   }
 
@@ -205,7 +205,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setResponse(@NotNull Response response) {
+  public void setResponse(@Nullable Response response) {
     getDefaultContexts().setResponse(response);
   }
 
@@ -223,7 +223,7 @@ public final class CombinedContextsView extends Contexts {
   }
 
   @Override
-  public void setSpring(@NotNull Spring spring) {
+  public void setSpring(@Nullable Spring spring) {
     getDefaultContexts().setSpring(spring);
   }
 
@@ -244,7 +244,7 @@ public final class CombinedContextsView extends Contexts {
   @ApiStatus.Internal
   @Override
   /* Not intended to be set on a scopes Context directly */
-  public void setFeatureFlags(@NotNull FeatureFlags spring) {
+  public void setFeatureFlags(@Nullable FeatureFlags spring) {
     getDefaultContexts().setFeatureFlags(spring);
   }
 

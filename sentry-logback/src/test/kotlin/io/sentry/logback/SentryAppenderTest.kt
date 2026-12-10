@@ -78,9 +78,9 @@ class SentryAppenderTest {
       applyTestOptions(options)
       contextTags?.forEach { options.addContextTag(it) }
       appender.setOptions(options)
-      appender.setMinimumBreadcrumbLevel(minimumBreadcrumbLevel)
-      appender.setMinimumEventLevel(minimumEventLevel)
-      appender.setMinimumLevel(minimumLevel)
+      minimumBreadcrumbLevel?.let { appender.minimumBreadcrumbLevel = it }
+      minimumEventLevel?.let { appender.minimumEventLevel = it }
+      minimumLevel?.let { appender.minimumLevel = it }
       appender.setLogsEnabled(logsEnabled)
       appender.context = loggerContext
       appender.setTransportFactory(transportFactory)
