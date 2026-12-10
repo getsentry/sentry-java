@@ -7,13 +7,17 @@ import android.os.Looper;
 import io.sentry.IDebugManager;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
 import io.sentry.NoOpLogger;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.AppState;
 import io.sentry.android.core.SentryAndroidOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -38,7 +42,10 @@ import org.jetbrains.annotations.TestOnly;
  * io.sentry.anr.profiling.sample-rate} manifest metadata.
  */
 public final class AnrProfilingIntegration
-    implements Integration, Closeable, AppState.AppStateListener, Runnable {
+    implements InternalIntegration, Closeable, AppState.AppStateListener, Runnable {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   public static final long POLLING_INTERVAL_MS = 66;
   private static final long THRESHOLD_SUSPICION_MS = 1000;
@@ -76,6 +83,15 @@ public final class AnrProfilingIntegration
 
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -131,18 +147,17 @@ public final class AnrProfilingIntegration
     }
     if (opts != null) {
       try {
-        opts.getExecutorService()
-            .submit(() -> {
-              if (pm == null) {
-                return;
-              }
+        executorService.submit(() -> {
+          if (pm == null) {
+            return;
+          }
 
-              try {
-                pm.close();
-              } catch (IOException e) {
-                logger.log(SentryLevel.WARNING, "Failed to close AnrProfileManager");
-              }
-            });
+          try {
+            pm.close();
+          } catch (IOException e) {
+            logger.log(SentryLevel.WARNING, "Failed to close AnrProfileManager");
+          }
+        });
       } catch (Throwable e) {
         logger.log(SentryLevel.WARNING, "Failed to submit AnrProfileManager close");
       }

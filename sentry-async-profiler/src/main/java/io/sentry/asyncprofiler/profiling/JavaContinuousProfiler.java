@@ -19,6 +19,7 @@ import io.sentry.SentryNanotimeDate;
 import io.sentry.SentryOptions;
 import io.sentry.SentryUUID;
 import io.sentry.TracesSampler;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.profiling.ProfileRecordingState;
 import io.sentry.protocol.SentryId;
 import io.sentry.transport.RateLimiter;
@@ -398,8 +399,9 @@ public final class JavaContinuousProfiler
   @SuppressWarnings("FutureReturnValueIgnored")
   private void sendChunks(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     try {
-      options
-          .getExecutorService()
+      // Not the injected executorService: Spring creates this profiler before Sentry.init, so that
+      // one may be a placeholder.
+      LegacyOptionsBridge.executorOf(options)
           .submit(() -> {
             // SDK is closed, we don't send the chunks
             if (isClosed.get()) {

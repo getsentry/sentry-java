@@ -9,11 +9,15 @@ import android.content.res.Configuration;
 import io.sentry.Breadcrumb;
 import io.sentry.Hint;
 import io.sentry.IScopes;
-import io.sentry.Integration;
+import io.sentry.ISentryExecutorService;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.internal.util.Debouncer;
 import io.sentry.android.core.internal.util.DeviceOrientations;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.Device;
 import io.sentry.util.Objects;
 import java.io.Closeable;
@@ -23,7 +27,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public final class AppComponentsBreadcrumbsIntegration
-    implements Integration, Closeable, ComponentCallbacks2 {
+    implements InternalIntegration, Closeable, ComponentCallbacks2 {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private static final long DEBOUNCE_WAIT_TIME_MS = 60 * 1000;
   // pre-allocate hint to avoid creating it every time for the low memory case
@@ -42,6 +49,15 @@ public final class AppComponentsBreadcrumbsIntegration
 
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.scopes = Objects.requireNonNull(scopes, "Scopes are required");
     this.options =
         Objects.requireNonNull(
@@ -172,7 +188,7 @@ public final class AppComponentsBreadcrumbsIntegration
   private void executeInBackground(final @NotNull Runnable runnable) {
     if (options != null) {
       try {
-        options.getExecutorService().submit(runnable);
+        executorService.submit(runnable);
       } catch (Throwable t) {
         options
             .getLogger()

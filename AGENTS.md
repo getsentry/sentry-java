@@ -9,7 +9,7 @@ rule file in `.cursor/rules/`:
 
 | Rule | Read it when working on |
 |---|---|
-| `api` | Public API surface, binary compatibility, `.api` files, `updateKotlinAbi`, `IScope`/`IScopes`/`Sentry` static API, protocol classes |
+| `api` | Public API surface, binary compatibility, `.api` files, `updateKotlinAbi`, `@HybridSdkApi`, API for hybrid SDKs, `IScope`/`IScopes`/`Sentry` static API, protocol classes |
 | `options` | `SentryOptions`, namespaced options, `ExternalOptions`, `sentry.properties`, `ManifestMetadataReader`, Spring Boot properties |
 | `scopes` | Scope management, forking, lifecycle, `ScopeType`, thread-local storage, scope bleeding, Hub → Scopes migration |
 | `deduplication` | Duplicate event detection, `DuplicateEventDetectionEventProcessor`, `enableDeduplication` |
@@ -302,9 +302,11 @@ gh pr view --json url -q '.url'
 
 ### Changelog
 
-User-facing changes get an entry under the `## Unreleased` section of `CHANGELOG.md`. The
-`create-java-pr` skill is the source of truth for the full changelog and PR workflow, including
-subsection selection and the rebase and merge caveat when a release renames `## Unreleased`.
+User-facing changes get an entry under the `## Unreleased` section of `CHANGELOG.md`, prefixed
+with the product it affects, such as `Session Replay:`, `Android:`, `Backend:` or `Core:`. The
+Changelog section of `CONTRIBUTING.md` lists every prefix. The `create-java-pr` skill is the source
+of truth for the full changelog and PR workflow, including subsection selection and the rebase and
+merge caveat when a release renames `## Unreleased`.
 
 ### After Merging `main` or Resolving Conflicts
 

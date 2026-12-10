@@ -9,6 +9,7 @@ import org.jetbrains.annotations.ApiStatus;
  * nullable types, because an instance is created every 100ms for as long as a transaction or
  * profile chunk is running.
  */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class PerformanceCollectionData {
   private double cpuUsagePercentage;
@@ -17,10 +18,15 @@ public final class PerformanceCollectionData {
   private boolean hasUsedHeapMemory;
   private long usedNativeMemory;
   private boolean hasUsedNativeMemory;
-  private final long nanoTimestamp;
+  private final long tickNanos;
 
-  public PerformanceCollectionData(final long nanoTimestamp) {
-    this.nanoTimestamp = nanoTimestamp;
+  /**
+   * @param tickNanos when the sample was taken, on {@link SentryOptions#getMonotonicTicker()}. A
+   *     sample carries no wall-clock time, because the wall clock can change while a profile runs:
+   *     each profiler projects the tick onto the wall-clock time it read when it started.
+   */
+  public PerformanceCollectionData(final long tickNanos) {
+    this.tickNanos = tickNanos;
   }
 
   /** Set the cpu usage percentage. */
@@ -66,7 +72,7 @@ public final class PerformanceCollectionData {
     return hasUsedNativeMemory;
   }
 
-  public long getNanoTimestamp() {
-    return nanoTimestamp;
+  public long getTickNanos() {
+    return tickNanos;
   }
 }
