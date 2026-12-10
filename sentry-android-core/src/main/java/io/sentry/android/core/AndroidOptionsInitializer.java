@@ -419,6 +419,7 @@ final class AndroidOptionsInitializer {
   static void installDefaultIntegrations(
       final @NotNull Context context,
       final @NotNull SentryAndroidOptions options,
+      final @NotNull InternalServices.Builder services,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull io.sentry.util.LoadClass loadClass,
       final @NotNull ActivityFramesTracker activityFramesTracker,
@@ -513,7 +514,7 @@ final class AndroidOptionsInitializer {
     }
     if (isDistributionAvailable) {
       final DistributionIntegration distribution = new DistributionIntegration(context);
-      options.setDistributionController(distribution);
+      services.distributionController(distribution);
       options.addIntegration(distribution);
     }
     options

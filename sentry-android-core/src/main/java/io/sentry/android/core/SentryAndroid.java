@@ -163,6 +163,7 @@ public final class SentryAndroid {
             AndroidOptionsInitializer.installDefaultIntegrations(
                 context,
                 options,
+                services,
                 buildInfoProvider,
                 loadClass,
                 activityFramesTracker,

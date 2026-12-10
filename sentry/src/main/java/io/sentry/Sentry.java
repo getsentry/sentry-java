@@ -1460,7 +1460,7 @@ public final class Sentry {
    */
   @NotNull
   public static IDistributionApi distribution() {
-    return getCurrentScopes().getScope().getOptions().getDistributionController();
+    return LegacyOptionsBridge.distributionControllerOf(getCurrentScopes().getScope().getOptions());
   }
 
   @NotNull
