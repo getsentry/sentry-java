@@ -27,6 +27,8 @@ internal class WindowSizeTracker(
     get() = rootViews.lastOrNull()?.get()
 
   override fun onRootViewsChanged(root: View, added: Boolean) {
+    // sized outside the lock: the size callback reaches the recorder, which may call back in
+    val rootToSize: View?
     rootViewsLock.acquire().use {
       if (added) {
         if (root.phoneWindow == null) {
@@ -35,19 +37,22 @@ internal class WindowSizeTracker(
         }
 
         rootViews.add(WeakReference(root))
-        determineWindowSize(root)
         attachLayoutListener(root)
+        rootToSize = root
       } else {
         detachLayoutListener(root)
         rootViews.removeAll { it.get() == root }
 
         val newRoot = currentRoot
         if (newRoot != null && root != newRoot) {
-          determineWindowSize(newRoot)
           attachLayoutListener(newRoot)
+          rootToSize = newRoot
+        } else {
+          rootToSize = null
         }
       }
     }
+    rootToSize?.let { determineWindowSize(it) }
   }
 
   /**
