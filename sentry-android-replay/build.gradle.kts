@@ -105,7 +105,7 @@ dependencies {
 }
 
 // Session Replay calls Compose internals, whose mangled JVM names change between Compose versions.
-// .github/workflows/replay-dependency-matrix.yml runs each version's task. The oldest entry pins
+// .github/workflows/android-dependency-matrix.yml runs each version's task. The oldest entry pins
 // material3 and Coil 3 to versions that run on that Compose UI, because the catalog's need a newer
 // one.
 dependencyMatrix {

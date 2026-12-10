@@ -17,6 +17,7 @@ plugins {
   id("io.sentry.publish.multiplatform")
   id("io.sentry.api-validation")
   id("io.sentry.robolectric")
+  id("io.sentry.dependency-matrix")
 }
 
 kotlin {
@@ -128,6 +129,22 @@ android {
   androidComponents.beforeVariants {
     it.enable = !Config.Android.shouldSkipDebugVariant(it.buildType)
   }
+}
+
+// The gesture and view hierarchy integrations read Compose internals, which change between Compose
+// versions. .github/workflows/android-dependency-matrix.yml runs each version's task.
+dependencyMatrix {
+  androidUnitTests(
+    name = "composeUi",
+    groups =
+      listOf(
+        "androidx.compose.ui",
+        "androidx.compose.foundation",
+        "androidx.compose.animation",
+        "androidx.compose.runtime",
+      ),
+    versionsFile = "compose-ui-versions.json",
+  )
 }
 
 // The default detekt source set is src/{main,test}, which doesn't exist in a multiplatform module.

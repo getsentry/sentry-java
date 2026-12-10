@@ -8,8 +8,10 @@ import groovy.json.JsonSlurper
 import javax.inject.Inject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.file.FileCollection
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
@@ -144,15 +146,28 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
     val unitTest = "test${name.replaceFirstChar(Char::uppercase)}UnitTest"
     // Keeps them out of `test` and `check`, which run the test build type's unit tests only, like
     // without a matrix. AGP creates `test` and makes it depend on every variant's unit tests after
-    // the build script runs, so the dependency can only be removed in afterEvaluate.
+    // the build script runs, so the dependency can only be removed in afterEvaluate. In a Kotlin
+    // Multiplatform module, `allTests` depends on them too, through providers of the tasks.
     project.afterEvaluate {
-      project.tasks.named("test") {
-        setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name == unitTest })
-      }
+      project.tasks
+        .named { it == "test" || it == "allTests" }
+        .configureEach {
+          setDependsOn(dependsOn.mapNotNull { it.withoutTask(unitTest) })
+        }
     }
     return unitTest
   }
 }
+
+/** This dependency without the task named [name], or null if it is that task. */
+private fun Any.withoutTask(name: String): Any? =
+  when (this) {
+    is TaskProvider<*> -> takeUnless { it.name == name }
+    is Task -> takeUnless { it.name == name }
+    is Provider<*> -> map { it.withoutTask(name) ?: emptyList<Any>() }
+    is Iterable<*> -> mapNotNull { it?.withoutTask(name) }
+    else -> this
+  }
 
 /**
  * The test suites of a JVM module that run on [version]. The suites and the module compile once,
