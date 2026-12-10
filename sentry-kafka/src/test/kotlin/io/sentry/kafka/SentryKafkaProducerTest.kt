@@ -12,6 +12,7 @@ import io.sentry.Sentry
 import io.sentry.SentryOptions
 import io.sentry.SentryTraceHeader
 import io.sentry.SentryTracer
+import io.sentry.SpanDataConvention
 import io.sentry.SpanOptions
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
@@ -90,8 +91,10 @@ class SentryKafkaProducerTest {
     val span = tx.spans.first()
     assertEquals("queue.publish", span.operation)
     assertEquals("my-topic", span.description)
-    assertEquals("kafka", span.data["messaging.system"])
-    assertEquals("my-topic", span.data["messaging.destination.name"])
+    assertEquals("kafka", span.data[SpanDataConvention.MESSAGING_SYSTEM])
+    assertEquals("my-topic", span.data[SpanDataConvention.MESSAGING_DESTINATION_NAME])
+    assertEquals("send", span.data[SpanDataConvention.MESSAGING_OPERATION_TYPE])
+    assertEquals("send", span.data[SpanDataConvention.MESSAGING_OPERATION_NAME])
     assertEquals(SentryKafkaProducer.TRACE_ORIGIN, span.spanContext.origin)
 
     val sentryTraceHeader = record.headers().lastHeader(SentryTraceHeader.SENTRY_TRACE_HEADER)

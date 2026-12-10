@@ -188,6 +188,22 @@ class SentryKafkaRecordInterceptorTest {
   }
 
   @Test
+  fun `sets messaging operation data`() {
+    val interceptor = SentryKafkaRecordInterceptor<String, String>(scopes)
+    val record = createRecord()
+
+    interceptor.intercept(record, consumer)
+
+    assertEquals("kafka", transaction.data?.get(SpanDataConvention.MESSAGING_SYSTEM))
+    assertEquals(
+      "my-topic",
+      transaction.data?.get(SpanDataConvention.MESSAGING_DESTINATION_NAME),
+    )
+    assertEquals("process", transaction.data?.get(SpanDataConvention.MESSAGING_OPERATION_TYPE))
+    assertEquals("process", transaction.data?.get(SpanDataConvention.MESSAGING_OPERATION_NAME))
+  }
+
+  @Test
   fun `sets body size from serializedValueSize`() {
     val interceptor = SentryKafkaRecordInterceptor<String, String>(scopes)
     val record = createRecord(serializedValueSize = 42)
