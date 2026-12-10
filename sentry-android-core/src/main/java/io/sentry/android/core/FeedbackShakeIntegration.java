@@ -7,10 +7,14 @@ import android.app.Application;
 import android.app.Dialog;
 import android.os.Bundle;
 import io.sentry.IScopes;
-import io.sentry.Integration;
+import io.sentry.ISentryExecutorService;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Objects;
 import io.sentry.vendor.seismic.ShakeDetector;
@@ -36,10 +40,13 @@ import org.jetbrains.annotations.TestOnly;
  * suppress detection elsewhere.
  */
 public final class FeedbackShakeIntegration
-    implements Integration,
+    implements InternalIntegration,
         Closeable,
         Application.ActivityLifecycleCallbacks,
         SentryFeedbackOptions.IShakeController {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private final @NotNull Application application;
   private final @NotNull ShakeDetector shakeDetector;
@@ -61,7 +68,16 @@ public final class FeedbackShakeIntegration
   }
 
   @Override
-  public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions sentryOptions) {
+  public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions sentryOptions,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options =
         Objects.requireNonNull(
             (sentryOptions instanceof SentryAndroidOptions)
@@ -97,9 +113,7 @@ public final class FeedbackShakeIntegration
     // access), so warm it up off the main thread. start() re-runs init() on demand, so shake
     // detection still works if an activity resumes before this completes.
     try {
-      options
-          .getExecutorService()
-          .submit(() -> shakeDetector.init(application, options.getLogger()));
+      executorService.submit(() -> shakeDetector.init(application, options.getLogger()));
     } catch (Throwable t) {
       options
           .getLogger()

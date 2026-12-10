@@ -1,9 +1,12 @@
 package io.sentry.android.core.internal.modules;
 
 import android.content.Context;
+import io.sentry.ILogger;
+import io.sentry.ISentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.ContextUtils;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.modules.ModulesLoader;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -18,20 +21,25 @@ public final class AssetsModulesLoader extends ModulesLoader {
 
   private final @NotNull Context context;
 
-  @SuppressWarnings("FutureReturnValueIgnored")
   public AssetsModulesLoader(final @NotNull Context context, final @NotNull SentryOptions options) {
-    super(options.getLogger());
+    this(context, options.getLogger(), LegacyOptionsBridge.executorOf(options));
+  }
+
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public AssetsModulesLoader(
+      final @NotNull Context context,
+      final @NotNull ILogger logger,
+      final @NotNull ISentryExecutorService executorService) {
+    super(logger);
     this.context = ContextUtils.getApplicationContext(context);
 
     // pre-load modules on a bg thread to avoid doing so on the main thread in case of a crash/error
     try {
-      options
-          .getExecutorService()
-          .submit(() -> {
-            getOrLoadModules();
-          });
+      executorService.submit(() -> {
+        getOrLoadModules();
+      });
     } catch (Throwable e) {
-      options.getLogger().log(SentryLevel.ERROR, "AssetsModulesLoader submit failed", e);
+      logger.log(SentryLevel.ERROR, "AssetsModulesLoader submit failed", e);
     }
   }
 

@@ -931,6 +931,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the serializer
    */
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
   }
@@ -962,6 +963,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.maxDepth = maxDepth;
   }
 
+  @HybridSdkApi
   public @NotNull IEnvelopeReader getEnvelopeReader() {
     return envelopeReader.getValue();
   }
@@ -1121,11 +1123,13 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the cache dir. path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getCacheDirPath() {
     if (cacheDirPath == null || cacheDirPath.isEmpty()) {
       return null;
     }
 
+    // Unity takes the last path segment as the DSN hash folder that holds the persisted scope.
     return dsnHash != null ? new File(cacheDirPath, dsnHash).getAbsolutePath() : cacheDirPath;
   }
 
@@ -1152,6 +1156,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the outbox path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getOutboxPath() {
     final String cacheDirPath = getCacheDirPath();
     if (cacheDirPath == null) {
@@ -1698,6 +1703,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the EnvelopeCache object
    */
+  @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
   }
@@ -1764,6 +1770,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param sdkVersion the SdkVersion object or null
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setSdkVersion(final @Nullable SdkVersion sdkVersion) {
     final @Nullable SdkVersion replaySdkVersion = getSessionReplay().getSdkVersion();
@@ -2237,6 +2244,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the continuous profiler.
    */
+  @HybridSdkApi
   public @NotNull IContinuousProfiler getContinuousProfiler() {
     return continuousProfiler;
   }
@@ -2770,6 +2778,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the performance collector.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull CompositePerformanceCollector getCompositePerformanceCollector() {
     return compositePerformanceCollector;
@@ -3229,6 +3238,7 @@ public class SentryOptions implements RateLimiterConfig {
    * <p>Android overrides this with a {@code SystemClock.elapsedRealtimeNanos()}-backed ticker,
    * which this module cannot reference. On the JVM there is no suspend state to account for.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull MonotonicTicker getMonotonicTicker() {
     return JavaMonotonicTicker.getInstance();
@@ -3260,11 +3270,13 @@ public class SentryOptions implements RateLimiterConfig {
     return performanceCollectors;
   }
 
+  @HybridSdkApi
   @NotNull
   public IConnectionStatusProvider getConnectionStatusProvider() {
     return connectionStatusProvider;
   }
 
+  @HybridSdkApi
   public void setConnectionStatusProvider(
       final @NotNull IConnectionStatusProvider connectionStatusProvider) {
     this.connectionStatusProvider = connectionStatusProvider;
@@ -3380,10 +3392,12 @@ public class SentryOptions implements RateLimiterConfig {
     return experimental;
   }
 
+  @HybridSdkApi
   public @NotNull ReplayController getReplayController() {
     return replayController;
   }
 
+  @HybridSdkApi
   public void setReplayController(final @Nullable ReplayController replayController) {
     this.replayController =
         replayController != null ? replayController : NoOpReplayController.getInstance();

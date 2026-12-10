@@ -3,8 +3,10 @@ package io.sentry.android.core
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.sentry.ILogger
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.createTestScopes
@@ -29,14 +31,13 @@ class EnvelopeFileObserverIntegrationTest {
     val scopes: IScopes = mock()
     private lateinit var options: SentryAndroidOptions
     val logger = mock<ILogger>()
+    lateinit var services: InternalServices
 
-    fun getSut(
-      optionConfiguration: (SentryAndroidOptions) -> Unit = {},
-    ): EnvelopeFileObserverIntegration {
+    fun getSut(executorService: ISentryExecutorService): EnvelopeFileObserverIntegration {
       options = SentryAndroidOptions()
       options.setLogger(logger)
       options.isDebug = true
-      optionConfiguration(options)
+      services = InternalServices.builder().executorService(executorService).buildForTest()
       whenever(scopes.options).thenReturn(options)
 
       return object : EnvelopeFileObserverIntegration() {
@@ -89,8 +90,8 @@ class EnvelopeFileObserverIntegrationTest {
   @Test
   fun `when scopes is closed right after start, integration is not registered`() {
     val deferredExecutorService = DeferredExecutorService()
-    val integration = fixture.getSut { it.executorService = deferredExecutorService }
-    integration.register(fixture.scopes, fixture.scopes.options)
+    val integration = fixture.getSut(deferredExecutorService)
+    integration.register(fixture.scopes, fixture.scopes.options, fixture.services)
     integration.close()
     deferredExecutorService.runAll()
     verify(fixture.logger, never())
@@ -99,8 +100,8 @@ class EnvelopeFileObserverIntegrationTest {
 
   @Test
   fun `register with fake executor service does not install integration`() {
-    val integration = fixture.getSut { it.executorService = mock() }
-    integration.register(fixture.scopes, fixture.scopes.options)
+    val integration = fixture.getSut(mock())
+    integration.register(fixture.scopes, fixture.scopes.options, fixture.services)
     verify(fixture.logger)
       .log(
         eq(SentryLevel.DEBUG),
@@ -113,8 +114,8 @@ class EnvelopeFileObserverIntegrationTest {
 
   @Test
   fun `register integration on the background via executor service`() {
-    val integration = fixture.getSut { it.executorService = ImmediateExecutorService() }
-    integration.register(fixture.scopes, fixture.scopes.options)
+    val integration = fixture.getSut(ImmediateExecutorService())
+    integration.register(fixture.scopes, fixture.scopes.options, fixture.services)
     verify(fixture.logger)
       .log(
         eq(SentryLevel.DEBUG),
@@ -130,12 +131,12 @@ class EnvelopeFileObserverIntegrationTest {
     val outboxDir = File(file, "outbox")
     assertFalse(outboxDir.exists())
 
-    fixture.getSut { it.executorService = ImmediateExecutorService() }
+    fixture.getSut(ImmediateExecutorService())
     val integration =
       object : EnvelopeFileObserverIntegration() {
         override fun getPath(options: SentryOptions): String = outboxDir.absolutePath
       }
-    integration.register(fixture.scopes, fixture.scopes.options)
+    integration.register(fixture.scopes, fixture.scopes.options, fixture.services)
 
     assertTrue(outboxDir.isDirectory)
   }

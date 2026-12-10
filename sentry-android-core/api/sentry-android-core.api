@@ -11,7 +11,7 @@ public final class io/sentry/android/core/ActivityBreadcrumbsIntegration : andro
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
-public final class io/sentry/android/core/ActivityLifecycleIntegration : android/app/Application$ActivityLifecycleCallbacks, io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/ActivityLifecycleIntegration : android/app/Application$ActivityLifecycleCallbacks, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/app/Application;Lio/sentry/android/core/BuildInfoProvider;)V
 	public fun close ()V
 	public fun onActivityCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
@@ -28,6 +28,7 @@ public final class io/sentry/android/core/ActivityLifecycleIntegration : android
 	public fun onActivityStarted (Landroid/app/Activity;)V
 	public fun onActivityStopped (Landroid/app/Activity;)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/AndroidContinuousProfiler : io/sentry/IContinuousProfiler, io/sentry/transport/RateLimiter$IRateLimitObserver {
@@ -138,10 +139,11 @@ public final class io/sentry/android/core/AndroidSocketTagger : io/sentry/ISocke
 	public fun untagSockets ()V
 }
 
-public final class io/sentry/android/core/AnrIntegration : io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/AnrIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
 	public final fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public final fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/AnrIntegrationFactory {
@@ -149,10 +151,11 @@ public final class io/sentry/android/core/AnrIntegrationFactory {
 	public static fun create (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)Lio/sentry/Integration;
 }
 
-public final class io/sentry/android/core/AnrV2Integration : io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/AnrV2Integration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/AnrV2Integration$AnrV2Hint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/AbnormalExit, io/sentry/hints/Backfillable {
@@ -165,13 +168,14 @@ public final class io/sentry/android/core/AnrV2Integration$AnrV2Hint : io/sentry
 	public fun timestamp ()Ljava/lang/Long;
 }
 
-public final class io/sentry/android/core/AppComponentsBreadcrumbsIntegration : android/content/ComponentCallbacks2, io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/AppComponentsBreadcrumbsIntegration : android/content/ComponentCallbacks2, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
 	public fun onConfigurationChanged (Landroid/content/res/Configuration;)V
 	public fun onLowMemory ()V
 	public fun onTrimMemory (I)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/AppLifecycleIntegration : io/sentry/Integration, java/io/Closeable {
@@ -285,15 +289,16 @@ public final class io/sentry/android/core/DeviceInfoUtil {
 	public static fun isCharging (Landroid/content/Intent;Lio/sentry/SentryOptions;)Ljava/lang/Boolean;
 }
 
-public abstract class io/sentry/android/core/EnvelopeFileObserverIntegration : io/sentry/Integration, java/io/Closeable {
+public abstract class io/sentry/android/core/EnvelopeFileObserverIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	protected final field startLock Lio/sentry/util/AutoClosableReentrantLock;
 	public fun <init> ()V
 	public fun close ()V
 	public static fun getOutboxFileObserver ()Lio/sentry/android/core/EnvelopeFileObserverIntegration;
 	public final fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public final fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/android/core/FeedbackShakeIntegration : android/app/Application$ActivityLifecycleCallbacks, io/sentry/Integration, io/sentry/SentryFeedbackOptions$IShakeController, java/io/Closeable {
+public final class io/sentry/android/core/FeedbackShakeIntegration : android/app/Application$ActivityLifecycleCallbacks, io/sentry/SentryFeedbackOptions$IShakeController, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/app/Application;)V
 	public fun close ()V
 	public fun disableOnShake ()V
@@ -307,6 +312,7 @@ public final class io/sentry/android/core/FeedbackShakeIntegration : android/app
 	public fun onActivityStarted (Landroid/app/Activity;)V
 	public fun onActivityStopped (Landroid/app/Activity;)V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public abstract interface class io/sentry/android/core/IDebugImagesLoader {
@@ -339,10 +345,11 @@ public final class io/sentry/android/core/MainLooperHandler {
 	public fun post (Ljava/lang/Runnable;)V
 }
 
-public final class io/sentry/android/core/MemoryLimiterIntegration : io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/MemoryLimiterIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)V
 	public fun close ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/MemoryLimiterIntegration$MemoryLimiterHint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/AbnormalExit, io/sentry/hints/Backfillable {
@@ -615,7 +622,7 @@ public final class io/sentry/android/core/SpanFrameMetricsCollector : io/sentry/
 	public fun onSpanStarted (Lio/sentry/ISpan;)V
 }
 
-public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : io/sentry/Integration, io/sentry/android/core/AppState$AppStateListener, java/io/Closeable {
+public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun <init> (Landroid/content/Context;Landroid/os/Handler;)V
 	public fun <init> (Landroid/content/Context;Ljava/util/List;)V
@@ -624,12 +631,14 @@ public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : i
 	public fun onBackground ()V
 	public fun onForeground ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/android/core/TombstoneIntegration : io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/TombstoneIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public final class io/sentry/android/core/TombstoneIntegration$TombstoneHint : io/sentry/hints/BlockingFlushHint, io/sentry/hints/Backfillable, io/sentry/hints/NativeCrashExit {
@@ -718,7 +727,7 @@ public final class io/sentry/android/core/anr/AnrProfileRotationHelper {
 	public static fun rotate ()V
 }
 
-public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentry/Integration, io/sentry/android/core/AppState$AppStateListener, java/io/Closeable, java/lang/Runnable {
+public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable, java/lang/Runnable {
 	public static final field POLLING_INTERVAL_MS J
 	public static final field THRESHOLD_ANR_MS J
 	public fun <init> ()V
@@ -726,6 +735,7 @@ public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentr
 	public fun onBackground ()V
 	public fun onForeground ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 	public fun run ()V
 }
 

@@ -30,12 +30,17 @@ import android.os.HandlerThread;
 import android.os.Process;
 import io.sentry.Breadcrumb;
 import io.sentry.Hint;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.internal.util.Debouncer;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Objects;
@@ -53,7 +58,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 public final class SystemEventsBreadcrumbsIntegration
-    implements Integration, Closeable, AppState.AppStateListener {
+    implements InternalIntegration, Closeable, AppState.AppStateListener {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private final @NotNull Context context;
 
@@ -77,6 +85,7 @@ public final class SystemEventsBreadcrumbsIntegration
     this(context, getDefaultActionsInternal(), null);
   }
 
+  @HybridSdkApi
   public SystemEventsBreadcrumbsIntegration(
       final @NotNull Context context, final @NotNull Handler handler) {
     this(context, getDefaultActionsInternal(), handler);
@@ -100,6 +109,15 @@ public final class SystemEventsBreadcrumbsIntegration
 
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     Objects.requireNonNull(scopes, "Scopes are required");
     this.options =
         Objects.requireNonNull(
@@ -136,58 +154,55 @@ public final class SystemEventsBreadcrumbsIntegration
     }
 
     try {
-      options
-          .getExecutorService()
-          .submit(() -> {
-            try (final @NotNull ISentryLifecycleToken ignored = receiverLock.acquire()) {
-              if (isClosed || isStopped || receiver != null) {
-                return;
-              }
+      executorService.submit(() -> {
+        try (final @NotNull ISentryLifecycleToken ignored = receiverLock.acquire()) {
+          if (isClosed || isStopped || receiver != null) {
+            return;
+          }
 
-              receiver = new SystemEventsBroadcastReceiver(scopes, options);
-              final @NotNull IntentFilter filter = new IntentFilter();
-              for (String item : actions) {
-                filter.addAction(item);
-              }
-              try {
-                // registerReceiver can throw SecurityException but it's not documented in the
-                // official docs
+          receiver = new SystemEventsBroadcastReceiver(scopes, options);
+          final @NotNull IntentFilter filter = new IntentFilter();
+          for (String item : actions) {
+            filter.addAction(item);
+          }
+          try {
+            // registerReceiver can throw SecurityException but it's not documented in the
+            // official docs
 
-                // onReceive will be called on this handler thread
-                @NotNull Handler handler;
-                if (customHandler != null) {
-                  handler = customHandler;
-                } else {
-                  if (handlerThread == null) {
-                    handlerThread =
-                        new HandlerThread(
-                            "SystemEventsReceiver", Process.THREAD_PRIORITY_BACKGROUND);
-                    handlerThread.start();
-                  }
-                  handler = new Handler(handlerThread.getLooper());
-                }
-                ContextUtils.registerReceiver(context, options, receiver, filter, handler);
-                if (!isReceiverRegistered.getAndSet(true)) {
-                  options
-                      .getLogger()
-                      .log(SentryLevel.DEBUG, "SystemEventsBreadcrumbsIntegration installed.");
-                  addIntegrationToSdkVersion("SystemEventsBreadcrumbs");
-                }
-              } catch (Throwable e) {
-                // registerReceiver is a Binder call into the activity manager, which can rethrow
-                // any runtime exception from the other side. System event breadcrumbs are
-                // disabled.
-                ExceptionUtils.rethrowIfFatal(e);
-                options.setEnableSystemEventBreadcrumbs(false);
-                options
-                    .getLogger()
-                    .log(
-                        SentryLevel.ERROR,
-                        "Failed to initialize SystemEventsBreadcrumbsIntegration.",
-                        e);
+            // onReceive will be called on this handler thread
+            @NotNull Handler handler;
+            if (customHandler != null) {
+              handler = customHandler;
+            } else {
+              if (handlerThread == null) {
+                handlerThread =
+                    new HandlerThread("SystemEventsReceiver", Process.THREAD_PRIORITY_BACKGROUND);
+                handlerThread.start();
               }
+              handler = new Handler(handlerThread.getLooper());
             }
-          });
+            ContextUtils.registerReceiver(context, options, receiver, filter, handler);
+            if (!isReceiverRegistered.getAndSet(true)) {
+              options
+                  .getLogger()
+                  .log(SentryLevel.DEBUG, "SystemEventsBreadcrumbsIntegration installed.");
+              addIntegrationToSdkVersion("SystemEventsBreadcrumbs");
+            }
+          } catch (Throwable e) {
+            // registerReceiver is a Binder call into the activity manager, which can rethrow
+            // any runtime exception from the other side. System event breadcrumbs are
+            // disabled.
+            ExceptionUtils.rethrowIfFatal(e);
+            options.setEnableSystemEventBreadcrumbs(false);
+            options
+                .getLogger()
+                .log(
+                    SentryLevel.ERROR,
+                    "Failed to initialize SystemEventsBreadcrumbsIntegration.",
+                    e);
+          }
+        }
+      });
     } catch (Throwable e) {
       options
           .getLogger()
@@ -208,7 +223,7 @@ public final class SystemEventsBreadcrumbsIntegration
     }
 
     try {
-      options.getExecutorService().submit(() -> unregisterReceiver(options));
+      executorService.submit(() -> unregisterReceiver(options));
     } catch (RejectedExecutionException e) {
       unregisterReceiver(options);
     }

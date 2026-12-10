@@ -176,6 +176,7 @@
   - Breadcrumbs and errors stay aligned with the video. In a full-session recording, the video since the last segment sent before the change (up to 5s) is dropped. When recording only for errors, what was buffered before the change is kept, and the replay of a later error shows the change as a gap or an overlap.
   - A forward change longer than the session duration (1h) ends a full-session recording, as reaching that duration does. When recording only for errors, such a change drops what was buffered before it.
 - Android: Keep CPU and memory samples aligned with the profile when the device clock changes during profiling ([#6591](https://github.com/getsentry/sentry-java/pull/6591))
+- Android: Keep slow and frozen frames and frame rates aligned with the profile when the device clock changes during profiling ([#6874](https://github.com/getsentry/sentry-java/pull/6874))
 
 ### Internal
 

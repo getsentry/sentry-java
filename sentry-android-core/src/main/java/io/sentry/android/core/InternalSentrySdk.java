@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import io.sentry.DateUtils;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.IScope;
 import io.sentry.IScopes;
@@ -27,7 +28,9 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
 import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -50,6 +53,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Sentry SDK internal API methods meant for being used by the Sentry Hybrid SDKs. */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class InternalSentrySdk {
 
@@ -326,6 +330,9 @@ public final class InternalSentrySdk {
   private static void updateSessionNonTerminating(final boolean unhandled) {
     final @NotNull IScopes scopes = ScopesAdapter.getInstance();
     final @NotNull SentryOptions options = scopes.getOptions();
+    final @Nullable InternalServices services = InternalServices.getCurrent();
+    final @Nullable IEnvelopeCache cache =
+        services != null ? services.getEnvelopeDiskCache() : null;
     scopes.configureScope(scope ->
         scope.withSession(session -> {
           if (session == null) {
@@ -340,8 +347,8 @@ public final class InternalSentrySdk {
               unhandled
                   ? session.recordNonTerminatingUnhandledError()
                   : session.update(null, null, true, null);
-          if (recorded && options.getEnvelopeDiskCache() instanceof EnvelopeCache) {
-            ((EnvelopeCache) options.getEnvelopeDiskCache()).persistCurrentSession(session);
+          if (recorded && cache instanceof EnvelopeCache) {
+            ((EnvelopeCache) cache).persistCurrentSession(session);
           }
         }));
   }
@@ -443,8 +450,7 @@ public final class InternalSentrySdk {
       final @NotNull SentryOptions options, boolean isSync) {
     if (!isSync) {
       try {
-        options
-            .getExecutorService()
+        LegacyOptionsBridge.executorOf(options)
             .submit(() -> {
               deleteCurrentSessionFile(options);
             });

@@ -1,9 +1,8 @@
 package io.sentry;
 
 import io.sentry.backpressure.BackpressureMonitor;
+import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
-import io.sentry.cache.EnvelopeCache;
-import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
@@ -21,7 +20,6 @@ import io.sentry.metrics.IMetricsApi;
 import io.sentry.opentelemetry.OpenTelemetryUtil;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
-import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.DebugMetaPropertiesApplier;
 import io.sentry.util.FileUtils;
@@ -90,6 +88,7 @@ public final class Sentry {
 
   private static final AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public static @NotNull IScopes getCurrentScopes() {
     return getCurrentScopes(true);
@@ -349,21 +348,23 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
-        final IScope rootScope = new Scope(options);
-        final IScope rootIsolationScope = new Scope(options);
-        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
-
+        // Before the internal services, so that what they create logs to the logger the customer
+        // configured.
         initLogger(options);
-        initForOpenTelemetryMaybe(options);
-        getScopesStorage().set(rootScopes);
-        initConfigurations(options);
-
-        globalScope.bindClient(new SentryClient(options));
-
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        final IScope rootScope = new Scope(options);
+        final IScope rootIsolationScope = new Scope(options);
+        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
+
+        initForOpenTelemetryMaybe(options);
+        getScopesStorage().set(rootScopes);
+        initConfigurations(options, services);
+
+        globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -373,7 +374,7 @@ public final class Sentry {
 
         // load lazy fields of the options in a separate thread
         try {
-          options.getExecutorService().submit(() -> options.loadLazyFields());
+          services.getExecutorService().submit(() -> options.loadLazyFields());
         } catch (RejectedExecutionException e) {
           options
               .getLogger()
@@ -383,7 +384,7 @@ public final class Sentry {
                   e);
         }
 
-        movePreviousSession(options);
+        movePreviousSession(options, services);
         // when integrations are registered on Scopes ctor and async integrations are fired,
         // it might and actually happened that integrations called captureSomething
         // and Scopes was still NoOp.
@@ -406,11 +407,11 @@ public final class Sentry {
           }
         }
 
-        notifyOptionsObservers(options);
+        notifyOptionsObservers(options, services);
 
-        finalizePreviousSession(options, ScopesAdapter.getInstance());
+        finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, options.getExecutorService());
+        handleAppStartProfilingConfig(options, services.getExecutorService());
 
         options
             .getLogger()
@@ -554,10 +555,13 @@ public final class Sentry {
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void movePreviousSession(final @NotNull SentryOptions options) {
+  private static void movePreviousSession(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      options.getExecutorService().submit(new MovePreviousSession(options));
+      services
+          .getExecutorService()
+          .submit(new MovePreviousSession(options, services.getEnvelopeDiskCache()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -565,24 +569,31 @@ public final class Sentry {
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void finalizePreviousSession(
-      final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services,
+      final @NotNull IScopes scopes) {
     // enqueue a task to finalize previous session. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      options.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
+      services
+          .getExecutorService()
+          .submit(
+              new PreviousSessionFinalizer(
+                  options, scopes, services.getEnvelopeDiskCache(), services.getSerializer()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void notifyOptionsObservers(final @NotNull SentryOptions options) {
+  private static void notifyOptionsObservers(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to trigger the static options change for the observers. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that rely
     // on the observers have done their work, even if they do that async.
     try {
-      options
+      services
           .getExecutorService()
           .submit(() -> {
             // for static things like sentry options we can immediately trigger observers
@@ -640,7 +651,8 @@ public final class Sentry {
 
   // older AGP versions do not support method references
   @SuppressWarnings({"FutureReturnValueIgnored", "Convert2MethodRef"})
-  private static void initConfigurations(final @NotNull SentryOptions options) {
+  private static void initConfigurations(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     final @NotNull ILogger logger = options.getLogger();
     logger.log(SentryLevel.INFO, "Initializing SDK with DSN: '%s'", options.getDsn());
 
@@ -653,15 +665,6 @@ public final class Sentry {
       logger.log(SentryLevel.INFO, "No outbox dir path is defined in options.");
     }
 
-    final String cacheDirPath = options.getCacheDirPath();
-    if (cacheDirPath != null) {
-      final IEnvelopeCache envelopeCache = options.getEnvelopeDiskCache();
-      // only overwrite the cache impl if it's not already set
-      if (envelopeCache instanceof NoOpEnvelopeCache) {
-        options.setEnvelopeDiskCache(EnvelopeCache.create(options));
-      }
-    }
-
     final String profilingTracesDirPath = options.getProfilingTracesDirPath();
     if ((options.isProfilingEnabled() || options.isContinuousProfilingEnabled())
         && profilingTracesDirPath != null) {
@@ -670,7 +673,7 @@ public final class Sentry {
       profilingTracesDir.mkdirs();
 
       try {
-        options
+        services
             .getExecutorService()
             .submit(() -> {
               final File[] oldTracesDirContent = profilingTracesDir.listFiles();
@@ -724,14 +727,19 @@ public final class Sentry {
     }
 
     if (options.isEnableBackpressureHandling() && Platform.isJvm()) {
-      if (options.getBackpressureMonitor() instanceof NoOpBackpressureMonitor) {
+      // The SDK's monitor holds the executor of the init that built it, so a re-init that reuses
+      // the options needs a new one.
+      final @NotNull IBackpressureMonitor backpressureMonitor = options.getBackpressureMonitor();
+      if (backpressureMonitor instanceof NoOpBackpressureMonitor
+          || backpressureMonitor instanceof BackpressureMonitor) {
         options.setBackpressureMonitor(
-            new BackpressureMonitor(options, ScopesAdapter.getInstance()));
+            new BackpressureMonitor(
+                options, ScopesAdapter.getInstance(), services.getExecutorService()));
       }
       options.getBackpressureMonitor().start();
     }
 
-    initJvmContinuousProfiling(options);
+    initJvmContinuousProfiling(options, services);
 
     options
         .getLogger()
@@ -742,8 +750,9 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
-  private static void initJvmContinuousProfiling(@NotNull SentryOptions options) {
-    InitUtil.initializeProfiler(options);
+  private static void initJvmContinuousProfiling(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
+    InitUtil.initializeProfiler(options, services.getExecutorService());
     InitUtil.initializeProfileConverter(options);
   }
 

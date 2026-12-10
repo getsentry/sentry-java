@@ -3,6 +3,7 @@ package io.sentry;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.SessionEndHint;
 import io.sentry.hints.SessionStartHint;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.logger.ILoggerApi;
 import io.sentry.logger.LoggerApi;
 import io.sentry.metrics.IMetricsApi;
@@ -16,7 +17,6 @@ import io.sentry.util.SpanUtils;
 import io.sentry.util.TracingUtils;
 import java.io.Closeable;
 import java.util.List;
-import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +37,7 @@ public final class Scopes implements IScopes {
   private final @NotNull IMetricsApi metrics;
   private final @NotNull IFeedbackApi feedbackApi;
 
+  @HybridSdkApi
   public Scopes(
       final @NotNull IScope scope,
       final @NotNull IScope isolationScope,
@@ -284,6 +285,7 @@ public final class Scopes implements IScopes {
     return sentryId;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   @Override
   public @NotNull SentryId captureEnvelope(
@@ -421,7 +423,6 @@ public final class Scopes implements IScopes {
   }
 
   @Override
-  @SuppressWarnings("FutureReturnValueIgnored")
   public void close(final boolean isRestarting) {
     if (!isEnabled()) {
       getOptions()
@@ -469,23 +470,13 @@ public final class Scopes implements IScopes {
         if (!isRestarting) {
           getOptions().getTimerExecutorService().close(getOptions().getShutdownTimeoutMillis());
         }
-        final @NotNull ISentryExecutorService executorService = getOptions().getExecutorService();
-        if (isRestarting) {
-          try {
-            executorService.submit(
-                () -> executorService.close(getOptions().getShutdownTimeoutMillis()));
-          } catch (RejectedExecutionException e) {
-            getOptions()
-                .getLogger()
-                .log(
-                    SentryLevel.WARNING,
-                    "Failed to submit executor service shutdown task during restart. Shutting down synchronously.",
-                    e);
-            executorService.close(getOptions().getShutdownTimeoutMillis());
-          }
-        } else {
-          executorService.close(getOptions().getShutdownTimeoutMillis());
-        }
+        // Before the clients, so work still queued on the executor, such as sending cached
+        // envelopes, can send through them. The services on this Scopes' options, not
+        // InternalServices.getCurrent(): a Scopes built outside Sentry.init must not shut down the
+        // SDK's executor. A fork from an earlier init still reaches the current executor, because
+        // its options are the global ones.
+        LegacyOptionsBridge.servicesOf(getOptions())
+            .close(isRestarting, getOptions().getShutdownTimeoutMillis(), getOptions().getLogger());
 
         // TODO: should we end session before closing client?
         configureScope(ScopeType.CURRENT, scope -> scope.getClient().close(isRestarting));

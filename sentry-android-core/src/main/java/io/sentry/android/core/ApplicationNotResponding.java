@@ -1,5 +1,6 @@
 package io.sentry.android.core;
 
+import io.sentry.HybridSdkApi;
 import io.sentry.util.Objects;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -9,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * Represents an Android application-not-responding condition and carries a snapshot of the
  * unresponsive thread's stack trace when available.
  */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class ApplicationNotResponding extends RuntimeException {
   private static final long serialVersionUID = 252541144579117016L;

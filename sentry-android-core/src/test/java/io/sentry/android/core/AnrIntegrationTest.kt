@@ -3,9 +3,11 @@ package io.sentry.android.core
 import android.content.Context
 import io.sentry.Hint
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
 import io.sentry.android.core.AnrIntegration.AnrHint
 import io.sentry.exception.ExceptionMechanismException
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.util.HintUtils
@@ -28,6 +30,14 @@ class AnrIntegrationTest {
     var options: SentryAndroidOptions = SentryAndroidOptions().apply { setLogger(mock()) }
 
     fun getSut(): AnrIntegration = AnrIntegration(context)
+
+    fun register(integration: AnrIntegration, executorService: ISentryExecutorService) {
+      integration.register(
+        scopes,
+        options,
+        InternalServices.builder().executorService(executorService).buildForTest(),
+      )
+    }
   }
 
   private val fixture = Fixture()
@@ -42,10 +52,9 @@ class AnrIntegrationTest {
 
   @Test
   fun `When ANR is enabled, ANR watch dog should be started`() {
-    fixture.options.executorService = ImmediateExecutorService()
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
 
     assertNotNull(sut.anrWatchDog)
     assertTrue((sut.anrWatchDog as ANRWatchDog).isAlive)
@@ -53,10 +62,9 @@ class AnrIntegrationTest {
 
   @Test
   fun `ANR watch dog should be started in the executorService`() {
-    fixture.options.executorService = mock()
     val sut = fixture.getSut()
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, mock())
 
     assertNull(sut.anrWatchDog)
   }
@@ -90,9 +98,8 @@ class AnrIntegrationTest {
   @Test
   fun `When ANR integration is closed, watch dog should stop`() {
     val sut = fixture.getSut()
-    fixture.options.executorService = ImmediateExecutorService()
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, ImmediateExecutorService())
 
     assertNotNull(sut.anrWatchDog)
 
@@ -105,8 +112,7 @@ class AnrIntegrationTest {
   fun `when scopes is closed right after start, integration is not registered`() {
     val deferredExecutorService = DeferredExecutorService()
     val sut = fixture.getSut()
-    fixture.options.executorService = deferredExecutorService
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, deferredExecutorService)
     assertNull(sut.anrWatchDog)
     sut.close()
     deferredExecutorService.runAll()
