@@ -16,8 +16,7 @@ Other reviewers already cover the rest. Do not report:
 - License headers and `THIRD_PARTY_NOTICES.md`. The `check-code-attribution` skill covers those.
 - Anything a tool decides without judgment: formatting and import order (Spotless), unused imports
   and code, banned calls or imports (detekt, Error Prone, Android Lint), compile errors, `.api`
-  formatting or manual edits, PR title format, or missing changelog entries (Danger). Still inspect
-  `.api` diffs for unintended public exposure or compiler-injected runtime symbols.
+  formatting or manual edits, PR title format, or missing changelog entries (Danger).
 - Rules the `decision-model-linter` checks from one file's changed lines, such as broad catches,
   PII gating, and test assertions. See `lint/suites/`.
 - Anything the diff did not introduce or make worse. Existing code that breaks a rule is not
@@ -29,13 +28,14 @@ Other reviewers already cover the rest. Do not report:
 2. Read the matching rule file in `.cursor/rules/` for the area the change touches (`api`, `options`,
    `scopes`, `offline`, `opentelemetry`, ...).
 3. Check each rule below that applies. Use Grep and Glob to find callers, other threads that touch
-   the same state, the tests, `.api` diffs, and ProGuard files. Test files are never sent to you as
-   hunks, so look them up yourself.
-4. Verify "same as before" or "unchanged" claims in the PR description against the old code or
-   library behavior rather than accepting them at face value.
+   the same state, the tests, `.api` diffs (for unintended public exposure or compiler-injected
+   runtime symbols), and ProGuard files. Test files are never sent to you as hunks, so look them up
+   yourself.
+4. Verify "same as before", "unchanged", and safety claims in the PR description and code comments
+   against the actual code or library behavior rather than accepting them at face value.
 5. Report a finding only when you can name the rule, the line, and a concrete failure that a
-   realistic customer setup can hit. If the code, a comment, or the PR already handles it, there is
-   no finding.
+   realistic customer setup can hit. If the code, a verified comment, or the PR already handles it,
+   there is no finding.
 
 ## Rules
 
