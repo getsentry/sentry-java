@@ -13,8 +13,8 @@ import io.sentry.android.replay.capture.CaptureStrategy.ReplaySegment
 import io.sentry.android.replay.util.ReplayRunnable
 import io.sentry.protocol.SentryId
 import io.sentry.time.AnchoredClock
+import io.sentry.time.EpochClock
 import io.sentry.time.MonotonicTicker
-import io.sentry.transport.ICurrentDateProvider
 import java.util.Date
 import java.util.concurrent.ScheduledExecutorService
 
@@ -35,7 +35,7 @@ internal class SessionCaptureStrategy
 constructor(
   private val options: SentryOptions,
   private val scopes: IScopes?,
-  dateProvider: ICurrentDateProvider,
+  epochClock: EpochClock,
   ticker: MonotonicTicker,
   executor: ScheduledExecutorService,
   persistingExecutor: ScheduledExecutorService,
@@ -45,7 +45,7 @@ constructor(
   BaseCaptureStrategy(
     options,
     scopes,
-    dateProvider,
+    epochClock,
     ticker,
     executor,
     persistingExecutor,
