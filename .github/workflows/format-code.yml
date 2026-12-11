@@ -2,13 +2,23 @@ name: format code
 on:
   pull_request:
 
+permissions: {}
+
 jobs:
   format-code:
     name: Format Code
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The PR head, not the merge commit, because the push job commits on top of it.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -19,11 +29,75 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      - name: Test workflow scripts
+        run: node --test .github/workflows/scripts/format-code.test.mjs
+
       - name: Format with spotlessApply
         run: make format
 
-      # actions/checkout fetches only a single commit in a detached HEAD state. Therefore
-      # we need to pass the current branch, otherwise we can't commit the changes.
-      # GITHUB_HEAD_REF is the name of the head branch. GitHub Actions only sets this for PRs.
-      - name: Commit Formatted Code
-        run: ./scripts/commit-formatted-code.sh $GITHUB_HEAD_REF
+      - name: Collect formatted files
+        id: collect
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          OUTPUT_DIR: ${{ runner.temp }}/formatted
+        with:
+          script: |
+            const {collectFormattedFiles} = await import(`${process.env.GITHUB_WORKSPACE}/.github/workflows/scripts/format-code.mjs`);
+            await collectFormattedFiles({core, exec, outputDir: process.env.OUTPUT_DIR, workspace: process.env.GITHUB_WORKSPACE});
+
+      - name: Upload formatted files
+        if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: formatted-code
+          path: ${{ runner.temp }}/formatted
+          include-hidden-files: true
+          retention-days: 1
+
+      # Fails so unformatted code never shows a green check, and prints the diff.
+      - name: Check formatting
+        if: steps.collect.outputs.changed == 'true'
+        run: git diff --exit-code
+
+  # A separate job so the app token never reaches the Gradle build. The token is needed because
+  # pushes made with GITHUB_TOKEN don't start workflow runs. Fork PRs get no secrets and can't be
+  # pushed to, so their authors run `make format` themselves.
+  push-formatted-code:
+    name: Push Formatted Code
+    needs: format-code
+    if: ${{ !cancelled() && needs.format-code.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Get auth token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Checkout workflow scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: .github/workflows/scripts
+          persist-credentials: false
+
+      - name: Download formatted files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: formatted-code
+          path: ${{ runner.temp }}/formatted
+
+      - name: Push formatting commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          INPUT_DIR: ${{ runner.temp }}/formatted
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        with:
+          github-token: ${{ steps.token.outputs.token }}
+          script: |
+            const {pushFormattedFiles} = await import(`${process.env.GITHUB_WORKSPACE}/.github/workflows/scripts/format-code.mjs`);
+            await pushFormattedFiles({github, context, core, inputDir: process.env.INPUT_DIR, headRef: process.env.HEAD_REF, headSha: process.env.HEAD_SHA});
