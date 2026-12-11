@@ -128,7 +128,8 @@ public final class SentryAndroid {
     // even if acquire() throws.
     Trace.beginSection("SentryAndroid.init");
     try (final @NotNull ISentryLifecycleToken ignored = staticLock.acquire()) {
-      final @NotNull InternalServices.Builder services = InternalServices.builder();
+      final @NotNull InternalServices.Builder services =
+          InternalServices.builder().monotonicTicker(AndroidMonotonicTicker.getInstance());
       Sentry.init(
           new SentryAndroidOptionsContainer(),
           options -> {

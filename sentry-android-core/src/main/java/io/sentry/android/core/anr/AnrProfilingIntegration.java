@@ -97,7 +97,7 @@ public final class AnrProfilingIntegration
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
             "SentryAndroidOptions is required");
     this.logger = options.getLogger();
-    final @NotNull MonotonicTicker ticker = options.getMonotonicTicker();
+    final @NotNull MonotonicTicker ticker = services.getMonotonicTicker();
     // A tick's origin is arbitrary, so the default of 0 would read as a stall of unknown length.
     this.lastMainThreadExecutionNanos = ticker.tickNanos();
     this.ticker = ticker;

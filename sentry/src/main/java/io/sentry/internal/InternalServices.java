@@ -10,8 +10,13 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.IEnvelopeCache;
+import io.sentry.time.EpochClock;
+import io.sentry.time.JavaMonotonicTicker;
+import io.sentry.time.MonotonicTicker;
+import io.sentry.time.SystemEpochClock;
 import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.LazyEvaluator;
+import io.sentry.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -36,11 +41,16 @@ public final class InternalServices {
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker monotonicTicker;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
+    this.epochClock = Objects.requireNonNull(builder.epochClock, "epochClock is required");
+    this.monotonicTicker =
+        Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
   }
 
   public static @NotNull Builder builder() {
@@ -70,6 +80,16 @@ public final class InternalServices {
 
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return require(envelopeDiskCache, "envelopeDiskCache");
+  }
+
+  /** The wall clock, for stamping an instant that will be serialized. */
+  public @NotNull EpochClock getEpochClock() {
+    return epochClock;
+  }
+
+  /** The ticker for measuring elapsed time, such as debounce windows and ANR thresholds. */
+  public @NotNull MonotonicTicker getMonotonicTicker() {
+    return monotonicTicker;
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -129,6 +149,8 @@ public final class InternalServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
+    private @Nullable EpochClock epochClock;
+    private @Nullable MonotonicTicker monotonicTicker;
 
     private Builder() {}
 
@@ -156,12 +178,30 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder epochClock(final @NotNull EpochClock epochClock) {
+      this.epochClock = epochClock;
+      return this;
+    }
+
+    public @NotNull Builder monotonicTicker(final @NotNull MonotonicTicker monotonicTicker) {
+      this.monotonicTicker = monotonicTicker;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {
       return executorService != null;
+    }
+
+    public boolean hasEpochClock() {
+      return epochClock != null;
+    }
+
+    public boolean hasMonotonicTicker() {
+      return monotonicTicker != null;
     }
 
     /** Creates the default for every internal service that wasn't set. */
@@ -178,16 +218,29 @@ public final class InternalServices {
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
       }
+      setDefaultClocks();
       return new InternalServices(this);
     }
 
     /**
-     * Leaves unset internal services unset, so a test that reads one it didn't set fails instead of
-     * silently getting a default.
+     * Leaves unset internal services other than the clocks unset, so a test that reads one it
+     * didn't set fails instead of silently getting a default.
      */
     @TestOnly
     public @NotNull InternalServices buildForTest() {
+      setDefaultClocks();
       return new InternalServices(this);
+    }
+
+    // Unlike the other services, the clocks default even in buildForTest(): they hold no resources,
+    // and a test that doesn't control time is fine with the real clocks.
+    private void setDefaultClocks() {
+      if (epochClock == null) {
+        epochClock = SystemEpochClock.getInstance();
+      }
+      if (monotonicTicker == null) {
+        monotonicTicker = JavaMonotonicTicker.getInstance();
+      }
     }
   }
 }

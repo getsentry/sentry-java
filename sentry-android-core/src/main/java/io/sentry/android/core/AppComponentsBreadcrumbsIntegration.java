@@ -64,7 +64,7 @@ public final class AppComponentsBreadcrumbsIntegration
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
             "SentryAndroidOptions is required");
     this.trimMemoryDebouncer =
-        new Debouncer(this.options.getMonotonicTicker(), DEBOUNCE_WAIT_TIME_MS, 0);
+        new Debouncer(services.getMonotonicTicker(), DEBOUNCE_WAIT_TIME_MS, 0);
 
     this.options
         .getLogger()
