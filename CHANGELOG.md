@@ -35,6 +35,7 @@
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
 - Session Replay: Let hybrid SDKs, such as `sentry-unity`, record replays with their own recorder, set with `ReplayIntegration.setRecorder`, and hand in frames as raw pixels ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
 - Core: Undeprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getEnvelopeDiskCache()`, `setEnvelopeDiskCache()`, the `SentryClient(SentryOptions)` and `AsyncHttpTransportFactory()` constructors, and the `AsyncHttpTransport` constructors that read the envelope cache, since customers use them. They stay until there's a replacement ([#6926](https://github.com/getsentry/sentry-java/pull/6926))
+- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider` ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
 
 ### Dependencies
 
@@ -65,7 +66,6 @@
 
 - Core: Deprecate the legacy clock APIs `ICurrentDateProvider.getCurrentTimeMillis()`, `CurrentDateProvider.getInstance()`, `DateUtils.getCurrentDateTime()` and `AndroidDateUtils.getCurrentSentryDateTime()` in favor of `io.sentry.time` ([#6863](https://github.com/getsentry/sentry-java/pull/6863))
 - Core: Deprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getExecutorService()`, `setExecutorService()`, `getEnvelopeDiskCache()` and `setEnvelopeDiskCache()`. The SDK manages its serializer, executor and envelope cache itself, and 9.0 removes these accessors ([#6883](https://github.com/getsentry/sentry-java/pull/6883))
-- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider` ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
 
 ## 8.67.0
 
