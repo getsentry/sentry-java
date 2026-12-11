@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Represents performance monitoring Span. */
+@ApiStatus.NonExtendable
 public interface ISpan {
   /**
    * Starts a child Span.

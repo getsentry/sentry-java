@@ -11,6 +11,10 @@
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 
+### Internal
+
+- Core: Mark interfaces that only the SDK implements, such as `IScope`, `IScopes` and `ISpan`, `@ApiStatus.NonExtendable`, and give `ITransport.getRateLimiter` a default implementation ([#6914](https://github.com/getsentry/sentry-java/pull/6914))
+
 ## 8.68.0
 
 ### Behavioral Changes
