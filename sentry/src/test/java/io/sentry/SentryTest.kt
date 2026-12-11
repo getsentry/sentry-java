@@ -17,6 +17,7 @@ import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader
 import io.sentry.internal.modules.CompositeModulesLoader
 import io.sentry.internal.modules.IModulesLoader
 import io.sentry.internal.modules.NoOpModulesLoader
+import io.sentry.profiling.ContinuousProfilerStub
 import io.sentry.protocol.Feedback
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryId
@@ -1800,6 +1801,41 @@ class SentryTest {
     }
     Sentry.stopProfiler()
     verify(profiler, never()).stopProfiler(eq(ProfileLifecycle.MANUAL))
+  }
+
+  @Test
+  fun `re-init with reused options replaces the continuous profiler the SDK loaded`() {
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.profileSessionSampleRate = 1.0
+        it.cacheDirPath = getTempPath()
+      }
+    initForTest(options)
+    val firstProfiler = options.continuousProfiler
+    Sentry.close()
+    initForTest(options)
+
+    assertIs<ContinuousProfilerStub>(firstProfiler)
+    assertIs<ContinuousProfilerStub>(options.continuousProfiler)
+    assertNotSame(firstProfiler, options.continuousProfiler)
+  }
+
+  @Test
+  fun `re-init with reused options keeps a continuous profiler the user set`() {
+    val profiler = mock<IContinuousProfiler>()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.profileSessionSampleRate = 1.0
+        it.cacheDirPath = getTempPath()
+        it.setContinuousProfiler(profiler)
+      }
+    initForTest(options)
+    Sentry.close()
+    initForTest(options)
+
+    assertSame(profiler, options.continuousProfiler)
   }
 
   @Test

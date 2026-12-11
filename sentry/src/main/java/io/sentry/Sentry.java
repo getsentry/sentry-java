@@ -773,9 +773,18 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
+  @SuppressWarnings("ReferenceEquality")
   private static void initJvmContinuousProfiling(
       final @NotNull SentryOptions options, final @NotNull InternalServices services) {
-    InitUtil.initializeProfiler(options, services.getExecutorService());
+    // The profiler holds the executor of the init that loaded it, so a re-init that reuses the
+    // options needs a new one.
+    options.resetSdkLoadedContinuousProfiler();
+    final @NotNull IContinuousProfiler existingProfiler = options.getContinuousProfiler();
+    final @NotNull IContinuousProfiler profiler =
+        InitUtil.initializeProfiler(options, services.getExecutorService());
+    if (profiler != existingProfiler) {
+      options.setSdkLoadedContinuousProfiler(profiler);
+    }
     InitUtil.initializeProfileConverter(options);
   }
 
