@@ -20,8 +20,8 @@ import io.sentry.android.replay.util.ReplayRunnable
 import io.sentry.clientreport.DiscardReason.RATELIMIT_BACKOFF
 import io.sentry.protocol.SentryId
 import io.sentry.time.Deadline
+import io.sentry.time.EpochClock
 import io.sentry.time.MonotonicTicker
-import io.sentry.transport.ICurrentDateProvider
 import java.io.File
 import java.util.Date
 import java.util.concurrent.ScheduledExecutorService
@@ -46,7 +46,7 @@ internal class BufferCaptureStrategy
 constructor(
   private val options: SentryOptions,
   private val scopes: IScopes?,
-  private val dateProvider: ICurrentDateProvider,
+  private val epochClock: EpochClock,
   private val ticker: MonotonicTicker,
   executor: ScheduledExecutorService,
   persistingExecutor: ScheduledExecutorService,
@@ -55,7 +55,7 @@ constructor(
   BaseCaptureStrategy(
     options,
     scopes,
-    dateProvider,
+    epochClock,
     ticker,
     executor,
     persistingExecutor,
@@ -220,7 +220,7 @@ constructor(
       SessionCaptureStrategy(
         options,
         scopes,
-        dateProvider,
+        epochClock,
         ticker,
         replayExecutor,
         persistingExecutor,

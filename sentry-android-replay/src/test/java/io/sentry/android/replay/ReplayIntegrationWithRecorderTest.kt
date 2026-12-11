@@ -18,10 +18,10 @@ import io.sentry.android.replay.ReplayIntegrationWithRecorderTest.LifecycleState
 import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
+import io.sentry.time.EpochClock
 import io.sentry.time.MonotonicTicker
 import io.sentry.time.TestMonotonicTicker
-import io.sentry.transport.CurrentDateProvider
-import io.sentry.transport.ICurrentDateProvider
+import io.sentry.time.Timestamp
 import io.sentry.util.thread.NoOpThreadChecker
 import java.io.File
 import java.util.concurrent.TimeUnit.MILLISECONDS
@@ -59,11 +59,11 @@ class ReplayIntegrationWithRecorderTest {
     fun getSut(
       context: Context,
       recorder: Recorder,
-      dateProvider: ICurrentDateProvider = CurrentDateProvider.getInstance(),
+      epochClock: EpochClock? = null,
     ): ReplayIntegration =
       ReplayIntegration(
         context,
-        dateProvider,
+        epochClock,
         recorderProvider = { recorder },
         replayCacheProvider = null,
         mainLooperHandler =
@@ -92,7 +92,7 @@ class ReplayIntegrationWithRecorderTest {
     val captured = AtomicBoolean(false)
     whenever(fixture.scopes.captureReplay(any(), anyOrNull())).then { captured.set(true) }
     var now = System.currentTimeMillis()
-    val dateProvider = ICurrentDateProvider { now }
+    val epochClock = EpochClock { Timestamp.ofEpochNanos(MILLISECONDS.toNanos(now)) }
 
     fixture.options.sessionReplay.isTrackConfiguration = false
     fixture.options.sessionReplay.sessionSampleRate = 1.0
@@ -132,7 +132,7 @@ class ReplayIntegrationWithRecorderTest {
         }
       }
 
-    replay = fixture.getSut(context, recorder, dateProvider)
+    replay = fixture.getSut(context, recorder, epochClock)
     replay.register(fixture.scopes, fixture.options)
 
     assertEquals(INITALIZED, recorder.state)
