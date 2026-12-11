@@ -347,6 +347,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isAnrEnabled() {
     return anrEnabled;
   }
@@ -365,6 +366,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the timeout in millis
    */
+  @ApiStatus.Internal
   public long getAnrTimeoutIntervalMillis() {
     return anrTimeoutIntervalMillis;
   }
@@ -384,6 +386,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isAnrReportInDebug() {
     return anrReportInDebug;
   }
@@ -402,6 +405,8 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   @ApiStatus.Experimental
   public boolean isEnableNdkAppHangTracking() {
     return enableNdkAppHangTracking;
@@ -425,6 +430,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the timeout in millis
    */
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public long getNdkAppHangTimeoutIntervalMillis() {
     return ndkAppHangTimeoutIntervalMillis;
@@ -456,10 +462,12 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isTombstoneEnabled() {
     return enableTombstone;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableActivityLifecycleBreadcrumbs() {
     return enableActivityLifecycleBreadcrumbs;
   }
@@ -468,6 +476,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableActivityLifecycleBreadcrumbs = enableActivityLifecycleBreadcrumbs;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableAppLifecycleBreadcrumbs() {
     return enableAppLifecycleBreadcrumbs;
   }
@@ -476,6 +485,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAppLifecycleBreadcrumbs = enableAppLifecycleBreadcrumbs;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableSystemEventBreadcrumbs() {
     return enableSystemEventBreadcrumbs;
   }
@@ -484,6 +494,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableSystemEventBreadcrumbs = enableSystemEventBreadcrumbs;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableAppComponentBreadcrumbs() {
     return enableAppComponentBreadcrumbs;
   }
@@ -492,6 +503,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAppComponentBreadcrumbs = enableAppComponentBreadcrumbs;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableNetworkEventBreadcrumbs() {
     return enableNetworkEventBreadcrumbs;
   }
@@ -534,6 +546,7 @@ public final class SentryAndroidOptions extends SentryOptions {
         debugImagesLoader != null ? debugImagesLoader : NoOpDebugImagesLoader.getInstance();
   }
 
+  @ApiStatus.Internal
   public boolean isEnableAutoActivityLifecycleTracing() {
     return enableAutoActivityLifecycleTracing;
   }
@@ -542,6 +555,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAutoActivityLifecycleTracing = enableAutoActivityLifecycleTracing;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableActivityLifecycleTracingAutoFinish() {
     return enableActivityLifecycleTracingAutoFinish;
   }
@@ -551,6 +565,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableActivityLifecycleTracingAutoFinish = enableActivityLifecycleTracingAutoFinish;
   }
 
+  @ApiStatus.Internal
   public boolean isAttachScreenshot() {
     return attachScreenshot;
   }
@@ -559,6 +574,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.attachScreenshot = attachScreenshot;
   }
 
+  @ApiStatus.Internal
   public boolean isAttachViewHierarchy() {
     return attachViewHierarchy;
   }
@@ -567,6 +583,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.attachViewHierarchy = attachViewHierarchy;
   }
 
+  @ApiStatus.Internal
   public boolean isCollectAdditionalContext() {
     return collectAdditionalContext;
   }
@@ -575,6 +592,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.collectAdditionalContext = collectAdditionalContext;
   }
 
+  @ApiStatus.Internal
   public boolean isCollectExternalStorageContext() {
     return collectExternalStorageContext;
   }
@@ -583,6 +601,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.collectExternalStorageContext = collectExternalStorageContext;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableFramesTracking() {
     return enableFramesTracking;
   }
@@ -663,6 +682,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     return nativeSdkName;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableRootCheck() {
     return enableRootCheck;
   }
@@ -706,6 +726,8 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if ON or false otherwise
    */
+  @ApiStatus.Internal
+  @HybridSdkApi
   public boolean isEnableNdk() {
     return enableNdk;
   }
@@ -724,6 +746,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if enabled or false otherwise
    */
+  @ApiStatus.Internal
   public boolean isEnableScopeSync() {
     return enableScopeSync;
   }
@@ -737,6 +760,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableScopeSync = enableScopeSync;
   }
 
+  @ApiStatus.Internal
   public boolean isReportHistoricalAnrs() {
     return reportHistoricalAnrs;
   }
@@ -745,6 +769,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.reportHistoricalAnrs = reportHistoricalAnrs;
   }
 
+  @ApiStatus.Internal
   public boolean isReportHistoricalTombstones() {
     return reportHistoricalTombstones;
   }
@@ -753,6 +778,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.reportHistoricalTombstones = reportHistoricalTombstones;
   }
 
+  @ApiStatus.Internal
   public boolean isAttachAnrThreadDump() {
     return attachAnrThreadDump;
   }
@@ -761,6 +787,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.attachAnrThreadDump = attachAnrThreadDump;
   }
 
+  @ApiStatus.Internal
   public long getTombstoneMergeTimeThresholdMillis() {
     return tombstoneMergeTimeThresholdMillis;
   }
@@ -789,6 +816,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.tombstoneMergeTimeThresholdMillis = tombstoneMergeTimeThresholdMillis;
   }
 
+  @ApiStatus.Internal
   public boolean isAttachRawTombstone() {
     return attachRawTombstone;
   }
@@ -797,6 +825,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.attachRawTombstone = attachRawTombstone;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isMemoryLimiterEnabled() {
     return memoryLimiterEnabled;
@@ -822,6 +851,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.memoryLimiterEnabled = memoryLimiterEnabled;
   }
 
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isReportHistoricalMemoryLimiterExits() {
     return reportHistoricalMemoryLimiterExits;
@@ -852,6 +882,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns true if performance-v2 is enabled. See {@link #setEnablePerformanceV2(boolean)} for
    * more details.
    */
+  @ApiStatus.Internal
   public boolean isEnablePerformanceV2() {
     return enablePerformanceV2;
   }
@@ -872,6 +903,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns true if standalone app start tracing is enabled. See {@link
    * #setEnableStandaloneAppStartTracing(boolean)} for more details.
    */
+  @ApiStatus.Internal
   @ApiStatus.Experimental
   public boolean isEnableStandaloneAppStartTracing() {
     return enableStandaloneAppStartTracing;
@@ -927,6 +959,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.frameMetricsCollector = frameMetricsCollector;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableAutoTraceIdGeneration() {
     return enableAutoTraceIdGeneration;
   }
@@ -935,6 +968,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAutoTraceIdGeneration = enableAutoTraceIdGeneration;
   }
 
+  @ApiStatus.Internal
   public boolean isEnableSystemEventBreadcrumbsExtras() {
     return enableSystemEventBreadcrumbsExtras;
   }
@@ -968,6 +1002,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the ANR profiling sample rate, or {@code null} when ANR profiling is disabled
    */
+  @ApiStatus.Internal
   public @Nullable Double getAnrProfilingSampleRate() {
     return anrProfilingSampleRate;
   }
@@ -997,6 +1032,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return {@code true} if ANR profiling is enabled
    */
+  @ApiStatus.Internal
   public boolean isAnrProfilingEnabled() {
     return anrProfilingSampleRate != null && anrProfilingSampleRate > 0;
   }
@@ -1009,6 +1045,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return true if ANR fingerprinting is enabled
    */
+  @ApiStatus.Internal
   public boolean isEnableAnrFingerprinting() {
     return enableAnrFingerprinting;
   }

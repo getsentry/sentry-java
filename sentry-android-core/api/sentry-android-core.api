@@ -188,46 +188,11 @@ public final class io/sentry/android/core/SentryAndroid {
 public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/SentryOptions {
 	public fun <init> ()V
 	public fun enableAllAutoBreadcrumbs (Z)V
-	public fun getAnrProfilingSampleRate ()Ljava/lang/Double;
-	public fun getAnrTimeoutIntervalMillis ()J
 	public fun getBeforeScreenshotCaptureCallback ()Lio/sentry/android/core/SentryAndroidOptions$BeforeCaptureCallback;
 	public fun getBeforeViewHierarchyCaptureCallback ()Lio/sentry/android/core/SentryAndroidOptions$BeforeCaptureCallback;
 	public fun getDebugImagesLoader ()Lio/sentry/android/core/IDebugImagesLoader;
-	public fun getNdkAppHangTimeoutIntervalMillis ()J
 	public fun getScreenshot ()Lio/sentry/android/core/SentryScreenshotOptions;
-	public fun getTombstoneMergeTimeThresholdMillis ()J
 	public fun getWebViewTracing ()Lio/sentry/android/core/SentryWebViewTracingOptions;
-	public fun isAnrEnabled ()Z
-	public fun isAnrProfilingEnabled ()Z
-	public fun isAnrReportInDebug ()Z
-	public fun isAttachAnrThreadDump ()Z
-	public fun isAttachRawTombstone ()Z
-	public fun isAttachScreenshot ()Z
-	public fun isAttachViewHierarchy ()Z
-	public fun isCollectAdditionalContext ()Z
-	public fun isCollectExternalStorageContext ()Z
-	public fun isEnableActivityLifecycleBreadcrumbs ()Z
-	public fun isEnableActivityLifecycleTracingAutoFinish ()Z
-	public fun isEnableAnrFingerprinting ()Z
-	public fun isEnableAppComponentBreadcrumbs ()Z
-	public fun isEnableAppLifecycleBreadcrumbs ()Z
-	public fun isEnableAutoActivityLifecycleTracing ()Z
-	public fun isEnableAutoTraceIdGeneration ()Z
-	public fun isEnableFramesTracking ()Z
-	public fun isEnableNdk ()Z
-	public fun isEnableNdkAppHangTracking ()Z
-	public fun isEnableNetworkEventBreadcrumbs ()Z
-	public fun isEnablePerformanceV2 ()Z
-	public fun isEnableRootCheck ()Z
-	public fun isEnableScopeSync ()Z
-	public fun isEnableStandaloneAppStartTracing ()Z
-	public fun isEnableSystemEventBreadcrumbs ()Z
-	public fun isEnableSystemEventBreadcrumbsExtras ()Z
-	public fun isMemoryLimiterEnabled ()Z
-	public fun isReportHistoricalAnrs ()Z
-	public fun isReportHistoricalMemoryLimiterExits ()Z
-	public fun isReportHistoricalTombstones ()Z
-	public fun isTombstoneEnabled ()Z
 	public fun setAnrEnabled (Z)V
 	public fun setAnrProfilingSampleRate (Ljava/lang/Double;)V
 	public fun setAnrReportInDebug (Z)V

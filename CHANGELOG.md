@@ -17,6 +17,12 @@
 
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
 
+## Unreleased
+
+### Internal
+
+- Core: Mark the `SentryOptions` and `SentryAndroidOptions` getters customers don't need as `@ApiStatus.Internal`. Customers configure these values through the setters, which stay public ([#6908](https://github.com/getsentry/sentry-java/pull/6908))
+
 ## 8.68.0
 
 ### Behavioral Changes

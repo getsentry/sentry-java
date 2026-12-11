@@ -372,12 +372,17 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getCompositePerformanceCollector ()Lio/sentry/CompositePerformanceCollector;
 	public fun getConnectionStatusProvider ()Lio/sentry/IConnectionStatusProvider;
 	public fun getContinuousProfiler ()Lio/sentry/IContinuousProfiler;
+	public fun getDistinctId ()Ljava/lang/String;
 	public fun getEnvelopeDiskCache ()Lio/sentry/cache/IEnvelopeCache;
 	public fun getEnvelopeReader ()Lio/sentry/IEnvelopeReader;
+	public fun getMaxDepth ()I
 	public fun getMonotonicTicker ()Lio/sentry/time/MonotonicTicker;
 	public fun getOutboxPath ()Ljava/lang/String;
+	public fun getProguardUuid ()Ljava/lang/String;
 	public fun getReplayController ()Lio/sentry/ReplayController;
+	public fun getSdkVersion ()Lio/sentry/protocol/SdkVersion;
 	public fun getSerializer ()Lio/sentry/ISerializer;
+	public fun isPropagateTraceparent ()Z
 	public fun setConnectionStatusProvider (Lio/sentry/IConnectionStatusProvider;)V
 	public fun setReplayController (Lio/sentry/ReplayController;)V
 	public fun setSdkVersion (Lio/sentry/protocol/SdkVersion;)V
