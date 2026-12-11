@@ -1,7 +1,9 @@
 package io.sentry.internal;
 
 import io.sentry.IAppStartExtender;
+import io.sentry.IDistributionApi;
 import io.sentry.ISentryExecutorService;
+import io.sentry.NoOpDistributionApi;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryOptions;
@@ -54,10 +56,16 @@ public final class LegacyOptionsBridge {
       builder.appStartExtender(options.getAppStartExtender());
     }
 
+    final @NotNull IDistributionApi distributionController = options.getDistributionController();
+    if (!(distributionController instanceof NoOpDistributionApi)) {
+      builder.distributionController(distributionController);
+    }
+
     final @NotNull InternalServices services = builder.build(options);
     options.setExecutorService(services.getExecutorService());
     options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
     options.setAppStartExtender(services.getAppStartExtender());
+    options.setDistributionController(services.getDistributionController());
     return services;
   }
 
@@ -109,6 +117,15 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The distribution API for the static {@code Sentry} API, which can't have it injected on 8.x.
+   * Each caller needs a replacement in 9.0.
+   */
+  public static @NotNull IDistributionApi distributionControllerOf(
+      final @NotNull SentryOptions options) {
+    return options.getDistributionController();
+  }
+
+  /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
    * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */
@@ -120,6 +137,7 @@ public final class LegacyOptionsBridge {
         .epochClock(options.getEpochClock())
         .monotonicTicker(options.getMonotonicTicker())
         .appStartExtender(options.getAppStartExtender())
+        .distributionController(options.getDistributionController())
         .build(options);
   }
 }

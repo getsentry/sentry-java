@@ -3333,11 +3333,20 @@ public class SentryOptions implements RateLimiterConfig {
         replayController != null ? replayController : NoOpReplayController.getInstance();
   }
 
+  /**
+   * @deprecated the distribution controller is SDK-internal; use {@link Sentry#distribution()}
+   *     instead. It will be removed in 9.0.
+   */
+  @Deprecated
   @ApiStatus.Experimental
   public @NotNull IDistributionApi getDistributionController() {
     return distributionController;
   }
 
+  /**
+   * @deprecated the distribution controller is SDK-internal; it will be removed in 9.0.
+   */
+  @Deprecated
   @ApiStatus.Experimental
   public void setDistributionController(final @Nullable IDistributionApi distributionController) {
     this.distributionController =

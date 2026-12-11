@@ -2,6 +2,7 @@ package io.sentry.internal
 
 import com.google.common.truth.Truth.assertThat
 import io.sentry.IAppStartExtender
+import io.sentry.IDistributionApi
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
@@ -272,5 +273,32 @@ class InternalServicesTest {
 
     assertThat(services.appStartExtender).isSameInstanceAs(extender)
     assertThat(LegacyOptionsBridge.servicesOf(options).appStartExtender).isSameInstanceAs(extender)
+  }
+
+  @Test
+  fun `a distribution controller set through the options setter wins over the platform's`() {
+    val customerController = mock<IDistributionApi>()
+    val options = SentryOptions().apply { setDistributionController(customerController) }
+
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().executorService(mock()).distributionController(mock()),
+        options,
+      )
+
+    assertThat(services.distributionController).isSameInstanceAs(customerController)
+  }
+
+  @Test
+  fun `the options getter sees the platform's distribution controller`() {
+    val platformController = mock<IDistributionApi>()
+    val options = SentryOptions()
+
+    LegacyOptionsBridge.buildServices(
+      InternalServices.builder().executorService(mock()).distributionController(platformController),
+      options,
+    )
+
+    assertThat(options.distributionController).isSameInstanceAs(platformController)
   }
 }
