@@ -16,6 +16,7 @@ import io.sentry.time.MonotonicTicker;
 import io.sentry.time.SystemEpochClock;
 import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.LazyEvaluator;
+import io.sentry.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -47,14 +48,9 @@ public final class InternalServices {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
-    // Unlike the other services, the clocks default even in buildForTest(): they hold no resources,
-    // and a test that doesn't control time is fine with the real clocks.
-    this.epochClock =
-        builder.epochClock != null ? builder.epochClock : SystemEpochClock.getInstance();
+    this.epochClock = Objects.requireNonNull(builder.epochClock, "epochClock is required");
     this.monotonicTicker =
-        builder.monotonicTicker != null
-            ? builder.monotonicTicker
-            : JavaMonotonicTicker.getInstance();
+        Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
   }
 
   public static @NotNull Builder builder() {
@@ -222,6 +218,7 @@ public final class InternalServices {
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
       }
+      setDefaultClocks();
       return new InternalServices(this);
     }
 
@@ -231,7 +228,19 @@ public final class InternalServices {
      */
     @TestOnly
     public @NotNull InternalServices buildForTest() {
+      setDefaultClocks();
       return new InternalServices(this);
+    }
+
+    // Unlike the other services, the clocks default even in buildForTest(): they hold no resources,
+    // and a test that doesn't control time is fine with the real clocks.
+    private void setDefaultClocks() {
+      if (epochClock == null) {
+        epochClock = SystemEpochClock.getInstance();
+      }
+      if (monotonicTicker == null) {
+        monotonicTicker = JavaMonotonicTicker.getInstance();
+      }
     }
   }
 }
