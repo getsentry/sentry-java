@@ -23,11 +23,11 @@ jobs:
       matrix:
         include:
           # Runs every version in gradle/compose-ui-versions.json
-          - name: Compose UI
+          - name: Replay Compose UI
             module: sentry-android-replay
             task: composeUiTest
           # Runs every version in gradle/coil3-versions.json
-          - name: Coil 3
+          - name: Replay Coil 3
             module: sentry-android-replay
             task: coil3Test
           # Runs every version in gradle/compose-ui-versions.json
