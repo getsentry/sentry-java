@@ -10,12 +10,11 @@ import io.sentry.rrweb.RRWebInteractionMoveEvent.Position
 import io.sentry.time.Deadline
 import io.sentry.time.MonotonicTicker
 import io.sentry.time.Stopwatch
-import io.sentry.transport.ICurrentDateProvider
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 internal class ReplayGestureConverter(
-  // TODO [v9]: Replace this with AnchoredClock in V9
-  private val dateProvider: ICurrentDateProvider,
+  /** The replay clock's time, so gestures land on the same timeline as the frames. */
+  private val nowMillis: () -> Long,
   private val ticker: MonotonicTicker,
 ) {
   internal companion object {
@@ -39,7 +38,7 @@ internal class ReplayGestureConverter(
     return when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> {
         // we only throttle move events as those can be overwhelming
-        val now = dateProvider.currentTimeMillis
+        val now = nowMillis()
         if (moveDebounce?.hasPassed() == false) {
           return null
         }
@@ -108,7 +107,7 @@ internal class ReplayGestureConverter(
         currentPositions[pId] = ArrayList(10)
         listOf(
           RRWebInteractionEvent().apply {
-            timestamp = dateProvider.currentTimeMillis
+            timestamp = nowMillis()
             x = event.getX(pIndex) * recorderConfig.scaleFactorX
             y = event.getY(pIndex) * recorderConfig.scaleFactorY
             id = 0 // html node id, but we don't have it, so hardcode to 0 to align with FE
@@ -131,7 +130,7 @@ internal class ReplayGestureConverter(
         currentPositions.remove(pId)
         listOf(
           RRWebInteractionEvent().apply {
-            timestamp = dateProvider.currentTimeMillis
+            timestamp = nowMillis()
             x = event.getX(pIndex) * recorderConfig.scaleFactorX
             y = event.getY(pIndex) * recorderConfig.scaleFactorY
             id = 0 // html node id, but we don't have it, so hardcode to 0 to align with FE
@@ -145,7 +144,7 @@ internal class ReplayGestureConverter(
         currentPositions.clear()
         listOf(
           RRWebInteractionEvent().apply {
-            timestamp = dateProvider.currentTimeMillis
+            timestamp = nowMillis()
             x = event.x * recorderConfig.scaleFactorX
             y = event.y * recorderConfig.scaleFactorY
             id = 0 // html node id, but we don't have it, so hardcode to 0 to align with FE
