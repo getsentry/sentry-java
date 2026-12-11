@@ -40,7 +40,7 @@
 
 - Core: Deprecate the legacy clock APIs `ICurrentDateProvider.getCurrentTimeMillis()`, `CurrentDateProvider.getInstance()`, `DateUtils.getCurrentDateTime()` and `AndroidDateUtils.getCurrentSentryDateTime()` in favor of `io.sentry.time` ([#6863](https://github.com/getsentry/sentry-java/pull/6863))
 - Core: Deprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getExecutorService()`, `setExecutorService()`, `getEnvelopeDiskCache()` and `setEnvelopeDiskCache()`. The SDK manages its serializer, executor and envelope cache itself, and 9.0 removes these accessors ([#6883](https://github.com/getsentry/sentry-java/pull/6883))
-- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which reads the wall clock from `SentryOptions.getEpochClock()`, and deprecate the constructors that take an `ICurrentDateProvider` ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
+- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider` ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
 
 ## 8.67.0
 

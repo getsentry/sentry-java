@@ -45,6 +45,7 @@ import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
 import io.sentry.cache.tape.QueueFile
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
@@ -53,6 +54,8 @@ import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
+import io.sentry.time.EpochClock
+import io.sentry.time.Timestamp
 import io.sentry.transport.CurrentDateProvider
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
@@ -253,14 +256,25 @@ class ReplayIntegrationTest {
   }
 
   @Test
-  fun `starts a session recording without a date provider`() {
+  fun `reads the wall clock from the internal services without a date provider`() {
+    var clockReads = 0
+    val epochClock = EpochClock {
+      clockReads++
+      Timestamp.ofEpochNanos(1_000_000_000L)
+    }
+    val services =
+      InternalServices.builder()
+        .epochClock(epochClock)
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .buildForTest()
     val replay = fixture.getSut(context, dateProvider = null)
 
-    replay.register(fixture.scopes, fixture.options)
+    replay.register(fixture.scopes, fixture.options, services)
     replay.start()
 
     assertTrue(replay.isRecording)
     assertNotEquals(SentryId.EMPTY_ID, fixture.scope.replayId)
+    assertTrue(clockReads > 0)
   }
 
   @Test
