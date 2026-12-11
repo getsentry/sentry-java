@@ -17,6 +17,12 @@
 
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
 
+### Dependencies
+
+- Bump Native SDK from v0.17.7 to v0.17.8 ([#6909](https://github.com/getsentry/sentry-java/pull/6909))
+  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0178)
+  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.7...0.17.8)
+
 ## 8.68.0
 
 ### Behavioral Changes
