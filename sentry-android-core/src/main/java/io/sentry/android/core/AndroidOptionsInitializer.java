@@ -517,9 +517,7 @@ final class AndroidOptionsInitializer {
       services.distributionController(distribution);
       options.addIntegration(distribution);
     }
-    options
-        .getFeedbackOptions()
-        .setFormHandler(new SentryAndroidOptions.AndroidUserFeedbackFormHandler());
+    services.feedbackFormHandler(new SentryAndroidOptions.AndroidUserFeedbackFormHandler());
   }
 
   /**

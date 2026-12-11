@@ -10,6 +10,7 @@ import io.sentry.JsonSerializer;
 import io.sentry.NoOpAppStartExtender;
 import io.sentry.NoOpDistributionApi;
 import io.sentry.SentryExecutorService;
+import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.cache.EnvelopeCache;
@@ -49,6 +50,7 @@ public final class InternalServices {
   private final @NotNull MonotonicTicker monotonicTicker;
   private final @Nullable IAppStartExtender appStartExtender;
   private final @Nullable IDistributionApi distributionController;
+  private final @Nullable SentryFeedbackOptions.IFormHandler feedbackFormHandler;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
@@ -59,6 +61,7 @@ public final class InternalServices {
         Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
     this.appStartExtender = builder.appStartExtender;
     this.distributionController = builder.distributionController;
+    this.feedbackFormHandler = builder.feedbackFormHandler;
   }
 
   public static @NotNull Builder builder() {
@@ -106,6 +109,10 @@ public final class InternalServices {
 
   public @NotNull IDistributionApi getDistributionController() {
     return require(distributionController, "distributionController");
+  }
+
+  public @NotNull SentryFeedbackOptions.IFormHandler getFeedbackFormHandler() {
+    return require(feedbackFormHandler, "feedbackFormHandler");
   }
 
   // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
@@ -169,6 +176,7 @@ public final class InternalServices {
     private @Nullable MonotonicTicker monotonicTicker;
     private @Nullable IAppStartExtender appStartExtender;
     private @Nullable IDistributionApi distributionController;
+    private @Nullable SentryFeedbackOptions.IFormHandler feedbackFormHandler;
 
     private Builder() {}
 
@@ -217,6 +225,12 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder feedbackFormHandler(
+        final @NotNull SentryFeedbackOptions.IFormHandler feedbackFormHandler) {
+      this.feedbackFormHandler = feedbackFormHandler;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
@@ -235,6 +249,10 @@ public final class InternalServices {
 
     public boolean hasAppStartExtender() {
       return appStartExtender != null;
+    }
+
+    public boolean hasFeedbackFormHandler() {
+      return feedbackFormHandler != null;
     }
 
     /** Creates the default for every internal service that wasn't set. */
@@ -257,6 +275,13 @@ public final class InternalServices {
       }
       if (distributionController == null) {
         distributionController = NoOpDistributionApi.getInstance();
+      }
+      if (feedbackFormHandler == null) {
+        feedbackFormHandler =
+            (associatedEventId, configurator) ->
+                options
+                    .getLogger()
+                    .log(SentryLevel.WARNING, "showForm() can only be called in Android.");
       }
       return new InternalServices(this);
     }

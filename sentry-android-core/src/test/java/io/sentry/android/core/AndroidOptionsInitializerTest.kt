@@ -1117,7 +1117,7 @@ class AndroidOptionsInitializerTest {
   @Test
   fun `AndroidUserFeedbackFormHandler is set as feedback form handler`() {
     fixture.initSut()
-    assertIs<AndroidUserFeedbackFormHandler>(fixture.sentryOptions.feedbackOptions.formHandler)
+    assertIs<AndroidUserFeedbackFormHandler>(fixture.services.buildForTest().feedbackFormHandler)
   }
 
   @Test

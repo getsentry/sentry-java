@@ -653,7 +653,9 @@ public final class SentryFeedbackOptions {
    * Sets the form handler to be used to show the feedback form.
    *
    * @param iFormHandler the form handler to be used to show the feedback form
+   * @deprecated the form handler is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   public void setFormHandler(final @NotNull IFormHandler iFormHandler) {
     this.iFormHandler = iFormHandler;
@@ -663,7 +665,9 @@ public final class SentryFeedbackOptions {
    * Gets the form handler to be used to show the feedback form.
    *
    * @return the form handler to be used to show the feedback form
+   * @deprecated the form handler is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   public @NotNull IFormHandler getFormHandler() {
     return iFormHandler;

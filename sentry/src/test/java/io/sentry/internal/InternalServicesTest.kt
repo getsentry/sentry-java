@@ -6,6 +6,7 @@ import io.sentry.IDistributionApi
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
+import io.sentry.SentryFeedbackOptions
 import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
@@ -300,5 +301,20 @@ class InternalServicesTest {
     )
 
     assertThat(options.distributionController).isSameInstanceAs(platformController)
+  }
+
+  @Test
+  fun `the platform's feedback form handler wins and the options getter sees it`() {
+    val platformHandler = mock<SentryFeedbackOptions.IFormHandler>()
+    val options = SentryOptions().apply { feedbackOptions.setFormHandler(mock()) }
+
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().executorService(mock()).feedbackFormHandler(platformHandler),
+        options,
+      )
+
+    assertThat(services.feedbackFormHandler).isSameInstanceAs(platformHandler)
+    assertThat(options.feedbackOptions.formHandler).isSameInstanceAs(platformHandler)
   }
 }
