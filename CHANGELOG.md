@@ -11,6 +11,10 @@
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 
+### Internal
+
+- Session Replay: Let hybrid SDKs, such as `sentry-unity`, record replays with their own recorder, set with `ReplayIntegration.setRecorder`, and hand in frames as raw pixels ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
+
 ## 8.68.0
 
 ### Behavioral Changes
