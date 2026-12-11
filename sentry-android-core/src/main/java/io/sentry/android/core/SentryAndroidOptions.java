@@ -15,6 +15,7 @@ import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanStatus;
+import io.sentry.android.core.cache.AndroidEnvelopeCache;
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.RootChecker;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
@@ -159,17 +160,6 @@ public final class SentryAndroidOptions extends SentryOptions {
    * <p>Default is 5000 = 5s.
    */
   private long startupCrashFlushTimeoutMillis = 5000; // 5s
-
-  /**
-   * Controls the threshold after the application startup time, within which a crash should happen
-   * to be considered a Startup Crash.
-   *
-   * <p>Startup Crashes are sent on {@link Sentry#init()} in a blocking way, controlled by {@link
-   * SentryAndroidOptions#startupCrashFlushTimeoutMillis}.
-   *
-   * <p>Default is 2000 = 2s.
-   */
-  private final long startupCrashDurationThresholdMillis = 2000; // 2s
 
   private boolean enableFramesTracking = true;
 
@@ -630,10 +620,14 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns the Startup Crash duration threshold in Millis
    *
    * @return the threshold in Millis
+   * @deprecated the threshold is a constant of the SDK; it will be removed in 9.0.
    */
+  // Not @InlineMe: callers shouldn't move to the SDK-internal constant either.
+  @SuppressWarnings("InlineMeSuggester")
+  @Deprecated
   @ApiStatus.Internal
   public long getStartupCrashDurationThresholdMillis() {
-    return startupCrashDurationThresholdMillis;
+    return AndroidEnvelopeCache.STARTUP_CRASH_DURATION_THRESHOLD_MILLIS;
   }
 
   /**

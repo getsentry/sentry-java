@@ -37,6 +37,12 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
   public static final String LAST_TOMBSTONE_REPORT = "last_tombstone_report";
   public static final String LAST_MEMORY_LIMITER_REPORT = "last_memory_limiter_report";
 
+  /**
+   * A crash within this time after SDK init counts as a startup crash: the next {@code Sentry.init}
+   * blocks until it is sent, up to a timeout.
+   */
+  public static final long STARTUP_CRASH_DURATION_THRESHOLD_MILLIS = 2000;
+
   public AndroidEnvelopeCache(final @NotNull SentryAndroidOptions options) {
     super(
         options,
@@ -65,7 +71,7 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
     if (HintUtils.hasType(hint, UncaughtExceptionHandlerIntegration.UncaughtExceptionHint.class)
         && sdkInitStopwatch != null) {
       final long timeSinceSdkInit = sdkInitStopwatch.elapsed(TimeUnit.MILLISECONDS);
-      if (timeSinceSdkInit <= options.getStartupCrashDurationThresholdMillis()) {
+      if (timeSinceSdkInit <= STARTUP_CRASH_DURATION_THRESHOLD_MILLIS) {
         options
             .getLogger()
             .log(
