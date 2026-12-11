@@ -145,9 +145,10 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
     }
     val unitTest = "test${name.replaceFirstChar(Char::uppercase)}UnitTest"
     // Keeps them out of `check`, which runs the test build type's unit tests only, like without a
-    // matrix. `check` reaches every variant's unit tests through AGP's `test` and, in a Kotlin
-    // Multiplatform module, through KGP's `allTests`. Both add those dependencies after the build
-    // script runs, so they can only be removed in afterEvaluate.
+    // matrix. For example, `composeUi` at 1.8.3 adds the build type `composeUi1_8_3`, and AGP makes
+    // `test` depend on its `testComposeUi1_8_3UnitTest`. In a Kotlin Multiplatform module, such as
+    // sentry-compose, KGP's `allTests`, which `check` also runs, depends on it too. Both add those
+    // dependencies after the build script runs, so they can only be removed in afterEvaluate.
     project.afterEvaluate {
       project.tasks
         .named { it == "test" || it == "allTests" }
@@ -160,9 +161,15 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
 }
 
 /**
- * Returns this task dependency without the task named [name], or null when it is that task. AGP
- * adds the tasks to `test` as `TaskProvider`s. KGP adds them to `allTests` inside a provider of a
- * list of providers of task lists, so this looks inside providers and lists.
+ * Returns this task dependency without the task named [name], or null when it is that task.
+ *
+ * AGP adds each unit test to `test` as a `TaskProvider`. KGP adds them to `allTests` as one
+ * provider of a list of providers of task lists, so this looks inside providers and lists:
+ * ```
+ * test:     [provider(task 'testReleaseUnitTest'), provider(task 'testComposeUi1_8_3UnitTest')]
+ * allTests: [provider { [provider { [task 'testReleaseUnitTest'] },
+ *                        provider { [task 'testComposeUi1_8_3UnitTest'] }] }]
+ * ```
  */
 private fun Any.withoutTask(name: String): Any? =
   when (this) {
