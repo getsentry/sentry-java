@@ -41,6 +41,7 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.junit.Rule
@@ -555,6 +556,71 @@ class BufferCaptureStrategyTest {
       "The replayId must be set first, so when we clean up stale replays" +
         "the current replay cache folder is not being deleted.",
     )
+  }
+
+  @Test
+  fun `buffered segment keeps its own video after earlier segment expires`() {
+    val replayId = SentryId()
+    val replayCacheDir = tmpDir.newFolder("replay_$replayId")
+    val strategy = fixture.getSut(replayCacheDir = replayCacheDir)
+    strategy.start(0, replayId)
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    var firstFrameTimestamp = fixture.now
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenAnswer { firstFrameTimestamp }
+
+    var encodedCount = 0
+    val createdVideos = mutableListOf<File>()
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer { invocation ->
+        val videoFile = invocation.arguments[7] as File
+        videoFile.writeText("video-${encodedCount++}")
+        createdVideos += videoFile
+        GeneratedVideo(videoFile, 5, VIDEO_DURATION)
+      }
+
+    val capturedReplays = mutableListOf<SentryReplayEvent>()
+    whenever(fixture.scopes.captureReplay(any(), any())).thenAnswer { invocation ->
+      capturedReplays += invocation.arguments[0] as SentryReplayEvent
+      SentryId()
+    }
+
+    // Buffer segment 0 on pause
+    strategy.pause()
+
+    // Buffer segment 1 on configuration change; currentSegment becomes 2
+    fixture.elapse(9_000L)
+    firstFrameTimestamp = fixture.now
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    // Expire segment 0 (bufferLimit = now - 30_000 > segment0 end);
+    // segment 1 is renumbered to 0 and currentSegment drops back to 1
+    fixture.elapse(30_000L)
+    firstFrameTimestamp = fixture.now
+    strategy.onScreenshotRecorded {}
+
+    // Error triggers captureReplay: current segment encodes at segmentId 1
+    fixture.elapse(1_000L)
+    strategy.captureReplay(false) {}
+
+    assertFalse(createdVideos[0].exists())
+    assertEquals(2, capturedReplays.size)
+    assertEquals(0, capturedReplays[0].segmentId)
+    assertEquals(1, capturedReplays[1].segmentId)
+    assertNotEquals(capturedReplays[0].videoFile, capturedReplays[1].videoFile)
+    assertEquals("video-1", capturedReplays[0].videoFile!!.readText())
+    assertEquals("video-2", capturedReplays[1].videoFile!!.readText())
   }
 
   /** The recording payload of every captured segment, in capture order, with its segment id. */
