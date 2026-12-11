@@ -144,10 +144,10 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
       unitTest.runtimeConfiguration.force(forced)
     }
     val unitTest = "test${name.replaceFirstChar(Char::uppercase)}UnitTest"
-    // Keeps them out of `test` and `check`, which run the test build type's unit tests only, like
-    // without a matrix. AGP creates `test` and makes it depend on every variant's unit tests after
-    // the build script runs, so the dependency can only be removed in afterEvaluate. In a Kotlin
-    // Multiplatform module, `allTests` depends on them too, through providers of the tasks.
+    // Keeps them out of `check`, which runs the test build type's unit tests only, like without a
+    // matrix. `check` reaches every variant's unit tests through AGP's `test` and, in a Kotlin
+    // Multiplatform module, through KGP's `allTests`. Both add those dependencies after the build
+    // script runs, so they can only be removed in afterEvaluate.
     project.afterEvaluate {
       project.tasks
         .named { it == "test" || it == "allTests" }
@@ -159,7 +159,11 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
   }
 }
 
-/** This dependency without the task named [name], or null if it is that task. */
+/**
+ * Returns this task dependency without the task named [name], or null when it is that task. AGP
+ * adds the tasks to `test` as `TaskProvider`s. KGP adds them to `allTests` inside a provider of a
+ * list of providers of task lists, so this looks inside providers and lists.
+ */
 private fun Any.withoutTask(name: String): Any? =
   when (this) {
     is TaskProvider<*> -> takeUnless { it.name == name }
