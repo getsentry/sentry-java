@@ -7,7 +7,6 @@ import io.sentry.android.replay.ScreenshotRecorderConfig
 import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionMoveEvent
 import io.sentry.time.TestMonotonicTicker
-import io.sentry.transport.ICurrentDateProvider
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,8 +30,8 @@ class ReplayGestureConverterTest {
     }
 
     fun getSut(
-      dateProvider: ICurrentDateProvider = ICurrentDateProvider { now },
-    ): ReplayGestureConverter = ReplayGestureConverter(dateProvider, ticker)
+      nowMillis: () -> Long = { now },
+    ): ReplayGestureConverter = ReplayGestureConverter(nowMillis, ticker)
   }
 
   private val fixture = Fixture()

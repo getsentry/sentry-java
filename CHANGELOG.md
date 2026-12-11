@@ -16,6 +16,7 @@
 ### Internal
 
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
+- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider` ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
 
 ## 8.68.0
 

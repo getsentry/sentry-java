@@ -42,8 +42,9 @@ import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebOptionsEvent
+import io.sentry.time.EpochClock
 import io.sentry.time.TestMonotonicTicker
-import io.sentry.transport.ICurrentDateProvider
+import io.sentry.time.Timestamp
 import java.io.File
 import java.util.Date
 import java.util.concurrent.ScheduledExecutorService
@@ -174,7 +175,7 @@ class SessionCaptureStrategyTest {
     }
 
     fun getSut(
-      dateProvider: ICurrentDateProvider = ICurrentDateProvider { now },
+      nowMillis: () -> Long = { now },
       replayCacheDir: File? = null,
       replayExecutor: ScheduledExecutorService = mock {
         doAnswer { invocation ->
@@ -189,7 +190,7 @@ class SessionCaptureStrategyTest {
       return SessionCaptureStrategy(
         options,
         scopes,
-        dateProvider,
+        EpochClock { Timestamp.ofEpochNanos(MILLISECONDS.toNanos(nowMillis())) },
         ticker,
         replayExecutor,
         mock {
