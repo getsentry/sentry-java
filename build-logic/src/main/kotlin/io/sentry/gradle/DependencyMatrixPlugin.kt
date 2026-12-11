@@ -8,8 +8,10 @@ import groovy.json.JsonSlurper
 import javax.inject.Inject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.file.FileCollection
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
@@ -142,17 +144,41 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
       unitTest.runtimeConfiguration.force(forced)
     }
     val unitTest = "test${name.replaceFirstChar(Char::uppercase)}UnitTest"
-    // Keeps them out of `test` and `check`, which run the test build type's unit tests only, like
-    // without a matrix. AGP creates `test` and makes it depend on every variant's unit tests after
-    // the build script runs, so the dependency can only be removed in afterEvaluate.
+    // Keeps them out of `check`, which runs the test build type's unit tests only, like without a
+    // matrix. For example, `composeUi` at 1.8.3 adds the build type `composeUi1_8_3`, and AGP makes
+    // `test` depend on its `testComposeUi1_8_3UnitTest`. In a Kotlin Multiplatform module, such as
+    // sentry-compose, KGP's `allTests`, which `check` also runs, depends on it too. Both add those
+    // dependencies after the build script runs, so they can only be removed in afterEvaluate.
     project.afterEvaluate {
-      project.tasks.named("test") {
-        setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name == unitTest })
-      }
+      project.tasks
+        .named { it == "test" || it == "allTests" }
+        .configureEach {
+          setDependsOn(dependsOn.mapNotNull { it.withoutTask(unitTest) })
+        }
     }
     return unitTest
   }
 }
+
+/**
+ * Returns this task dependency without the task named [name], or null when it is that task.
+ *
+ * AGP adds each unit test to `test` as a `TaskProvider`. KGP adds them to `allTests` as one
+ * provider of a list of providers of task lists, so this looks inside providers and lists:
+ * ```
+ * test:     [provider(task 'testReleaseUnitTest'), provider(task 'testComposeUi1_8_3UnitTest')]
+ * allTests: [provider { [provider { [task 'testReleaseUnitTest'] },
+ *                        provider { [task 'testComposeUi1_8_3UnitTest'] }] }]
+ * ```
+ */
+private fun Any.withoutTask(name: String): Any? =
+  when (this) {
+    is TaskProvider<*> -> takeUnless { it.name == name }
+    is Task -> takeUnless { it.name == name }
+    is Provider<*> -> map { it.withoutTask(name) ?: emptyList<Any>() }
+    is Iterable<*> -> mapNotNull { it?.withoutTask(name) }
+    else -> this
+  }
 
 /**
  * The test suites of a JVM module that run on [version]. The suites and the module compile once,
