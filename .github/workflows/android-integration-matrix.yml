@@ -1,4 +1,4 @@
-name: Android Dependency Matrix
+name: Android Integration Matrix
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-dependency-matrix:
+  android-integration-matrix:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     name: ${{ matrix.name }} Matrix

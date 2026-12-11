@@ -132,7 +132,7 @@ android {
 }
 
 // The gesture and view hierarchy integrations read Compose internals, which change between Compose
-// versions. .github/workflows/android-dependency-matrix.yml runs each version's task.
+// versions. .github/workflows/android-integration-matrix.yml runs each version's task.
 dependencyMatrix {
   androidUnitTests(
     name = "composeUi",
