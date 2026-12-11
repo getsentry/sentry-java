@@ -326,7 +326,7 @@ constructor(
     scopes?.configureScope { it.replayId = current.replayId }
     if (isTerminating == true) {
       // A main-thread crash blocks the looper while flushing, so mark termination synchronously.
-      current.captureStrategy?.captureReplay(true) {}
+      current.captureStrategy?.captureReplay(true) { _, _ -> }
     } else {
       enqueueOnMainThread {
         captureCurrentReplay(current.generation, current.replayId) { strategy, onSegmentSent ->
@@ -340,7 +340,7 @@ constructor(
   private fun captureCurrentReplay(
     expectedGeneration: Long,
     expectedReplayId: SentryId,
-    capture: (CaptureStrategy, (Date) -> Unit) -> Unit,
+    capture: (CaptureStrategy, (Int, Date) -> Unit) -> Unit,
   ) {
     val current = state.get()
     val strategy = current.captureStrategy
@@ -359,12 +359,13 @@ constructor(
 
     // Convert before capturing, so the callback knows which strategy continues the replay.
     val activeStrategy = strategy.convert()
-    capture(strategy) { newTimestamp ->
-      // Runs on the replay executor, which the converted strategy shares. Advancing the segment
-      // here lands before any segment the converted strategy creates later (e.g. on stop), so the
-      // flushed segment id is not reused. A stale strategy (stopped or restarted replay) is not
-      // in the state anymore, so updating it has no effect.
-      activeStrategy.currentSegment++
+    capture(strategy) { sentSegmentId, newTimestamp ->
+      // Runs on the replay executor, which the converted strategy shares. Setting the next segment
+      // from the sent segment id lands before any segment the converted strategy creates later
+      // (e.g. on stop), even if queued buffer tasks changed currentSegment after convert() ran.
+      // A stale strategy (stopped or restarted replay) is not in the state anymore, so updating it
+      // has no effect.
+      activeStrategy.currentSegment = sentSegmentId + 1
       activeStrategy.segmentTimestamp = newTimestamp
       activeStrategy.isFlushed = true
     }
