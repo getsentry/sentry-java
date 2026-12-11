@@ -120,6 +120,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
+        sentryOptions.timerExecutorService,
         services,
         if (useRealContext) context else mockContext,
         BuildInfoProvider(AndroidLogger()),
@@ -172,6 +173,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
+        sentryOptions.timerExecutorService,
         services,
         context,
         buildInfo,

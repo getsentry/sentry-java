@@ -182,6 +182,10 @@ class SentryTest {
     initForTest { it.dsn = dsn }
     val services = assertNotNull(InternalServices.getCurrent())
     assertSame(Sentry.getCurrentScopes().options.executorService, services.executorService)
+    assertSame(
+      Sentry.getCurrentScopes().options.timerExecutorService,
+      services.timerExecutorService,
+    )
 
     Sentry.close()
     assertNull(InternalServices.getCurrent())
@@ -962,6 +966,33 @@ class SentryTest {
         ),
         any(),
       )
+  }
+
+  @Test
+  fun `init replaces a timer executor that a previous init closed`() {
+    val options = SentryOptions().apply { dsn = this@SentryTest.dsn }
+    initForTest(options)
+    val closed = options.timerExecutorService
+    Sentry.close()
+    assertTrue(closed.isClosed)
+
+    initForTest(options)
+
+    val timerExecutorService = assertNotNull(InternalServices.getCurrent()).timerExecutorService
+    assertNotSame(closed, timerExecutorService)
+    assertFalse(timerExecutorService.isClosed)
+    assertSame(timerExecutorService, options.timerExecutorService)
+  }
+
+  @Test
+  fun `a restart leaves the previous timer executor running`() {
+    initForTest { it.dsn = dsn }
+    val previous = assertNotNull(InternalServices.getCurrent()).timerExecutorService
+
+    initForTest { it.dsn = dsn }
+
+    assertFalse(previous.isClosed)
+    previous.close(0)
   }
 
   @Test

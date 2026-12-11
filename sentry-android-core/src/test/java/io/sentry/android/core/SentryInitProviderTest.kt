@@ -167,6 +167,7 @@ class SentryInitProviderTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       sentryOptions,
       sentryOptions.executorService,
+      sentryOptions.timerExecutorService,
       InternalServices.builder(),
       mockContext,
       BuildInfoProvider(AndroidLogger()),

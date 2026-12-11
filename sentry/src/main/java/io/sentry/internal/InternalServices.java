@@ -40,6 +40,7 @@ public final class InternalServices {
 
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
+  private final @Nullable ISentryExecutorService timerExecutorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
   private final @NotNull EpochClock epochClock;
   private final @NotNull MonotonicTicker monotonicTicker;
@@ -47,6 +48,7 @@ public final class InternalServices {
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
+    this.timerExecutorService = builder.timerExecutorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
     this.epochClock = Objects.requireNonNull(builder.epochClock, "epochClock is required");
     this.monotonicTicker =
@@ -78,6 +80,11 @@ public final class InternalServices {
     return require(executorService, "executorService");
   }
 
+  /** The executor that schedules timeouts, such as a transaction's idle and deadline timeouts. */
+  public @NotNull ISentryExecutorService getTimerExecutorService() {
+    return require(timerExecutorService, "timerExecutorService");
+  }
+
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return require(envelopeDiskCache, "envelopeDiskCache");
   }
@@ -102,10 +109,17 @@ public final class InternalServices {
   /**
    * Shuts down the internal services that hold resources. On restart the executor finishes its
    * queued work first, because the previous init may still have tasks on it.
+   *
+   * <p>On restart the timer executor keeps running, so the idle and deadline timeouts of
+   * transactions started before the restart still fire and finish them. It stops by itself once
+   * idle.
    */
   @SuppressWarnings("FutureReturnValueIgnored")
   public void close(
       final boolean isRestarting, final long shutdownTimeoutMillis, final @NotNull ILogger logger) {
+    if (timerExecutorService != null && !isRestarting) {
+      timerExecutorService.close(shutdownTimeoutMillis);
+    }
     if (executorService == null) {
       return;
     }
@@ -148,6 +162,7 @@ public final class InternalServices {
   public static final class Builder implements HybridSdkServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
+    private @Nullable ISentryExecutorService timerExecutorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
     private @Nullable EpochClock epochClock;
     private @Nullable MonotonicTicker monotonicTicker;
@@ -169,6 +184,12 @@ public final class InternalServices {
 
     public @NotNull Builder executorService(final @NotNull ISentryExecutorService executorService) {
       this.executorService = executorService;
+      return this;
+    }
+
+    public @NotNull Builder timerExecutorService(
+        final @NotNull ISentryExecutorService timerExecutorService) {
+      this.timerExecutorService = timerExecutorService;
       return this;
     }
 
@@ -196,6 +217,10 @@ public final class InternalServices {
       return executorService != null;
     }
 
+    public boolean hasTimerExecutorService() {
+      return timerExecutorService != null;
+    }
+
     public boolean hasEpochClock() {
       return epochClock != null;
     }
@@ -211,6 +236,9 @@ public final class InternalServices {
       }
       if (executorService == null) {
         executorService = new SentryExecutorService(options);
+      }
+      if (timerExecutorService == null) {
+        timerExecutorService = SentryExecutorService.createTimerExecutor(options);
       }
       if (envelopeDiskCache == null) {
         envelopeDiskCache =

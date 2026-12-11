@@ -91,10 +91,11 @@ public final class io/sentry/android/core/AppComponentsBreadcrumbsIntegration : 
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public final class io/sentry/android/core/AppLifecycleIntegration : io/sentry/Integration, java/io/Closeable {
+public final class io/sentry/android/core/AppLifecycleIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> ()V
 	public fun close ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
 public abstract interface class io/sentry/android/core/AppStartExtension$ExtendAppStartListener {
