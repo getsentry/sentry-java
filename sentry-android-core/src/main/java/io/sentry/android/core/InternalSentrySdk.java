@@ -204,7 +204,7 @@ public final class InternalSentrySdk {
     }
 
     try {
-      final @NotNull ISerializer serializer = options.getSerializer();
+      final @NotNull ISerializer serializer = LegacyOptionsBridge.serializerOf(options);
       final @NotNull EnvelopeEventState eventState = eventStateOf(envelope, serializer);
 
       final @NotNull List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
@@ -279,7 +279,7 @@ public final class InternalSentrySdk {
 
     final @NotNull EnvelopeEventState eventState;
     try {
-      eventState = eventStateOf(envelope, options.getSerializer());
+      eventState = eventStateOf(envelope, LegacyOptionsBridge.serializerOf(options));
     } catch (Exception e) {
       // getEvent reads through a Callable, whose call() declares Exception
       options.getLogger().log(SentryLevel.ERROR, "Failed to inspect envelope events", e);

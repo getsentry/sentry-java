@@ -62,6 +62,7 @@ public final class InternalServices {
    * outside and have no other way to reach them. SDK code gets its internal services passed in
    * instead.
    */
+  @HybridSdkApi
   public static @Nullable InternalServices getCurrent() {
     return current;
   }
@@ -70,6 +71,7 @@ public final class InternalServices {
     current = services;
   }
 
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return require(serializer, "serializer");
   }

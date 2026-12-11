@@ -12,6 +12,7 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.UpdateInfo
 import io.sentry.UpdateStatus
+import io.sentry.internal.LegacyOptionsBridge
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.Future
@@ -90,7 +91,9 @@ public class DistributionIntegration(context: Context) : Integration, IDistribut
    * @return Future that will resolve to an UpdateStatus result
    */
   public override fun checkForUpdate(): Future<UpdateStatus> {
-    return sentryOptions.executorService.submit<UpdateStatus> { checkForUpdateBlocking() }
+    return LegacyOptionsBridge.executorOf(sentryOptions).submit<UpdateStatus> {
+      checkForUpdateBlocking()
+    }
   }
 
   /**

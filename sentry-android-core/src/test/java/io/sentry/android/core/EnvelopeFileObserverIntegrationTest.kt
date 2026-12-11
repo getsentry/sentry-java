@@ -37,7 +37,7 @@ class EnvelopeFileObserverIntegrationTest {
       options = SentryAndroidOptions()
       options.setLogger(logger)
       options.isDebug = true
-      services = InternalServices.builder().executorService(executorService).buildForTest()
+      services = InternalServices.builder().executorService(executorService).build(options)
       whenever(scopes.options).thenReturn(options)
 
       return object : EnvelopeFileObserverIntegration() {

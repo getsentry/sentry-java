@@ -16,6 +16,7 @@ import io.sentry.SentryEnvelope;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryIntegrationPackageStorage;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.Platform;
 import java.io.Closeable;
 import java.io.IOException;
@@ -79,7 +80,7 @@ public final class SpotlightIntegration
       final HttpURLConnection connection = createConnection(spotlightConnectionUrl);
       try (final OutputStream outputStream = connection.getOutputStream();
           final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-        options.getSerializer().serialize(envelope, gzip);
+        LegacyOptionsBridge.serializerOf(options).serialize(envelope, gzip);
       } catch (Throwable e) {
         logger.log(
             ERROR, "An exception occurred while submitting the envelope to the Sentry server.", e);

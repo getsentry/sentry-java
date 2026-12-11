@@ -65,6 +65,11 @@ public final class FeedbackShakeIntegration
     this.shakeDetector = new SentryShakeDetector(io.sentry.NoOpLogger.getInstance());
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options));

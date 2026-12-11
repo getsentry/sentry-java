@@ -5,6 +5,7 @@ import android.annotation.TargetApi
 import io.sentry.ReplayRecording
 import io.sentry.SentryOptions
 import io.sentry.android.replay.ReplayCache
+import io.sentry.internal.LegacyOptionsBridge
 import io.sentry.rrweb.RRWebEvent
 import java.io.BufferedWriter
 import java.io.StringWriter
@@ -47,12 +48,12 @@ internal class PersistableLinkedList(
     if (options.threadChecker.isMainThread) {
       persistingExecutor.submit {
         val stringWriter = StringWriter()
-        options.serializer.serialize(recording, BufferedWriter(stringWriter))
+        LegacyOptionsBridge.serializerOf(options).serialize(recording, BufferedWriter(stringWriter))
         cache.persistSegmentValues(propertyName, stringWriter.toString())
       }
     } else {
       val stringWriter = StringWriter()
-      options.serializer.serialize(recording, BufferedWriter(stringWriter))
+      LegacyOptionsBridge.serializerOf(options).serialize(recording, BufferedWriter(stringWriter))
       cache.persistSegmentValues(propertyName, stringWriter.toString())
     }
   }
