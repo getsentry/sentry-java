@@ -123,38 +123,25 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
         CollectionUtils.size(envelope.getItems()));
     int currentItem = 0;
 
+    // With exactly one event, transaction or feedback, its attachments travel as raw items in its
+    // envelope, so they keep all bytes and headers and get dropped together with it. With zero or
+    // several parents the owner is ambiguous, so attachments keep the per-item path.
     int parentCount = 0;
-    boolean transactionParent = false;
+    final List<SentryEnvelopeItem> attachmentItems = new ArrayList<>();
     for (final SentryEnvelopeItem item : envelope.getItems()) {
-      if (item.getHeader() != null
-          && (SentryItemType.Event.equals(item.getHeader().getType())
-              || SentryItemType.Transaction.equals(item.getHeader().getType()))) {
+      final @Nullable SentryEnvelopeItemHeader header = item.getHeader();
+      if (header == null) {
+        continue;
+      }
+      if (SentryItemType.Event.equals(header.getType())
+          || SentryItemType.Transaction.equals(header.getType())
+          || SentryItemType.Feedback.equals(header.getType())) {
         parentCount++;
-        transactionParent = SentryItemType.Transaction.equals(item.getHeader().getType());
+      } else if (SentryItemType.Attachment.equals(header.getType())) {
+        attachmentItems.add(item);
       }
     }
-
-    final List<Attachment> attachments = new ArrayList<>();
-    if (parentCount == 1) {
-      // Collect before dispatch so attachments may precede or follow their parent. Multiple parents
-      // are ambiguous and retain the legacy per-item path.
-      for (final SentryEnvelopeItem item : envelope.getItems()) {
-        final SentryEnvelopeItemHeader header = item.getHeader();
-        if (header != null
-            && SentryItemType.Attachment.equals(header.getType())
-            && header.getFileName() != null) {
-          attachments.add(
-              new Attachment(
-                  () -> item.getData(),
-                  header.getFileName(),
-                  header.getContentType(),
-                  header.getAttachmentType(),
-                  transactionParent));
-        }
-      }
-    }
-    // Hint.clear() leaves attachments intact, so restore this snapshot after each grouped capture.
-    final List<Attachment> originalAttachments = hint.getAttachments();
+    final boolean groupAttachments = parentCount == 1 && !attachmentItems.isEmpty();
 
     for (final SentryEnvelopeItem item : envelope.getItems()) {
       currentItem++;
@@ -163,9 +150,7 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
         logger.log(SentryLevel.ERROR, "Item %d has no header", currentItem);
         continue;
       }
-      if (parentCount == 1
-          && SentryItemType.Attachment.equals(item.getHeader().getType())
-          && item.getHeader().getFileName() != null) {
+      if (groupAttachments && SentryItemType.Attachment.equals(item.getHeader().getType())) {
         // Even an invalid or filtered parent owns these attachments. Never send them on their own.
         continue;
       }
@@ -186,12 +171,10 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
               continue;
             }
             try {
-              hint.addAttachments(attachments);
+              hint.setEnvelopeItems(groupAttachments ? attachmentItems : null);
               scopes.captureEvent(event, hint);
             } finally {
-              if (!attachments.isEmpty()) {
-                hint.replaceAttachments(originalAttachments);
-              }
+              hint.setEnvelopeItems(null);
             }
             logItemCaptured(currentItem);
 
@@ -230,12 +213,10 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
                   .setSamplingDecision(extractSamplingDecision(traceContext));
             }
             try {
-              hint.addAttachments(attachments);
+              hint.setEnvelopeItems(groupAttachments ? attachmentItems : null);
               scopes.captureTransaction(transaction, traceContext, hint);
             } finally {
-              if (!attachments.isEmpty()) {
-                hint.replaceAttachments(originalAttachments);
-              }
+              hint.setEnvelopeItems(null);
             }
             logItemCaptured(currentItem);
 
@@ -248,10 +229,16 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
           logger.log(ERROR, "Item failed to process.", e);
         }
       } else {
-        // send unknown item types over the wire
+        // send unknown item types over the wire. Feedback is not processed here, so its
+        // attachments simply join it in the same envelope.
+        final List<SentryEnvelopeItem> items = new ArrayList<>();
+        items.add(item);
+        if (groupAttachments && SentryItemType.Feedback.equals(item.getHeader().getType())) {
+          items.addAll(attachmentItems);
+        }
         final SentryEnvelope newEnvelope =
             new SentryEnvelope(
-                envelope.getHeader().getEventId(), envelope.getHeader().getSdkVersion(), item);
+                envelope.getHeader().getEventId(), envelope.getHeader().getSdkVersion(), items);
         scopes.captureEnvelope(newEnvelope, hint);
         logger.log(
             SentryLevel.DEBUG,
