@@ -43,11 +43,6 @@ public final class AsyncHttpTransport implements ITransport {
   private final @NotNull HttpConnection connection;
   private volatile @Nullable Runnable currentRunnable = null;
 
-  /**
-   * @deprecated reads the envelope cache from the deprecated {@link
-   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
-   */
-  @Deprecated
   public AsyncHttpTransport(
       final @NotNull SentryOptions options,
       final @NotNull RateLimiter rateLimiter,
@@ -76,11 +71,6 @@ public final class AsyncHttpTransport implements ITransport {
         new HttpConnection(options, requestDetails, rateLimiter));
   }
 
-  /**
-   * @deprecated reads the envelope cache from the deprecated {@link
-   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
-   */
-  @Deprecated
   public AsyncHttpTransport(
       final @NotNull QueuedThreadPoolExecutor executor,
       final @NotNull SentryOptions options,
