@@ -7,8 +7,8 @@
 ▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
     saw FirstPage#1 registered (CREATED, in PagerActivity)
-    saw FirstPage#1 applied its first back stack update
-      no lease for FirstPage#1 (it isn't resumed, while PagerActivity is; it takes the lease when it resumes)
+    saw FirstPage#1 applied a back stack update
+    saw FirstPage#1 created
 ▶ Android starts FirstPage
     saw FirstPage#1 started
 ▶ Android resumes FirstPage
@@ -20,7 +20,7 @@
 ▶ Android starts PlainPage
 ▶ Android pauses FirstPage
     saw FirstPage#1 paused
-      lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
+      lease: FirstPage#1 → none
       unpublish FirstPage#1
     = lease: none; published: none
 ▶ Android resumes PlainPage

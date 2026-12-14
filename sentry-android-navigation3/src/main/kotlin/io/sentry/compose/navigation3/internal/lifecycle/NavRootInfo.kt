@@ -22,7 +22,10 @@ internal class NavRootInfo(
    */
   val activity: Activity?,
   /**
-   * A short name for the nav root in debug output, e.g., its class name, or `null` if it has none.
+   * The nav root's name in the nav lease trace, or `null` to call it `NavRoot`.
+   *
+   * Should tell nav roots apart, e.g., with [traceName], as the trace refers to each nav root only
+   * by this name.
    */
   val name: String? = null,
 )

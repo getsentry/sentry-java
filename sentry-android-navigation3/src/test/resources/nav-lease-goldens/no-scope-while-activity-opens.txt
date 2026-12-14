@@ -6,29 +6,29 @@
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
+    saw HomeActivity#1 applied a back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
+    saw HomeActivity#1 created
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
     = lease: HomeActivity#1; published: HomeActivity#1
 ▶ the SDK stops providing a scope
 ▶ Android pauses HomeActivity
     saw HomeActivity#1 paused
-      lease kept: HomeActivity#1 (no other nav root is resumed)
 ▶ Android creates DetailActivity
     saw DetailActivity created
-      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
-      unpublish skipped: HomeActivity#1 (no scope, so its nav state stays published)
+      lease: HomeActivity#1 → none
     = lease: none; published: HomeActivity#1
 ▶ Android starts DetailActivity
 ▶ Android resumes DetailActivity
+    saw DetailActivity resumed
 ▶ DetailActivity's content composes, showing Detail
     saw DetailActivity#1 registered (RESUMED, in DetailActivity)
-    saw DetailActivity#1 applied a back stack update without a scope (doesn't count as its first)
+    saw DetailActivity#1 applied a back stack update
+    saw DetailActivity#1 created
     saw DetailActivity#1 started
     saw DetailActivity#1 resumed
-      no lease for DetailActivity#1 (it hasn't applied its first back stack update)
 ▶ Android stops HomeActivity
     saw HomeActivity#1 stopped
 ▶ the SDK provides a scope again
@@ -37,6 +37,7 @@
 ▶ Android starts HomeActivity
     saw HomeActivity#1 started
 ▶ Android resumes HomeActivity
+    saw HomeActivity resumed
     saw HomeActivity#1 resumed
       lease: none → HomeActivity#1
       publish HomeActivity#1
@@ -45,5 +46,6 @@
     saw DetailActivity#1 stopped
 ▶ Android destroys DetailActivity
     saw DetailActivity#1 destroyed
+    saw DetailActivity#1 left the composition
     saw DetailActivity destroyed
-      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
+      retry the nav transaction of HomeActivity#1

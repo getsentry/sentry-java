@@ -9,15 +9,16 @@
 ▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
     saw ListFragment#1 registered (RESUMED, in HomeActivity)
-    saw ListFragment#1 applied its first back stack update
+    saw ListFragment#1 applied a back stack update
       lease: none → ListFragment#1
       publish ListFragment#1
+    saw ListFragment#1 created
     saw ListFragment#1 started
     saw ListFragment#1 resumed
     = lease: ListFragment#1; published: ListFragment#1
 ▶ Android pauses ListFragment
     saw ListFragment#1 paused
-      lease: ListFragment#1 → none (ListFragment#1 paused while HomeActivity stays resumed)
+      lease: ListFragment#1 → none
       unpublish ListFragment#1
     = lease: none; published: none
 ▶ Android stops ListFragment
@@ -25,8 +26,8 @@
 ▶ Android creates DetailFragment
 ▶ DetailFragment's content composes, showing Detail
     saw DetailFragment#1 registered (CREATED, in HomeActivity)
-    saw DetailFragment#1 applied its first back stack update
-      no lease for DetailFragment#1 (it isn't resumed, while HomeActivity is; it takes the lease when it resumes)
+    saw DetailFragment#1 applied a back stack update
+    saw DetailFragment#1 created
 ▶ Android starts DetailFragment
     saw DetailFragment#1 started
 ▶ Android resumes DetailFragment
@@ -36,9 +37,10 @@
     = lease: DetailFragment#1; published: DetailFragment#1
 ▶ Android destroys ListFragment
     saw ListFragment#1 destroyed
+    saw ListFragment#1 left the composition
 ▶ Android pauses DetailFragment
     saw DetailFragment#1 paused
-      lease: DetailFragment#1 → none (DetailFragment#1 paused while HomeActivity stays resumed)
+      lease: DetailFragment#1 → none
       unpublish DetailFragment#1
     = lease: none; published: none
 ▶ Android stops DetailFragment
@@ -46,8 +48,8 @@
 ▶ Android creates ListFragment
 ▶ ListFragment's content composes, showing List
     saw ListFragment#2 registered (CREATED, in HomeActivity)
-    saw ListFragment#2 applied its first back stack update
-      no lease for ListFragment#2 (it isn't resumed, while HomeActivity is; it takes the lease when it resumes)
+    saw ListFragment#2 applied a back stack update
+    saw ListFragment#2 created
 ▶ Android starts ListFragment
     saw ListFragment#2 started
 ▶ Android resumes ListFragment
@@ -57,3 +59,4 @@
     = lease: ListFragment#2; published: ListFragment#2
 ▶ Android destroys DetailFragment
     saw DetailFragment#1 destroyed
+    saw DetailFragment#1 left the composition

@@ -47,8 +47,10 @@ Only a device makes every row real.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
 4. **Run scenarios at every API level whose callbacks differ.** `NavLeaseGoldenTest` runs each scenario below API 29 and on API 29+.
-5. **Trace every decision, including decisions to do nothing.** A silent decision makes different paths produce the same transcript, so
-   a golden can't show which path ran or that one changed.
+5. **Trace inputs and outputs, not decisions.** The trace records what the coordinator received and what it did, which is what a device
+   check needs. Which branch of the policy ran is a question for a coverage report, not the trace: two paths that receive the same
+   events and do the same things behave the same in that scenario. A decision that does nothing shows up as an event with nothing
+   nested under it.
 6. **Leave events no app flow produces to unit tests.** Missing scopes, races, and defensive checks belong in `NavLeaseCoordinatorTest`,
    where a scenario's realism doesn't matter.
 

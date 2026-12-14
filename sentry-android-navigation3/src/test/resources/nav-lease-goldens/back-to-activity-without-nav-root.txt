@@ -10,23 +10,24 @@
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
     saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
+    saw HomeActivity#1 applied a back stack update
       lease: none → HomeActivity#1
       publish HomeActivity#1
+    saw HomeActivity#1 created
     saw HomeActivity#1 started
     saw HomeActivity#1 resumed
     = lease: HomeActivity#1; published: HomeActivity#1
 ▶ Android stops SettingsActivity
 ▶ Android pauses HomeActivity
     saw HomeActivity#1 paused
-      lease kept: HomeActivity#1 (no other nav root is resumed)
 ▶ Android starts SettingsActivity
 ▶ Android resumes SettingsActivity
     saw SettingsActivity resumed
-      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and SettingsActivity is taken to cover it)
+      lease: HomeActivity#1 → none
       unpublish HomeActivity#1
     = lease: none; published: none
 ▶ Android stops HomeActivity
     saw HomeActivity#1 stopped
 ▶ Android destroys HomeActivity
     saw HomeActivity#1 destroyed
+    saw HomeActivity#1 left the composition

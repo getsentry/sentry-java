@@ -367,7 +367,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+        coordinator.register(scopes, NavRootInfo(lifecycle, activity, label), Publisher(label))
       registration?.onBackStackUpdate()
     }
 

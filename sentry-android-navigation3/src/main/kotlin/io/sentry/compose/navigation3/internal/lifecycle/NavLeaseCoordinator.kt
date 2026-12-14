@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import android.app.Activity
 import android.os.Build
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.Lifecycle.Event.ON_CREATE
 import androidx.lifecycle.Lifecycle.Event.ON_DESTROY
 import androidx.lifecycle.Lifecycle.Event.ON_PAUSE
 import androidx.lifecycle.Lifecycle.Event.ON_RESUME
@@ -42,7 +43,10 @@ import java.lang.ref.WeakReference
  */
 @Suppress("TooManyFunctions")
 internal class NavLeaseCoordinator(
-  /** Records each event this coordinator handles and the lease decisions it makes. */
+  /**
+   * Records what crosses this coordinator's boundary: the events it receives, each change of
+   * leaseholder, and its calls to nav roots' publishers.
+   */
   private val tracer: NavLeaseTracer = LoggerNavLeaseTracer,
   /**
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
@@ -53,8 +57,20 @@ internal class NavLeaseCoordinator(
   /** A list of all possible leaseholders. */
   private val candidates = mutableListOf<Candidate>()
 
-  /** The actual leaseholder. */
+  /**
+   * The actual leaseholder.
+   *
+   * Traces each change, so that every way the lease moves shows up in the trace without each
+   * decision tracing it.
+   */
   private var leaseHolder: Candidate? = null
+    set(value) {
+      val previous = field
+      field = value
+      if (previous !== value) {
+        (value ?: previous)?.trace { "  lease: ${previous.label} → ${value.label}" }
+      }
+    }
 
   /** The last candidate to publish nav state, even if it no longer holds the lease. */
   private var lastPublisher: Candidate? = null
@@ -64,9 +80,6 @@ internal class NavLeaseCoordinator(
    * resumed state.
    */
   private var resumeOrder: Long = 0
-
-  /** How many candidates have registered under each name, to number them in traces. */
-  private val registrationsByName = mutableMapOf<String, Int>()
 
   /**
    * Reports the host application's Activities to this coordinator so that it can detect whether a
@@ -95,20 +108,17 @@ internal class NavLeaseCoordinator(
     val name = rootInfo.name ?: "NavRoot"
 
     if (lifecycleState == Lifecycle.State.DESTROYED) {
-      trace(scopes.options) { "nav root $name not registered (its lifecycle is already destroyed)" }
+      trace(scopes.options) { "$name not registered (DESTROYED)" }
       return null
     }
 
     rootInfo.activity?.application?.let { activityWatcher.watch(it) }
 
     val initialResumeOrder = if (lifecycleState == Lifecycle.State.RESUMED) ++resumeOrder else 0
-    val number = (registrationsByName[name] ?: 0) + 1
-    registrationsByName[name] = number
-    val candidate =
-      Candidate(rootInfo, "$name#$number", lifecycleState, initialResumeOrder, publisher, scopes)
+    val candidate = Candidate(rootInfo, name, lifecycleState, initialResumeOrder, publisher, scopes)
     candidate.trace {
       val host = rootInfo.activity?.debugName ?: "an unknown Activity"
-      "${candidate.label} registered ($lifecycleState, in $host)"
+      "$name registered ($lifecycleState, in $host)"
     }
 
     // Only list the candidate once addObserver() succeeds, so a failure can't leave behind a
@@ -128,7 +138,6 @@ internal class NavLeaseCoordinator(
     }
 
     candidate.hasHandledFirstUpdate = true
-    candidate.trace { "${candidate.label} applied its first back stack update" }
 
     val holder = leaseHolder
 
@@ -140,59 +149,27 @@ internal class NavLeaseCoordinator(
       candidate.state != Lifecycle.State.RESUMED &&
         (holder?.state == Lifecycle.State.RESUMED || candidate.isHostActivityResumed)
 
-    when {
-      !candidate.canAcquireLeaseOnFirstUpdate ->
-        candidate.trace {
-          val since = if (candidate.wasStopped) "stopped" else "paused"
-          "  no lease for ${candidate.label} (it isn't resumed, and it has $since since it registered)"
-        }
-      isBesideResumedContent ->
-        candidate.trace {
-          val resumed =
-            if (holder?.state == Lifecycle.State.RESUMED) {
-              "the leaseholder, ${holder.label}, is"
-            } else {
-              "${candidate.hostName} is"
-            }
-          "  no lease for ${candidate.label} (it isn't resumed, while $resumed; it takes the " +
-            "lease when it resumes)"
-        }
-      else -> transferLeaseTo(candidate, scope)
+    if (candidate.canAcquireLeaseOnFirstUpdate && !isBesideResumedContent) {
+      transferLeaseTo(candidate, scope)
     }
   }
 
-  /**
-   * Hands the lease to [next], which is resumed, or releases it if [scope] is unavailable. Traces
-   * that [next] is resumed as the reason.
-   */
-  private fun handOffLease(next: Candidate, scope: IScope?) {
+  /** Hands the lease to [next], or releases it if [scope] is unavailable. */
+  private fun handOffLease(next: Candidate?, scope: IScope?) {
     if (scope != null) {
-      transferLeaseTo(next, scope, reason = "${next.label} is resumed")
+      transferLeaseTo(next, scope)
     } else {
-      leaseHolder?.trace { "  lease: ${leaseHolder.label} → none (no scope to hand it off)" }
       leaseHolder = null
     }
   }
 
-  /**
-   * Hands the lease to [candidate], or releases it given `null`. Traces the handoff as coming from
-   * [from], which defaults to the current leaseholder, for [reason], which is left out when
-   * [candidate] takes the lease for itself (e.g., on its first back stack update).
-   */
-  private fun transferLeaseTo(
-    candidate: Candidate?,
-    scope: IScope,
-    from: Candidate? = leaseHolder,
-    reason: String? = null,
-  ) {
+  /** Hands the lease to [candidate], or releases it given `null`. */
+  private fun transferLeaseTo(candidate: Candidate?, scope: IScope) {
     if (leaseHolder === candidate) {
       return
     }
 
     val previous = lastPublisher
-    (candidate ?: from)?.trace {
-      "  lease: ${from.label} → ${candidate.label}" + reason?.let { " ($it)" }.orEmpty()
-    }
     leaseHolder = candidate
     if (candidate != null) {
       // Record the candidate as the last publisher before calling into the scope: it owns the
@@ -201,10 +178,8 @@ internal class NavLeaseCoordinator(
       // than never unpublishing it.
       lastPublisher = candidate
       if (previous != null && previous !== candidate) {
-        candidate.trace { "  unpublish ${previous.label}" }
         previous.publisher.unpublishFrom(scope)
       }
-      candidate.trace { "  publish ${candidate.label}" }
       candidate.publisher.publishTo(scope)
     }
   }
@@ -212,22 +187,14 @@ internal class NavLeaseCoordinator(
   /**
    * Releases the lease without handing it off and unpublishes its nav state from [scope]. The
    * candidate retains staged state for a later return. Without a scope, state remains published.
-   *
-   * Traces [withdrawalReason].
    */
-  private fun withdrawLease(scope: IScope?, withdrawalReason: String) {
+  private fun withdrawLease(scope: IScope?) {
     val holder = leaseHolder ?: return
 
     leaseHolder = null
-    holder.trace { "  lease: ${holder.label} → none ($withdrawalReason)" }
-    if (scope == null) {
-      holder.trace {
-        "  unpublish skipped: ${holder.label} (no scope, so its nav state stays published)"
-      }
-    } else if (lastPublisher === holder) {
+    if (scope != null && lastPublisher === holder) {
       // Clear the last publisher before calling into the scope (see the class's exception policy).
       lastPublisher = null
-      holder.trace { "  unpublish ${holder.label}" }
       holder.publisher.unpublishFrom(scope)
     }
   }
@@ -238,10 +205,20 @@ internal class NavLeaseCoordinator(
   }
 
   /**
+   * Traces the line [line] builds for an Activity callback.
+   *
+   * An Activity callback doesn't come with scopes whose options say where to trace, so this uses a
+   * registered candidate's. Without a candidate, it traces nothing, as no nav root can be affected.
+   */
+  private fun traceActivity(line: () -> String) {
+    candidates.firstOrNull()?.trace(line)
+  }
+
+  /**
    * Traces the line [line] builds, with [options].
    *
-   * Ignores what tracing throws: the trace calls the host app's logger, and a decision traced
-   * halfway through, e.g., between taking the lease and publishing, must still complete.
+   * Ignores what tracing throws: the trace calls the host app's logger, and a lease change traced
+   * partway through, e.g., between taking the lease and publishing, must still complete.
    */
   @Suppress("TooGenericExceptionCaught")
   private fun trace(options: SentryOptions, line: () -> String) {
@@ -252,13 +229,22 @@ internal class NavLeaseCoordinator(
     }
   }
 
-  /** The name of this candidate's host Activity in traces. */
-  private val Candidate.hostName: String
-    get() = hostActivity?.debugName ?: "its host Activity"
-
   /** This candidate's label, or `none` given `null`. */
   private val Candidate?.label: String
     get() = this?.name ?: "none"
+
+  /** How a lifecycle [event][Lifecycle.Event] reads in traces, e.g., `paused` for `ON_PAUSE`. */
+  private val Lifecycle.Event.description: String
+    get() =
+      when (this) {
+        ON_CREATE -> "created"
+        ON_START -> "started"
+        ON_RESUME -> "resumed"
+        ON_PAUSE -> "paused"
+        ON_STOP -> "stopped"
+        ON_DESTROY -> "destroyed"
+        else -> name
+      }
 
   /**
    * The eligible candidate most recently observed to be in a resumed state, other than [excluding].
@@ -291,21 +277,9 @@ internal class NavLeaseCoordinator(
     // A null scope (e.g., the SDK is disabled) still records the lifecycle transition so that the
     // candidate remains eligible for fallback once the scope becomes available.
     candidate.resume(++resumeOrder)
-    candidate.trace { "${candidate.label} resumed" }
 
-    when {
-      // A leaseholder resuming keeps the lease without a decision, so it isn't traced.
-      leaseHolder === candidate -> Unit
-      !candidate.canReceiveLease ->
-        candidate.trace {
-          "  no lease for ${candidate.label} (it hasn't applied its first back stack update)"
-        }
-      scope == null ->
-        candidate.trace {
-          val holder = leaseHolder?.let { "; ${it.label} keeps the lease" }.orEmpty()
-          "  no lease for ${candidate.label} (no scope to publish to$holder)"
-        }
-      else -> transferLeaseTo(candidate, scope)
+    if (scope != null && candidate.canReceiveLease) {
+      transferLeaseTo(candidate, scope)
     }
   }
 
@@ -319,7 +293,6 @@ internal class NavLeaseCoordinator(
    */
   private fun pauseCandidate(candidate: Candidate, scope: IScope?) {
     candidate.pause()
-    candidate.trace { "${candidate.label} paused" }
 
     // A paused leaseholder may still be the topmost visible nav root (e.g., beneath a translucent
     // window or picture-in-picture mode), and any other paused nav root is beneath it. A displaced
@@ -336,22 +309,7 @@ internal class NavLeaseCoordinator(
         )
       when {
         next != null -> handOffLease(next, scope)
-        candidate.isHostActivityResumed ->
-          withdrawLease(
-            scope,
-            withdrawalReason =
-              "${candidate.label} paused while ${candidate.hostName} stays resumed",
-          )
-        else ->
-          candidate.trace {
-            val host =
-              if (candidate.isHostActivityPaused && !candidate.isOwnHostActivity) {
-                ", and ${candidate.hostName} paused"
-              } else {
-                ""
-              }
-            "  lease kept: ${candidate.label} (no other nav root is resumed$host)"
-          }
+        candidate.isHostActivityResumed -> withdrawLease(scope)
       }
     }
   }
@@ -364,18 +322,14 @@ internal class NavLeaseCoordinator(
    */
   private fun stopCandidate(candidate: Candidate, scope: IScope?) {
     candidate.stop()
-    candidate.trace { "${candidate.label} stopped" }
 
     // A paused nav root doesn't get the lease. When the leaseholder stops before it, the app is
     // typically going to the background (e.g., a translucent leaseholder stops before the nav root
     // beneath it), and that nav root isn't what the user last saw. A paused nav root that comes
     // back to the foreground will acquire the lease when it resumes.
     if (leaseHolder === candidate) {
-      val next = mostRecentlyResumedCandidate(minimumState = Lifecycle.State.RESUMED)
-      if (next != null) {
+      mostRecentlyResumedCandidate(minimumState = Lifecycle.State.RESUMED)?.let { next ->
         handOffLease(next, scope)
-      } else {
-        candidate.trace { "  lease kept: ${candidate.label} (no other nav root is resumed)" }
       }
     }
   }
@@ -402,33 +356,14 @@ internal class NavLeaseCoordinator(
     // A null scope (e.g., the SDK is disabled) still removes the candidate, but its published nav
     // state is left in place and the lease is released rather than handed off.
     if (scope == null) {
-      if (wasLeaseHolder) {
-        candidate.trace { "  lease: ${candidate.label} → none (no scope to hand it off)" }
-      }
-      if (wasLastPublisher) {
-        candidate.trace {
-          "  unpublish skipped: ${candidate.label} (no scope, so its nav state stays published)"
-        }
-      }
       return
     }
 
     if (wasLastPublisher) {
-      candidate.trace { "  unpublish ${candidate.label}" }
       candidate.publisher.unpublishFrom(scope)
     }
     if (wasLeaseHolder) {
-      val next = mostRecentlyResumedCandidate()
-      if (next != null) {
-        transferLeaseTo(
-          next,
-          scope,
-          from = candidate,
-          reason = "${next.label} is the nav root that resumed most recently",
-        )
-      } else {
-        candidate.trace { "  lease: ${candidate.label} → none (no other nav root can take it)" }
-      }
+      transferLeaseTo(mostRecentlyResumedCandidate(), scope)
     }
   }
 
@@ -453,27 +388,18 @@ internal class NavLeaseCoordinator(
     // leaseholder's own state rather than its host Activity's, as they differ for Fragment nav
     // roots: a Fragment leaseholder that isn't resumed isn't what the user is interacting with,
     // even if its host Activity is resumed.
+    traceActivity { "${activity.debugName} ${event.description}" }
     val holder = leaseHolder ?: return
     val hostActivity = holder.hostActivity ?: return
-    if (hostActivity === activity || holder.state == Lifecycle.State.RESUMED) {
+    if (
+      hostActivity === activity ||
+        holder.state == Lifecycle.State.RESUMED ||
+        isActivityNavRoot(activity)
+    ) {
       return
     }
 
-    holder.trace { "${activity.debugName} ${event.description}" }
-    if (isActivityNavRoot(activity)) {
-      holder.trace {
-        "  lease kept: ${holder.label} (${activity.debugName} hosts a nav root, which takes the " +
-          "lease when it resumes)"
-      }
-    } else {
-      holder.withScopeOrNull { scope ->
-        withdrawLease(
-          scope,
-          withdrawalReason =
-            "${holder.label} isn't resumed, and ${activity.debugName} is taken to cover it",
-        )
-      }
-    }
+    holder.withScopeOrNull(::withdrawLease)
   }
 
   /**
@@ -481,23 +407,15 @@ internal class NavLeaseCoordinator(
    * `ui.load` blocked it. The publisher decides whether the blocker has left and retry is allowed.
    */
   private fun onAnyActivityDestroyed(activity: Activity) {
+    traceActivity { "${activity.debugName} destroyed" }
     val holder = leaseHolder ?: return
-    holder.trace { "${activity.debugName} destroyed" }
     if (holder.hostActivity === activity) {
-      holder.trace {
-        "  ${holder.label} doesn't retry its nav transaction (${activity.debugName} hosts it)"
-      }
       return
     }
 
     holder.withScopeOrNull { scope ->
       if (scope != null) {
-        holder.trace {
-          "  ${holder.label} may retry its nav transaction, in case a ui.load blocked it"
-        }
         holder.publisher.retryTransactionPublication(scope)
-      } else {
-        holder.trace { "  ${holder.label} doesn't retry its nav transaction (no scope)" }
       }
     }
   }
@@ -509,17 +427,23 @@ internal class NavLeaseCoordinator(
    */
   private inner class Candidate(
     rootInfo: NavRootInfo,
-    /** This candidate's name in traces, unique within the coordinator. */
+    /** This candidate's name in traces, taken from [NavRootInfo.name]. */
     val name: String,
     initialState: Lifecycle.State,
     initialResumeOrder: Long,
-    val publisher: INavStatePublisher,
+    publisher: INavStatePublisher,
     private val scopes: IScopes,
   ) : NavLeaseRegistration, LifecycleEventObserver {
 
     /** The options of the scopes this candidate registered with. */
     val options: SentryOptions
       get() = scopes.options
+
+    /**
+     * Publishes this candidate's nav state. Traces each call, so that the trace shows every change
+     * the coordinator makes to the scope.
+     */
+    val publisher: INavStatePublisher = TracingNavStatePublisher(publisher)
 
     // Held weakly because candidates live in a process-wide coordinator: if disposal fails before
     // the candidate is removed, it must not keep its destroyed host Activity alive.
@@ -574,8 +498,7 @@ internal class NavLeaseCoordinator(
     private val lifecycle: Lifecycle = rootInfo.lifecycle
 
     /** Whether this candidate has stopped since registration. */
-    var wasStopped: Boolean = false
-      private set
+    private var wasStopped: Boolean = false
 
     private var isDisposed = false
 
@@ -602,43 +525,36 @@ internal class NavLeaseCoordinator(
     }
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+      trace { "$name ${event.description}" }
       when (event) {
-        ON_START -> {
-          start()
-          trace { "$name started" }
-        }
+        ON_START -> start()
         ON_RESUME -> withScopeOrNull { resumeCandidate(this, it) }
         ON_PAUSE -> withScopeOrNull { pauseCandidate(this, it) }
         ON_STOP -> withScopeOrNull { stopCandidate(this, it) }
-        ON_DESTROY -> dispose(reason = "destroyed")
+        ON_DESTROY -> unregister()
         else -> Unit
       }
     }
 
     override fun onBackStackUpdate() {
+      trace { "$name applied a back stack update" }
       if (isDisposed) {
         return
       }
-      withScopeOrNull { scope ->
-        if (scope != null) {
-          this@NavLeaseCoordinator.onBackStackUpdate(this, scope)
-        } else if (!hasHandledFirstUpdate) {
-          trace { "$name applied a back stack update without a scope (doesn't count as its first)" }
-        }
-      }
+      scopes.configureScope { scope -> this@NavLeaseCoordinator.onBackStackUpdate(this, scope) }
     }
 
     override fun dispose() {
-      dispose(reason = "left the composition")
+      trace { "$name left the composition" }
+      unregister()
     }
 
-    /** Unregisters this candidate, tracing [reason] as why. Repeated calls do nothing. */
-    private fun dispose(reason: String) {
+    /** Unregisters this candidate. Repeated calls do nothing. */
+    private fun unregister() {
       if (isDisposed) {
         return
       }
       isDisposed = true
-      trace { "$name $reason" }
       lifecycle.removeObserver(this)
 
       withScopeOrNull { scope ->
@@ -666,13 +582,36 @@ internal class NavLeaseCoordinator(
       }
     }
 
-    /** Whether this nav root is its host Activity itself, rather than a Fragment it hosts. */
-    val isOwnHostActivity: Boolean
-      get() = hostActivity?.let(::isActivityNavRoot) == true
-
     /** Whether [activity] itself owns this nav root, rather than a Fragment it hosts. */
     fun isActivityNavRoot(activity: Activity): Boolean =
       hostActivity === activity && (activity as? LifecycleOwner)?.lifecycle === lifecycle
+
+    /**
+     * Forwards each call to [delegate] after tracing it, except [onUnregistered], which follows the
+     * traced `left the composition` or `destroyed` event and so adds nothing to the trace.
+     */
+    private inner class TracingNavStatePublisher(private val delegate: INavStatePublisher) :
+      INavStatePublisher {
+
+      override fun publishTo(scope: IScope) {
+        trace { "  publish $name" }
+        delegate.publishTo(scope)
+      }
+
+      override fun retryTransactionPublication(scope: IScope) {
+        trace { "  retry the nav transaction of $name" }
+        delegate.retryTransactionPublication(scope)
+      }
+
+      override fun unpublishFrom(scope: IScope) {
+        trace { "  unpublish $name" }
+        delegate.unpublishFrom(scope)
+      }
+
+      override fun onUnregistered(scope: IScope?) {
+        delegate.onUnregistered(scope)
+      }
+    }
   }
 }
 

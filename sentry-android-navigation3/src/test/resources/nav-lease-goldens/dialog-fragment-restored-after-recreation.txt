@@ -10,9 +10,10 @@
 ▶ Android resumes MainFragment
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
-    saw MainFragment#1 applied its first back stack update
+    saw MainFragment#1 applied a back stack update
       lease: none → MainFragment#1
       publish MainFragment#1
+    saw MainFragment#1 created
     saw MainFragment#1 started
     saw MainFragment#1 resumed
     = lease: MainFragment#1; published: MainFragment#1
@@ -21,10 +22,11 @@
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
     saw PickerDialog#1 registered (RESUMED, in HomeActivity)
-    saw PickerDialog#1 applied its first back stack update
+    saw PickerDialog#1 applied a back stack update
       lease: MainFragment#1 → PickerDialog#1
       unpublish MainFragment#1
       publish PickerDialog#1
+    saw PickerDialog#1 created
     saw PickerDialog#1 started
     saw PickerDialog#1 resumed
     = lease: PickerDialog#1; published: PickerDialog#1
@@ -33,20 +35,19 @@
     saw MainFragment#1 paused
 ▶ Android pauses PickerDialog
     saw PickerDialog#1 paused
-      lease kept: PickerDialog#1 (no other nav root is resumed, and HomeActivity paused)
 ▶ Android stops HomeActivity
 ▶ Android stops MainFragment
     saw MainFragment#1 stopped
 ▶ Android stops PickerDialog
     saw PickerDialog#1 stopped
-      lease kept: PickerDialog#1 (no other nav root is resumed)
 ▶ Android destroys HomeActivity
     saw HomeActivity destroyed
-      PickerDialog#1 doesn't retry its nav transaction (HomeActivity hosts it)
     saw PickerDialog#1 destroyed
+      lease: PickerDialog#1 → none
       unpublish PickerDialog#1
-      lease: PickerDialog#1 → none (no other nav root can take it)
+    saw PickerDialog#1 left the composition
     saw MainFragment#1 destroyed
+    saw MainFragment#1 left the composition
     = lease: none; published: none
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
@@ -59,18 +60,20 @@
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
     saw PickerDialog#2 registered (RESUMED, in HomeActivity)
-    saw PickerDialog#2 applied its first back stack update
+    saw PickerDialog#2 applied a back stack update
       lease: none → PickerDialog#2
       publish PickerDialog#2
+    saw PickerDialog#2 created
     saw PickerDialog#2 started
     saw PickerDialog#2 resumed
     = lease: PickerDialog#2; published: PickerDialog#2
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
-    saw MainFragment#2 applied its first back stack update
+    saw MainFragment#2 applied a back stack update
       lease: PickerDialog#2 → MainFragment#2
       unpublish PickerDialog#2
       publish MainFragment#2
+    saw MainFragment#2 created
     saw MainFragment#2 started
     saw MainFragment#2 resumed
     = lease: MainFragment#2; published: MainFragment#2
@@ -85,9 +88,10 @@
 ▶ Android resumes MainFragment
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#1 registered (RESUMED, in HomeActivity)
-    saw MainFragment#1 applied its first back stack update
+    saw MainFragment#1 applied a back stack update
       lease: none → MainFragment#1
       publish MainFragment#1
+    saw MainFragment#1 created
     saw MainFragment#1 started
     saw MainFragment#1 resumed
     = lease: MainFragment#1; published: MainFragment#1
@@ -96,10 +100,11 @@
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
     saw PickerDialog#1 registered (RESUMED, in HomeActivity)
-    saw PickerDialog#1 applied its first back stack update
+    saw PickerDialog#1 applied a back stack update
       lease: MainFragment#1 → PickerDialog#1
       unpublish MainFragment#1
       publish PickerDialog#1
+    saw PickerDialog#1 created
     saw PickerDialog#1 started
     saw PickerDialog#1 resumed
     = lease: PickerDialog#1; published: PickerDialog#1
@@ -108,18 +113,18 @@
     saw MainFragment#1 paused
 ▶ Android pauses PickerDialog
     saw PickerDialog#1 paused
-      lease kept: PickerDialog#1 (no other nav root is resumed, and HomeActivity paused)
 ▶ Android stops HomeActivity
 ▶ Android stops MainFragment
     saw MainFragment#1 stopped
 ▶ Android stops PickerDialog
     saw PickerDialog#1 stopped
-      lease kept: PickerDialog#1 (no other nav root is resumed)
 ▶ Android destroys HomeActivity
     saw PickerDialog#1 destroyed
+      lease: PickerDialog#1 → none
       unpublish PickerDialog#1
-      lease: PickerDialog#1 → none (no other nav root can take it)
+    saw PickerDialog#1 left the composition
     saw MainFragment#1 destroyed
+    saw MainFragment#1 left the composition
     = lease: none; published: none
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
@@ -132,18 +137,20 @@
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
     saw PickerDialog#2 registered (RESUMED, in HomeActivity)
-    saw PickerDialog#2 applied its first back stack update
+    saw PickerDialog#2 applied a back stack update
       lease: none → PickerDialog#2
       publish PickerDialog#2
+    saw PickerDialog#2 created
     saw PickerDialog#2 started
     saw PickerDialog#2 resumed
     = lease: PickerDialog#2; published: PickerDialog#2
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
-    saw MainFragment#2 applied its first back stack update
+    saw MainFragment#2 applied a back stack update
       lease: PickerDialog#2 → MainFragment#2
       unpublish PickerDialog#2
       publish MainFragment#2
+    saw MainFragment#2 created
     saw MainFragment#2 started
     saw MainFragment#2 resumed
     = lease: MainFragment#2; published: MainFragment#2

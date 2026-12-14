@@ -253,44 +253,44 @@ document but AOSP and androidx have historically upheld:
 Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
 throw.
 
-## Tracing lease decisions
+## Tracing the lease
 
-`NavLeaseCoordinator` traces each event it handles and the lease decisions that follow, including decisions to leave the lease where it
-is, through a `NavLeaseTracer`. By default, `LoggerNavLeaseTracer` logs each line at DEBUG level through the SDK's logger, so the trace is
-in logcat whenever the SDK's `debug` option is on:
+`NavLeaseCoordinator` traces what crosses its boundary through a `NavLeaseTracer`: each event it receives, each change of leaseholder, and
+each call it makes to a nav root's `INavStatePublisher`. By default, `LoggerNavLeaseTracer` logs each line at DEBUG level through the SDK's
+logger, so the trace is in logcat whenever the SDK's `debug` option is on:
 
 ```
-Nav3 lease: HomeActivity#1 paused
-Nav3 lease:   lease kept: HomeActivity#1 (no other nav root is resumed)
+Nav3 lease: HomeActivity@5f2a1c paused
 Nav3 lease: DetailActivity created
-Nav3 lease:   lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
-Nav3 lease:   unpublish HomeActivity#1
+Nav3 lease:   lease: HomeActivity@5f2a1c → none
+Nav3 lease:   unpublish HomeActivity@5f2a1c
 ```
 
-An unindented line is an event the coordinator saw, as `<subject> <what happened>`. The indented lines below it are what the coordinator
-decided. A name with `#n` is a nav root, named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated
-Activity's nav root shows up as, e.g., `HomeActivity#2`. A name without `#n` is an Activity.
+An unindented line is an event the coordinator received, as `<subject> <what happened>`:
 
-Each decision takes one of these forms:
+- `A registered (STATE, in Activity)` and `A not registered (DESTROYED)`: a `SentryNavEffect` attached for nav root A.
+- `A created`, `A started`, `A resumed`, `A paused`, `A stopped`, `A destroyed`: nav root A's lifecycle moved.
+- `A applied a back stack update`: nav root A's back stack changed.
+- `A left the composition`: nav root A's `SentryNavEffect` was disposed.
+- `Activity created`, `Activity resumed`, `Activity destroyed`: an Activity callback, traced while any nav root is registered.
 
-- `lease: A → B (reason)`: the lease moves. The reason is left out when the event's subject takes the lease for itself, i.e., on its
-  first back stack update or when it resumes.
-- `lease kept: A (reason)`: something could have moved the lease from A, and didn't. Not traced when the leaseholder itself resumes.
-- `no lease for B (reason)`: the event's subject could have taken the lease, and didn't.
-- `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
-- `unpublish skipped: A (reason)`: a nav root's nav state stays published, e.g., without a scope.
-- `A may retry its nav transaction, …` and `A doesn't retry its nav transaction (reason)`: when another Activity is destroyed, whether
-  the leaseholder may retry a nav transaction that Activity's `ui.load` transaction blocked.
+An indented line is what the coordinator did in response:
 
-A reason names its subject rather than saying "it", so a line reads correctly on its own.
+- `lease: A → B`: the lease moved from A to B, where `none` means no leaseholder.
+- `publish A` and `unpublish A`: nav root A's nav state is published to or unpublished from the scope.
+- `retry the nav transaction of A`: the leaseholder may retry a nav transaction that a destroyed Activity's `ui.load` transaction blocked.
 
-When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
-nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
-logger, so a trace call can sit anywhere in a decision.
+A nav root is named after its `LifecycleOwner`'s class and identity hash code, e.g., `HomeActivity@5f2a1c`, so two nav roots of the same
+class, such as an Activity and its recreation, read as different nav roots. An Activity is named after its class alone.
+
+The trace records inputs and outputs only, not why the coordinator made a decision, and an event that changes nothing has no indented lines.
+Read the policy in this README and `NavLeaseCoordinator` for the why. This keeps tracing out of the decision logic: a change to the policy
+doesn't need a change to the trace. The coordinator ignores what tracing throws, since the trace calls the host app's logger, and a lease
+change traced partway through a handoff must still complete.
 
 `NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
 against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease
-policy fails these tests with a diff of the decisions it changes. If the change is intended, regenerate the transcripts and review their
+policy fails these tests with a diff of the lease changes and publisher calls it changes. If the change is intended, regenerate the transcripts and review their
 diff as part of the change:
 
 ```
@@ -299,13 +299,13 @@ diff as part of the change:
 
 When renaming or deleting a scenario, delete its golden file too: `NavLeaseGoldenFilesTest` fails on a golden file without a scenario.
 
-A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the coordinator saw in
-response, the coordinator's decisions are nested under that, and `=` marks the leaseholder and published nav state whenever they change:
+A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks each event the coordinator received in
+response, what the coordinator did is nested under that, and `=` marks the leaseholder and published nav state whenever they change.
+Scenarios name nav roots by registration order rather than identity hash code, e.g., `HomeActivity#1`, so that transcripts are stable:
 
 ```
 ▶ Android resumes HomeActivity
     saw HomeActivity resumed
-      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
     saw HomeActivity#1 resumed
       lease: DetailActivity#1 → HomeActivity#1
       unpublish DetailActivity#1
