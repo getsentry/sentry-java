@@ -2,6 +2,7 @@ package io.sentry.android.core.hang
 
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
+import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.AppState
@@ -62,7 +63,6 @@ class HangManagerTest {
     options = SentryOptions()
     options.setLogger(logger)
     options.isDebug = true
-    options.executorService = sdkExecutor
     appStateProvider = FakeAppStateProvider()
     collector = FakeCollector()
     store = FakeStore()
@@ -72,11 +72,13 @@ class HangManagerTest {
   private fun createRecorder(
     collectors: List<HangCollectorSetup<*>> = listOf(setup(collector, store)),
     maxRecordingTimeMs: Long = DEFAULT_MAX_RECORDING_TIME_MS,
+    executorService: ISentryExecutorService = sdkExecutor,
   ) {
     signal = FakeSignal()
     manager =
       HangManager(
         options,
+        executorService,
         appStateProvider,
         ticker,
         epochClock,
@@ -1133,7 +1135,7 @@ class HangManagerTest {
 
   @Test
   fun `record dropped by a full sdk executor queue is logged`() {
-    options.executorService = NonOverridableNoOpSentryExecutorService()
+    createRecorder(executorService = NonOverridableNoOpSentryExecutorService())
     startInForeground()
     openHangInTick(300)
 
@@ -1282,7 +1284,8 @@ class HangManagerTest {
     appStateProvider.foreground()
     val created =
       HangManager(
-        SentryOptions().apply { executorService = ImmediateExecutorService() },
+        SentryOptions(),
+        ImmediateExecutorService(),
         appStateProvider,
         ticker,
         epochClock,

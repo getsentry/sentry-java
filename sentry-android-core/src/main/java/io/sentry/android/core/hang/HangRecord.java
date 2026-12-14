@@ -40,6 +40,7 @@ public final class HangRecord {
   }
 
   /** Builds a {@link HangRecord}. */
+  @ApiStatus.Internal
   public static final class Builder {
     private long durationMs;
     private long startTimestampMs;

@@ -1,5 +1,6 @@
 package io.sentry.android.core.hang;
 
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
@@ -84,6 +85,7 @@ public final class HangManager {
    * Creates the executor of the manager thread. It must run one task at a time on one thread, in
    * the order they were queued.
    */
+  @ApiStatus.Internal
   public interface ExecutorFactory {
     @NotNull
     ScheduledExecutorService create();
@@ -98,6 +100,7 @@ public final class HangManager {
           });
 
   private final @NotNull SentryOptions options;
+  private final @NotNull ISentryExecutorService sdkExecutor;
   private final @NotNull AppStateProvider appStateProvider;
   private final @NotNull MonotonicTicker ticker;
   private final @NotNull EpochClock epochClock;
@@ -141,6 +144,7 @@ public final class HangManager {
    */
   public HangManager(
       final @NotNull SentryOptions options,
+      final @NotNull ISentryExecutorService sdkExecutor,
       final @NotNull AppStateProvider appStateProvider,
       final @NotNull MonotonicTicker ticker,
       final @NotNull EpochClock epochClock,
@@ -150,6 +154,7 @@ public final class HangManager {
       final @NotNull HangSignal signal,
       final @NotNull List<HangCollectorSetup<?>> collectors) {
     this.options = options;
+    this.sdkExecutor = sdkExecutor;
     this.appStateProvider = appStateProvider;
     this.ticker = ticker;
     this.epochClock = epochClock;
@@ -164,10 +169,9 @@ public final class HangManager {
   /**
    * Starts the manager thread at the first call, and the signal when the app is in the foreground.
    * The manager calls {@link HangRecordingListener#onHangStarted()} on the manager thread and
-   * {@link HangRecordingListener#onHangRecorded(HangRecord)} on the SDK executor, see {@link
-   * SentryOptions#getExecutorService()}. A listener gets the record of a hang only if it asked for
-   * a record when the hang started. Does nothing after the last {@link
-   * #unsubscribe(HangRecordingListener)}.
+   * {@link HangRecordingListener#onHangRecorded(HangRecord)} on the SDK executor. A listener gets
+   * the record of a hang only if it asked for a record when the hang started. Does nothing after
+   * the last {@link #unsubscribe(HangRecordingListener)}.
    */
   public void subscribe(final @NotNull HangRecordingListener listener) {
     postOnManagerThread(
@@ -397,13 +401,11 @@ public final class HangManager {
     final @NotNull List<HangRecordingListener> listeners = recorder.getListeners();
     try {
       final @NotNull Future<?> delivery =
-          options
-              .getExecutorService()
-              .submit(() -> {
-                for (final @NotNull HangRecordingListener listener : listeners) {
-                  listener.onHangRecorded(record);
-                }
-              });
+          sdkExecutor.submit(() -> {
+            for (final @NotNull HangRecordingListener listener : listeners) {
+              listener.onHangRecorded(record);
+            }
+          });
       // The SDK executor returns a canceled future instead of throwing when its queue is full.
       if (delivery.isCancelled()) {
         options

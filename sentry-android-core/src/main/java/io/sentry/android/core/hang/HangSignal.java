@@ -32,8 +32,10 @@ public interface HangSignal {
   Change check(long nowMs);
 
   /** A change of the watched thread. Immutable. */
+  @ApiStatus.Internal
   final class Change {
 
+    @ApiStatus.Internal
     public enum Type {
       /** The watched thread may hang. */
       SUSPICIOUS,

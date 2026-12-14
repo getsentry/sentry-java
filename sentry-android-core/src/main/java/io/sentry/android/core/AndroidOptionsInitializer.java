@@ -270,7 +270,7 @@ final class AndroidOptionsInitializer {
       debugManager = new AndroidDebugManager();
       options.setDebugManager(debugManager);
     }
-    setupHangManager(options, debugManager);
+    setupHangManager(options, executorService, debugManager);
     if (options.getSocketTagger() instanceof NoOpSocketTagger) {
       options.setSocketTagger(AndroidSocketTagger.getInstance());
     }
@@ -543,7 +543,9 @@ final class AndroidOptionsInitializer {
   }
 
   private static void setupHangManager(
-      final @NotNull SentryAndroidOptions options, final @NotNull IDebugManager debugManager) {
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
+      final @NotNull IDebugManager debugManager) {
     if (options.getCacheDirPath() == null || options.getHangManager() != null) {
       return;
     }
@@ -555,6 +557,7 @@ final class AndroidOptionsInitializer {
     final @NotNull HangManager manager =
         new HangManager(
             options,
+            executorService,
             AppState.getInstance(),
             ticker,
             epochClock,
