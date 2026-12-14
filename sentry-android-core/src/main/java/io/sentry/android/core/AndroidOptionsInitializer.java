@@ -382,17 +382,17 @@ final class AndroidOptionsInitializer {
             Objects.requireNonNull(
                 options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
         if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-          final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
-          options.setContinuousProfiler(
-              new PerfettoContinuousProfiler(
-                  options.getLogger(),
-                  frameMetricsCollector,
-                  () -> executorService,
-                  () -> new PerfettoProfiler(appContext, options.getLogger(), executorService),
-                  options.getEpochClock(),
-                  options.getMonotonicTicker()));
-          // Report adoption of the Perfetto continuous profiling backend (API 35+).
           if (options.isContinuousProfilingEnabled()) {
+            final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
+            options.setContinuousProfiler(
+                new PerfettoContinuousProfiler(
+                    options.getLogger(),
+                    frameMetricsCollector,
+                    () -> executorService,
+                    () -> new PerfettoProfiler(appContext, options.getLogger(), executorService),
+                    options.getEpochClock(),
+                    options.getMonotonicTicker()));
+            // Report adoption of the Perfetto continuous profiling backend (API 35+).
             addIntegrationToSdkVersion("PerfettoContinuousProfiling");
           }
         } else if (options.isEnableLegacyProfiling()) {
