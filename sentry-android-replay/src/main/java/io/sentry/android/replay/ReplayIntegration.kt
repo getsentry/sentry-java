@@ -38,6 +38,7 @@ import io.sentry.android.replay.gestures.GestureRecorder
 import io.sentry.android.replay.gestures.TouchRecorderCallback
 import io.sentry.android.replay.util.MainLooperHandler
 import io.sentry.android.replay.util.ReplayExecutorService
+import io.sentry.android.replay.util.ReplayRunnable
 import io.sentry.android.replay.util.appContext
 import io.sentry.android.replay.util.sample
 import io.sentry.android.replay.util.submitSafely
@@ -495,6 +496,15 @@ constructor(
     recorder?.stop()
     gestureRecorder?.stop()
     current.captureStrategy?.stop()
+    if (lazyReplayExecutor.isInitialized()) {
+      // Queued behind the frames still to be stored, which read the bitmap.
+      replayExecutor.submit(
+        ReplayRunnable("ReplayIntegration.release_frame_bitmap") {
+          frameBitmap?.recycle()
+          frameBitmap = null
+        },
+      )
+    }
     if (resetManualPause) {
       isManualPause = false
     }

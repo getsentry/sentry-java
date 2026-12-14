@@ -2055,6 +2055,36 @@ class ReplayIntegrationTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `stop releases the pixel frames' bitmap after the queued frames`() {
+    val stored = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      stored += it.arguments[0] as Bitmap
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+
+    replay.stop()
+    replay.replayExecutor.submit {}!!.get(10, TimeUnit.SECONDS)
+
+    assertThat(stored).hasSize(1)
+    assertThat(stored[0].isRecycled).isTrue()
+  }
+
+  @Test
   fun `pixel frames are dropped while stopped or paused, or of the wrong size`() {
     val captureStrategy = mock<CaptureStrategy>()
     val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
