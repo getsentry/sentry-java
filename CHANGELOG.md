@@ -12,7 +12,6 @@
 ### Fixes
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
-- Profiling: Report the `PerfettoContinuousProfiling` SDK integration only when continuous profiling is enabled ([#6928](https://github.com/getsentry/sentry-java/pull/6928))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
 
 ### Internal
