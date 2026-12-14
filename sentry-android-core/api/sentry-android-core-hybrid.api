@@ -15,6 +15,15 @@ public final class io/sentry/android/core/AndroidProfiler {
 	public fun start ()Lio/sentry/android/core/AndroidProfiler$ProfileStartData;
 }
 
+public final class io/sentry/android/core/AndroidProfiler$ProfileEndData {
+	public final field didTimeout Z
+	public final field endCpuMillis J
+	public final field endNanos J
+	public final field measurementsMap Ljava/util/Map;
+	public final field traceFile Ljava/io/File;
+	public fun <init> (JJZLjava/io/File;Ljava/util/Map;)V
+}
+
 public final class io/sentry/android/core/AppState : java/io/Closeable {
 	public fun addAppStateListener (Lio/sentry/android/core/AppState$AppStateListener;)V
 	public fun close ()V
@@ -268,6 +277,14 @@ public final class io/sentry/android/core/performance/AppStartMetrics : io/sentr
 	public fun setSdkInitStopwatch (Lio/sentry/time/Stopwatch;)V
 	public fun shouldSendStartMeasurements ()Z
 	public fun shouldSendStartMeasurements (Z)Z
+}
+
+public final class io/sentry/android/core/performance/AppStartMetrics$AppStartType : java/lang/Enum {
+	public static final field COLD Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
+	public static final field UNKNOWN Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
+	public static final field WARM Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
+	public static fun valueOf (Ljava/lang/String;)Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
+	public static fun values ()[Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
 }
 
 public final class io/sentry/android/core/performance/TimeSpan : java/lang/Comparable {
