@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Avoid serializing and deserializing discarded transactions when recording client report span counts ([#6935](https://github.com/getsentry/sentry-java/pull/6935))
+
 ### Fixes
 
 - Android: Count deep sleep in breadcrumb, screenshot and view hierarchy debounce windows, so the first low-memory or battery breadcrumb after a long Doze is no longer dropped ([#6590](https://github.com/getsentry/sentry-java/pull/6590))
