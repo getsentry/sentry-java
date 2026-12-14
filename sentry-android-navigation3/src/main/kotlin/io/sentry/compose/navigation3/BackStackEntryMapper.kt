@@ -193,10 +193,10 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * }
      * ```
      *
-     * Entry names follow the rules for [SerialName]. Entries that can't be named are recorded as
-     * "/unknown" with an `unknown_entry_reason`. They're returned without arguments, since their
-     * inability to be named means they have no usable serializer. The argument limits described in
-     * [BackStackEntryMapper] apply.
+     * Entry names follow the rules for [SerialName], including returning `null` for any entry that
+     * can't be mapped to a Sentry name. Since such entries have no usable serializer, their
+     * properties aren't recorded either. The argument limits described in [BackStackEntryMapper]
+     * apply.
      *
      * **Privacy / PII**
      *
