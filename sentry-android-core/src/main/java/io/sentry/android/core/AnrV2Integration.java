@@ -53,6 +53,11 @@ public final class AnrV2Integration implements InternalIntegration, Closeable {
     this.context = ContextUtils.getApplicationContext(context);
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options));

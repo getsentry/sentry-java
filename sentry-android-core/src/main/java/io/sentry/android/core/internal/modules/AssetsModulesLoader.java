@@ -21,6 +21,11 @@ public final class AssetsModulesLoader extends ModulesLoader {
 
   private final @NotNull Context context;
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public AssetsModulesLoader(final @NotNull Context context, final @NotNull SentryOptions options) {
     this(context, options.getLogger(), LegacyOptionsBridge.executorOf(options));
   }

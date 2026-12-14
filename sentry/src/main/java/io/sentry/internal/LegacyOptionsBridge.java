@@ -1,6 +1,7 @@
 package io.sentry.internal;
 
 import io.sentry.ISentryExecutorService;
+import io.sentry.ISerializer;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryOptions;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * that may call them; delete it together with them.
  */
 @ApiStatus.Internal
+@SuppressWarnings("deprecation")
 public final class LegacyOptionsBridge {
 
   private LegacyOptionsBridge() {}
@@ -37,6 +39,14 @@ public final class LegacyOptionsBridge {
     final @NotNull IEnvelopeCache envelopeDiskCache = options.getEnvelopeDiskCache();
     if (!(envelopeDiskCache instanceof NoOpEnvelopeCache)) {
       builder.envelopeDiskCache(envelopeDiskCache);
+    }
+
+    // The clocks have no setters, but options subclasses, mostly in tests, override the getters.
+    if (!builder.hasEpochClock()) {
+      builder.epochClock(options.getEpochClock());
+    }
+    if (!builder.hasMonotonicTicker()) {
+      builder.monotonicTicker(options.getMonotonicTicker());
     }
 
     final @NotNull InternalServices services = builder.build(options);
@@ -84,6 +94,14 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The serializer for code that can't have it injected on 8.x, such as a public constructor that
+   * only takes {@link SentryOptions}. Each caller needs a replacement in 9.0.
+   */
+  public static @NotNull ISerializer serializerOf(final @NotNull SentryOptions options) {
+    return options.getSerializer();
+  }
+
+  /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
    * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */
@@ -92,6 +110,8 @@ public final class LegacyOptionsBridge {
         .lazySerializer(() -> options.getSerializer())
         .executorService(options.getExecutorService())
         .envelopeDiskCache(options.getEnvelopeDiskCache())
+        .epochClock(options.getEpochClock())
+        .monotonicTicker(options.getMonotonicTicker())
         .build(options);
   }
 }

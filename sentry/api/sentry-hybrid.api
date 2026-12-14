@@ -492,6 +492,11 @@ public final class io/sentry/exception/ExceptionMechanismException : java/lang/R
 	public fun isSnapshot ()Z
 }
 
+public final class io/sentry/internal/InternalServices {
+	public static fun getCurrent ()Lio/sentry/internal/InternalServices;
+	public fun getSerializer ()Lio/sentry/ISerializer;
+}
+
 public abstract interface class io/sentry/internal/InternalServices$HybridSdkServices {
 	public abstract fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
 }

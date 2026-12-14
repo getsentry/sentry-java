@@ -25,6 +25,11 @@ public final class BackpressureMonitor implements IBackpressureMonitor, Runnable
   private volatile @Nullable Future<?> latestScheduledRun = null;
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public BackpressureMonitor(
       final @NotNull SentryOptions sentryOptions, final @NotNull IScopes scopes) {
     this.sentryOptions = sentryOptions;

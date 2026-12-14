@@ -50,6 +50,7 @@ public final class AndroidProfiler {
     }
   }
 
+  @HybridSdkApi
   public static final class ProfileEndData {
     public final long endNanos;
     public final long endCpuMillis;

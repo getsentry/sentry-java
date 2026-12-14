@@ -435,7 +435,8 @@ public final class Sentry {
 
         finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, services.getExecutorService());
+        handleAppStartProfilingConfig(
+            options, services.getExecutorService(), services.getSerializer());
 
         options
             .getLogger()
@@ -499,7 +500,8 @@ public final class Sentry {
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void handleAppStartProfilingConfig(
       final @NotNull SentryOptions options,
-      final @NotNull ISentryExecutorService sentryExecutorService) {
+      final @NotNull ISentryExecutorService sentryExecutorService,
+      final @NotNull ISerializer serializer) {
     try {
       sentryExecutorService.submit(() -> {
         final String cacheDirPath = options.getCacheDirPathWithoutDsn();
@@ -545,7 +547,7 @@ public final class Sentry {
                       new FileOutputStream(appStartProfilingConfigFile);
                   final Writer writer =
                       new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-                options.getSerializer().serialize(appStartProfilingOptions, writer);
+                serializer.serialize(appStartProfilingOptions, writer);
               }
             }
           } catch (Throwable e) {
@@ -771,9 +773,18 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
+  @SuppressWarnings("ReferenceEquality")
   private static void initJvmContinuousProfiling(
       final @NotNull SentryOptions options, final @NotNull InternalServices services) {
-    InitUtil.initializeProfiler(options, services.getExecutorService());
+    // The profiler holds the executor of the init that loaded it, so a re-init that reuses the
+    // options needs a new one.
+    options.resetSdkLoadedContinuousProfiler();
+    final @NotNull IContinuousProfiler existingProfiler = options.getContinuousProfiler();
+    final @NotNull IContinuousProfiler profiler =
+        InitUtil.initializeProfiler(options, services.getExecutorService());
+    if (profiler != existingProfiler) {
+      options.setSdkLoadedContinuousProfiler(profiler);
+    }
     InitUtil.initializeProfileConverter(options);
   }
 

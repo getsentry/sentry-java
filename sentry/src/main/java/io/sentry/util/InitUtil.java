@@ -57,6 +57,11 @@ public final class InitUtil {
     return previousOptions.getInitPriority().ordinal() <= newOptions.getInitPriority().ordinal();
   }
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public static IContinuousProfiler initializeProfiler(@NotNull SentryOptions options) {
     // Spring creates the profiler as a bean before Sentry.init, when no internal services exist
     // yet.

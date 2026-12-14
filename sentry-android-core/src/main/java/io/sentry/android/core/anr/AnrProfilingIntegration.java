@@ -81,6 +81,11 @@ public final class AnrProfilingIntegration
   private volatile @Nullable Handler mainHandler;
   private volatile @Nullable Thread mainThread;
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options));
@@ -97,7 +102,7 @@ public final class AnrProfilingIntegration
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
             "SentryAndroidOptions is required");
     this.logger = options.getLogger();
-    final @NotNull MonotonicTicker ticker = options.getMonotonicTicker();
+    final @NotNull MonotonicTicker ticker = services.getMonotonicTicker();
     // A tick's origin is arbitrary, so the default of 0 would read as a stall of unknown length.
     this.lastMainThreadExecutionNanos = ticker.tickNanos();
     this.ticker = ticker;

@@ -28,6 +28,7 @@ import io.sentry.android.core.SentryAndroidOptions;
 import io.sentry.android.core.TombstoneIntegration;
 import io.sentry.android.core.cache.AndroidEnvelopeCache;
 import io.sentry.android.core.internal.tombstone.TombstoneParser;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.ndk.SentryNdk.CrashDaemon;
 import io.sentry.time.Deadline;
 import io.sentry.util.ExceptionUtils;
@@ -710,7 +711,8 @@ public final class SentryNdkCrashService extends Service {
         if (item.getHeader().getType() != SentryItemType.Event) {
           continue;
         }
-        final @Nullable SentryEvent event = item.getEvent(options.getSerializer());
+        final @Nullable SentryEvent event =
+            item.getEvent(LegacyOptionsBridge.serializerOf(options));
         if (event != null && "native".equals(event.getPlatform())) {
           return new NativeEnvelope(envelope, event);
         }
@@ -729,7 +731,9 @@ public final class SentryNdkCrashService extends Service {
       final @NotNull NativeEnvelope nativeEnvelope)
       throws Exception {
     final List<SentryEnvelopeItem> items = new ArrayList<>();
-    items.add(SentryEnvelopeItem.fromEvent(options.getSerializer(), nativeEnvelope.event));
+    items.add(
+        SentryEnvelopeItem.fromEvent(
+            LegacyOptionsBridge.serializerOf(options), nativeEnvelope.event));
     for (SentryEnvelopeItem item : nativeEnvelope.envelope.getItems()) {
       if (item.getHeader().getType() != SentryItemType.Event) {
         items.add(item);
@@ -741,7 +745,7 @@ public final class SentryNdkCrashService extends Service {
     final File mergedFile = new File(sourceFile.getPath() + MERGED_SUFFIX);
     final File tmpFile = new File(mergedFile.getPath() + ".tmp");
     try (final OutputStream outputStream = new FileOutputStream(tmpFile)) {
-      options.getSerializer().serialize(mergedEnvelope, outputStream);
+      LegacyOptionsBridge.serializerOf(options).serialize(mergedEnvelope, outputStream);
     }
     if (!tmpFile.renameTo(mergedFile)) {
       throw new IllegalStateException("Failed to publish merged envelope");

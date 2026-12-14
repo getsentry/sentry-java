@@ -440,6 +440,9 @@ public class SentryOptions implements RateLimiterConfig {
   /** Profiler that runs continuously until stopped. */
   private @NotNull IContinuousProfiler continuousProfiler = NoOpContinuousProfiler.getInstance();
 
+  /** The continuous profiler that {@link Sentry#init} loaded, as opposed to one the user set. */
+  private @Nullable IContinuousProfiler sdkLoadedContinuousProfiler;
+
   /** Profiler that runs continuously until stopped. */
   private @NotNull IProfileConverter profilerConverter = NoOpProfileConverter.getInstance();
 
@@ -924,7 +927,11 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the Serializer interface
    *
    * @return the serializer
+   * @deprecated the serializer is SDK-internal; it will be removed in 9.0. Hybrid SDKs use {@code
+   *     InternalServices.getCurrent().getSerializer()} instead, after {@code Sentry.init}.
    */
+  @Deprecated
+  @ApiStatus.Internal
   @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
@@ -934,7 +941,10 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the Serializer interface if null, Serializer will be NoOp
    *
    * @param serializer the serializer
+   * @deprecated the serializer is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
+  @ApiStatus.Internal
   public void setSerializer(@Nullable ISerializer serializer) {
     this.serializer.setValue(serializer != null ? serializer : NoOpSerializer.getInstance());
   }
@@ -1611,7 +1621,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the SentryExecutorService
    *
    * @return the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @NotNull
   public ISentryExecutorService getExecutorService() {
@@ -1622,7 +1634,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the SentryExecutorService
    *
    * @param executorService the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setExecutorService(final @NotNull ISentryExecutorService executorService) {
@@ -1696,7 +1710,10 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the EnvelopeCache interface
    *
    * @return the EnvelopeCache object
+   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
+  @ApiStatus.Internal
   @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
@@ -1706,7 +1723,10 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the EnvelopeCache interface
    *
    * @param envelopeDiskCache the EnvelopeCache object
+   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
+  @ApiStatus.Internal
   public void setEnvelopeDiskCache(final @Nullable IEnvelopeCache envelopeDiskCache) {
     this.envelopeDiskCache =
         envelopeDiskCache != null ? envelopeDiskCache : NoOpEnvelopeCache.getInstance();
@@ -2230,6 +2250,20 @@ public class SentryOptions implements RateLimiterConfig {
         && continuousProfiler != null) {
       this.continuousProfiler = continuousProfiler;
     }
+  }
+
+  void setSdkLoadedContinuousProfiler(
+      final @Nullable IContinuousProfiler sdkLoadedContinuousProfiler) {
+    this.sdkLoadedContinuousProfiler = sdkLoadedContinuousProfiler;
+  }
+
+  /** Unsets the continuous profiler if {@link Sentry#init} loaded it, keeping one the user set. */
+  @SuppressWarnings("ReferenceEquality")
+  void resetSdkLoadedContinuousProfiler() {
+    if (continuousProfiler == sdkLoadedContinuousProfiler) {
+      continuousProfiler = NoOpContinuousProfiler.getInstance();
+    }
+    sdkLoadedContinuousProfiler = null;
   }
 
   /**
