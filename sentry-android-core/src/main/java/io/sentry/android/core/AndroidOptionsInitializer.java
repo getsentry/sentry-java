@@ -449,8 +449,7 @@ final class AndroidOptionsInitializer {
     // Integration MUST NOT cache option values in ctor, as they will be configured later by the
     // user
 
-    // read the startup crash marker here to avoid doing double-IO for the SendCachedEnvelope
-    // integrations below
+    // Only AndroidEnvelopeCache writes startup_crash, and its envelopes live in cache/.
     LazyEvaluator<AndroidEnvelopeCache.StartupCrashMarker> startupCrashMarkerEvaluator =
         new LazyEvaluator<>(() -> AndroidEnvelopeCache.readStartupCrashMarker(options));
 
@@ -482,11 +481,14 @@ final class AndroidOptionsInitializer {
 
     // Send cached envelopes from outbox path
     // this should be executed after NdkIntegration because sentry-native move files on init.
-    // and we'd like to send them right away
+    // and we'd like to send them right away.
+    // Don't share startupCrashMarkerEvaluator here: the marker only names a file in cache/, and
+    // blocking outbox on the same single-threaded executor would stall Sentry.init behind the
+    // background cache drain.
     options.addIntegration(
         new SendCachedEnvelopeIntegration(
             new SendFireAndForgetOutboxSender(() -> options.getOutboxPath()),
-            startupCrashMarkerEvaluator));
+            new LazyEvaluator<>(() -> AndroidEnvelopeCache.StartupCrashMarker.NONE)));
 
     // AppLifecycleIntegration has to be installed before AnrIntegration, because AnrIntegration
     // relies on AppState set by it

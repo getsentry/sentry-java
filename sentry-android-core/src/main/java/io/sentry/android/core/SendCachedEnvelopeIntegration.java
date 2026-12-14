@@ -165,9 +165,8 @@ final class SendCachedEnvelopeIntegration
 
               if (startupCrashFileName != null) {
                 // Only AndroidEnvelopeCache writes a named startup_crash marker, for a file in
-                // cache/. If the file is missing (already delivered before process death, evicted,
-                // or this is the outbox sender), don't block init on draining the rest of the
-                // cache.
+                // cache/. If the file is missing (already delivered before process death or
+                // evicted), don't block init on draining the rest of the cache.
                 sender.sendFile(startupCrashFileName);
                 startupCrashSent.countDown();
               }
