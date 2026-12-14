@@ -9,6 +9,7 @@ import io.sentry.DateUtils
 import io.sentry.EventProcessor
 import io.sentry.Hint
 import io.sentry.IScopes
+import io.sentry.ISerializer
 import io.sentry.NoOpLogger
 import io.sentry.ProfilingTraceData
 import io.sentry.ReplayRecording
@@ -41,6 +42,8 @@ import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
 import io.sentry.test.initForTest
 import io.sentry.util.HintUtils
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -55,6 +58,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 private const val LOG_CONTENT_TYPE = "application/vnd.sentry.items.log+json"
@@ -560,6 +564,68 @@ class ClientReportTest {
 
     val clientReport = clientReportRecorder.resetCountsAndGenerateClientReport()
     assertEquals(1, clientReport.quantityOf(DataCategory.Span))
+  }
+
+  @Test
+  fun `recording lost transaction item uses cached spanCount without serializing or deserializing`() {
+    val onDiscardMock = mock<SentryOptions.OnDiscardCallback>()
+    val serializerMock = mock<ISerializer>()
+    givenClientReportRecorder { options ->
+      options.onDiscard = onDiscardMock
+      options.setSerializer(serializerMock)
+    }
+
+    val scopesMock = mock<IScopes>()
+    whenever(scopesMock.options).thenReturn(opts)
+    val tracer =
+      SentryTracer(TransactionContext("tx", "op").apply { sampled = true }, scopesMock).apply {
+        repeat(3) { startChild("child-$it").finish() }
+        finish()
+      }
+    val item = SentryEnvelopeItem.fromEvent(serializerMock, SentryTransaction(tracer))
+
+    clientReportRecorder.recordLostEnvelopeItem(DiscardReason.RATELIMIT_BACKOFF, item)
+
+    verifyNoInteractions(serializerMock)
+    verify(onDiscardMock, times(1)).execute(DiscardReason.RATELIMIT_BACKOFF, DataCategory.Span, 4)
+    verify(onDiscardMock, times(1))
+      .execute(DiscardReason.RATELIMIT_BACKOFF, DataCategory.Transaction, 1)
+
+    val clientReport = clientReportRecorder.resetCountsAndGenerateClientReport()
+    assertThat(clientReport.quantityOf(DataCategory.Span)).isEqualTo(4)
+    assertThat(clientReport.quantityOf(DataCategory.Transaction)).isEqualTo(1)
+  }
+
+  @Test
+  fun `recording lost transaction item without cached spanCount falls back to deserializing`() {
+    val onDiscardMock = mock<SentryOptions.OnDiscardCallback>()
+    givenClientReportRecorder { options -> options.onDiscard = onDiscardMock }
+
+    val scopesMock = mock<IScopes>()
+    whenever(scopesMock.options).thenReturn(opts)
+    val tracer =
+      SentryTracer(TransactionContext("tx", "op").apply { sampled = true }, scopesMock).apply {
+        repeat(3) { startChild("child-$it").finish() }
+        finish()
+      }
+    val originalEnvelope =
+      testHelper.newEnvelope(
+        SentryEnvelopeItem.fromEvent(opts.serializer, SentryTransaction(tracer))
+      )
+    val bytes = ByteArrayOutputStream().also { opts.serializer.serialize(originalEnvelope, it) }
+    val deserializedItem =
+      opts.envelopeReader.read(ByteArrayInputStream(bytes.toByteArray()))!!.items.first()
+    assertThat(deserializedItem.spanCount).isNull()
+
+    clientReportRecorder.recordLostEnvelopeItem(DiscardReason.NETWORK_ERROR, deserializedItem)
+
+    verify(onDiscardMock, times(1)).execute(DiscardReason.NETWORK_ERROR, DataCategory.Span, 4)
+    verify(onDiscardMock, times(1))
+      .execute(DiscardReason.NETWORK_ERROR, DataCategory.Transaction, 1)
+
+    val clientReport = clientReportRecorder.resetCountsAndGenerateClientReport()
+    assertThat(clientReport.quantityOf(DataCategory.Span)).isEqualTo(4)
+    assertThat(clientReport.quantityOf(DataCategory.Transaction)).isEqualTo(1)
   }
 
   private fun mockEnvelopeItem(

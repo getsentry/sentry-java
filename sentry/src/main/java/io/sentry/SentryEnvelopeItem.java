@@ -49,19 +49,36 @@ public final class SentryEnvelopeItem {
   private final @Nullable Callable<byte[]> dataFactory;
   // TODO: Can we have a slice or a reader here instead?
   private @Nullable byte[] data;
+  // Optional in-memory span count for transaction items (not serialized to envelope headers),
+  // avoiding a serialize + deserialize round-trip on the ClientReportRecorder discard path.
+  private final @Nullable Integer spanCount;
 
   SentryEnvelopeItem(final @NotNull SentryEnvelopeItemHeader header, final byte[] data) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.data = data;
     this.dataFactory = null;
+    this.spanCount = null;
   }
 
   SentryEnvelopeItem(
       final @NotNull SentryEnvelopeItemHeader header,
       final @Nullable Callable<byte[]> dataFactory) {
+    this(header, dataFactory, null);
+  }
+
+  private SentryEnvelopeItem(
+      final @NotNull SentryEnvelopeItemHeader header,
+      final @Nullable Callable<byte[]> dataFactory,
+      final @Nullable Integer spanCount) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.dataFactory = Objects.requireNonNull(dataFactory, "DataFactory is required.");
     this.data = null;
+    this.spanCount = spanCount;
+  }
+
+  @ApiStatus.Internal
+  public @Nullable Integer getSpanCount() {
+    return spanCount;
   }
 
   // TODO: Should be a Stream
@@ -139,9 +156,12 @@ public final class SentryEnvelopeItem {
             "application/json",
             null);
 
+    final @Nullable Integer spanCount =
+        event instanceof SentryTransaction ? ((SentryTransaction) event).getSpans().size() : null;
+
     // avoid method refs on Android due to some issues with older AGP setups
     // noinspection Convert2MethodRef
-    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes());
+    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes(), spanCount);
   }
 
   public @Nullable SentryTransaction getTransaction(final @NotNull ISerializer serializer)

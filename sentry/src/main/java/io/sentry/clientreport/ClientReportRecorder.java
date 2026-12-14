@@ -7,7 +7,6 @@ import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryItemType;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.protocol.SentrySpan;
 import io.sentry.protocol.SentryTransaction;
 import java.util.ArrayList;
 import java.util.Date;
@@ -88,15 +87,13 @@ public final class ClientReportRecorder implements IClientReportRecorder {
       } else {
         final @NotNull DataCategory itemCategory = categoryFromItemType(itemType);
         if (itemCategory.equals(DataCategory.Transaction)) {
-          final @Nullable SentryTransaction transaction =
-              envelopeItem.getTransaction(options.getSerializer());
-          if (transaction != null) {
-            final @NotNull List<SentrySpan> spans = transaction.getSpans();
+          final @Nullable Long spanCount = transactionSpanCount(envelopeItem);
+          if (spanCount != null) {
             // When a transaction is dropped, we also record its spans as dropped plus one,
             // since Relay extracts an additional span from the transaction.
             recordLostEventInternal(
-                reason.getReason(), DataCategory.Span.getCategory(), spans.size() + 1L);
-            executeOnDiscard(reason, DataCategory.Span, spans.size() + 1L);
+                reason.getReason(), DataCategory.Span.getCategory(), spanCount + 1L);
+            executeOnDiscard(reason, DataCategory.Span, spanCount + 1L);
           }
           recordLostEventInternal(reason.getReason(), itemCategory.getCategory(), 1L);
           executeOnDiscard(reason, itemCategory, 1L);
@@ -160,6 +157,19 @@ public final class ClientReportRecorder implements IClientReportRecorder {
       @NotNull String reason, @NotNull String category, @NotNull Long countToAdd) {
     final ClientReportKey key = new ClientReportKey(reason, category);
     storage.addCount(key, countToAdd);
+  }
+
+  // Avoid serializing + deserializing an in-memory transaction on the discard path just to count
+  // its spans. Falls back to deserialization for envelopes read back from disk/bytes.
+  private @Nullable Long transactionSpanCount(final @NotNull SentryEnvelopeItem envelopeItem)
+      throws Exception {
+    final @Nullable Integer cachedSpanCount = envelopeItem.getSpanCount();
+    if (cachedSpanCount != null) {
+      return cachedSpanCount.longValue();
+    }
+    final @Nullable SentryTransaction transaction =
+        envelopeItem.getTransaction(options.getSerializer());
+    return transaction != null ? (long) transaction.getSpans().size() : null;
   }
 
   // The number of items batched into a log, metric or span envelope item is stored in its header,
