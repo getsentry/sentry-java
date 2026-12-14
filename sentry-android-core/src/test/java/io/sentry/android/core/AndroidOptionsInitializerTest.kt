@@ -438,11 +438,24 @@ class AndroidOptionsInitializerTest {
 
   @Config(sdk = [35])
   @Test
-  fun `init on API 35+ reports PerfettoContinuousProfiling integration`() {
+  fun `init on API 35+ reports PerfettoContinuousProfiling integration when continuous profiling is enabled`() {
+    SentryIntegrationPackageStorage.getInstance().clearStorage()
+    fixture.initSut(configureOptions = { profileSessionSampleRate = 1.0 })
+
+    assertTrue(
+      SentryIntegrationPackageStorage.getInstance()
+        .integrations
+        .contains("PerfettoContinuousProfiling"),
+    )
+  }
+
+  @Config(sdk = [35])
+  @Test
+  fun `init on API 35+ does not report PerfettoContinuousProfiling integration when continuous profiling is disabled`() {
     SentryIntegrationPackageStorage.getInstance().clearStorage()
     fixture.initSut()
 
-    assertTrue(
+    assertFalse(
       SentryIntegrationPackageStorage.getInstance()
         .integrations
         .contains("PerfettoContinuousProfiling"),
