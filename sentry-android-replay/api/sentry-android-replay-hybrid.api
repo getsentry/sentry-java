@@ -19,6 +19,16 @@ public final class io/sentry/android/replay/ReplayIntegration : io/sentry/IConne
 	public synthetic fun <init> (Landroid/content/Context;Lio/sentry/transport/ICurrentDateProvider;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun onConfigurationChanged (Lio/sentry/android/replay/ScreenshotRecorderConfig;)V
 	public fun onScreenshotRecorded (Landroid/graphics/Bitmap;)V
+	public fun onScreenshotRecorded ([BII)V
+	public final fun setRecorder (Lio/sentry/android/replay/Recorder;)V
+}
+
+public abstract interface class io/sentry/android/replay/ScreenshotRecorderCallback {
+	public abstract fun onScreenshotRecorded ([BII)V
+}
+
+public final class io/sentry/android/replay/ScreenshotRecorderCallback$DefaultImpls {
+	public static fun onScreenshotRecorded (Lio/sentry/android/replay/ScreenshotRecorderCallback;[BII)V
 }
 
 public final class io/sentry/android/replay/ScreenshotRecorderConfig {

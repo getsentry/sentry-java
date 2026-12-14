@@ -22,6 +22,7 @@ import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import org.jetbrains.annotations.ApiStatus
 
 @SuppressLint("UseKtx", "UseRequiresApi")
 @TargetApi(26)
@@ -236,6 +237,21 @@ public interface ScreenshotRecorderCallback {
    * @param frameTimestamp the timestamp when the frame screenshot was taken
    */
   public fun onScreenshotRecorded(screenshot: File, frameTimestamp: Long)
+
+  /**
+   * Called whenever a new frame is available as raw pixels. The callback owns [pixels] from then
+   * on: the caller must not change the array after the call. The frame must be
+   * [ScreenshotRecorderConfig.recordingWidth] x [ScreenshotRecorderConfig.recordingHeight] of the
+   * config the recorder got last in [Recorder.onConfigurationChanged], or it is cropped or padded
+   * in the video. The default ignores the frame.
+   *
+   * @param pixels [width] * [height] * 4 bytes, in RGBA order, top row first. Alpha is ignored.
+   * @param width the frame's width in pixels
+   * @param height the frame's height in pixels
+   */
+  @ApiStatus.Internal
+  @HybridSdkApi
+  public fun onScreenshotRecorded(pixels: ByteArray, width: Int, height: Int) {}
 }
 
 /** A callback to be invoked when once current window size is determined or changes */
