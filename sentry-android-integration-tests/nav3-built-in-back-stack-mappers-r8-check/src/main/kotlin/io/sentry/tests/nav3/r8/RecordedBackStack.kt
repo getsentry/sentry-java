@@ -13,12 +13,12 @@ const val GENERIC_ENTRY_TYPE = "generic_entry_type"
 const val SERIALIZER_NOT_FOUND = "serializer_not_found"
 const val SERIALIZER_ACCESS_THREW = "serializer_access_threw"
 
-/** One back stack entry as SentryNavEffect records it in the `Navigation` context. */
+/** One back stack entry as SentryNavEffect records it in the `android_navigation` context. */
 class RecordedEntry(val name: String?, val unknownEntryReason: String?, val hasArguments: Boolean)
 
 /**
- * Captures the back stack SentryNavEffect records, by reading the `Navigation` context of an event
- * that's dropped before it's sent.
+ * Captures the back stack SentryNavEffect records, by reading the `android_navigation` context of
+ * an event that's dropped before it's sent.
  */
 class BackStackRecorder : SentryOptions.BeforeSendCallback {
 
@@ -61,7 +61,7 @@ class BackStackRecorder : SentryOptions.BeforeSendCallback {
 
   private companion object {
     const val CHECK_EVENT_MESSAGE = "nav3-r8-check"
-    const val NAVIGATION_CONTEXT = "Navigation"
-    const val BACK_STACK = "Back Stack"
+    const val NAVIGATION_CONTEXT = "android_navigation"
+    const val BACK_STACK = "back_stack"
   }
 }

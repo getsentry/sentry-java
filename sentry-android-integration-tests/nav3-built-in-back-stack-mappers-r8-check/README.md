@@ -2,7 +2,7 @@
 
 Checks that `BackStackEntryMapper.SerialName` works after R8 obfuscation:
 
-- The names and `unknown_entry_reason`s that `SentryNavEffect` records in the `Navigation` context match expectations.
+- The names and `unknown_entry_reason`s that `SentryNavEffect` records in the `android_navigation` context match expectations.
 - The mapper's kotlinx.serialization compatibility check passes.
 - R8 actually obfuscates a representative class.
 
