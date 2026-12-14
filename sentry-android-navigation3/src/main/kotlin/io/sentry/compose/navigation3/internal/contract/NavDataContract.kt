@@ -42,7 +42,7 @@ internal enum class UnknownEntryReason(val serializedValue: String) {
   /** The mapper returned a name that was empty after trimming. */
   BLANK_NAME("blank_name"),
 
-  /** The mapper threw an exception other than an `UnknownEntryException`. */
+  /** The mapper threw. */
   MAPPING_FAILED("mapping_failed"),
 
   /**

@@ -6,9 +6,9 @@ import io.sentry.ScopesAdapter
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.common.INCOMPATIBLE_KOTLINX_ADVICE
+import io.sentry.compose.navigation3.internal.common.UnknownEntryReasonSource
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import java.util.Collections
@@ -26,7 +26,7 @@ internal object BuiltInBackStackEntryMappers {
    *
    * See [BackStackEntryMapper.SerialName] for more details.
    */
-  val serialName: BackStackEntryMapper<Any> =
+  val serialName: DeferredBackStackEntryMapper =
     // Uses a deferred map because apps may read this while composing, which Compose can discard.
     // SentryNavEffect is careful to call serialName.map() only from an effect.
     DeferredBackStackEntryMapper {
@@ -57,25 +57,37 @@ internal object BuiltInBackStackEntryMappers {
       UnavailableBackStackEntryMapper(logger)
     }
   }
+
+  /**
+   * Returns an [UnknownEntryReason] explaining why our built-in mappers couldn't produce a
+   * [SentryBackStackEntry] for the provided [backStackEntry], or `null` otherwise (e.g., mapping
+   * succeeded or no mapping has been attempted yet for that type).
+   *
+   * Evaluates entries on a per-type basis, i.e., once an entry mapping fails, this method will
+   * return the same reason for all entries of that type, even if those entries have different
+   * properties.
+   */
+  fun unknownEntryReason(backStackEntry: Any): UnknownEntryReason? =
+    serialName.unknownEntryReason(backStackEntry)
 }
 
 /**
  * A fallback for situations where the host app doesn't support a built-in [BackStackEntryMapper].
  *
- * Throws an [UnknownEntryException] for every back stack entry, so that Sentry can record each one
- * as [UNKNOWN_ENTRY_NAME] with [UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION]. Logs once per
- * entry type.
+ * Maps every back stack entry to `null` and gives
+ * [UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION] as the reason for each entry type. Logs once
+ * per requested entry type.
  */
 internal class UnavailableBackStackEntryMapper(
   private val logger: () -> ILogger,
-) : BackStackEntryMapper<Any> {
+) : BackStackEntryMapper<Any>, UnknownEntryReasonSource {
 
-  private val loggedTypes = Collections.newSetFromMap(ConcurrentHashMap<Class<*>, Boolean>())
+  private val unnamedTypes = Collections.newSetFromMap(ConcurrentHashMap<Class<*>, Boolean>())
 
   override fun map(backStackEntry: Any): SentryBackStackEntry? {
     val type = backStackEntry.javaClass
 
-    if (loggedTypes.add(type)) {
+    if (unnamedTypes.add(type)) {
       logger()
         .log(
           WARNING,
@@ -85,8 +97,15 @@ internal class UnavailableBackStackEntryMapper(
         )
     }
 
-    throw UnknownEntryException(UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION)
+    return null
   }
+
+  override fun unknownEntryReason(backStackEntry: Any): UnknownEntryReason? =
+    if (backStackEntry.javaClass in unnamedTypes) {
+      UnknownEntryReason.KOTLINX_SERIALIZATION_VERSION
+    } else {
+      null
+    }
 }
 
 /**
@@ -97,10 +116,21 @@ internal class UnavailableBackStackEntryMapper(
  */
 internal class DeferredBackStackEntryMapper(
   create: () -> BackStackEntryMapper<Any>,
-) : BackStackEntryMapper<Any> {
+) : BackStackEntryMapper<Any>, UnknownEntryReasonSource {
 
   // Publication mode lets us avoid holding a lock while mapper creation calls the app's logger.
-  private val mapper by lazy(mode = LazyThreadSafetyMode.PUBLICATION, initializer = create)
+  private val mapper = lazy(mode = LazyThreadSafetyMode.PUBLICATION, initializer = create)
 
-  override fun map(backStackEntry: Any): SentryBackStackEntry? = mapper.map(backStackEntry)
+  override fun map(backStackEntry: Any): SentryBackStackEntry? = mapper.value.map(backStackEntry)
+
+  /**
+   * Returns this mapper's [UnknownEntryReason] reason if the mapper is an
+   * [UnknownEntryReasonSource], and `null` otherwise.
+   */
+  override fun unknownEntryReason(backStackEntry: Any): UnknownEntryReason? =
+    if (mapper.isInitialized()) {
+      (mapper.value as? UnknownEntryReasonSource)?.unknownEntryReason(backStackEntry)
+    } else {
+      null
+    }
 }

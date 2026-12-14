@@ -9,8 +9,8 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.UnknownEntryException
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
+import io.sentry.compose.navigation3.internal.backstack.kotlinx.KotlinxBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
@@ -24,7 +24,9 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 
+@Suppress("LargeClass")
 class BackStackConverterTest {
 
   private data class HomeScreen(val id: String = "home")
@@ -45,12 +47,6 @@ class BackStackConverterTest {
   private val defaultEntryMapper =
     BackStackEntryMapper<Any> { entry ->
       SentryBackStackEntry(entry::class.simpleName ?: "<unknown>")
-    }
-
-  /** Throws like a built-in mapper that can't name an entry. */
-  private val entryNotAnnotatedMapper =
-    BackStackEntryMapper<Any> {
-      throw UnknownEntryException(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
     }
 
   @Test
@@ -229,23 +225,14 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns unknown name with the unmapped reason if mapper returns null`() {
-    val converter = newConverter(entryMapper = { null })
-
-    assertThat(converter.convert(HomeScreen()))
-      .isEqualTo(
-        NormalizedSentryBackStackEntry(
-          UNKNOWN_ENTRY_NAME,
-          unknownEntryReason = UnknownEntryReason.UNMAPPED,
-        ),
+  fun `convert() - returns unknown name with the entry mapper's unknown entry reason if mapper returns null`() {
+    val converter =
+      newConverter(
+        entryMapper = { null },
+        builtInUnknownEntryReason = { UnknownEntryReason.ENTRY_NOT_ANNOTATED },
       )
-  }
 
-  @Test
-  fun `convert() - returns unknown name with the exception's reason if mapper throws an UnknownEntryException`() {
-    val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
-
-    assertThat(converter.convert(HomeScreen()))
+    assertThat(converter.convert(ProductScreen("sku-1")))
       .isEqualTo(
         NormalizedSentryBackStackEntry(
           UNKNOWN_ENTRY_NAME,
@@ -255,32 +242,18 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - doesn't log the mapper failure warning if mapper throws an UnknownEntryException`() {
-    val converter = newConverter(entryMapper = entryNotAnnotatedMapper)
-
-    converter.convert(HomeScreen())
-
-    verify(logger, never()).log(eq(WARNING), eq(MAPPER_FAILURE_WARNING), any<Throwable>())
-  }
-
-  @Test
-  fun `convert() - does not carry an UnknownEntryException's reason over to the next back stack entry`() {
+  fun `convert() - logs nothing if mapper returns null`() {
     val converter =
       newConverter(
-        entryMapper = { entry ->
-          when (entry) {
-            is HomeScreen -> entryNotAnnotatedMapper.map(entry)
-            else -> null
-          }
+        entryMapper = { null },
+        builtInUnknownEntryReason = { entry ->
+          if (entry is ProductScreen) UnknownEntryReason.ENTRY_NOT_ANNOTATED else null
         },
       )
 
-    val routes =
-      converter.convert(listOf(HomeScreen(), ProfileScreen("123")), RetentionPolicy.KEEP_FIRST)
+    converter.convert(listOf(ProductScreen("sku-1"), HomeScreen()), RetentionPolicy.KEEP_FIRST)
 
-    assertThat(routes.map { it.unknownEntryReason })
-      .containsExactly(UnknownEntryReason.ENTRY_NOT_ANNOTATED, UnknownEntryReason.UNMAPPED)
-      .inOrder()
+    verifyNoInteractions(logger)
   }
 
   @Test
@@ -303,20 +276,43 @@ class BackStackConverterTest {
   }
 
   @Test
-  fun `convert() - returns the mapping failed reason if mapper wraps an UnknownEntryException in another exception`() {
+  fun `convert() - returns each entry's own result if mapper outcomes differ within one back stack update`() {
     val converter =
       newConverter(
         entryMapper = { entry ->
-          try {
-            entryNotAnnotatedMapper.map(entry)
-          } catch (e: UnknownEntryException) {
-            throw IllegalStateException("boom", e)
+          when (entry) {
+            is HomeScreen -> SentryBackStackEntry("Home")
+            is SettingsScreen -> error("boom")
+            is ProductScreen -> SentryBackStackEntry(" ")
+            else -> null
           }
+        },
+        builtInUnknownEntryReason = { entry ->
+          if (entry is ProfileScreen) null else UnknownEntryReason.ENTRY_NOT_ANNOTATED
         },
       )
 
-    assertThat(converter.convert(HomeScreen()).unknownEntryReason)
-      .isEqualTo(UnknownEntryReason.MAPPING_FAILED)
+    val routes =
+      converter.convert(
+        listOf(
+          PrivacyMode.PRIVATE,
+          SettingsScreen("privacy"),
+          ProfileScreen("123"),
+          ProductScreen("sku-1"),
+          HomeScreen(),
+        ),
+        RetentionPolicy.KEEP_FIRST,
+      )
+
+    assertThat(routes.map { it.name to it.unknownEntryReason })
+      .containsExactly(
+        UNKNOWN_ENTRY_NAME to UnknownEntryReason.ENTRY_NOT_ANNOTATED,
+        UNKNOWN_ENTRY_NAME to UnknownEntryReason.MAPPING_FAILED,
+        UNKNOWN_ENTRY_NAME to UnknownEntryReason.UNMAPPED,
+        UNKNOWN_ENTRY_NAME to UnknownEntryReason.BLANK_NAME,
+        "/Home" to null,
+      )
+      .inOrder()
   }
 
   @Test
@@ -596,11 +592,41 @@ class BackStackConverterTest {
       )
   }
 
+  @Test
+  fun `built-in mapper integration - a custom mapper passing on the kotlinx mapper's null gets that mapper's reason`() {
+    val kotlinxMapper = KotlinxBackStackEntryMapper(logger = { logger })
+    val converter =
+      newConverter(
+        entryMapper = { entry ->
+          if (entry is HomeScreen) SentryBackStackEntry("Home") else kotlinxMapper.map(entry)
+        },
+        builtInUnknownEntryReason = kotlinxMapper::unknownEntryReason,
+      )
+
+    val routes =
+      converter.convert(listOf(HomeScreen(), ProductScreen("sku-1")), RetentionPolicy.KEEP_FIRST)
+
+    assertThat(routes)
+      .containsExactly(
+        NormalizedSentryBackStackEntry("/Home"),
+        NormalizedSentryBackStackEntry(
+          UNKNOWN_ENTRY_NAME,
+          unknownEntryReason = UnknownEntryReason.ENTRY_NOT_ANNOTATED,
+        ),
+      )
+      .inOrder()
+  }
+
   private fun newConverter(
     entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
+    builtInUnknownEntryReason: (Any) -> UnknownEntryReason? = { null },
   ): BackStackConverter<Any> =
     BackStackConverter(
-      entryMapper = ForwardingBackStackEntryMapper { entryMapper },
+      entryMapper =
+        ForwardingBackStackEntryMapper(
+          currentMapper = { entryMapper },
+          builtInUnknownEntryReason = builtInUnknownEntryReason,
+        ),
       logger = logger,
     )
 
