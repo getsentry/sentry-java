@@ -7,6 +7,7 @@ import io.sentry.android.core.NdkHandlerStrategy;
 import io.sentry.android.core.SentryAndroidOptions;
 import io.sentry.android.ndk.DebugImagesLoader;
 import io.sentry.android.ndk.NdkScopeObserver;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.ndk.NativeModuleListLoader;
 import io.sentry.ndk.NdkOptions;
 import io.sentry.protocol.SdkVersion;
@@ -126,7 +127,9 @@ public final class SentryNdkOutproc {
 
         // only add scope sync observer if the scope sync is enabled.
         if (options.isEnableScopeSync()) {
-          options.addScopeObserver(new NdkScopeObserver(options));
+          // Called by reflection with only the options, so the internal services don't reach it.
+          options.addScopeObserver(
+              new NdkScopeObserver(options, LegacyOptionsBridge.executorOf(options)));
         }
 
         options.setDebugImagesLoader(new DebugImagesLoader(options, new NativeModuleListLoader()));

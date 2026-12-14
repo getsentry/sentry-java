@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.Scope.IWithPropagationContext
 import io.sentry.SentryLevel.WARNING
 import io.sentry.Session.State.Crashed
+import io.sentry.cache.IEnvelopeCache
 import io.sentry.clientreport.ClientReportTestHelper.Companion.assertClientReport
 import io.sentry.clientreport.DiscardReason
 import io.sentry.clientreport.DiscardedEvent
@@ -33,6 +34,7 @@ import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
 import io.sentry.protocol.ViewHierarchy
 import io.sentry.test.callMethod
+import io.sentry.test.getProperty
 import io.sentry.test.injectForField
 import io.sentry.transport.ITransport
 import io.sentry.transport.ITransportGate
@@ -1267,6 +1269,18 @@ class SentryClientTest {
     fixture.sentryOptions.setTransportFactory(NoOpTransportFactory.getInstance())
     fixture.getSut()
     assertTrue(fixture.sentryOptions.transportFactory is AsyncHttpTransportFactory)
+  }
+
+  @Test
+  fun `a client built on reused options uses its own envelope cache, not the previous client's`() {
+    val sentryOptions = SentryOptions().apply { dsn = dsnString }
+    SentryClient(sentryOptions, mock<IEnvelopeCache>())
+    val envelopeCache = mock<IEnvelopeCache>()
+
+    val sut = SentryClient(sentryOptions, envelopeCache)
+
+    val transport = sut.getProperty<ITransport>("transport")
+    assertSame(envelopeCache, transport.getProperty<IEnvelopeCache>("envelopeCache"))
   }
 
   @Test

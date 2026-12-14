@@ -9,6 +9,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScope
+import io.sentry.NoOpLogger
 import io.sentry.Scope
 import io.sentry.ScopeType
 import io.sentry.Sentry
@@ -24,12 +25,14 @@ import io.sentry.SpanId
 import io.sentry.android.core.performance.ActivityLifecycleTimeSpan
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.cache.EnvelopeCache
+import io.sentry.cache.IEnvelopeCache
 import io.sentry.exception.ExceptionMechanismException
 import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
 import io.sentry.protocol.Mechanism
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.User
+import io.sentry.test.applyTestOptions
 import io.sentry.test.createTestScopes
 import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
@@ -265,6 +268,21 @@ class InternalSentrySdkTest {
   fun `set up`() {
     Sentry.close()
     context = ApplicationProvider.getApplicationContext()
+  }
+
+  @Test
+  fun `init uses the internal services the hybrid SDK sets`() {
+    val cache = mock<IEnvelopeCache>()
+
+    InternalSentrySdk.init(context, NoOpLogger.getInstance()) { options, services ->
+      applyTestOptions(options)
+      options.dsn = "https://key@host/proj"
+      // Without a cache dir, the platform doesn't set a cache on the options that would win.
+      options.cacheDirPath = null
+      services.envelopeDiskCache(cache)
+    }
+
+    assertThat(InternalSentrySdk.getInternalServices()?.envelopeDiskCache).isSameInstanceAs(cache)
   }
 
   @Test

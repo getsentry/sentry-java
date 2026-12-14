@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewTreeObserver
+import io.sentry.HybridSdkApi
 import io.sentry.ScreenshotStrategyType
 import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.WARNING
@@ -150,6 +151,7 @@ internal class ScreenshotRecorder(
   }
 }
 
+@HybridSdkApi
 public data class ScreenshotRecorderConfig(
   val recordingWidth: Int,
   val recordingHeight: Int,

@@ -6,15 +6,20 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import io.sentry.Hint;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.exception.ExceptionMechanismException;
 import io.sentry.hints.AbnormalExit;
 import io.sentry.hints.TransactionEnd;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.Mechanism;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
@@ -28,7 +33,10 @@ import org.jetbrains.annotations.TestOnly;
  * When the UI thread of an Android app is blocked for too long, an "Application Not Responding"
  * (ANR) error is triggered. Sends an event if an ANR happens
  */
-public final class AnrIntegration implements Integration, Closeable {
+public final class AnrIntegration implements InternalIntegration, Closeable {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private final @NotNull Context context;
   private boolean isClosed = false;
@@ -49,15 +57,31 @@ public final class AnrIntegration implements Integration, Closeable {
 
   static final @NotNull AutoClosableReentrantLock watchDogLock = new AutoClosableReentrantLock();
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public final void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public final void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options = Objects.requireNonNull(options, "SentryOptions is required");
-    register(scopes, (SentryAndroidOptions) options);
+    register(scopes, (SentryAndroidOptions) options, services.getMonotonicTicker());
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private void register(
-      final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
+      final @NotNull IScopes scopes,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull MonotonicTicker monotonicTicker) {
     options
         .getLogger()
         .log(SentryLevel.DEBUG, "AnrIntegration enabled: %s", options.isAnrEnabled());
@@ -65,15 +89,13 @@ public final class AnrIntegration implements Integration, Closeable {
     if (options.isAnrEnabled()) {
       addIntegrationToSdkVersion("Anr");
       try {
-        options
-            .getExecutorService()
-            .submit(() -> {
-              try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
-                if (!isClosed) {
-                  startAnrWatchdog(scopes, options);
-                }
-              }
-            });
+        executorService.submit(() -> {
+          try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
+            if (!isClosed) {
+              startAnrWatchdog(scopes, options, monotonicTicker);
+            }
+          }
+        });
       } catch (Throwable e) {
         options
             .getLogger()
@@ -83,7 +105,9 @@ public final class AnrIntegration implements Integration, Closeable {
   }
 
   private void startAnrWatchdog(
-      final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
+      final @NotNull IScopes scopes,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull MonotonicTicker monotonicTicker) {
     try (final @NotNull ISentryLifecycleToken ignored = watchDogLock.acquire()) {
       if (anrWatchDog == null) {
         options
@@ -94,7 +118,8 @@ public final class AnrIntegration implements Integration, Closeable {
                 options.getAnrTimeoutIntervalMillis());
 
         anrWatchDog =
-            ANRWatchDog.create(options, error -> reportANR(scopes, options, error), context);
+            ANRWatchDog.create(
+                options, monotonicTicker, error -> reportANR(scopes, options, error), context);
         anrWatchDog.start();
 
         options.getLogger().log(SentryLevel.DEBUG, "AnrIntegration installed.");

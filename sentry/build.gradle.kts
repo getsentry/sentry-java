@@ -98,3 +98,5 @@ tasks.jar {
     )
   }
 }
+
+sentryApiValidation { ignoredPackages.add("io.sentry.internal") }

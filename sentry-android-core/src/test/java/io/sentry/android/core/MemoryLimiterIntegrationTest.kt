@@ -13,6 +13,7 @@ import io.sentry.SentryLevel
 import io.sentry.android.core.MemoryLimiterIntegration.MemoryLimiterHint
 import io.sentry.android.core.cache.AndroidEnvelopeCache
 import io.sentry.cache.EnvelopeCache
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SentryId
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.util.HintUtils
@@ -57,6 +58,11 @@ class MemoryLimiterIntegrationTest {
     val options = SentryAndroidOptions()
     val scopes = mock<IScopes>()
     val logger = mock<ILogger>()
+    lateinit var services: InternalServices
+
+    fun register(integration: MemoryLimiterIntegration) {
+      integration.register(scopes, options, services)
+    }
 
     fun init(appContext: Context) {
       context = appContext
@@ -81,11 +87,16 @@ class MemoryLimiterIntegrationTest {
         // Nothing ever releases these latches here, so every wait would run to its timeout.
         flushTimeoutMillis = 0L
         sessionFlushTimeoutMillis = 0L
-        executorService = if (useImmediateExecutorService) ImmediateExecutorService() else mock()
         isMemoryLimiterEnabled = memoryLimiterEnabled
         isReportHistoricalMemoryLimiterExits = reportHistoricalMemoryLimiterExits
-        setEnvelopeDiskCache(EnvelopeCache.create(this))
       }
+      services =
+        InternalServices.builder()
+          .executorService(
+            if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
+          )
+          .envelopeDiskCache(EnvelopeCache.create(options))
+          .buildForTest()
 
       options.cacheDirPath?.let { cacheDirPath ->
         val cacheDir = File(cacheDirPath).also { it.mkdirs() }
@@ -147,9 +158,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
@@ -162,9 +173,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
@@ -177,9 +188,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
@@ -192,9 +203,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService).submit(any())
+    verify(fixture.services.executorService).submit(any())
   }
 
   @Test
@@ -207,9 +218,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService).submit(any())
+    verify(fixture.services.executorService).submit(any())
   }
 
   // "Explicit records" are ApplicationExitInfo instances that use
@@ -224,7 +235,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -250,7 +261,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     val expectedMessage =
       MemoryLimiterIntegration.MEMORY_LIMITER_MESSAGE_PREFIX + " (importance: foreground)"
@@ -314,7 +325,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -336,7 +347,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -350,7 +361,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -366,7 +377,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -380,7 +391,7 @@ class MemoryLimiterIntegrationTest {
       timestamp = newTimestamp,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -399,7 +410,7 @@ class MemoryLimiterIntegrationTest {
     fixture.addAppExitInfo(timestamp = newTimestamp - 1_000)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     inOrder(fixture.scopes) {
       verify(fixture.scopes)
@@ -436,7 +447,7 @@ class MemoryLimiterIntegrationTest {
     fixture.addAppExitInfo(timestamp = reportedHistoricalTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never())
       .captureEvent(argThat { timestamp!!.time == skippedHistoricalTimestamp }, anyOrNull<Hint>())
@@ -468,7 +479,7 @@ class MemoryLimiterIntegrationTest {
     fixture.addAppExitInfo(timestamp = newTimestamp - 1_000)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     // Verify we report only the latest MemoryLimiter exit, and none before it.
     verify(fixture.scopes, atMost(1)).captureEvent(any(), anyOrNull<Hint>())
@@ -486,9 +497,9 @@ class MemoryLimiterIntegrationTest {
         useImmediateExecutorService = false,
       )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
-    verify(fixture.options.executorService, never()).submit(any())
+    verify(fixture.services.executorService, never()).submit(any())
   }
 
   @Test
@@ -496,7 +507,7 @@ class MemoryLimiterIntegrationTest {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = newTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -511,7 +522,7 @@ class MemoryLimiterIntegrationTest {
       )
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -526,7 +537,7 @@ class MemoryLimiterIntegrationTest {
       )
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }

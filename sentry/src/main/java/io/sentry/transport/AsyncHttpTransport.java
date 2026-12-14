@@ -25,6 +25,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,32 +43,69 @@ public final class AsyncHttpTransport implements ITransport {
   private final @NotNull HttpConnection connection;
   private volatile @Nullable Runnable currentRunnable = null;
 
+  /**
+   * @deprecated reads the envelope cache from the deprecated {@link
+   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
+   */
+  @Deprecated
   public AsyncHttpTransport(
       final @NotNull SentryOptions options,
+      final @NotNull RateLimiter rateLimiter,
+      final @NotNull ITransportGate transportGate,
+      final @NotNull RequestDetails requestDetails) {
+    this(options, options.getEnvelopeDiskCache(), rateLimiter, transportGate, requestDetails);
+  }
+
+  @ApiStatus.Internal
+  public AsyncHttpTransport(
+      final @NotNull SentryOptions options,
+      final @NotNull IEnvelopeCache envelopeCache,
       final @NotNull RateLimiter rateLimiter,
       final @NotNull ITransportGate transportGate,
       final @NotNull RequestDetails requestDetails) {
     this(
         initExecutor(
             options.getMaxQueueSize(),
-            options.getEnvelopeDiskCache(),
+            envelopeCache,
             options.getLogger(),
             options.getDateProvider()),
         options,
+        envelopeCache,
         rateLimiter,
         transportGate,
         new HttpConnection(options, requestDetails, rateLimiter));
   }
 
+  /**
+   * @deprecated reads the envelope cache from the deprecated {@link
+   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
+   */
+  @Deprecated
   public AsyncHttpTransport(
       final @NotNull QueuedThreadPoolExecutor executor,
       final @NotNull SentryOptions options,
       final @NotNull RateLimiter rateLimiter,
       final @NotNull ITransportGate transportGate,
       final @NotNull HttpConnection httpConnection) {
+    this(
+        executor,
+        options,
+        options.getEnvelopeDiskCache(),
+        rateLimiter,
+        transportGate,
+        httpConnection);
+  }
+
+  @ApiStatus.Internal
+  public AsyncHttpTransport(
+      final @NotNull QueuedThreadPoolExecutor executor,
+      final @NotNull SentryOptions options,
+      final @NotNull IEnvelopeCache envelopeCache,
+      final @NotNull RateLimiter rateLimiter,
+      final @NotNull ITransportGate transportGate,
+      final @NotNull HttpConnection httpConnection) {
     this.executor = Objects.requireNonNull(executor, "executor is required");
-    this.envelopeCache =
-        Objects.requireNonNull(options.getEnvelopeDiskCache(), "envelopeCache is required");
+    this.envelopeCache = Objects.requireNonNull(envelopeCache, "envelopeCache is required");
     this.options = Objects.requireNonNull(options, "options is required");
     this.rateLimiter = Objects.requireNonNull(rateLimiter, "rateLimiter is required");
     this.transportGate = Objects.requireNonNull(transportGate, "transportGate is required");

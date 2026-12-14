@@ -19,6 +19,9 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.internal.util.CpuInfoUtils;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
+import io.sentry.internal.LegacyOptionsBridge;
+import io.sentry.time.EpochClock;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
@@ -36,6 +39,8 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
   private final boolean isProfilingEnabled;
   private final int profilingTracesHz;
   private final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker ticker;
   private final @NotNull BuildInfoProvider buildInfoProvider;
   private boolean isInitialized = false;
   private final @NotNull AtomicBoolean isRunning = new AtomicBoolean(false);
@@ -53,6 +58,11 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
   private @NotNull Date profileStartTimestamp;
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public AndroidTransactionProfiler(
       final @NotNull Context context,
       final @NotNull SentryAndroidOptions sentryAndroidOptions,
@@ -66,7 +76,9 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
         sentryAndroidOptions.getProfilingTracesDirPath(),
         sentryAndroidOptions.isProfilingEnabled(),
         sentryAndroidOptions.getProfilingTracesHz(),
-        () -> sentryAndroidOptions.getExecutorService());
+        () -> LegacyOptionsBridge.executorOf(sentryAndroidOptions),
+        sentryAndroidOptions.getEpochClock(),
+        sentryAndroidOptions.getMonotonicTicker());
   }
 
   public AndroidTransactionProfiler(
@@ -77,7 +89,9 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
       final @Nullable String profilingTracesDirPath,
       final boolean isProfilingEnabled,
       final int profilingTracesHz,
-      final @NotNull ISentryExecutorService executorService) {
+      final @NotNull ISentryExecutorService executorService,
+      final @NotNull EpochClock epochClock,
+      final @NotNull MonotonicTicker ticker) {
     this(
         context,
         buildInfoProvider,
@@ -86,7 +100,9 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
         profilingTracesDirPath,
         isProfilingEnabled,
         profilingTracesHz,
-        () -> executorService);
+        () -> executorService,
+        epochClock,
+        ticker);
   }
 
   @SuppressWarnings("deprecation")
@@ -98,7 +114,9 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
       final @Nullable String profilingTracesDirPath,
       final boolean isProfilingEnabled,
       final int profilingTracesHz,
-      final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier) {
+      final @NotNull LazyEvaluator.Evaluator<ISentryExecutorService> executorServiceSupplier,
+      final @NotNull EpochClock epochClock,
+      final @NotNull MonotonicTicker ticker) {
     this.context =
         Objects.requireNonNull(
             ContextUtils.getApplicationContext(context), "The application context is required");
@@ -113,6 +131,8 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
     this.executorServiceSupplier =
         Objects.requireNonNull(
             executorServiceSupplier, "A supplier for ISentryExecutorService is required.");
+    this.epochClock = epochClock;
+    this.ticker = ticker;
     this.profileStartTimestamp = DateUtils.getCurrentDateTime();
   }
 
@@ -147,7 +167,9 @@ final class AndroidTransactionProfiler implements ITransactionProfiler {
             (int) SECONDS.toMicros(1) / profilingTracesHz,
             frameMetricsCollector,
             executorServiceSupplier,
-            logger);
+            logger,
+            epochClock,
+            ticker);
   }
 
   @Override

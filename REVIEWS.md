@@ -57,6 +57,11 @@ rule file in [`.cursor/rules/`](.cursor/rules) for the area the diff touches (`a
 
 - New public API must be intentional: new classes/methods not for public use need
   `@ApiStatus.Internal`, new unstable API needs `@ApiStatus.Experimental`.
+- Anything a hybrid SDK (React Native, Flutter, .NET, Unity, ...) reaches by name or value, where a
+  break wouldn't show up as a change to customer API, needs `@HybridSdkApi`: internal API it calls,
+  a private field it sets by name through JNI, a file it reads, a class name it compares, or the
+  order of enum constants. Changing, moving, or removing an element marked `@HybridSdkApi` needs a
+  callout that the hybrid SDK teams using it were told.
 - Removing or changing the signature of public API, or silently changing a default, sampling rate,
   or feature toggle, without a deprecation and a `CHANGELOG.md` note.
 - New features must be **opt-in by default** via `SentryOptions` (or a namespaced options class).

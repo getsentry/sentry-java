@@ -19,6 +19,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.DateUtils
 import io.sentry.FullyDisplayedReporter
 import io.sentry.IScope
+import io.sentry.ISentryExecutorService
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.Scopes
@@ -40,6 +41,7 @@ import io.sentry.TransactionFinishedCallback
 import io.sentry.TransactionOptions
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.android.core.performance.AppStartMetrics.AppStartType
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.MeasurementValue
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.TransactionNameSource
@@ -139,6 +141,17 @@ class ActivityLifecycleIntegrationTest {
       shadowActivityManager.setProcesses(processes)
 
       return ActivityLifecycleIntegration(application, buildInfo, activityFramesTracker)
+    }
+
+    fun register(
+      integration: ActivityLifecycleIntegration,
+      executorService: ISentryExecutorService,
+    ) {
+      integration.register(
+        scopes,
+        options,
+        InternalServices.builder().executorService(executorService).buildForTest(),
+      )
     }
 
     fun createView(): View {
@@ -1877,8 +1890,7 @@ class ActivityLifecycleIntegrationTest {
     val deferredExecutorService = DeferredExecutorService()
     fixture.options.tracesSampleRate = 1.0
     fixture.options.isEnableTimeToFullDisplayTracing = true
-    fixture.options.executorService = deferredExecutorService
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, deferredExecutorService)
     val activity = mock<Activity>()
     sut.onActivityCreated(activity, fixture.bundle)
     val ttfdSpan = sut.ttfdSpanMap[activity]
@@ -1986,8 +1998,7 @@ class ActivityLifecycleIntegrationTest {
     fixture.options.tracesSampleRate = 1.0
     fixture.options.isEnableTimeToFullDisplayTracing = true
     // the timeout has to be really scheduled for cancelling it to be observable
-    fixture.options.executorService = DeferredExecutorService()
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, DeferredExecutorService())
     val activity = mock<Activity>()
     val activity2 = mock<Activity>()
     sut.onActivityCreated(activity, fixture.bundle)
@@ -2153,8 +2164,7 @@ class ActivityLifecycleIntegrationTest {
     val deferredExecutorService = DeferredExecutorService()
     fixture.options.tracesSampleRate = 1.0
     fixture.options.isEnableTimeToFullDisplayTracing = true
-    fixture.options.executorService = deferredExecutorService
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut, deferredExecutorService)
     sut.onActivityCreated(activity, fixture.bundle)
     sut.onActivityResumed(activity)
 

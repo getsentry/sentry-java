@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
 import io.sentry.Hint;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScope;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
@@ -14,6 +15,7 @@ import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanStatus;
+import io.sentry.android.core.cache.AndroidEnvelopeCache;
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.RootChecker;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
@@ -164,17 +166,6 @@ public final class SentryAndroidOptions extends SentryOptions {
    * <p>Default is 5000 = 5s.
    */
   private long startupCrashFlushTimeoutMillis = 5000; // 5s
-
-  /**
-   * Controls the threshold after the application startup time, within which a crash should happen
-   * to be considered a Startup Crash.
-   *
-   * <p>Startup Crashes are sent on {@link Sentry#init()} in a blocking way, controlled by {@link
-   * SentryAndroidOptions#startupCrashFlushTimeoutMillis}.
-   *
-   * <p>Default is 2000 = 2s.
-   */
-  private final long startupCrashDurationThresholdMillis = 2000; // 2s
 
   private boolean enableFramesTracking = true;
 
@@ -543,6 +534,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the image loader
    */
+  @HybridSdkApi
   public @NotNull IDebugImagesLoader getDebugImagesLoader() {
     return debugImagesLoader;
   }
@@ -643,10 +635,14 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns the Startup Crash duration threshold in Millis
    *
    * @return the threshold in Millis
+   * @deprecated the threshold is a constant of the SDK; it will be removed in 9.0.
    */
+  // Not @InlineMe: callers shouldn't move to the SDK-internal constant either.
+  @SuppressWarnings("InlineMeSuggester")
+  @Deprecated
   @ApiStatus.Internal
   public long getStartupCrashDurationThresholdMillis() {
-    return startupCrashDurationThresholdMillis;
+    return AndroidEnvelopeCache.STARTUP_CRASH_DURATION_THRESHOLD_MILLIS;
   }
 
   /**
@@ -655,11 +651,13 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @param nativeSdkName the native sdk name
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setNativeSdkName(final @Nullable String nativeSdkName) {
     this.nativeSdkName = nativeSdkName;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setNativeHandlerStrategy(final @NotNull NdkHandlerStrategy ndkHandlerStrategy) {
     this.ndkHandlerStrategy = ndkHandlerStrategy;
@@ -932,6 +930,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableStandaloneAppStartTracing = enableStandaloneAppStartTracing;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public @Nullable SentryFrameMetricsCollector getFrameMetricsCollector() {
     return frameMetricsCollector;
@@ -1040,6 +1039,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAnrFingerprinting = enableAnrFingerprinting;
   }
 
+  @HybridSdkApi
   @Override
   @ApiStatus.Internal
   public @NotNull MonotonicTicker getMonotonicTicker() {

@@ -3,6 +3,7 @@ package io.sentry.android.ndk
 import io.sentry.Attachment
 import io.sentry.Breadcrumb
 import io.sentry.DateUtils
+import io.sentry.ISentryExecutorService
 import io.sentry.JsonSerializer
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
@@ -21,13 +22,11 @@ import org.mockito.kotlin.verify
 class NdkScopeObserverTest {
   private class Fixture {
     val nativeScope = mock<INativeScope>()
-    val options =
-      SentryOptions().apply {
-        setSerializer(JsonSerializer(mock()))
-        executorService = ImmediateExecutorService()
-      }
+    val options = SentryOptions().apply { setSerializer(JsonSerializer(mock())) }
 
-    fun getSut(): NdkScopeObserver = NdkScopeObserver(options, nativeScope)
+    fun getSut(
+      executorService: ISentryExecutorService = ImmediateExecutorService(),
+    ): NdkScopeObserver = NdkScopeObserver(options, executorService, nativeScope)
   }
 
   private val fixture = Fixture()
@@ -125,8 +124,7 @@ class NdkScopeObserverTest {
   @Test
   fun `scope sync utilizes executor service`() {
     val executorService = DeferredExecutorService()
-    fixture.options.executorService = executorService
-    val sut = fixture.getSut()
+    val sut = fixture.getSut(executorService)
 
     sut.setTag("a", "b")
     sut.removeTag("a")

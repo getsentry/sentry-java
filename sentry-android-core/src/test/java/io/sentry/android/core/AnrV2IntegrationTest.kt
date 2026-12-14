@@ -171,7 +171,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
       importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
     )
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -188,7 +188,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes)
       .captureEvent(
@@ -210,7 +210,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
       )
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), check<Hint> { assertNotNull(it.threadDump) })
   }
@@ -222,7 +222,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
       .writeText(newTimestamp.toString())
     fixture.addAppExitInfo(timestamp = newTimestamp)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -232,7 +232,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp, addTrace = false)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }
@@ -242,7 +242,7 @@ class AnrV2IntegrationTest : ApplicationExitIntegrationTestBase<AnrV2Hint>() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
     fixture.addAppExitInfo(timestamp = newTimestamp, addBadTrace = true)
 
-    integration.register(fixture.scopes, fixture.options)
+    fixture.register(integration)
 
     verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
   }

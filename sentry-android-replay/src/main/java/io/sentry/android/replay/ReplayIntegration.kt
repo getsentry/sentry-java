@@ -9,6 +9,7 @@ import io.sentry.Breadcrumb
 import io.sentry.DataCategory.All
 import io.sentry.DataCategory.Replay
 import io.sentry.Hint
+import io.sentry.HybridSdkApi
 import io.sentry.IConnectionStatusProvider.ConnectionStatus
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IConnectionStatusProvider.IConnectionStatusObserver
@@ -47,6 +48,7 @@ import io.sentry.cache.PersistingOptionsObserver.RELEASE_FILENAME
 import io.sentry.cache.PersistingScopeObserver.BREADCRUMBS_FILENAME
 import io.sentry.cache.PersistingScopeObserver.REPLAY_FILENAME
 import io.sentry.hints.Backfillable
+import io.sentry.internal.LegacyOptionsBridge
 import io.sentry.protocol.SentryId
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
@@ -67,7 +69,9 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-public class ReplayIntegration(
+public class ReplayIntegration
+@HybridSdkApi
+constructor(
   private val context: Context,
   private val dateProvider: ICurrentDateProvider,
   private val recorderProvider: (() -> Recorder)? = null,
@@ -474,6 +478,7 @@ public class ReplayIntegration(
     )
   }
 
+  @HybridSdkApi
   override fun onScreenshotRecorded(bitmap: Bitmap) {
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
@@ -674,7 +679,10 @@ public class ReplayIntegration(
   }
 
   private fun finalizePreviousReplay() {
-    options.executorService.submitSafely(options, "ReplayIntegration.finalize_previous_replay") {
+    LegacyOptionsBridge.executorOf(options).submitSafely(
+      options,
+      "ReplayIntegration.finalize_previous_replay",
+    ) {
       val persistingScopeObserver = options.findPersistingScopeObserver()
       val previousReplayIdString =
         persistingScopeObserver?.read(options, REPLAY_FILENAME, String::class.java)
@@ -744,6 +752,7 @@ public class ReplayIntegration(
     }
   }
 
+  @HybridSdkApi
   public fun onConfigurationChanged(config: ScreenshotRecorderConfig) {
     val current = state.get()
     if (!isEnabled.get() || !current.isRecording) {
