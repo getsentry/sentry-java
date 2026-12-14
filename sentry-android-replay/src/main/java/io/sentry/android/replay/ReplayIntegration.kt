@@ -22,6 +22,7 @@ import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel.DEBUG
 import io.sentry.SentryLevel.ERROR
 import io.sentry.SentryLevel.INFO
+import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.SentryReplayEvent
 import io.sentry.TypeCheckHint
@@ -164,8 +165,8 @@ constructor(
   /**
    * Sets the [Recorder] that captures frames in place of the replay's own one, which draws the
    * app's views. It takes effect when this integration registers, so it must be set before, e.g. in
-   * the options configuration callback of `SentryAndroid.init`. The recorder hands its frames to
-   * this integration's [onScreenshotRecorded] overloads, in the size
+   * the options configuration callback of `SentryAndroid.init`; a later call is ignored. The
+   * recorder hands its frames to this integration's [onScreenshotRecorded] overloads, in the size
    * [Recorder.onConfigurationChanged] gives it. While
    * [io.sentry.SentryReplayOptions.isTrackConfiguration] is on (the default), the replay works out
    * that size from the app's window, as it does for its own recorder. With it off, nothing sizes
@@ -174,6 +175,13 @@ constructor(
   @ApiStatus.Internal
   @HybridSdkApi
   public fun setRecorder(recorder: Recorder?) {
+    if (isEnabled.get()) {
+      options.logger.log(
+        WARNING,
+        "Session replay ignored setRecorder, which must be called before the replay registers",
+      )
+      return
+    }
     this.recorder = recorder
   }
 

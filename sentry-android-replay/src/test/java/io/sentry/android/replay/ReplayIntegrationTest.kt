@@ -1990,6 +1990,21 @@ class ReplayIntegrationTest {
   }
 
   @Test
+  fun `setRecorder after register keeps the registered recorder`() {
+    val registered = mock<Recorder>()
+    val late = mock<Recorder>()
+    val replay = fixture.getSut(context)
+    replay.setRecorder(registered)
+    replay.register(fixture.scopes, fixture.options)
+
+    replay.setRecorder(late)
+    replay.start()
+
+    verify(registered).start()
+    verify(late, never()).start()
+  }
+
+  @Test
   fun `sizes the recorder set with setRecorder from the app's window on each start`() {
     val recorder = mock<Recorder>()
     val replay =
