@@ -144,6 +144,7 @@ internal class WindowRecorder(
     }
 
     capturer?.config = config
+    capturer?.recorder?.close()
     capturer?.recorder = ScreenshotRecorder(config, options, this, screenshotRecorderCallback)
 
     val newRoot = windowSizeTracker.currentRoot
