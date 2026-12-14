@@ -33,7 +33,7 @@ jobs:
           # Needs to be set, otherwise git describe --tags will fail with: No names found, cannot describe anything
           fetch-depth: 0
       - name: Prepare release
-        uses: getsentry/craft@e5409592f80c355d192d13124cf2f4359d8fe27f # 3.15.0
+        uses: getsentry/craft@d11a39bc97f2be871fa700a034dfb821596e2dba # 3.17.0
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
         with:
