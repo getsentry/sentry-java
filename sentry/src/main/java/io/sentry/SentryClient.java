@@ -9,7 +9,6 @@ import io.sentry.hints.Backfillable;
 import io.sentry.hints.Cached;
 import io.sentry.hints.DiskFlushNotification;
 import io.sentry.hints.TransactionEnd;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.eventprocessor.SentryEventProcessor;
 import io.sentry.internal.hints.NonErrored;
 import io.sentry.logger.ILoggerBatchProcessor;
@@ -446,23 +445,21 @@ public final class SentryClient implements ISentryClient {
 
     if (event != null) {
       final SentryEnvelopeItem eventItem =
-          SentryEnvelopeItem.fromEvent(LegacyOptionsBridge.serializerOf(options), event);
+          SentryEnvelopeItem.fromEvent(options.getSerializer(), event);
       envelopeItems.add(eventItem);
       sentryId = event.getEventId();
     }
 
     if (session != null) {
       final SentryEnvelopeItem sessionItem =
-          SentryEnvelopeItem.fromSession(LegacyOptionsBridge.serializerOf(options), session);
+          SentryEnvelopeItem.fromSession(options.getSerializer(), session);
       envelopeItems.add(sessionItem);
     }
 
     if (profilingTraceData != null) {
       final SentryEnvelopeItem profilingTraceItem =
           SentryEnvelopeItem.fromProfilingTrace(
-              profilingTraceData,
-              options.getMaxTraceFileSize(),
-              LegacyOptionsBridge.serializerOf(options));
+              profilingTraceData, options.getMaxTraceFileSize(), options.getSerializer());
       envelopeItems.add(profilingTraceItem);
 
       if (sentryId == null) {
@@ -474,7 +471,7 @@ public final class SentryClient implements ISentryClient {
       for (final Attachment attachment : attachments) {
         final SentryEnvelopeItem attachmentItem =
             SentryEnvelopeItem.fromAttachment(
-                LegacyOptionsBridge.serializerOf(options),
+                options.getSerializer(),
                 options.getLogger(),
                 attachment,
                 options.getMaxAttachmentSize());
@@ -544,8 +541,7 @@ public final class SentryClient implements ISentryClient {
       final @NotNull DiscardReason reason, final @NotNull SentryLogEvent event) {
     options.getClientReportRecorder().recordLostEvent(reason, DataCategory.LogItem);
     final long numberOfBytes =
-        JsonSerializationUtils.byteSizeOf(
-            LegacyOptionsBridge.serializerOf(options), options.getLogger(), event);
+        JsonSerializationUtils.byteSizeOf(options.getSerializer(), options.getLogger(), event);
     options.getClientReportRecorder().recordLostEvent(reason, DataCategory.LogByte, numberOfBytes);
   }
 
@@ -553,8 +549,7 @@ public final class SentryClient implements ISentryClient {
       final @NotNull DiscardReason reason, final @NotNull SentryMetricsEvent event) {
     options.getClientReportRecorder().recordLostEvent(reason, DataCategory.TraceMetric);
     final long numberOfBytes =
-        JsonSerializationUtils.byteSizeOf(
-            LegacyOptionsBridge.serializerOf(options), options.getLogger(), event);
+        JsonSerializationUtils.byteSizeOf(options.getSerializer(), options.getLogger(), event);
     options
         .getClientReportRecorder()
         .recordLostEvent(reason, DataCategory.TraceMetricByte, numberOfBytes);
@@ -818,8 +813,7 @@ public final class SentryClient implements ISentryClient {
     final List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
 
     final SentryEnvelopeItem userFeedbackItem =
-        SentryEnvelopeItem.fromUserFeedback(
-            LegacyOptionsBridge.serializerOf(options), userFeedback);
+        SentryEnvelopeItem.fromUserFeedback(options.getSerializer(), userFeedback);
     envelopeItems.add(userFeedbackItem);
 
     final SentryEnvelopeHeader envelopeHeader =
@@ -833,7 +827,7 @@ public final class SentryClient implements ISentryClient {
     final List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
 
     final SentryEnvelopeItem checkInItem =
-        SentryEnvelopeItem.fromCheckIn(LegacyOptionsBridge.serializerOf(options), checkIn);
+        SentryEnvelopeItem.fromCheckIn(options.getSerializer(), checkIn);
     envelopeItems.add(checkInItem);
 
     final SentryEnvelopeHeader envelopeHeader =
@@ -846,7 +840,7 @@ public final class SentryClient implements ISentryClient {
     final List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
 
     final SentryEnvelopeItem logItem =
-        SentryEnvelopeItem.fromLogs(LegacyOptionsBridge.serializerOf(options), logEvents);
+        SentryEnvelopeItem.fromLogs(options.getSerializer(), logEvents);
     envelopeItems.add(logItem);
 
     final SentryEnvelopeHeader envelopeHeader =
@@ -859,7 +853,7 @@ public final class SentryClient implements ISentryClient {
     final List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
 
     final SentryEnvelopeItem metricsItem =
-        SentryEnvelopeItem.fromMetrics(LegacyOptionsBridge.serializerOf(options), metricsEvents);
+        SentryEnvelopeItem.fromMetrics(options.getSerializer(), metricsEvents);
     envelopeItems.add(metricsItem);
 
     final SentryEnvelopeHeader envelopeHeader =
@@ -877,7 +871,7 @@ public final class SentryClient implements ISentryClient {
 
     final SentryEnvelopeItem replayItem =
         SentryEnvelopeItem.fromReplay(
-            LegacyOptionsBridge.serializerOf(options),
+            options.getSerializer(),
             options.getLogger(),
             event,
             replayRecording,
@@ -971,9 +965,7 @@ public final class SentryClient implements ISentryClient {
 
     SentryEnvelope envelope;
     try {
-      envelope =
-          SentryEnvelope.from(
-              LegacyOptionsBridge.serializerOf(options), session, options.getSdkVersion());
+      envelope = SentryEnvelope.from(options.getSerializer(), session, options.getSdkVersion());
     } catch (IOException e) {
       options.getLogger().log(SentryLevel.ERROR, "Failed to capture session.", e);
       return;
@@ -1186,14 +1178,11 @@ public final class SentryClient implements ISentryClient {
       final SentryEnvelopeItem envelopeItem;
       if (ProfileChunk.CONTENT_TYPE_PERFETTO.equals(profileChunk.getContentType())) {
         envelopeItem =
-            SentryEnvelopeItem.fromPerfettoProfileChunk(
-                profileChunk, LegacyOptionsBridge.serializerOf(options));
+            SentryEnvelopeItem.fromPerfettoProfileChunk(profileChunk, options.getSerializer());
       } else {
         envelopeItem =
             SentryEnvelopeItem.fromProfileChunk(
-                profileChunk,
-                LegacyOptionsBridge.serializerOf(options),
-                options.getProfilerConverter());
+                profileChunk, options.getSerializer(), options.getProfilerConverter());
       }
       final @NotNull SentryEnvelope envelope =
           new SentryEnvelope(

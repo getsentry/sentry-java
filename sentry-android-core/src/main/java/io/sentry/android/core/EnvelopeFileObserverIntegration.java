@@ -72,7 +72,7 @@ public abstract class EnvelopeFileObserverIntegration implements InternalIntegra
         executorService.submit(() -> {
           try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
             if (!isClosed) {
-              startOutboxSender(scopes, options, services.getSerializer(), path);
+              startOutboxSender(scopes, options, options.getSerializer(), path);
             }
           }
         });

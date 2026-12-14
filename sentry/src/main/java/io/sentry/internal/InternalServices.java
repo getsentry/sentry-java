@@ -1,21 +1,14 @@
 package io.sentry.internal;
 
-import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
-import io.sentry.ISerializer;
-import io.sentry.JsonSerializer;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.cache.EnvelopeCache;
-import io.sentry.cache.IEnvelopeCache;
 import io.sentry.time.EpochClock;
 import io.sentry.time.JavaMonotonicTicker;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.time.SystemEpochClock;
-import io.sentry.transport.NoOpEnvelopeCache;
-import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
@@ -38,16 +31,12 @@ public final class InternalServices {
 
   private static volatile @Nullable InternalServices current;
 
-  private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
-  private final @Nullable IEnvelopeCache envelopeDiskCache;
   private final @NotNull EpochClock epochClock;
   private final @NotNull MonotonicTicker monotonicTicker;
 
   private InternalServices(final @NotNull Builder builder) {
-    this.serializer = builder.serializer;
     this.executorService = builder.executorService;
-    this.envelopeDiskCache = builder.envelopeDiskCache;
     this.epochClock = Objects.requireNonNull(builder.epochClock, "epochClock is required");
     this.monotonicTicker =
         Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
@@ -58,11 +47,9 @@ public final class InternalServices {
   }
 
   /**
-   * The internal services of the current {@code Sentry.init}, for hybrid SDKs that call in from
-   * outside and have no other way to reach them. SDK code gets its internal services passed in
-   * instead.
+   * The internal services of the current {@code Sentry.init}. SDK code gets its internal services
+   * passed in instead.
    */
-  @HybridSdkApi
   public static @Nullable InternalServices getCurrent() {
     return current;
   }
@@ -71,17 +58,8 @@ public final class InternalServices {
     current = services;
   }
 
-  @HybridSdkApi
-  public @NotNull ISerializer getSerializer() {
-    return require(serializer, "serializer");
-  }
-
   public @NotNull ISentryExecutorService getExecutorService() {
     return require(executorService, "executorService");
-  }
-
-  public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
-    return require(envelopeDiskCache, "envelopeDiskCache");
   }
 
   /** The wall clock, for stamping an instant that will be serialized. */
@@ -134,49 +112,15 @@ public final class InternalServices {
     return value;
   }
 
-  /**
-   * The internal services a hybrid SDK may set while it configures the options.
-   *
-   * <p>The executor isn't one of them. On Android the SDK already uses it before the hybrid SDK's
-   * callback runs, so an executor set there would replace one that is never closed. Until 9.0,
-   * hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
-   */
-  @HybridSdkApi
-  public interface HybridSdkServices {
-    @NotNull
-    HybridSdkServices envelopeDiskCache(@NotNull IEnvelopeCache envelopeDiskCache);
-  }
-
-  public static final class Builder implements HybridSdkServices {
-    private @Nullable ISerializer serializer;
+  public static final class Builder {
     private @Nullable ISentryExecutorService executorService;
-    private @Nullable IEnvelopeCache envelopeDiskCache;
     private @Nullable EpochClock epochClock;
     private @Nullable MonotonicTicker monotonicTicker;
 
     private Builder() {}
 
-    /**
-     * Defers creating the serializer, which is expensive, until something first uses it.
-     *
-     * <p>Package-private because the serializer stays on {@link SentryOptions} until 9.0: {@link
-     * LegacyOptionsBridge} always shares the options' one, so a serializer set from outside would
-     * be dropped.
-     */
-    @NotNull
-    Builder lazySerializer(final @NotNull LazyEvaluator.Evaluator<ISerializer> serializer) {
-      this.serializer = new LazySerializer(serializer);
-      return this;
-    }
-
     public @NotNull Builder executorService(final @NotNull ISentryExecutorService executorService) {
       this.executorService = executorService;
-      return this;
-    }
-
-    @Override
-    public @NotNull Builder envelopeDiskCache(final @NotNull IEnvelopeCache envelopeDiskCache) {
-      this.envelopeDiskCache = envelopeDiskCache;
       return this;
     }
 
@@ -188,10 +132,6 @@ public final class InternalServices {
     public @NotNull Builder monotonicTicker(final @NotNull MonotonicTicker monotonicTicker) {
       this.monotonicTicker = monotonicTicker;
       return this;
-    }
-
-    public boolean hasEnvelopeDiskCache() {
-      return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {
@@ -208,17 +148,8 @@ public final class InternalServices {
 
     /** Creates the default for every internal service that wasn't set. */
     public @NotNull InternalServices build(final @NotNull SentryOptions options) {
-      if (serializer == null) {
-        lazySerializer(() -> new JsonSerializer(options));
-      }
       if (executorService == null) {
         executorService = new SentryExecutorService(options);
-      }
-      if (envelopeDiskCache == null) {
-        envelopeDiskCache =
-            options.getCacheDirPath() != null
-                ? EnvelopeCache.create(options)
-                : NoOpEnvelopeCache.getInstance();
       }
       setDefaultClocks();
       return new InternalServices(this);

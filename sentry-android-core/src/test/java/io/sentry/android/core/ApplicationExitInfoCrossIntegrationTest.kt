@@ -53,11 +53,8 @@ class ApplicationExitInfoCrossIntegrationTest {
       shadowActivityManager = Shadow.extract(activityManager)
     }
 
-    fun newServices(options: SentryAndroidOptions): InternalServices =
-      InternalServices.builder()
-        .executorService(ImmediateExecutorService())
-        .envelopeDiskCache(EnvelopeCache.create(options))
-        .buildForTest()
+    fun newServices(): InternalServices =
+      InternalServices.builder().executorService(ImmediateExecutorService()).buildForTest()
 
     fun newOptions(
       dir: File,
@@ -74,6 +71,7 @@ class ApplicationExitInfoCrossIntegrationTest {
         sessionFlushTimeoutMillis = 0L
         addInAppInclude("io.sentry.samples")
         configure()
+        setEnvelopeDiskCache(EnvelopeCache.create(this))
       }
     }
 
@@ -178,7 +176,7 @@ class ApplicationExitInfoCrossIntegrationTest {
       .register(
         memoryLimiterScopes,
         memoryLimiterOptions,
-        fixture.newServices(memoryLimiterOptions),
+        fixture.newServices(),
       )
 
     verify(memoryLimiterScopes)
@@ -199,8 +197,7 @@ class ApplicationExitInfoCrossIntegrationTest {
         isAnrEnabled = true
         isReportHistoricalAnrs = true
       }
-    AnrV2Integration(fixture.context)
-      .register(anrScopes, anrOptions, fixture.newServices(anrOptions))
+    AnrV2Integration(fixture.context).register(anrScopes, anrOptions, fixture.newServices())
 
     verify(anrScopes)
       .captureEvent(
@@ -234,7 +231,7 @@ class ApplicationExitInfoCrossIntegrationTest {
       .register(
         memoryLimiterScopes,
         memoryLimiterOptions,
-        fixture.newServices(memoryLimiterOptions),
+        fixture.newServices(),
       )
 
     verify(memoryLimiterScopes)
@@ -256,7 +253,7 @@ class ApplicationExitInfoCrossIntegrationTest {
         isReportHistoricalTombstones = true
       }
     TombstoneIntegration(fixture.context)
-      .register(tombstoneScopes, tombstoneOptions, fixture.newServices(tombstoneOptions))
+      .register(tombstoneScopes, tombstoneOptions, fixture.newServices())
 
     verify(tombstoneScopes)
       .captureEvent(

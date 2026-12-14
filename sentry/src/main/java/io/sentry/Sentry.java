@@ -3,6 +3,7 @@ package io.sentry;
 import io.sentry.backpressure.BackpressureMonitor;
 import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
+import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
@@ -21,6 +22,7 @@ import io.sentry.opentelemetry.OpenTelemetryUtil;
 import io.sentry.protocol.Feedback;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
+import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.DebugMetaPropertiesApplier;
 import io.sentry.util.FileUtils;
@@ -388,7 +390,7 @@ public final class Sentry {
         getScopesStorage().set(rootScopes);
         initConfigurations(options, services);
 
-        globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
+        globalScope.bindClient(new SentryClient(options));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -436,7 +438,7 @@ public final class Sentry {
         finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
         handleAppStartProfilingConfig(
-            options, services.getExecutorService(), services.getSerializer());
+            options, services.getExecutorService(), options.getSerializer());
 
         options
             .getLogger()
@@ -584,7 +586,7 @@ public final class Sentry {
     try {
       services
           .getExecutorService()
-          .submit(new MovePreviousSession(options, services.getEnvelopeDiskCache()));
+          .submit(new MovePreviousSession(options, options.getEnvelopeDiskCache()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -603,7 +605,7 @@ public final class Sentry {
           .getExecutorService()
           .submit(
               new PreviousSessionFinalizer(
-                  options, scopes, services.getEnvelopeDiskCache(), services.getSerializer()));
+                  options, scopes, options.getEnvelopeDiskCache(), options.getSerializer()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
@@ -686,6 +688,11 @@ public final class Sentry {
     // observer, native SDK) off the init thread, so we don't stat/mkdir them here.
     if (options.getOutboxPath() == null) {
       logger.log(SentryLevel.INFO, "No outbox dir path is defined in options.");
+    }
+
+    if (options.getCacheDirPath() != null
+        && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
+      options.setEnvelopeDiskCache(EnvelopeCache.create(options));
     }
 
     final String profilingTracesDirPath = options.getProfilingTracesDirPath();

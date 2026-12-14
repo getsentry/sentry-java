@@ -95,7 +95,7 @@ public final class AnrV2Integration implements InternalIntegration, Closeable {
                     context,
                     scopes,
                     this.options,
-                    services.getEnvelopeDiskCache(),
+                    options.getEnvelopeDiskCache(),
                     new AnrV2Policy(this.options)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start ANR processor.", e);

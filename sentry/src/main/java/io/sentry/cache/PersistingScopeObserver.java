@@ -113,8 +113,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
                 try (final Reader reader =
                     new BufferedReader(
                         new InputStreamReader(new ByteArrayInputStream(source), UTF_8))) {
-                  return LegacyOptionsBridge.serializerOf(options)
-                      .deserialize(reader, Breadcrumb.class);
+                  return options.getSerializer().deserialize(reader, Breadcrumb.class);
                 } catch (Throwable e) {
                   options.getLogger().log(ERROR, e, "Error reading entity from scope cache");
                 }
@@ -125,7 +124,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
               public void toStream(Breadcrumb value, OutputStream sink) throws IOException {
                 try (final Writer writer =
                     new BufferedWriter(new OutputStreamWriter(sink, UTF_8))) {
-                  LegacyOptionsBridge.serializerOf(options).serialize(value, writer);
+                  options.getSerializer().serialize(value, writer);
                 }
               }
             });
