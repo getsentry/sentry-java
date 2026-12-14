@@ -322,7 +322,7 @@ class NavLeaseGoldenTest {
     leaseScenario(
       "two-fragment-roots-backgrounded",
       "An Activity shows two Fragments with nav roots side by side and goes to the background. " +
-        "The Activity pauses before its Fragments.",
+        "The Activity pauses before its Fragments, which pause in the order they were added.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
@@ -340,11 +340,11 @@ class NavLeaseGoldenTest {
       detail.compose("Detail")
 
       home.pause()
-      detail.pause()
       list.pause()
+      detail.pause()
       home.stop()
-      detail.stop()
       list.stop()
+      detail.stop()
 
       home.start()
       list.start()
