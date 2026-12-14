@@ -7,12 +7,13 @@ import org.jetbrains.annotations.ApiStatus
  * Maps a back stack entry to a displayable name and optional diagnostic arguments.
  *
  * See [SerialName] and [SerialNameAndProperties] for out-of-the-box mappers, or else implement your
- * own. Custom `BackStackEntryMapper`s may delegate to built-in mappers for entries the host app
- * doesn't need to special-case:
+ * own. You can fall back to one or more of the built-in mappers for any entries you don't need to
+ * handle yourself:
  * ```kotlin
  * val mapper = BackStackEntryMapper<Any> { entry ->
  *   when (entry) {
- *     // Special-case any entries with sensitive info.
+ *     // Explicitly handle any entries with sensitive info or that you otherwise
+ *     // want to special-case.
  *     is Cart -> SentryBackStackEntry(
  *       name = Cart.serializer().descriptor.serialName,
  *       arguments = mapOf("cartId" to entry.cartId),
@@ -24,17 +25,15 @@ import org.jetbrains.annotations.ApiStatus
  * }
  * ```
  *
- * See the relevant built-in mapper's documentation for more details.
- *
  * **Privacy / PII**
  *
- * Host apps are responsible for filtering their own arguments, including removing any sensitive or
- * personal information. Only return names and arguments that are known to be safe or have been
- * pre-scrubbed.
+ * Host apps are responsible for filtering their own arguments whether they use custom or built-in
+ * mappers, including removing any sensitive or personal information. Only return names and
+ * arguments that are known to be safe or have been pre-scrubbed.
  *
- * Neither `sendDefaultPii` nor the `dataCollection` options change what any mapper returns.
- * `SerialNameAndProperties` filters only a limited set of secrets; see its documentation for
- * details.
+ * In particular, the `dataCollection` options and `sendDefaultPii` are ***not*** applicable to the
+ * values returned by any `BackStackEntryMapper`, and the built-in mappers filter only a limited set
+ * of secrets (see the `SerialNameAndProperties` documentation for more details).
  *
  * **Performance**
  *
@@ -43,8 +42,8 @@ import org.jetbrains.annotations.ApiStatus
  *
  * **Choosing appropriate names**
  *
- * Return stable, low-cardinality names (e.g., `Home`, `DetailScreen`, etc.) that don't depend on
- * object identity, argument values, or runtime class-name preservation.
+ * If you use a custom mapper, return stable, low-cardinality names (e.g., `Home`, `DetailScreen`,
+ * etc.) that don't depend on object identity, argument values, or runtime class-name preservation.
  *
  * In particular, avoid `::class.simpleName`, as R8 obfuscates class names and may associate them
  * with different symbols across builds.
@@ -133,8 +132,8 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * ```
      *
      * this mapper returns `"ProductDetailScreen"` for `ProductDetail(productId = "zyx987")` but
-     * omits the destination's properties (`productId`). (To return arguments too, see
-     * [SerialNameAndProperties].)
+     * omits the destination's properties (`productId`). (To also record properties as Sentry
+     * arguments, see [SerialNameAndProperties].)
      *
      * **Name == SerialDescriptor.serialName**
      *
@@ -174,8 +173,9 @@ public fun interface BackStackEntryMapper<in T : Any> {
       get() = BuiltInBackStackEntryMappers.serialName
 
     /**
-     * Like [SerialName], but also returns the properties that each back stack entry's serializer
-     * encodes, as Sentry arguments.
+     * Like [SerialName], but also returns the properties of each back stack entry, if any, as
+     * Sentry arguments. (Note: Properties may contain PII or other sensitive information; see below
+     * for details about how to filter sensitive properties so they aren't sent to Sentry.)
      *
      * For instance, given:
      * ```
@@ -200,10 +200,10 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * **Privacy / PII**
      *
-     * This mapper returns every property that each back stack entry's serializer encodes, which may
-     * include private data and PII. Properties the serializer doesn't encode (e.g., `@Transient`
-     * ones) aren't returned. Apart from the limited filtering of secrets described below,
-     * properties are sent as-is.
+     * ***Warning!*** This mapper returns every property that each back stack entry's serializer
+     * encodes, which may include private data and PII. Properties the serializer doesn't encode
+     * (e.g., `@Transient` ones) aren't returned. Apart from the limited filtering of secrets
+     * described below, properties are sent as-is.
      *
      * If an entry contains data that shouldn't be sent to Sentry, either filter that property out
      * of this mapper's arguments, or use a custom [BackStackEntryMapper] that special-cases the
@@ -217,7 +217,8 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * [serial name](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html)
      * or map key contains a term from
      * [Sentry's sensitive denylist](https://develop.sentry.dev/sdk/foundations/client/data-collection/#sensitive-denylist)
-     * (ignoring case), then its value will be replaced with `"[Filtered]"`. See
+     * (ignoring case), then its value will be replaced with `"[Filtered]"`. Note that the denylist
+     * is meant to filter secrets; it does ***not*** filter all PII. See
      * [Choosing Which Arguments to Send](https://docs.sentry.io/platforms/android/integrations/navigation/#choosing-which-arguments-to-send)
      * for more details.
      *
