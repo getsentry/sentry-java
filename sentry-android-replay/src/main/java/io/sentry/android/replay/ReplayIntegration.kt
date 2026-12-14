@@ -125,8 +125,7 @@ constructor(
   @Volatile private var debugMaskingEnabled: Boolean = false
   private lateinit var options: SentryOptions
   private var scopes: IScopes? = null
-  private var recorder: Recorder? = null
-  @Volatile private var customRecorder: Recorder? = null
+  @Volatile private var recorder: Recorder? = null
   private var windowSizeTracker: WindowSizeTracker? = null
   private var frameBitmap: Bitmap? = null
   private var gestureRecorder: GestureRecorder? = null
@@ -174,7 +173,7 @@ constructor(
   @ApiStatus.Internal
   @HybridSdkApi
   public fun setRecorder(recorder: Recorder?) {
-    customRecorder = recorder
+    this.recorder = recorder
   }
 
   override fun register(scopes: IScopes, options: SentryOptions) {
@@ -188,7 +187,7 @@ constructor(
     this.scopes = scopes
     recorder =
       recorderProvider?.invoke()
-        ?: customRecorder
+        ?: recorder
         ?: WindowRecorder(options, this, this, mainLooperHandler, replayExecutor)
     windowSizeTracker =
       if (recorder is OnRootViewsChangedListener || !options.sessionReplay.isTrackConfiguration) {
