@@ -11,9 +11,12 @@ import io.sentry.Breadcrumb
 import io.sentry.IScopes
 import io.sentry.ISentryExecutorService
 import io.sentry.SentryLevel
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.NonOverridableNoOpSentryExecutorService
+import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.function.Consumer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +38,15 @@ class AnrWarningListenerIntegrationTest {
   private class Fixture {
     val scopes = mock<IScopes>()
     val options = SentryAndroidOptions()
+    var executorService: ISentryExecutorService = ImmediateExecutorService()
+
+    fun register(sut: AnrWarningListenerIntegration) {
+      sut.register(
+        scopes,
+        options,
+        InternalServices.builder().executorService(executorService).buildForTest(),
+      )
+    }
   }
 
   private val fixture = Fixture()
@@ -53,7 +65,7 @@ class AnrWarningListenerIntegrationTest {
     shadowOf(application).setSystemService(Context.ACTIVITY_SERVICE, activityManager)
     val buildInfoProvider = mock<BuildInfoProvider>()
     whenever(buildInfoProvider.sdkInfoVersion).thenReturn(sdkVersion)
-    fixture.options.executorService = executorService
+    fixture.executorService = executorService
     return AnrWarningListenerIntegration(application, buildInfoProvider)
   }
 
@@ -78,7 +90,7 @@ class AnrWarningListenerIntegrationTest {
     val activityManager = mock<ActivityManager>()
     val sut = getSutWithActivityManager(activityManager)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     val consumerCaptor = argumentCaptor<Consumer<AnrWarningResult>>()
     verify(activityManager).registerAnrWarningListener(any(), consumerCaptor.capture())
@@ -115,7 +127,7 @@ class AnrWarningListenerIntegrationTest {
     val executorService = DeferredExecutorService()
     val sut = getSutWithActivityManager(activityManager, executorService = executorService)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     executorService.runAll()
     val consumerCaptor = argumentCaptor<Consumer<AnrWarningResult>>()
     verify(activityManager).registerAnrWarningListener(any(), consumerCaptor.capture())
@@ -134,7 +146,7 @@ class AnrWarningListenerIntegrationTest {
     val activityManager = mock<ActivityManager>()
     val sut = getSutWithActivityManager(activityManager)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     val consumerCaptor = argumentCaptor<Consumer<AnrWarningResult>>()
     verify(activityManager).registerAnrWarningListener(any(), consumerCaptor.capture())
@@ -151,7 +163,7 @@ class AnrWarningListenerIntegrationTest {
     val sut = getSutWithActivityManager(activityManager)
     fixture.options.isEnableAnrWarningBreadcrumbs = false
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(activityManager, never()).registerAnrWarningListener(any(), any())
   }
@@ -162,7 +174,7 @@ class AnrWarningListenerIntegrationTest {
     val activityManager = mock<ActivityManager>()
     val sut = getSutWithActivityManager(activityManager, sdkVersion = 36)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(activityManager, never()).registerAnrWarningListener(any(), any())
   }
@@ -175,7 +187,7 @@ class AnrWarningListenerIntegrationTest {
       .thenThrow(RuntimeException("binder died"))
     val sut = getSutWithActivityManager(activityManager)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.close()
 
     verify(activityManager, never()).unregisterAnrWarningListener(any())
@@ -187,7 +199,7 @@ class AnrWarningListenerIntegrationTest {
     val activityManager = mock<ActivityManager>()
     val sut = getSutWithActivityManager(activityManager)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.close()
     sut.close()
 
@@ -249,7 +261,7 @@ class AnrWarningListenerIntegrationTest {
     val executorService = DeferredExecutorService()
     val sut = getSutWithActivityManager(activityManager, executorService = executorService)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     verify(activityManager, never()).registerAnrWarningListener(any(), any())
 
     executorService.runAll()
@@ -269,7 +281,7 @@ class AnrWarningListenerIntegrationTest {
     val executorService = DeferredExecutorService()
     val sut = getSutWithActivityManager(activityManager, executorService = executorService)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     sut.close()
     executorService.runAll()
 
@@ -291,7 +303,7 @@ class AnrWarningListenerIntegrationTest {
       null
     }
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     assertTrue(closeReturned)
     val consumer = argumentCaptor<Consumer<AnrWarningResult>>()
@@ -307,10 +319,10 @@ class AnrWarningListenerIntegrationTest {
     whenever(context.getSystemService(Context.ACTIVITY_SERVICE)).thenReturn(activityManager)
     val buildInfoProvider = mock<BuildInfoProvider>()
     whenever(buildInfoProvider.sdkInfoVersion).thenReturn(37)
-    fixture.options.executorService = ImmediateExecutorService()
+    fixture.executorService = ImmediateExecutorService()
     val sut = AnrWarningListenerIntegration(context, buildInfoProvider)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(activityManager).registerAnrWarningListener(any(), any())
   }
@@ -325,7 +337,7 @@ class AnrWarningListenerIntegrationTest {
         executorService = NonOverridableNoOpSentryExecutorService(),
       )
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
 
     verify(activityManager, never()).registerAnrWarningListener(any(), any())
   }
@@ -334,13 +346,21 @@ class AnrWarningListenerIntegrationTest {
   @Config(sdk = [37])
   fun `close unregisters inline when the executor service drops the task`() {
     val activityManager = mock<ActivityManager>()
-    val sut = getSutWithActivityManager(activityManager)
+    val executorService = mock<ISentryExecutorService>()
+    whenever(executorService.submit(any<Runnable>())).thenAnswer {
+      (it.arguments[0] as Runnable).run()
+      mock<Future<*>>()
+    }
+    val sut = getSutWithActivityManager(activityManager, executorService = executorService)
 
-    sut.register(fixture.scopes, fixture.options)
+    fixture.register(sut)
     verify(activityManager).registerAnrWarningListener(any(), any())
 
-    // The executor is typically already shut down by the time integrations are closed.
-    fixture.options.executorService = NonOverridableNoOpSentryExecutorService()
+    // The executor is typically already shut down by the time integrations are closed, and a shut
+    // down executor reports the task as cancelled.
+    whenever(executorService.submit(any<Runnable>())).thenAnswer {
+      FutureTask<Void?> { null }.apply { cancel(false) }
+    }
     sut.close()
 
     verify(activityManager).unregisterAnrWarningListener(any())

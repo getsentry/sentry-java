@@ -10,10 +10,13 @@ import android.os.Build;
 import androidx.annotation.RequiresApi;
 import io.sentry.Breadcrumb;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Objects;
@@ -31,13 +34,14 @@ import org.jetbrains.annotations.Nullable;
  * the warning while the ANR timeout is still running, before the app is declared unresponsive.
  */
 @RequiresApi(api = Build.VERSION_CODES.CINNAMON_BUN)
-public final class AnrWarningListenerIntegration implements Integration, Closeable {
+public final class AnrWarningListenerIntegration implements InternalIntegration, Closeable {
 
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
   private final @NotNull Context context;
   private final @NotNull BuildInfoProvider buildInfoProvider;
 
   private @Nullable SentryAndroidOptions options;
+  private @Nullable ISentryExecutorService executorService;
   private @Nullable AnrWarningBreadcrumbConsumer anrWarningConsumer;
   private boolean isClosed;
 
@@ -47,14 +51,28 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     this.buildInfoProvider = buildInfoProvider;
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     Objects.requireNonNull(scopes, "Scopes are required");
     final @NotNull SentryAndroidOptions androidOptions =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
             "SentryAndroidOptions is required");
     this.options = androidOptions;
+    this.executorService = services.getExecutorService();
 
     androidOptions
         .getLogger()
@@ -64,7 +82,7 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
             androidOptions.isEnableAnrWarningBreadcrumbs());
 
     if (androidOptions.isEnableAnrWarningBreadcrumbs()) {
-      scheduleRegisterAnrWarningListener(scopes, androidOptions);
+      scheduleRegisterAnrWarningListener(scopes, androidOptions, services.getExecutorService());
     }
   }
 
@@ -74,7 +92,9 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
    */
   @SuppressWarnings("FutureReturnValueIgnored")
   private void scheduleRegisterAnrWarningListener(
-      final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
+      final @NotNull IScopes scopes,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService) {
     if (buildInfoProvider.getSdkInfoVersion() < Build.VERSION_CODES.CINNAMON_BUN) {
       options
           .getLogger()
@@ -83,9 +103,7 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     }
 
     try {
-      options
-          .getExecutorService()
-          .submit(() -> registerAnrWarningListener(context, scopes, options));
+      executorService.submit(() -> registerAnrWarningListener(context, scopes, options));
       addIntegrationToSdkVersion("AnrWarningListener");
     } catch (RejectedExecutionException e) {
       options
@@ -99,7 +117,8 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
 
   private void scheduleUnregisterAnrWarningListener() {
     final @Nullable SentryAndroidOptions options = this.options;
-    if (options == null) {
+    final @Nullable ISentryExecutorService executorService = this.executorService;
+    if (options == null || executorService == null) {
       return;
     }
 
@@ -107,7 +126,7 @@ public final class AnrWarningListenerIntegration implements Integration, Closeab
     // harmless, whereas never running it would leak the listener for the process lifetime.
     try {
       final @NotNull Future<?> future =
-          options.getExecutorService().submit(() -> unregisterAnrWarningListener(options));
+          executorService.submit(() -> unregisterAnrWarningListener(options));
       if (future.isCancelled()) {
         unregisterAnrWarningListener(options);
       }
