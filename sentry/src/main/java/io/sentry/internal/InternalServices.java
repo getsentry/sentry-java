@@ -1,14 +1,23 @@
 package io.sentry.internal;
 
+import io.sentry.HybridSdkApi;
+import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializer;
 import io.sentry.SentryExecutorService;
+import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.IEnvelopeCache;
+import io.sentry.time.EpochClock;
+import io.sentry.time.JavaMonotonicTicker;
+import io.sentry.time.MonotonicTicker;
+import io.sentry.time.SystemEpochClock;
 import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.LazyEvaluator;
+import io.sentry.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,11 +41,16 @@ public final class InternalServices {
   private final @Nullable ISerializer serializer;
   private final @Nullable ISentryExecutorService executorService;
   private final @Nullable IEnvelopeCache envelopeDiskCache;
+  private final @NotNull EpochClock epochClock;
+  private final @NotNull MonotonicTicker monotonicTicker;
 
   private InternalServices(final @NotNull Builder builder) {
     this.serializer = builder.serializer;
     this.executorService = builder.executorService;
     this.envelopeDiskCache = builder.envelopeDiskCache;
+    this.epochClock = Objects.requireNonNull(builder.epochClock, "epochClock is required");
+    this.monotonicTicker =
+        Objects.requireNonNull(builder.monotonicTicker, "monotonicTicker is required");
   }
 
   public static @NotNull Builder builder() {
@@ -48,6 +62,7 @@ public final class InternalServices {
    * outside and have no other way to reach them. SDK code gets its internal services passed in
    * instead.
    */
+  @HybridSdkApi
   public static @Nullable InternalServices getCurrent() {
     return current;
   }
@@ -56,6 +71,7 @@ public final class InternalServices {
     current = services;
   }
 
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return require(serializer, "serializer");
   }
@@ -66,6 +82,48 @@ public final class InternalServices {
 
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return require(envelopeDiskCache, "envelopeDiskCache");
+  }
+
+  /** The wall clock, for stamping an instant that will be serialized. */
+  public @NotNull EpochClock getEpochClock() {
+    return epochClock;
+  }
+
+  /** The ticker for measuring elapsed time, such as debounce windows and ANR thresholds. */
+  public @NotNull MonotonicTicker getMonotonicTicker() {
+    return monotonicTicker;
+  }
+
+  // Unlike getExecutorService(), works for the services buildForTest() leaves without an executor.
+  // The same instance matters, not an equal one.
+  @SuppressWarnings("ReferenceEquality")
+  boolean holdsExecutorService(final @NotNull ISentryExecutorService executorService) {
+    return this.executorService == executorService;
+  }
+
+  /**
+   * Shuts down the internal services that hold resources. On restart the executor finishes its
+   * queued work first, because the previous init may still have tasks on it.
+   */
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void close(
+      final boolean isRestarting, final long shutdownTimeoutMillis, final @NotNull ILogger logger) {
+    if (executorService == null) {
+      return;
+    }
+    if (isRestarting) {
+      try {
+        executorService.submit(() -> executorService.close(shutdownTimeoutMillis));
+      } catch (RejectedExecutionException e) {
+        logger.log(
+            SentryLevel.WARNING,
+            "Failed to submit executor service shutdown task during restart. Shutting down synchronously.",
+            e);
+        executorService.close(shutdownTimeoutMillis);
+      }
+    } else {
+      executorService.close(shutdownTimeoutMillis);
+    }
   }
 
   private static <T> @NotNull T require(final @Nullable T value, final @NotNull String name) {
@@ -83,6 +141,7 @@ public final class InternalServices {
    * callback runs, so an executor set there would replace one that is never closed. Until 9.0,
    * hybrid SDKs set their executor through {@code SentryOptions.setExecutorService}.
    */
+  @HybridSdkApi
   public interface HybridSdkServices {
     @NotNull
     HybridSdkServices envelopeDiskCache(@NotNull IEnvelopeCache envelopeDiskCache);
@@ -92,6 +151,8 @@ public final class InternalServices {
     private @Nullable ISerializer serializer;
     private @Nullable ISentryExecutorService executorService;
     private @Nullable IEnvelopeCache envelopeDiskCache;
+    private @Nullable EpochClock epochClock;
+    private @Nullable MonotonicTicker monotonicTicker;
 
     private Builder() {}
 
@@ -119,12 +180,30 @@ public final class InternalServices {
       return this;
     }
 
+    public @NotNull Builder epochClock(final @NotNull EpochClock epochClock) {
+      this.epochClock = epochClock;
+      return this;
+    }
+
+    public @NotNull Builder monotonicTicker(final @NotNull MonotonicTicker monotonicTicker) {
+      this.monotonicTicker = monotonicTicker;
+      return this;
+    }
+
     public boolean hasEnvelopeDiskCache() {
       return envelopeDiskCache != null;
     }
 
     public boolean hasExecutorService() {
       return executorService != null;
+    }
+
+    public boolean hasEpochClock() {
+      return epochClock != null;
+    }
+
+    public boolean hasMonotonicTicker() {
+      return monotonicTicker != null;
     }
 
     /** Creates the default for every internal service that wasn't set. */
@@ -141,16 +220,29 @@ public final class InternalServices {
                 ? EnvelopeCache.create(options)
                 : NoOpEnvelopeCache.getInstance();
       }
+      setDefaultClocks();
       return new InternalServices(this);
     }
 
     /**
-     * Leaves unset internal services unset, so a test that reads one it didn't set fails instead of
-     * silently getting a default.
+     * Leaves unset internal services other than the clocks unset, so a test that reads one it
+     * didn't set fails instead of silently getting a default.
      */
     @TestOnly
     public @NotNull InternalServices buildForTest() {
+      setDefaultClocks();
       return new InternalServices(this);
+    }
+
+    // Unlike the other services, the clocks default even in buildForTest(): they hold no resources,
+    // and a test that doesn't control time is fine with the real clocks.
+    private void setDefaultClocks() {
+      if (epochClock == null) {
+        epochClock = SystemEpochClock.getInstance();
+      }
+      if (monotonicTicker == null) {
+        monotonicTicker = JavaMonotonicTicker.getInstance();
+      }
     }
   }
 }

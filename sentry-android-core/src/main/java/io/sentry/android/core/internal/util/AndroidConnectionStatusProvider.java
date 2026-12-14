@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.telephony.TelephonyManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import io.sentry.HybridSdkApi;
 import io.sentry.IConnectionStatusProvider;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
@@ -82,6 +83,7 @@ import org.jetbrains.annotations.TestOnly;
  *       registration state.
  * </ul>
  */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class AndroidConnectionStatusProvider
     implements IConnectionStatusProvider, AppState.AppStateListener {
@@ -177,6 +179,13 @@ public final class AndroidConnectionStatusProvider
    */
   private volatile boolean closed;
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
+  // Inlining would only move the null executor, and with it the deprecated lookup, to the caller.
+  @SuppressWarnings("InlineMeSuggester")
   public AndroidConnectionStatusProvider(
       @NotNull Context context,
       @NotNull SentryOptions options,
@@ -185,6 +194,13 @@ public final class AndroidConnectionStatusProvider
     this(context, options, buildInfoProvider, ticker, null, null);
   }
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
+  // Inlining would only move the null executor, and with it the deprecated lookup, to the caller.
+  @SuppressWarnings("InlineMeSuggester")
   public AndroidConnectionStatusProvider(
       @NotNull Context context,
       @NotNull SentryOptions options,

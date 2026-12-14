@@ -5,6 +5,7 @@ import io.sentry.SentryFeedbackOptions.IFormHandler
 import io.sentry.SentryOptions.ProfilesSamplerCallback
 import io.sentry.SentryOptions.TracesSamplerCallback
 import io.sentry.backpressure.BackpressureMonitor
+import io.sentry.backpressure.IBackpressureMonitor
 import io.sentry.backpressure.NoOpBackpressureMonitor
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
@@ -16,12 +17,15 @@ import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader
 import io.sentry.internal.modules.CompositeModulesLoader
 import io.sentry.internal.modules.IModulesLoader
 import io.sentry.internal.modules.NoOpModulesLoader
+import io.sentry.profiling.ContinuousProfilerStub
 import io.sentry.protocol.Feedback
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.SentryThread
+import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.NonOverridableNoOpSentryExecutorService
+import io.sentry.test.applyTestOptions
 import io.sentry.test.createSentryClientMock
 import io.sentry.test.initForTest
 import io.sentry.test.injectForField
@@ -63,6 +67,9 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.same
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -179,6 +186,85 @@ class SentryTest {
 
     Sentry.close()
     assertNull(InternalServices.getCurrent())
+  }
+
+  @Test
+  fun `close shuts down the internal services' executor`() {
+    val executor = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = dsn
+      it.executorService = executor
+    }
+
+    Sentry.close()
+
+    verify(executor).close(any())
+  }
+
+  @Test
+  fun `close shuts down an executor injected through the internal services`() {
+    val executor = mock<ISentryExecutorService>()
+    Sentry.init(
+      OptionsContainer.create(SentryOptions::class.java),
+      { options: SentryOptions ->
+        applyTestOptions(options)
+        options.dsn = dsn
+      },
+      InternalServices.builder().executorService(executor),
+      false,
+    )
+
+    Sentry.close()
+
+    verify(executor).close(any())
+  }
+
+  @Test
+  fun `re-init shuts down the previous internal services' executor`() {
+    val previous = spy(ImmediateExecutorService())
+    initForTest {
+      it.dsn = dsn
+      it.executorService = previous
+    }
+
+    initForTest { it.dsn = dsn }
+
+    verify(previous).close(any())
+  }
+
+  @Test
+  fun `re-init with reused options does not reuse the executor it is closing`() {
+    // holds back the queued shutdown, as an executor still busy with earlier work would
+    val previous = DeferredExecutorService()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.executorService = previous
+      }
+    initForTest(options)
+
+    initForTest(options)
+
+    assertThat(options.executorService).isNotSameInstanceAs(previous)
+    assertThat(InternalServices.getCurrent()?.executorService)
+      .isSameInstanceAs(options.executorService)
+  }
+
+  @Test
+  fun `close through a fork made before a re-init shuts down the current executor`() {
+    initForTest { it.dsn = dsn }
+    val stale = Sentry.forkedScopes("stale")
+    val current = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = dsn
+      it.executorService = current
+    }
+    // a thread that forked before the re-init still holds that fork
+    Sentry.setCurrentScopes(stale)
+
+    Sentry.close()
+
+    verify(current).close(any())
   }
 
   interface CloseableIntegration : Integration, Closeable
@@ -854,20 +940,22 @@ class SentryTest {
   }
 
   @Test
-  fun `init does not throw on executor shut down`() {
+  fun `init replaces a shut down executor before using it`() {
     val logger = mock<ILogger>()
+    val closed = SentryExecutorService()
+    closed.close(0)
 
     initForTest {
       it.dsn = dsn
       it.profilesSampleRate = 1.0
       it.cacheDirPath = getTempPath()
       it.setLogger(logger)
-      it.executorService = SentryExecutorService()
-      it.executorService.close(0)
+      it.executorService = closed
       it.isDebug = true
     }
 
-    verify(logger)
+    assertThat(Sentry.getCurrentScopes().options.executorService).isNotSameInstanceAs(closed)
+    verify(logger, never())
       .log(
         eq(SentryLevel.ERROR),
         eq(
@@ -1239,6 +1327,44 @@ class SentryTest {
       sentryOptions = it
     }
     assertIs<BackpressureMonitor>(sentryOptions?.backpressureMonitor)
+  }
+
+  @Test
+  fun `re-init with reused options builds a backpressure monitor on the new executor`() {
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.isEnableBackpressureHandling = true
+      }
+    initForTest(options)
+    val firstMonitor = options.backpressureMonitor
+    Sentry.close()
+
+    val newExecutor = mock<ISentryExecutorService>()
+    options.executorService = newExecutor
+    initForTest(options)
+
+    val secondMonitor = options.backpressureMonitor
+    assertIs<BackpressureMonitor>(secondMonitor)
+    assertThat(secondMonitor).isNotSameInstanceAs(firstMonitor)
+    verify(newExecutor).schedule(same(secondMonitor), any())
+  }
+
+  @Test
+  fun `re-init with reused options keeps and starts a custom backpressure monitor`() {
+    val customMonitor = mock<IBackpressureMonitor>()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.isEnableBackpressureHandling = true
+        it.backpressureMonitor = customMonitor
+      }
+    initForTest(options)
+    Sentry.close()
+    initForTest(options)
+
+    assertSame(customMonitor, options.backpressureMonitor)
+    verify(customMonitor, times(2)).start()
   }
 
   @Test
@@ -1675,6 +1801,41 @@ class SentryTest {
     }
     Sentry.stopProfiler()
     verify(profiler, never()).stopProfiler(eq(ProfileLifecycle.MANUAL))
+  }
+
+  @Test
+  fun `re-init with reused options replaces the continuous profiler the SDK loaded`() {
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.profileSessionSampleRate = 1.0
+        it.cacheDirPath = getTempPath()
+      }
+    initForTest(options)
+    val firstProfiler = options.continuousProfiler
+    Sentry.close()
+    initForTest(options)
+
+    assertIs<ContinuousProfilerStub>(firstProfiler)
+    assertIs<ContinuousProfilerStub>(options.continuousProfiler)
+    assertNotSame(firstProfiler, options.continuousProfiler)
+  }
+
+  @Test
+  fun `re-init with reused options keeps a continuous profiler the user set`() {
+    val profiler = mock<IContinuousProfiler>()
+    val options =
+      SentryOptions().also {
+        it.dsn = dsn
+        it.profileSessionSampleRate = 1.0
+        it.cacheDirPath = getTempPath()
+        it.setContinuousProfiler(profiler)
+      }
+    initForTest(options)
+    Sentry.close()
+    initForTest(options)
+
+    assertSame(profiler, options.continuousProfiler)
   }
 
   @Test

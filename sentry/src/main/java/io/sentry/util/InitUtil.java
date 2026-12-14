@@ -2,12 +2,14 @@ package io.sentry.util;
 
 import io.sentry.IContinuousProfiler;
 import io.sentry.IProfileConverter;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ManifestVersionDetector;
 import io.sentry.NoOpContinuousProfiler;
 import io.sentry.NoOpProfileConverter;
 import io.sentry.NoopVersionDetector;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.profiling.ProfilingServiceLoader;
 import java.io.File;
 import org.jetbrains.annotations.ApiStatus;
@@ -55,7 +57,19 @@ public final class InitUtil {
     return previousOptions.getInitPriority().ordinal() <= newOptions.getInitPriority().ordinal();
   }
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public static IContinuousProfiler initializeProfiler(@NotNull SentryOptions options) {
+    // Spring creates the profiler as a bean before Sentry.init, when no internal services exist
+    // yet.
+    return initializeProfiler(options, LegacyOptionsBridge.executorOf(options));
+  }
+
+  public static IContinuousProfiler initializeProfiler(
+      final @NotNull SentryOptions options, final @NotNull ISentryExecutorService executorService) {
     if (!shouldInitializeProfiler(options)) {
       return options.getContinuousProfiler();
     }
@@ -67,7 +81,7 @@ public final class InitUtil {
               options.getLogger(),
               profilingTracesDirPath,
               options.getProfilingTracesHz(),
-              options.getExecutorService());
+              executorService);
 
       if (profiler instanceof NoOpContinuousProfiler) {
         options

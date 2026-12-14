@@ -5,6 +5,7 @@ import static io.sentry.SentryLevel.INFO;
 import static io.sentry.cache.CacheUtils.ensureCacheDir;
 
 import io.sentry.Breadcrumb;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScope;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ScopeObserverAdapter;
@@ -52,8 +53,8 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   /** Sentinel value marking a breadcrumb clear in the pending breadcrumb operations. */
   private static final Object CLEAR_MARKER = new Object();
 
-  public static final String SCOPE_CACHE = ".scope-cache";
-  public static final String USER_FILENAME = "user.json";
+  @HybridSdkApi public static final String SCOPE_CACHE = ".scope-cache";
+  @HybridSdkApi public static final String USER_FILENAME = "user.json";
   public static final String BREADCRUMBS_FILENAME = "breadcrumbs.json";
   public static final String TAGS_FILENAME = "tags.json";
   public static final String EXTRAS_FILENAME = "extras.json";
@@ -63,7 +64,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   public static final String ENVIRONMENT_FILENAME = "environment.json";
   public static final String FINGERPRINT_FILENAME = "fingerprint.json";
   public static final String TRANSACTION_FILENAME = "transaction.json";
-  public static final String TRACE_FILENAME = "trace.json";
+  @HybridSdkApi public static final String TRACE_FILENAME = "trace.json";
   public static final String REPLAY_FILENAME = "replay.json";
 
   private @NotNull SentryOptions options;
@@ -112,7 +113,8 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
                 try (final Reader reader =
                     new BufferedReader(
                         new InputStreamReader(new ByteArrayInputStream(source), UTF_8))) {
-                  return options.getSerializer().deserialize(reader, Breadcrumb.class);
+                  return LegacyOptionsBridge.serializerOf(options)
+                      .deserialize(reader, Breadcrumb.class);
                 } catch (Throwable e) {
                   options.getLogger().log(ERROR, e, "Error reading entity from scope cache");
                 }
@@ -123,7 +125,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
               public void toStream(Breadcrumb value, OutputStream sink) throws IOException {
                 try (final Writer writer =
                     new BufferedWriter(new OutputStreamWriter(sink, UTF_8))) {
-                  options.getSerializer().serialize(value, writer);
+                  LegacyOptionsBridge.serializerOf(options).serialize(value, writer);
                 }
               }
             });
@@ -137,6 +139,11 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   private final @NotNull Queue<Object> pendingBreadcrumbs = new ConcurrentLinkedQueue<>();
   private final @NotNull AtomicBoolean hasPendingFlush = new AtomicBoolean(false);
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public PersistingScopeObserver(final @NotNull SentryOptions options) {
     this.options = options;
     this.executorService = null;

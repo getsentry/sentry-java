@@ -47,6 +47,11 @@ public final class AppComponentsBreadcrumbsIntegration
         Objects.requireNonNull(ContextUtils.getApplicationContext(context), "Context is required");
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options));
@@ -64,7 +69,7 @@ public final class AppComponentsBreadcrumbsIntegration
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
             "SentryAndroidOptions is required");
     this.trimMemoryDebouncer =
-        new Debouncer(this.options.getMonotonicTicker(), DEBOUNCE_WAIT_TIME_MS, 0);
+        new Debouncer(services.getMonotonicTicker(), DEBOUNCE_WAIT_TIME_MS, 0);
 
     this.options
         .getLogger()

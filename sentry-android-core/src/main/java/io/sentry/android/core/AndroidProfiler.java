@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.os.Debug;
 import android.os.Process;
 import io.sentry.DateUtils;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
@@ -33,6 +34,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public final class AndroidProfiler {
   public static final class ProfileStartData {
@@ -48,6 +50,7 @@ public final class AndroidProfiler {
     }
   }
 
+  @HybridSdkApi
   public static final class ProfileEndData {
     public final long endNanos;
     public final long endCpuMillis;

@@ -5,7 +5,9 @@ import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
 /** the SentryLevel for Logs */
+@HybridSdkApi
 public enum SentryLogLevel implements JsonSerializable {
+  // Unreal maps the constants by ordinal, so keep their order.
   TRACE(1),
   DEBUG(5),
   INFO(9),

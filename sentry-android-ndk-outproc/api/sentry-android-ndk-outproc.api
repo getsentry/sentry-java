@@ -6,14 +6,3 @@ public final class io/sentry/android/ndk/outproc/BuildConfig {
 	public fun <init> ()V
 }
 
-public final class io/sentry/android/ndk/outproc/SentryNdkCrashService : android/app/Service {
-	public fun <init> ()V
-	public fun onBind (Landroid/content/Intent;)Landroid/os/IBinder;
-}
-
-public final class io/sentry/android/ndk/outproc/SentryNdkOutproc {
-	public static fun close ()V
-	public static fun init (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;)V
-	public static fun init (Lio/sentry/android/core/SentryAndroidOptions;)V
-}
-

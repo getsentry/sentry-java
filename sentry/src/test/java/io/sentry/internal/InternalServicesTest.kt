@@ -3,14 +3,26 @@ package io.sentry.internal
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ISentryExecutorService
 import io.sentry.ISerializer
+import io.sentry.NoOpLogger
 import io.sentry.SentryOptions
 import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
+import io.sentry.test.DeferredExecutorService
+import io.sentry.time.EpochClock
+import io.sentry.time.JavaMonotonicTicker
+import io.sentry.time.MonotonicTicker
+import io.sentry.time.SystemEpochClock
 import io.sentry.transport.NoOpEnvelopeCache
 import java.nio.file.Files
+import java.util.concurrent.RejectedExecutionException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class InternalServicesTest {
@@ -49,6 +61,60 @@ class InternalServicesTest {
     serializer.serialize(mapOf<String, Any>("a" to 1))
     serializer.serialize(mapOf<String, Any>("b" to 2))
     assertThat(created).isEqualTo(1)
+  }
+
+  @Test
+  fun `close shuts the executor down`() {
+    val executor = mock<ISentryExecutorService>()
+    val services = InternalServices.builder().executorService(executor).buildForTest()
+
+    services.close(false, 123, NoOpLogger.getInstance())
+
+    verify(executor).close(123)
+  }
+
+  @Test
+  fun `close on restart lets the executor finish its queued work first`() {
+    val executor = spy(DeferredExecutorService())
+    val queuedWork = mock<Runnable>()
+    executor.submit(queuedWork)
+    val services = InternalServices.builder().executorService(executor).buildForTest()
+
+    services.close(true, 123, NoOpLogger.getInstance())
+    verify(executor, never()).close(any())
+
+    executor.runAll()
+    inOrder(queuedWork, executor) {
+      verify(queuedWork).run()
+      verify(executor).close(123)
+    }
+  }
+
+  @Test
+  fun `close on restart shuts down right away when the executor rejects the shutdown task`() {
+    val executor = mock<ISentryExecutorService>()
+    whenever(executor.submit(any<Runnable>())).thenThrow(RejectedExecutionException())
+    val services = InternalServices.builder().executorService(executor).buildForTest()
+
+    services.close(true, 123, NoOpLogger.getInstance())
+
+    verify(executor).close(123)
+  }
+
+  @Test
+  fun `executorOrNew does not wait on the executor a re-init is closing`() {
+    val closing = mock<ISentryExecutorService>()
+    val options = SentryOptions().apply { executorService = closing }
+    InternalServices.setCurrent(InternalServices.builder().executorService(closing).buildForTest())
+    try {
+      val executor = LegacyOptionsBridge.executorOrNew(options)
+
+      assertThat(executor).isNotSameInstanceAs(closing)
+      verify(closing, never()).isClosed
+      executor.close(0)
+    } finally {
+      InternalServices.setCurrent(null)
+    }
   }
 
   @Test
@@ -114,5 +180,69 @@ class InternalServicesTest {
 
     assertThat(services.executorService).isSameInstanceAs(executor)
     assertThat(services.envelopeDiskCache).isSameInstanceAs(cache)
+  }
+
+  @Test
+  fun `build uses the system clocks when none are set`() {
+    val services = InternalServices.builder().executorService(mock()).build(SentryOptions())
+
+    assertThat(services.epochClock).isSameInstanceAs(SystemEpochClock.getInstance())
+    assertThat(services.monotonicTicker).isSameInstanceAs(JavaMonotonicTicker.getInstance())
+  }
+
+  @Test
+  fun `buildForTest uses the system clocks when none are set`() {
+    val services = InternalServices.builder().buildForTest()
+
+    assertThat(services.epochClock).isSameInstanceAs(SystemEpochClock.getInstance())
+    assertThat(services.monotonicTicker).isSameInstanceAs(JavaMonotonicTicker.getInstance())
+  }
+
+  @Test
+  fun `clocks overridden on an options subclass win over the defaults`() {
+    val epochClock = mock<EpochClock>()
+    val ticker = mock<MonotonicTicker>()
+    val options =
+      object : SentryOptions() {
+        override fun getEpochClock() = epochClock
+
+        override fun getMonotonicTicker() = ticker
+      }
+
+    val services =
+      LegacyOptionsBridge.buildServices(InternalServices.builder().executorService(mock()), options)
+
+    assertThat(services.epochClock).isSameInstanceAs(epochClock)
+    assertThat(services.monotonicTicker).isSameInstanceAs(ticker)
+  }
+
+  @Test
+  fun `a ticker set by the platform wins over the options'`() {
+    val platformTicker = mock<MonotonicTicker>()
+
+    val services =
+      LegacyOptionsBridge.buildServices(
+        InternalServices.builder().executorService(mock()).monotonicTicker(platformTicker),
+        SentryOptions(),
+      )
+
+    assertThat(services.monotonicTicker).isSameInstanceAs(platformTicker)
+  }
+
+  @Test
+  fun `servicesOf reuses the clocks on the options`() {
+    val epochClock = mock<EpochClock>()
+    val ticker = mock<MonotonicTicker>()
+    val options =
+      object : SentryOptions() {
+        override fun getEpochClock() = epochClock
+
+        override fun getMonotonicTicker() = ticker
+      }
+
+    val services = LegacyOptionsBridge.servicesOf(options)
+
+    assertThat(services.epochClock).isSameInstanceAs(epochClock)
+    assertThat(services.monotonicTicker).isSameInstanceAs(ticker)
   }
 }

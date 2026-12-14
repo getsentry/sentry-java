@@ -1,6 +1,7 @@
 package io.sentry;
 
 import io.sentry.backpressure.BackpressureMonitor;
+import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
@@ -91,6 +92,7 @@ public final class Sentry {
    * @deprecated please use {@link Sentry#getCurrentScopes()} instead
    * @return the hub
    */
+  @HybridSdkApi
   @ApiStatus.Internal // exposed for the coroutines integration in SentryContext
   @SuppressWarnings("deprecation")
   @Deprecated
@@ -98,6 +100,7 @@ public final class Sentry {
     return new HubScopesWrapper(getCurrentScopes());
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   @SuppressWarnings("deprecation")
   public static @NotNull IScopes getCurrentScopes() {
@@ -369,19 +372,21 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
-        final IScope rootScope = new Scope(options);
-        final IScope rootIsolationScope = new Scope(options);
-        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
-
+        // Before the internal services, so that what they create logs to the logger the customer
+        // configured.
         initLogger(options);
-        initForOpenTelemetryMaybe(options);
-        getScopesStorage().set(rootScopes);
-        initConfigurations(options);
-
         // Also replaces an executor that a previous init closed, when the options are reused.
         final @NotNull InternalServices services =
             LegacyOptionsBridge.buildServices(servicesBuilder, options);
         InternalServices.setCurrent(services);
+
+        final IScope rootScope = new Scope(options);
+        final IScope rootIsolationScope = new Scope(options);
+        rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
+
+        initForOpenTelemetryMaybe(options);
+        getScopesStorage().set(rootScopes);
+        initConfigurations(options, services);
 
         globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
 
@@ -430,7 +435,8 @@ public final class Sentry {
 
         finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, services.getExecutorService());
+        handleAppStartProfilingConfig(
+            options, services.getExecutorService(), services.getSerializer());
 
         options
             .getLogger()
@@ -494,7 +500,8 @@ public final class Sentry {
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void handleAppStartProfilingConfig(
       final @NotNull SentryOptions options,
-      final @NotNull ISentryExecutorService sentryExecutorService) {
+      final @NotNull ISentryExecutorService sentryExecutorService,
+      final @NotNull ISerializer serializer) {
     try {
       sentryExecutorService.submit(() -> {
         final String cacheDirPath = options.getCacheDirPathWithoutDsn();
@@ -540,7 +547,7 @@ public final class Sentry {
                       new FileOutputStream(appStartProfilingConfigFile);
                   final Writer writer =
                       new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-                options.getSerializer().serialize(appStartProfilingOptions, writer);
+                serializer.serialize(appStartProfilingOptions, writer);
               }
             }
           } catch (Throwable e) {
@@ -667,7 +674,8 @@ public final class Sentry {
 
   // older AGP versions do not support method references
   @SuppressWarnings({"FutureReturnValueIgnored", "Convert2MethodRef"})
-  private static void initConfigurations(final @NotNull SentryOptions options) {
+  private static void initConfigurations(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     final @NotNull ILogger logger = options.getLogger();
     logger.log(SentryLevel.INFO, "Initializing SDK with DSN: '%s'", options.getDsn());
 
@@ -688,7 +696,7 @@ public final class Sentry {
       profilingTracesDir.mkdirs();
 
       try {
-        options
+        services
             .getExecutorService()
             .submit(() -> {
               final File[] oldTracesDirContent = profilingTracesDir.listFiles();
@@ -742,14 +750,19 @@ public final class Sentry {
     }
 
     if (options.isEnableBackpressureHandling() && Platform.isJvm()) {
-      if (options.getBackpressureMonitor() instanceof NoOpBackpressureMonitor) {
+      // The SDK's monitor holds the executor of the init that built it, so a re-init that reuses
+      // the options needs a new one.
+      final @NotNull IBackpressureMonitor backpressureMonitor = options.getBackpressureMonitor();
+      if (backpressureMonitor instanceof NoOpBackpressureMonitor
+          || backpressureMonitor instanceof BackpressureMonitor) {
         options.setBackpressureMonitor(
-            new BackpressureMonitor(options, ScopesAdapter.getInstance()));
+            new BackpressureMonitor(
+                options, ScopesAdapter.getInstance(), services.getExecutorService()));
       }
       options.getBackpressureMonitor().start();
     }
 
-    initJvmContinuousProfiling(options);
+    initJvmContinuousProfiling(options, services);
 
     options
         .getLogger()
@@ -760,8 +773,18 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
-  private static void initJvmContinuousProfiling(@NotNull SentryOptions options) {
-    InitUtil.initializeProfiler(options);
+  @SuppressWarnings("ReferenceEquality")
+  private static void initJvmContinuousProfiling(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
+    // The profiler holds the executor of the init that loaded it, so a re-init that reuses the
+    // options needs a new one.
+    options.resetSdkLoadedContinuousProfiler();
+    final @NotNull IContinuousProfiler existingProfiler = options.getContinuousProfiler();
+    final @NotNull IContinuousProfiler profiler =
+        InitUtil.initializeProfiler(options, services.getExecutorService());
+    if (profiler != existingProfiler) {
+      options.setSdkLoadedContinuousProfiler(profiler);
+    }
     InitUtil.initializeProfileConverter(options);
   }
 
