@@ -10,8 +10,8 @@ class NavDataContractTest {
 
   @Test
   fun `navigation context keys match the displayed names`() {
-    assertThat(NAVIGATION_CONTEXT_KEY).isEqualTo("Navigation")
-    assertThat(BACK_STACK_KEY).isEqualTo("Back Stack")
+    assertThat(NAVIGATION_CONTEXT_KEY).isEqualTo("android_navigation")
+    assertThat(BACK_STACK_KEY).isEqualTo("back_stack")
   }
 
   @Test

@@ -25,6 +25,7 @@ class MovePreviousSessionTest {
         setLogger(SystemOutLogger())
       }
     val cache = mock<EnvelopeCache>()
+    lateinit var usedCache: IEnvelopeCache
 
     fun getSUT(
       cacheDirPath: String? = tempDir.toAbsolutePath().toFile().absolutePath,
@@ -33,8 +34,8 @@ class MovePreviousSessionTest {
     ): MovePreviousSession {
       options.cacheDirPath = cacheDirPath
       options.isEnableAutoSessionTracking = isEnableSessionTracking
-      options.setEnvelopeDiskCache(envelopeCache ?: EnvelopeCache.create(options))
-      return MovePreviousSession(options)
+      usedCache = envelopeCache ?: EnvelopeCache.create(options)
+      return MovePreviousSession(options, usedCache)
     }
 
     fun cleanup() {
@@ -76,7 +77,7 @@ class MovePreviousSessionTest {
 
     sut.run()
 
-    (fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush()
+    (fixture.usedCache as EnvelopeCache).waitPreviousSessionFlush()
 
     assertFalse(currentSessionFile.exists())
     assertTrue(previousSessionFile.exists())
@@ -109,7 +110,7 @@ class MovePreviousSessionTest {
     sut.run()
 
     // Wait for flush to complete
-    (fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush()
+    (fixture.usedCache as EnvelopeCache).waitPreviousSessionFlush()
 
     // Current session file should have been moved to previous
     assertFalse(currentSessionFile.exists())
@@ -131,7 +132,7 @@ class MovePreviousSessionTest {
 
     sut.run()
 
-    (fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush()
+    (fixture.usedCache as EnvelopeCache).waitPreviousSessionFlush()
 
     assertFalse(currentSessionFile.exists())
     assertFalse(previousSessionFile.exists())
@@ -156,7 +157,7 @@ class MovePreviousSessionTest {
 
     sut.run()
 
-    (fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush()
+    (fixture.usedCache as EnvelopeCache).waitPreviousSessionFlush()
 
     // Current session file should have been moved to previous
     assertFalse(currentSessionFile.exists())

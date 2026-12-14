@@ -330,7 +330,7 @@ private class NavContext(private val options: SentryNavOptions) {
       emptyMap()
     }
 
-  /** Builds the `{"Back Stack": [...]}` map bound under [NAVIGATION_CONTEXT_KEY]. */
+  /** Builds the `{"back_stack": [...]}` map bound under [NAVIGATION_CONTEXT_KEY]. */
   private fun List<NormalizedSentryBackStackEntry>.toBackStackMap(): Map<String, Any?> =
     mapOf(BACK_STACK_KEY to serialize())
 }

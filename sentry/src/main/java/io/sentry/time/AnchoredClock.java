@@ -51,7 +51,11 @@ public final class AnchoredClock {
     return at(ticker.tickNanos());
   }
 
-  private @NotNull Timestamp at(final long tickNanos) {
+  /**
+   * The instant of a tick read earlier, such as one recorded with a sample on another thread. The
+   * tick must come from the ticker this clock was created with.
+   */
+  public @NotNull Timestamp at(final long tickNanos) {
     return Timestamp.ofEpochNanos(epochNanos + (tickNanos - anchorTick));
   }
 }

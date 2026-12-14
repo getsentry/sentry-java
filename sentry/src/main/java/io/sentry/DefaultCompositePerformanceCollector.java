@@ -121,7 +121,7 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
 
   private void collectAndReschedule(final long scheduledGeneration) {
     final @NotNull PerformanceCollectionData tempData =
-        new PerformanceCollectionData(options.getDateProvider().now().nanoTimestamp());
+        new PerformanceCollectionData(options.getMonotonicTicker().tickNanos());
 
     // Enrich tempData using collectors
     for (IPerformanceSnapshotCollector collector : snapshotCollectors) {

@@ -6,8 +6,8 @@ package io.sentry.compose.navigation3.internal.contract
  */
 
 // The context containing the captured navigation back stack.
-internal const val NAVIGATION_CONTEXT_KEY = "Navigation"
-internal const val BACK_STACK_KEY = "Back Stack"
+internal const val NAVIGATION_CONTEXT_KEY = "android_navigation"
+internal const val BACK_STACK_KEY = "back_stack"
 
 // Fields in a serialized back stack entry.
 internal const val BACK_STACK_ENTRY_KEY = "entry"

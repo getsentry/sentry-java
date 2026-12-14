@@ -21,7 +21,7 @@ import org.mockito.kotlin.whenever
 
 class NavTransactionRequestTest {
 
-  private val navigationContext = mapOf("Back Stack" to listOf(mapOf("entry" to "/Checkout")))
+  private val navigationContext = mapOf("back_stack" to listOf(mapOf("entry" to "/Checkout")))
 
   private val scope = Scope(SentryOptions())
 

@@ -1257,7 +1257,7 @@ class SentryNavEffectLifecycleIntegrationTest {
 
   private fun IScope.navigationEntries(): List<Any?>? {
     val navigationContext = contexts[NAVIGATION_CONTEXT_KEY] as? Map<*, *> ?: return null
-    val backStack = navigationContext["Back Stack"] as? List<*> ?: return null
+    val backStack = navigationContext["back_stack"] as? List<*> ?: return null
     return backStack.map { (it as? Map<*, *>)?.get("entry") }
   }
 

@@ -10,6 +10,7 @@ import io.sentry.ILogger
 import io.sentry.IScopes
 import io.sentry.SentryEvent
 import io.sentry.cache.EnvelopeCache
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SentryId
 import io.sentry.test.ImmediateExecutorService
 import java.io.File
@@ -52,6 +53,12 @@ class ApplicationExitInfoCrossIntegrationTest {
       shadowActivityManager = Shadow.extract(activityManager)
     }
 
+    fun newServices(options: SentryAndroidOptions): InternalServices =
+      InternalServices.builder()
+        .executorService(ImmediateExecutorService())
+        .envelopeDiskCache(EnvelopeCache.create(options))
+        .buildForTest()
+
     fun newOptions(
       dir: File,
       configure: SentryAndroidOptions.() -> Unit,
@@ -65,8 +72,6 @@ class ApplicationExitInfoCrossIntegrationTest {
         // Nothing ever releases these latches here, so every wait would run to its timeout.
         flushTimeoutMillis = 0L
         sessionFlushTimeoutMillis = 0L
-        executorService = ImmediateExecutorService()
-        setEnvelopeDiskCache(EnvelopeCache.create(this))
         addInAppInclude("io.sentry.samples")
         configure()
       }
@@ -170,7 +175,11 @@ class ApplicationExitInfoCrossIntegrationTest {
     val buildInfoProvider = mock<BuildInfoProvider>()
     whenever(buildInfoProvider.sdkInfoVersion).thenReturn(37)
     MemoryLimiterIntegration(fixture.context, buildInfoProvider)
-      .register(memoryLimiterScopes, memoryLimiterOptions)
+      .register(
+        memoryLimiterScopes,
+        memoryLimiterOptions,
+        fixture.newServices(memoryLimiterOptions),
+      )
 
     verify(memoryLimiterScopes)
       .captureEvent(
@@ -190,7 +199,8 @@ class ApplicationExitInfoCrossIntegrationTest {
         isAnrEnabled = true
         isReportHistoricalAnrs = true
       }
-    AnrV2Integration(fixture.context).register(anrScopes, anrOptions)
+    AnrV2Integration(fixture.context)
+      .register(anrScopes, anrOptions, fixture.newServices(anrOptions))
 
     verify(anrScopes)
       .captureEvent(
@@ -221,7 +231,11 @@ class ApplicationExitInfoCrossIntegrationTest {
     val buildInfoProvider = mock<BuildInfoProvider>()
     whenever(buildInfoProvider.sdkInfoVersion).thenReturn(37)
     MemoryLimiterIntegration(fixture.context, buildInfoProvider)
-      .register(memoryLimiterScopes, memoryLimiterOptions)
+      .register(
+        memoryLimiterScopes,
+        memoryLimiterOptions,
+        fixture.newServices(memoryLimiterOptions),
+      )
 
     verify(memoryLimiterScopes)
       .captureEvent(
@@ -241,7 +255,8 @@ class ApplicationExitInfoCrossIntegrationTest {
         isTombstoneEnabled = true
         isReportHistoricalTombstones = true
       }
-    TombstoneIntegration(fixture.context).register(tombstoneScopes, tombstoneOptions)
+    TombstoneIntegration(fixture.context)
+      .register(tombstoneScopes, tombstoneOptions, fixture.newServices(tombstoneOptions))
 
     verify(tombstoneScopes)
       .captureEvent(

@@ -35,9 +35,19 @@ final class PreviousSessionFinalizer implements Runnable {
 
   private final @NotNull IScopes scopes;
 
-  PreviousSessionFinalizer(final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
+  private final @NotNull IEnvelopeCache cache;
+
+  private final @NotNull ISerializer serializer;
+
+  PreviousSessionFinalizer(
+      final @NotNull SentryOptions options,
+      final @NotNull IScopes scopes,
+      final @NotNull IEnvelopeCache cache,
+      final @NotNull ISerializer serializer) {
     this.options = options;
     this.scopes = scopes;
+    this.cache = cache;
+    this.serializer = serializer;
   }
 
   @Override
@@ -48,7 +58,6 @@ final class PreviousSessionFinalizer implements Runnable {
       return;
     }
 
-    final IEnvelopeCache cache = options.getEnvelopeDiskCache();
     if (cache instanceof EnvelopeCache) {
       if (!((EnvelopeCache) cache).waitPreviousSessionFlush()) {
         options
@@ -61,7 +70,6 @@ final class PreviousSessionFinalizer implements Runnable {
     }
 
     final File previousSessionFile = EnvelopeCache.getPreviousSessionFile(cacheDirPath);
-    final ISerializer serializer = options.getSerializer();
 
     if (previousSessionFile.exists()) {
       options.getLogger().log(WARNING, "Current session is not ended, we'd need to end it.");

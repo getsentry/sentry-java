@@ -119,6 +119,7 @@ public abstract class SentryMaskingOptions {
     return maskViewContainerClass;
   }
 
+  @HybridSdkApi
   public void setMaskViewContainerClass(@NotNull String containerClass) {
     maskViewClasses.add(containerClass);
     maskViewContainerClass = containerClass;
@@ -128,6 +129,7 @@ public abstract class SentryMaskingOptions {
     return unmaskViewContainerClass;
   }
 
+  @HybridSdkApi
   public void setUnmaskViewContainerClass(@NotNull String containerClass) {
     unmaskViewContainerClass = containerClass;
   }
