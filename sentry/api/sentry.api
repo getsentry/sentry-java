@@ -4381,6 +4381,7 @@ public abstract interface class io/sentry/SpanDataConvention {
 	public static final field MESSAGING_MESSAGE_ID Ljava/lang/String;
 	public static final field MESSAGING_MESSAGE_RECEIVE_LATENCY Ljava/lang/String;
 	public static final field MESSAGING_MESSAGE_RETRY_COUNT Ljava/lang/String;
+	public static final field MESSAGING_OPERATION_NAME Ljava/lang/String;
 	public static final field MESSAGING_OPERATION_TYPE Ljava/lang/String;
 	public static final field MESSAGING_SYSTEM Ljava/lang/String;
 	public static final field PROFILER_ID Ljava/lang/String;

@@ -179,6 +179,8 @@ public final class SentryKafkaRecordInterceptor<K, V> implements RecordIntercept
 
     transaction.setData(SpanDataConvention.MESSAGING_SYSTEM, "kafka");
     transaction.setData(SpanDataConvention.MESSAGING_DESTINATION_NAME, record.topic());
+    transaction.setData(SpanDataConvention.MESSAGING_OPERATION_TYPE, "process");
+    transaction.setData(SpanDataConvention.MESSAGING_OPERATION_NAME, "process");
 
     final @Nullable String messageId = headerValue(record, "messaging.message.id");
     if (messageId != null) {

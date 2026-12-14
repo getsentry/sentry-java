@@ -166,6 +166,8 @@ public final class SentryKafkaProducer {
 
       span.setData(SpanDataConvention.MESSAGING_SYSTEM, "kafka");
       span.setData(SpanDataConvention.MESSAGING_DESTINATION_NAME, record.topic());
+      span.setData(SpanDataConvention.MESSAGING_OPERATION_TYPE, "send");
+      span.setData(SpanDataConvention.MESSAGING_OPERATION_NAME, "send");
       maybeInjectHeaders(record.headers(), span);
 
       try {

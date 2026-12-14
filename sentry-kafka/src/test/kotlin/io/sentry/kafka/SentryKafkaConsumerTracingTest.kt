@@ -98,6 +98,8 @@ class SentryKafkaConsumerTracingTest {
 
     verify(transaction).setData(SpanDataConvention.MESSAGING_SYSTEM, "kafka")
     verify(transaction).setData(SpanDataConvention.MESSAGING_DESTINATION_NAME, "my-topic")
+    verify(transaction).setData(SpanDataConvention.MESSAGING_OPERATION_TYPE, "process")
+    verify(transaction).setData(SpanDataConvention.MESSAGING_OPERATION_NAME, "process")
     verify(transaction).setData(SpanDataConvention.MESSAGING_MESSAGE_ID, "message-123")
     verify(transaction).setData(SpanDataConvention.MESSAGING_MESSAGE_BODY_SIZE, 5)
     verify(transaction).setData(SpanDataConvention.MESSAGING_MESSAGE_RETRY_COUNT, 2)
