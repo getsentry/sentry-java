@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
 import io.sentry.Hint;
+import io.sentry.HybridSdkApi;
 import io.sentry.IScope;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
@@ -14,6 +15,8 @@ import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SpanStatus;
+import io.sentry.android.core.cache.AndroidEnvelopeCache;
+import io.sentry.android.core.hang.HangManager;
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.internal.util.RootChecker;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
@@ -160,17 +163,6 @@ public final class SentryAndroidOptions extends SentryOptions {
    * <p>Default is 5000 = 5s.
    */
   private long startupCrashFlushTimeoutMillis = 5000; // 5s
-
-  /**
-   * Controls the threshold after the application startup time, within which a crash should happen
-   * to be considered a Startup Crash.
-   *
-   * <p>Startup Crashes are sent on {@link Sentry#init()} in a blocking way, controlled by {@link
-   * SentryAndroidOptions#startupCrashFlushTimeoutMillis}.
-   *
-   * <p>Default is 2000 = 2s.
-   */
-  private final long startupCrashDurationThresholdMillis = 2000; // 2s
 
   private boolean enableFramesTracking = true;
 
@@ -333,7 +325,13 @@ public final class SentryAndroidOptions extends SentryOptions {
    */
   private @Nullable Double anrProfilingSampleRate;
 
+  private @Nullable Double nonFatalAnrSampleRate;
+
+  private long nonFatalAnrThresholdMs = 700;
+
   private boolean enableAnrFingerprinting = true;
+
+  private volatile @Nullable HangManager hangManager;
 
   public SentryAndroidOptions() {
     setSentryClientName(BuildConfig.SENTRY_ANDROID_SDK_NAME + "/" + BuildConfig.VERSION_NAME);
@@ -404,7 +402,11 @@ public final class SentryAndroidOptions extends SentryOptions {
   }
 
   /**
-   * Sets ANR (Application Not Responding) to enabled or disabled on Debug mode Default is disabled
+   * Sets whether {@link AnrIntegration} (ANR v1, below Android 11) reports ANRs while a debugger is
+   * connected. Default is disabled.
+   *
+   * <p>Only ANR v1 uses this flag. Non-fatal ANR reporting and ANR profiling always ignore hangs
+   * while a debugger is connected.
    *
    * @param anrReportInDebug true for enabled and false for disabled
    */
@@ -534,6 +536,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @return the image loader
    */
+  @HybridSdkApi
   public @NotNull IDebugImagesLoader getDebugImagesLoader() {
     return debugImagesLoader;
   }
@@ -634,10 +637,14 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Returns the Startup Crash duration threshold in Millis
    *
    * @return the threshold in Millis
+   * @deprecated the threshold is a constant of the SDK; it will be removed in 9.0.
    */
+  // Not @InlineMe: callers shouldn't move to the SDK-internal constant either.
+  @SuppressWarnings("InlineMeSuggester")
+  @Deprecated
   @ApiStatus.Internal
   public long getStartupCrashDurationThresholdMillis() {
-    return startupCrashDurationThresholdMillis;
+    return AndroidEnvelopeCache.STARTUP_CRASH_DURATION_THRESHOLD_MILLIS;
   }
 
   /**
@@ -646,11 +653,13 @@ public final class SentryAndroidOptions extends SentryOptions {
    *
    * @param nativeSdkName the native sdk name
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setNativeSdkName(final @Nullable String nativeSdkName) {
     this.nativeSdkName = nativeSdkName;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setNativeHandlerStrategy(final @NotNull NdkHandlerStrategy ndkHandlerStrategy) {
     this.ndkHandlerStrategy = ndkHandlerStrategy;
@@ -923,6 +932,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableStandaloneAppStartTracing = enableStandaloneAppStartTracing;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public @Nullable SentryFrameMetricsCollector getFrameMetricsCollector() {
     return frameMetricsCollector;
@@ -983,6 +993,10 @@ public final class SentryAndroidOptions extends SentryOptions {
    * Sets the sample rate for capturing main-thread stack profiles when a foreground ANR is
    * detected. The profile is attached to the ANR event on the next app start.
    *
+   * <p>The sampling decision is made at each hang. Stack sampling starts after the main thread was
+   * blocked for 300 ms. An unsampled hang captures no stacks, unless another feature, such as
+   * non-fatal ANR reporting, needs them.
+   *
    * <p>Use {@code null} to disable ANR profiling (default). Values must be between {@code 0.0} and
    * {@code 1.0}.
    *
@@ -1009,6 +1023,84 @@ public final class SentryAndroidOptions extends SentryOptions {
   }
 
   /**
+   * Returns the sample rate for reporting non-fatal ANRs: main-thread hangs that recover. A hang
+   * that does not recover is reported only as a fatal ANR.
+   *
+   * @return the non-fatal ANR sample rate, or {@code null} when reporting is disabled (default)
+   */
+  @ApiStatus.Experimental
+  public @Nullable Double getNonFatalAnrSampleRate() {
+    return nonFatalAnrSampleRate;
+  }
+
+  /**
+   * Sets the sample rate for reporting non-fatal ANRs. The sampling decision is made for each hang.
+   *
+   * <p>Use {@code null} to disable (default). Values must be between {@code 0.0} and {@code 1.0}.
+   *
+   * @param nonFatalAnrSampleRate the sample rate, or {@code null} to disable
+   */
+  @ApiStatus.Experimental
+  public void setNonFatalAnrSampleRate(final @Nullable Double nonFatalAnrSampleRate) {
+    if (!SampleRateUtils.isValidSampleRate(nonFatalAnrSampleRate)) {
+      throw new IllegalArgumentException(
+          "The value "
+              + nonFatalAnrSampleRate
+              + " is not valid. Use null to disable or values >= 0.0 and <= 1.0.");
+    }
+    this.nonFatalAnrSampleRate = nonFatalAnrSampleRate;
+  }
+
+  /**
+   * Returns the minimum duration in milliseconds a main-thread hang needs to be reported as a
+   * non-fatal ANR. Defaults to 700.
+   */
+  @ApiStatus.Experimental
+  public long getNonFatalAnrThresholdMs() {
+    return nonFatalAnrThresholdMs;
+  }
+
+  /**
+   * Sets the minimum duration in milliseconds a main-thread hang needs to be reported as a
+   * non-fatal ANR. Defaults to 700. Only used if {@link #getNonFatalAnrSampleRate()} is set.
+   *
+   * <p>Detection starts after 300 ms, so a lower value behaves like 300 ms. A negative value is
+   * ignored.
+   *
+   * @param nonFatalAnrThresholdMs the threshold in milliseconds
+   */
+  @ApiStatus.Experimental
+  public void setNonFatalAnrThresholdMs(final long nonFatalAnrThresholdMs) {
+    if (nonFatalAnrThresholdMs < 0) {
+      getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "The non-fatal ANR threshold %d ms is negative and is ignored.",
+              nonFatalAnrThresholdMs);
+      return;
+    }
+    this.nonFatalAnrThresholdMs = nonFatalAnrThresholdMs;
+  }
+
+  boolean isNonFatalAnrEnabled() {
+    return nonFatalAnrSampleRate != null && nonFatalAnrSampleRate > 0;
+  }
+
+  /**
+   * The hang manager that the ANR integrations share. Null if {@link #getCacheDirPath()} was null
+   * at init.
+   */
+  @ApiStatus.Internal
+  public @Nullable HangManager getHangManager() {
+    return hangManager;
+  }
+
+  @ApiStatus.Internal
+  public void setHangManager(final @Nullable HangManager hangManager) {
+    this.hangManager = hangManager;
+  }
+
+  /**
    * Returns whether ANR fingerprinting is enabled. When enabled, the SDK assigns static
    * fingerprints to ANR events that would otherwise produce noisy grouping. Currently, this applies
    * a static fingerprint to ANRs whose stacktraces contain only system frames and no application
@@ -1031,6 +1123,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAnrFingerprinting = enableAnrFingerprinting;
   }
 
+  @HybridSdkApi
   @Override
   @ApiStatus.Internal
   public @NotNull MonotonicTicker getMonotonicTicker() {

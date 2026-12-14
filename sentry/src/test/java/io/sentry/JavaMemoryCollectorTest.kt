@@ -19,6 +19,6 @@ class JavaMemoryCollectorTest {
     assertThat(data.hasUsedNativeMemory()).isFalse()
     assertThat(data.hasUsedHeapMemory()).isTrue()
     assertThat(data.usedHeapMemory).isEqualTo(usedMemory)
-    assertThat(data.nanoTimestamp).isEqualTo(10)
+    assertThat(data.tickNanos).isEqualTo(10)
   }
 }

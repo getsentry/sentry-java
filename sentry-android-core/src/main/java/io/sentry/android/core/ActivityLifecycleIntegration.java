@@ -14,11 +14,12 @@ import io.sentry.BaggageHeader;
 import io.sentry.FullyDisplayedReporter;
 import io.sentry.IScope;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
 import io.sentry.ITransaction;
 import io.sentry.Instrumenter;
-import io.sentry.Integration;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.NoOpTransaction;
 import io.sentry.PropagationContext;
 import io.sentry.SentryDate;
@@ -35,6 +36,9 @@ import io.sentry.android.core.internal.util.FirstDrawDoneListener;
 import io.sentry.android.core.performance.ActivityLifecycleSpanHelper;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.MeasurementValue;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.TransactionNameSource;
@@ -56,7 +60,10 @@ import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
 public final class ActivityLifecycleIntegration
-    implements Integration, Closeable, Application.ActivityLifecycleCallbacks {
+    implements InternalIntegration, Closeable, Application.ActivityLifecycleCallbacks {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   static final String UI_LOAD_OP = "ui.load";
   static final String STANDALONE_APP_START_OP = "app.start";
@@ -126,8 +133,22 @@ public final class ActivityLifecycleIntegration
     }
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
   public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -228,23 +249,21 @@ public final class ActivityLifecycleIntegration
           transactionOptions.setTrimEnd(true);
         }
         transactionOptions.setWaitForChildren(true);
-        transactionOptions.setTransactionFinishedCallback(
-            (finishingTransaction) -> {
-              @Nullable Activity unwrappedActivity = weakActivity.get();
-              if (unwrappedActivity != null) {
-                activityFramesTracker.setMetrics(
-                    unwrappedActivity, finishingTransaction.getEventId());
-              } else {
-                if (options != null) {
-                  options
-                      .getLogger()
-                      .log(
-                          SentryLevel.WARNING,
-                          "Unable to track activity frames as the Activity %s has been destroyed.",
-                          activityName);
-                }
-              }
-            });
+        transactionOptions.setTransactionFinishedCallback(finishingTransaction -> {
+          @Nullable Activity unwrappedActivity = weakActivity.get();
+          if (unwrappedActivity != null) {
+            activityFramesTracker.setMetrics(unwrappedActivity, finishingTransaction.getEventId());
+          } else {
+            if (options != null) {
+              options
+                  .getLogger()
+                  .log(
+                      SentryLevel.WARNING,
+                      "Unable to track activity frames as the Activity %s has been destroyed.",
+                      activityName);
+            }
+          }
+        });
 
         // This will be the start timestamp of the transaction, as well as the ttid/ttfd spans
         final @NotNull SentryDate ttidStartTime;
@@ -392,10 +411,8 @@ public final class ActivityLifecycleIntegration
           try {
             ttfdSpanMap.put(activity, ttfdSpan);
             ttfdAutoCloseFuture =
-                options
-                    .getExecutorService()
-                    .schedule(
-                        () -> finishExceededTtfdSpan(ttfdSpan, ttidSpan), TTFD_TIMEOUT_MILLIS);
+                executorService.schedule(
+                    () -> finishExceededTtfdSpan(ttfdSpan, ttidSpan), TTFD_TIMEOUT_MILLIS);
           } catch (RejectedExecutionException e) {
             options
                 .getLogger()
@@ -407,10 +424,9 @@ public final class ActivityLifecycleIntegration
         }
 
         // lets bind to the scope so other integrations can pick it up
-        scopes.configureScope(
-            scope -> {
-              applyScope(scope, transaction);
-            });
+        scopes.configureScope(scope -> {
+          applyScope(scope, transaction);
+        });
 
         activitiesWithOngoingTransactions.put(activity, transaction);
       }
@@ -478,32 +494,30 @@ public final class ActivityLifecycleIntegration
 
   @VisibleForTesting
   void applyScope(final @NotNull IScope scope, final @NotNull ITransaction transaction) {
-    scope.withTransaction(
-        scopeTransaction -> {
-          // we'd not like to overwrite existent transactions bound to the Scope
-          // manually.
-          if (scopeTransaction == null) {
-            scope.setTransaction(transaction);
-          } else if (options != null) {
-            options
-                .getLogger()
-                .log(
-                    SentryLevel.DEBUG,
-                    "Transaction '%s' won't be bound to the Scope since there's one already in there.",
-                    transaction.getName());
-          }
-        });
+    scope.withTransaction(scopeTransaction -> {
+      // we'd not like to overwrite existent transactions bound to the Scope
+      // manually.
+      if (scopeTransaction == null) {
+        scope.setTransaction(transaction);
+      } else if (options != null) {
+        options
+            .getLogger()
+            .log(
+                SentryLevel.DEBUG,
+                "Transaction '%s' won't be bound to the Scope since there's one already in there.",
+                transaction.getName());
+      }
+    });
   }
 
   @VisibleForTesting
   @SuppressWarnings("ReferenceEquality")
   void clearScope(final @NotNull IScope scope, final @NotNull ITransaction transaction) {
-    scope.withTransaction(
-        scopeTransaction -> {
-          if (scopeTransaction == transaction) {
-            scope.clearTransaction();
-          }
-        });
+    scope.withTransaction(scopeTransaction -> {
+      if (scopeTransaction == transaction) {
+        scope.clearTransaction();
+      }
+    });
   }
 
   private boolean isRunningTransactionOrTrace(final @NotNull Activity activity) {
@@ -542,15 +556,16 @@ public final class ActivityLifecycleIntegration
       if (scopes != null) {
         // make sure to remove the transaction from scope, as it may contain running children,
         // therefore `finish` method will not remove it from scope
-        scopes.configureScope(
-            scope -> {
-              clearScope(scope, transaction);
-            });
+        scopes.configureScope(scope -> {
+          clearScope(scope, transaction);
+        });
       }
     }
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPreCreated(
       final @NotNull Activity activity, final @Nullable Bundle savedInstanceState) {
     final ActivityLifecycleSpanHelper helper =
@@ -605,7 +620,9 @@ public final class ActivityLifecycleIntegration
     }
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPreStarted(final @NotNull Activity activity) {
     final ActivityLifecycleSpanHelper helper = activitySpanHelpers.get(activity);
     if (helper != null) {
@@ -673,7 +690,9 @@ public final class ActivityLifecycleIntegration
     // empty override, required to avoid a api-level breaking super.onActivityPostResumed() calls
   }
 
+  // TODO [v9]: Take span timestamps from one AnchoredClock per transaction (JAVA-827).
   @Override
+  @SuppressWarnings("deprecation")
   public void onActivityPrePaused(@NotNull Activity activity) {
     // only executed if API >= 29 otherwise it happens on onActivityPaused
     // as the SDK may gets (re-)initialized mid activity lifecycle, ensure we set the flag here as
@@ -1066,10 +1085,8 @@ public final class ActivityLifecycleIntegration
       // Persist the end time (covering every finish path: user finish, first frame, deadline) so a
       // later ui.load can tell whether it is close enough to continue this trace; without it the
       // continuation window is unbounded.
-      txnOptions.setTransactionFinishedCallback(
-          finishedTransaction ->
-              AppStartMetrics.getInstance()
-                  .setAppStartEndTime(finishedTransaction.getFinishDate()));
+      txnOptions.setTransactionFinishedCallback(finishedTransaction ->
+          AppStartMetrics.getInstance().setAppStartEndTime(finishedTransaction.getFinishDate()));
     }
 
     final @NotNull TransactionContext txnContext =
@@ -1132,12 +1149,7 @@ public final class ActivityLifecycleIntegration
     final SpanOptions spanOptions = new SpanOptions();
     setSpanOrigin(spanOptions);
     final @NotNull ISpan extendedSpan =
-        transaction.startChild(
-            APP_START_EXTENDED_OP,
-            APP_START_EXTENDED_DESC,
-            AndroidDateUtils.getCurrentSentryDateTime(),
-            Instrumenter.SENTRY,
-            spanOptions);
+        transaction.startChild(APP_START_EXTENDED_OP, APP_START_EXTENDED_DESC, spanOptions);
 
     return new AppStartExtension.ExtendedAppStart(transaction, extendedSpan);
   }

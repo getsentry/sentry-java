@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import io.sentry.DateUtils;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.IScope;
 import io.sentry.IScopes;
@@ -16,6 +17,7 @@ import io.sentry.ObjectWriter;
 import io.sentry.PropagationContext;
 import io.sentry.ScopeType;
 import io.sentry.ScopesAdapter;
+import io.sentry.Sentry;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryEvent;
@@ -26,6 +28,9 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -47,8 +52,32 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Sentry SDK internal API methods meant for being used by the Sentry Hybrid SDKs. */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class InternalSentrySdk {
+
+  /** Configures both the options and the internal services a hybrid SDK may set. */
+  public interface OptionsAndServicesConfiguration {
+    void configure(
+        @NotNull SentryAndroidOptions options,
+        @NotNull InternalServices.HybridSdkServices services);
+  }
+
+  /**
+   * Like {@link SentryAndroid#init(Context, ILogger, Sentry.OptionsConfiguration)}, but also lets
+   * the hybrid SDK set the SDK's internal services.
+   */
+  public static void init(
+      final @NotNull Context context,
+      final @NotNull ILogger logger,
+      final @NotNull OptionsAndServicesConfiguration configuration) {
+    SentryAndroid.init(context, logger, configuration);
+  }
+
+  /** The SDK's internal services, or {@code null} before init and after close. */
+  public static @Nullable InternalServices getInternalServices() {
+    return InternalServices.getCurrent();
+  }
 
   /**
    * Returns a copy of the current scopes's topmost scope, or null in case the scopes is disabled.
@@ -175,7 +204,7 @@ public final class InternalSentrySdk {
     }
 
     try {
-      final @NotNull ISerializer serializer = options.getSerializer();
+      final @NotNull ISerializer serializer = LegacyOptionsBridge.serializerOf(options);
       final @NotNull EnvelopeEventState eventState = eventStateOf(envelope, serializer);
 
       final @NotNull List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
@@ -250,7 +279,7 @@ public final class InternalSentrySdk {
 
     final @NotNull EnvelopeEventState eventState;
     try {
-      eventState = eventStateOf(envelope, options.getSerializer());
+      eventState = eventStateOf(envelope, LegacyOptionsBridge.serializerOf(options));
     } catch (Exception e) {
       // getEvent reads through a Callable, whose call() declares Exception
       options.getLogger().log(SentryLevel.ERROR, "Failed to inspect envelope events", e);
@@ -293,28 +322,27 @@ public final class InternalSentrySdk {
   private static void updateSessionNonTerminating(final boolean unhandled) {
     final @NotNull IScopes scopes = ScopesAdapter.getInstance();
     final @NotNull SentryOptions options = scopes.getOptions();
-    scopes.configureScope(
-        scope ->
-            scope.withSession(
-                session -> {
-                  if (session == null) {
-                    options.getLogger().log(INFO, "Session is null on updateSessionNonTerminating");
-                    return;
-                  }
-                  if (session.isTerminated()) {
-                    options
-                        .getLogger()
-                        .log(INFO, "Session already terminated, not recording the error.");
-                    return;
-                  }
-                  final boolean recorded =
-                      unhandled
-                          ? session.recordNonTerminatingUnhandledError()
-                          : session.update(null, null, true, null);
-                  if (recorded && options.getEnvelopeDiskCache() instanceof EnvelopeCache) {
-                    ((EnvelopeCache) options.getEnvelopeDiskCache()).persistCurrentSession(session);
-                  }
-                }));
+    final @Nullable InternalServices services = InternalServices.getCurrent();
+    final @Nullable IEnvelopeCache cache =
+        services != null ? services.getEnvelopeDiskCache() : null;
+    scopes.configureScope(scope ->
+        scope.withSession(session -> {
+          if (session == null) {
+            options.getLogger().log(INFO, "Session is null on updateSessionNonTerminating");
+            return;
+          }
+          if (session.isTerminated()) {
+            options.getLogger().log(INFO, "Session already terminated, not recording the error.");
+            return;
+          }
+          final boolean recorded =
+              unhandled
+                  ? session.recordNonTerminatingUnhandledError()
+                  : session.update(null, null, true, null);
+          if (recorded && cache instanceof EnvelopeCache) {
+            ((EnvelopeCache) cache).persistCurrentSession(session);
+          }
+        }));
   }
 
   /** What the events inside an envelope amount to, from the session's point of view. */
@@ -414,12 +442,10 @@ public final class InternalSentrySdk {
       final @NotNull SentryOptions options, boolean isSync) {
     if (!isSync) {
       try {
-        options
-            .getExecutorService()
-            .submit(
-                () -> {
-                  deleteCurrentSessionFile(options);
-                });
+        LegacyOptionsBridge.executorOf(options)
+            .submit(() -> {
+              deleteCurrentSessionFile(options);
+            });
       } catch (Throwable e) {
         options
             .getLogger()
@@ -450,29 +476,27 @@ public final class InternalSentrySdk {
       final @Nullable Session.State status,
       final boolean crashedOrErrored) {
     final @NotNull AtomicReference<Session> sessionRef = new AtomicReference<>();
-    scopes.configureScope(
-        scope -> {
-          scope.withSession(
-              session -> {
-                if (session != null) {
-                  final boolean updated = session.update(status, null, crashedOrErrored, null);
-                  // if we have an uncaughtExceptionHint we can end the session.
-                  if (updated) {
-                    if (session.getStatus() == Session.State.Crashed) {
-                      session.end();
-                      // Session needs to be removed from the scope, otherwise it will be send twice
-                      // standalone and with the crash event
-                      scope.clearSession();
-                    }
-                    // fromSession serializes lazily, on the transport thread, so handing out the
-                    // live session would race a later mutation
-                    sessionRef.set(session.clone());
-                  }
-                } else {
-                  options.getLogger().log(INFO, "Session is null on updateSession");
-                }
-              });
-        });
+    scopes.configureScope(scope -> {
+      scope.withSession(session -> {
+        if (session != null) {
+          final boolean updated = session.update(status, null, crashedOrErrored, null);
+          // if we have an uncaughtExceptionHint we can end the session.
+          if (updated) {
+            if (session.getStatus() == Session.State.Crashed) {
+              session.end();
+              // Session needs to be removed from the scope, otherwise it will be send twice
+              // standalone and with the crash event
+              scope.clearSession();
+            }
+            // fromSession serializes lazily, on the transport thread, so handing out the
+            // live session would race a later mutation
+            sessionRef.set(session.clone());
+          }
+        } else {
+          options.getLogger().log(INFO, "Session is null on updateSession");
+        }
+      });
+    });
     return sessionRef.get();
   }
 

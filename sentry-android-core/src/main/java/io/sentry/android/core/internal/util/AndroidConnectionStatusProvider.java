@@ -12,14 +12,17 @@ import android.os.Handler;
 import android.telephony.TelephonyManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import io.sentry.HybridSdkApi;
 import io.sentry.IConnectionStatusProvider;
 import io.sentry.ILogger;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.android.core.AppState;
 import io.sentry.android.core.BuildInfoProvider;
 import io.sentry.android.core.ContextUtils;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.Deadline;
 import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
@@ -80,12 +83,14 @@ import org.jetbrains.annotations.TestOnly;
  *       registration state.
  * </ul>
  */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class AndroidConnectionStatusProvider
     implements IConnectionStatusProvider, AppState.AppStateListener {
 
   private final @NotNull Context context;
   private final @NotNull SentryOptions options;
+  private final @Nullable ISentryExecutorService executorService;
   private final @NotNull BuildInfoProvider buildInfoProvider;
   private final @NotNull MonotonicTicker ticker;
 
@@ -174,23 +179,52 @@ public final class AndroidConnectionStatusProvider
    */
   private volatile boolean closed;
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
+  // Inlining would only move the null executor, and with it the deprecated lookup, to the caller.
+  @SuppressWarnings("InlineMeSuggester")
   public AndroidConnectionStatusProvider(
       @NotNull Context context,
       @NotNull SentryOptions options,
       @NotNull BuildInfoProvider buildInfoProvider,
       @NotNull MonotonicTicker ticker) {
-    this(context, options, buildInfoProvider, ticker, null);
+    this(context, options, buildInfoProvider, ticker, null, null);
   }
 
-  @SuppressLint("InlinedApi")
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
+  // Inlining would only move the null executor, and with it the deprecated lookup, to the caller.
+  @SuppressWarnings("InlineMeSuggester")
   public AndroidConnectionStatusProvider(
       @NotNull Context context,
       @NotNull SentryOptions options,
       @NotNull BuildInfoProvider buildInfoProvider,
       @NotNull MonotonicTicker ticker,
       @Nullable Handler handler) {
+    this(context, options, buildInfoProvider, ticker, handler, null);
+  }
+
+  /**
+   * @param executorService runs the provider's background work; {@code null} reads it from the
+   *     options on each use, as the deprecated constructors do
+   */
+  @SuppressLint("InlinedApi")
+  public AndroidConnectionStatusProvider(
+      @NotNull Context context,
+      @NotNull SentryOptions options,
+      @NotNull BuildInfoProvider buildInfoProvider,
+      @NotNull MonotonicTicker ticker,
+      @Nullable Handler handler,
+      @Nullable ISentryExecutorService executorService) {
     this.context = ContextUtils.getApplicationContext(context);
     this.options = options;
+    this.executorService = executorService;
     this.buildInfoProvider = buildInfoProvider;
     this.ticker = ticker;
     this.snapshot = new AtomicReference<>(ConnectionSnapshot.unknown(ticker));
@@ -629,15 +663,14 @@ public final class AndroidConnectionStatusProvider
   public void close() {
     closed = true;
 
-    submitSafe(
-        () -> {
-          unregisterNetworkCallback(/* clearObservers= */ true);
-          childCallbacks.clear();
-          try (final @NotNull ISentryLifecycleToken ignored = connectivityManagerLock.acquire()) {
-            connectivityManager = null;
-          }
-          AppState.getInstance().removeAppStateListener(this);
-        });
+    submitSafe(() -> {
+      unregisterNetworkCallback(/* clearObservers= */ true);
+      childCallbacks.clear();
+      try (final @NotNull ISentryLifecycleToken ignored = connectivityManagerLock.acquire()) {
+        connectivityManager = null;
+      }
+      AppState.getInstance().removeAppStateListener(this);
+    });
   }
 
   /**
@@ -646,36 +679,35 @@ public final class AndroidConnectionStatusProvider
    */
   @Override
   public void onForeground() {
-    submitSafe(
-        () -> {
-          // Check on the executor so any earlier background unregistration runs before we decide
-          // whether registration is needed. Checking before submission could leave the callback
-          // unregistered after a quick return to the foreground.
-          if (closed || networkCallback != null) {
-            return;
-          }
+    submitSafe(() -> {
+      // Check on the executor so any earlier background unregistration runs before we decide
+      // whether registration is needed. Checking before submission could leave the callback
+      // unregistered after a quick return to the foreground.
+      if (closed || networkCallback != null) {
+        return;
+      }
 
-          // proactively update cache and notify observers on foreground to ensure connectivity
-          // state is not stale
-          final @NotNull ConnectionStatus status = statusOf(refresh(currentSnapshot()));
-          if (status == ConnectionStatus.DISCONNECTED) {
-            // onLost is not called retroactively when we registerNetworkCallback (as opposed to
-            // onAvailable), so we have to do it manually for the DISCONNECTED case
-            onAvailableForwarded.set(false);
-            for (final @NotNull NetworkCallback cb : childCallbacks) {
-              //noinspection DataFlowIssue
-              cb.onLost(null);
-            }
-          }
-          for (final @NotNull IConnectionStatusObserver observer : connectionStatusObservers) {
-            observer.onConnectionStatusChanged(status);
-          }
+      // proactively update cache and notify observers on foreground to ensure connectivity
+      // state is not stale
+      final @NotNull ConnectionStatus status = statusOf(refresh(currentSnapshot()));
+      if (status == ConnectionStatus.DISCONNECTED) {
+        // onLost is not called retroactively when we registerNetworkCallback (as opposed to
+        // onAvailable), so we have to do it manually for the DISCONNECTED case
+        onAvailableForwarded.set(false);
+        for (final @NotNull NetworkCallback cb : childCallbacks) {
+          //noinspection DataFlowIssue
+          cb.onLost(null);
+        }
+      }
+      for (final @NotNull IConnectionStatusObserver observer : connectionStatusObservers) {
+        observer.onConnectionStatusChanged(status);
+      }
 
-          // this will ONLY do the necessary parts like registerNetworkCallback and onAvailable, but
-          // it won't refresh the cache and notify observers because we just did it above and the
-          // cached capabilities will be the same
-          ensureNetworkCallbackRegistered();
-        });
+      // this will ONLY do the necessary parts like registerNetworkCallback and onAvailable, but
+      // it won't refresh the cache and notify observers because we just did it above and the
+      // cached capabilities will be the same
+      ensureNetworkCallbackRegistered();
+    });
   }
 
   /**
@@ -684,16 +716,15 @@ public final class AndroidConnectionStatusProvider
    */
   @Override
   public void onBackground() {
-    submitSafe(
-        () -> {
-          // Check on the executor so any earlier registration finishes before we decide whether
-          // to unregister. Checking before submission could miss a pending registration and leave
-          // the callbacks registered in the background.
-          if (networkCallback == null) {
-            return;
-          }
-          unregisterNetworkCallback(/* clearObservers= */ false);
-        });
+    submitSafe(() -> {
+      // Check on the executor so any earlier registration finishes before we decide whether
+      // to unregister. Checking before submission could miss a pending registration and leave
+      // the callbacks registered in the background.
+      if (networkCallback == null) {
+        return;
+      }
+      unregisterNetworkCallback(/* clearObservers= */ false);
+    });
   }
 
   /**
@@ -934,7 +965,8 @@ public final class AndroidConnectionStatusProvider
       return false;
     }
     try {
-      if (handler != null) {
+      // The Handler overload is API 26+. Below that, fall back to the default callback thread.
+      if (handler != null && buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.O) {
         connectivityManager.registerDefaultNetworkCallback(networkCallback, handler);
       } else {
         connectivityManager.registerDefaultNetworkCallback(networkCallback);
@@ -1100,7 +1132,8 @@ public final class AndroidConnectionStatusProvider
   @SuppressWarnings("FutureReturnValueIgnored")
   private void submitSafe(@NotNull Runnable r) {
     try {
-      options.getExecutorService().submit(r);
+      (executorService != null ? executorService : LegacyOptionsBridge.executorOf(options))
+          .submit(r);
     } catch (Throwable e) {
       options
           .getLogger()

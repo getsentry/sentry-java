@@ -1,5 +1,6 @@
 package io.sentry.util;
 
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISerializer;
 import io.sentry.JsonSerializable;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public final class JsonSerializationUtils {
 
@@ -48,7 +50,7 @@ public final class JsonSerializationUtils {
     return list;
   }
 
-  public static @Nullable byte[] bytesFrom(
+  public static byte @Nullable [] bytesFrom(
       final @NotNull ISerializer serializer,
       final @NotNull ILogger logger,
       final @NotNull JsonSerializable serializable) {

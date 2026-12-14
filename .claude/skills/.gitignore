@@ -10,3 +10,5 @@
 !btrace-perfetto/**
 !check-code-attribution/
 !check-code-attribution/**
+!java-sdk-review/
+!java-sdk-review/**

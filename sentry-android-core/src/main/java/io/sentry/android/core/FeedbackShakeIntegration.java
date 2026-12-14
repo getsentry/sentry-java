@@ -7,10 +7,14 @@ import android.app.Application;
 import android.app.Dialog;
 import android.os.Bundle;
 import io.sentry.IScopes;
-import io.sentry.Integration;
+import io.sentry.ISentryExecutorService;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryFeedbackOptions;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.Objects;
 import java.io.Closeable;
 import java.io.IOException;
@@ -34,10 +38,13 @@ import org.jetbrains.annotations.TestOnly;
  * suppress detection elsewhere.
  */
 public final class FeedbackShakeIntegration
-    implements Integration,
+    implements InternalIntegration,
         Closeable,
         Application.ActivityLifecycleCallbacks,
         SentryFeedbackOptions.IShakeController {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
 
   private final @NotNull Application application;
   private final @NotNull SentryShakeDetector shakeDetector;
@@ -58,8 +65,22 @@ public final class FeedbackShakeIntegration
     this.shakeDetector = new SentryShakeDetector(io.sentry.NoOpLogger.getInstance());
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
-  public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions sentryOptions) {
+  public void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions sentryOptions,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     this.options =
         Objects.requireNonNull(
             (sentryOptions instanceof SentryAndroidOptions)
@@ -95,9 +116,7 @@ public final class FeedbackShakeIntegration
     // access), so warm it up off the main thread. start() re-runs init() on demand, so shake
     // detection still works if an activity resumes before this completes.
     try {
-      options
-          .getExecutorService()
-          .submit(() -> shakeDetector.init(application, options.getLogger()));
+      executorService.submit(() -> shakeDetector.init(application, options.getLogger()));
     } catch (Throwable t) {
       options
           .getLogger()
@@ -286,30 +305,26 @@ public final class FeedbackShakeIntegration
               || Boolean.TRUE.equals(inBackground)) {
             return;
           }
-          active.runOnUiThread(
-              () -> {
-                // Re-check on the main thread: shake-to-report may have been disabled, or an
-                // earlier queued shake may have shown a dialog in the meantime (the dialog reports
-                // itself synchronously in onStart).
-                if (!enabled
-                    || hasDialogOn(active)
-                    || active.isFinishing()
-                    || active.isDestroyed()) {
-                  return;
-                }
-                @Nullable Dialog dialog = null;
-                try {
-                  dialog = dialogFactory.create(active);
-                  dialog.show();
-                } catch (Throwable e) {
-                  if (dialog != null) {
-                    onDialogGone(dialog);
-                  }
-                  options
-                      .getLogger()
-                      .log(SentryLevel.ERROR, "Failed to show feedback dialog on shake.", e);
-                }
-              });
+          active.runOnUiThread(() -> {
+            // Re-check on the main thread: shake-to-report may have been disabled, or an
+            // earlier queued shake may have shown a dialog in the meantime (the dialog reports
+            // itself synchronously in onStart).
+            if (!enabled || hasDialogOn(active) || active.isFinishing() || active.isDestroyed()) {
+              return;
+            }
+            @Nullable Dialog dialog = null;
+            try {
+              dialog = dialogFactory.create(active);
+              dialog.show();
+            } catch (Throwable e) {
+              if (dialog != null) {
+                onDialogGone(dialog);
+              }
+              options
+                  .getLogger()
+                  .log(SentryLevel.ERROR, "Failed to show feedback dialog on shake.", e);
+            }
+          });
         });
   }
 

@@ -11,7 +11,6 @@ import io.sentry.DateUtils;
 import io.sentry.Hint;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
-import io.sentry.Integration;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
@@ -22,14 +21,15 @@ import io.sentry.android.core.internal.util.NativeEventUtils;
 import io.sentry.hints.AbnormalExit;
 import io.sentry.hints.Backfillable;
 import io.sentry.hints.BlockingFlushHint;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.ArtContext;
 import io.sentry.protocol.DebugImage;
 import io.sentry.protocol.DebugMeta;
 import io.sentry.protocol.Message;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.SentryThread;
-import io.sentry.transport.CurrentDateProvider;
-import io.sentry.transport.ICurrentDateProvider;
 import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
 import java.io.BufferedReader;
@@ -44,28 +44,32 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressLint("NewApi") // we check this in AnrIntegrationFactory
-public final class AnrV2Integration implements Integration, Closeable {
+public final class AnrV2Integration implements InternalIntegration, Closeable {
 
   private final @NotNull Context context;
-  private final @NotNull ICurrentDateProvider dateProvider;
   private @Nullable SentryAndroidOptions options;
 
   public AnrV2Integration(final @NotNull Context context) {
-    // using CurrentDateProvider instead of AndroidCurrentDateProvider as AppExitInfo uses
-    // System.currentTimeMillis
-    this(context, CurrentDateProvider.getInstance());
-  }
-
-  AnrV2Integration(
-      final @NotNull Context context, final @NotNull ICurrentDateProvider dateProvider) {
     this.context = ContextUtils.getApplicationContext(context);
-    this.dateProvider = dateProvider;
   }
 
-  @SuppressLint("NewApi") // we do the check in the AnrIntegrationFactory
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
   @Override
-  @SuppressWarnings("FutureReturnValueIgnored")
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
+  @Override
+  @SuppressLint("NewApi") // we do the check in the AnrIntegrationFactory
+  @SuppressWarnings("FutureReturnValueIgnored")
+  public void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
     this.options =
         Objects.requireNonNull(
             (options instanceof SentryAndroidOptions) ? (SentryAndroidOptions) options : null,
@@ -84,11 +88,15 @@ public final class AnrV2Integration implements Integration, Closeable {
 
     if (this.options.isAnrEnabled()) {
       try {
-        options
+        services
             .getExecutorService()
             .submit(
                 new ApplicationExitInfoHistoryDispatcher(
-                    context, scopes, this.options, dateProvider, new AnrV2Policy(this.options)));
+                    context,
+                    scopes,
+                    this.options,
+                    services.getEnvelopeDiskCache(),
+                    new AnrV2Policy(this.options)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start ANR processor.", e);
       }

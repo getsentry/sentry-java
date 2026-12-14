@@ -103,9 +103,11 @@ class SentryPerformanceProviderTest {
   @Test
   fun `provider starts appStartTimeSpan`() {
     assertTrue(AppStartMetrics.getInstance().sdkInitTimeSpan.hasNotStarted())
+    assertNull(AppStartMetrics.getInstance().sdkInitStopwatch)
     assertTrue(AppStartMetrics.getInstance().appStartTimeSpan.hasNotStarted())
     fixture.getSut()
     assertTrue(AppStartMetrics.getInstance().sdkInitTimeSpan.hasStarted())
+    assertNotNull(AppStartMetrics.getInstance().sdkInitStopwatch)
     assertTrue(AppStartMetrics.getInstance().appStartTimeSpan.hasStarted())
   }
 
@@ -148,7 +150,7 @@ class SentryPerformanceProviderTest {
       .log(
         eq(SentryLevel.WARNING),
         eq(
-          "Unable to deserialize the SentryAppStartProfilingOptions. App start profiling will not start."
+          "Unable to deserialize the SentryAppStartProfilingOptions. App start profiling will not start.",
         ),
       )
   }
@@ -163,7 +165,7 @@ class SentryPerformanceProviderTest {
       .log(
         eq(SentryLevel.WARNING),
         eq(
-          "Unable to deserialize the SentryAppStartProfilingOptions. App start profiling will not start."
+          "Unable to deserialize the SentryAppStartProfilingOptions. App start profiling will not start.",
         ),
       )
   }

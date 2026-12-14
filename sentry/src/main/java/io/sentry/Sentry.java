@@ -1,11 +1,13 @@
 package io.sentry;
 
 import io.sentry.backpressure.BackpressureMonitor;
+import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
-import io.sentry.cache.EnvelopeCache;
-import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.debugmeta.ResourcesDebugMetaLoader;
 import io.sentry.internal.modules.CompositeModulesLoader;
@@ -19,7 +21,6 @@ import io.sentry.opentelemetry.OpenTelemetryUtil;
 import io.sentry.protocol.Feedback;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
-import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.DebugMetaPropertiesApplier;
 import io.sentry.util.FileUtils;
@@ -91,6 +92,7 @@ public final class Sentry {
    * @deprecated please use {@link Sentry#getCurrentScopes()} instead
    * @return the hub
    */
+  @HybridSdkApi
   @ApiStatus.Internal // exposed for the coroutines integration in SentryContext
   @SuppressWarnings("deprecation")
   @Deprecated
@@ -98,6 +100,7 @@ public final class Sentry {
     return new HubScopesWrapper(getCurrentScopes());
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   @SuppressWarnings("deprecation")
   public static @NotNull IScopes getCurrentScopes() {
@@ -246,9 +249,26 @@ public final class Sentry {
           InstantiationException,
           NoSuchMethodException,
           InvocationTargetException {
+    init(clazz, optionsConfiguration, InternalServices.builder(), globalHubMode);
+  }
+
+  /**
+   * Initializes the SDK, letting the platform's init add its own internal services to {@code
+   * services} while it configures the options.
+   */
+  @ApiStatus.Internal
+  public static <T extends SentryOptions> void init(
+      final @NotNull OptionsContainer<T> clazz,
+      final @NotNull OptionsConfiguration<T> optionsConfiguration,
+      final @NotNull InternalServices.Builder services,
+      final boolean globalHubMode)
+      throws IllegalAccessException,
+          InstantiationException,
+          NoSuchMethodException,
+          InvocationTargetException {
     final T options = clazz.createInstance();
     applyOptionsConfiguration(optionsConfiguration, options);
-    init(options, globalHubMode);
+    init(options, services, globalHubMode);
   }
 
   /**
@@ -301,12 +321,19 @@ public final class Sentry {
    * @param options options the SentryOptions
    * @param globalHubMode the globalHubMode
    */
+  private static void init(final @NotNull SentryOptions options, final boolean globalHubMode) {
+    init(options, InternalServices.builder(), globalHubMode);
+  }
+
   @SuppressWarnings({
     "deprecation",
     "Convert2MethodRef",
     "FutureReturnValueIgnored"
   }) // older AGP versions do not support method references
-  private static void init(final @NotNull SentryOptions options, final boolean globalHubMode) {
+  private static void init(
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices.Builder servicesBuilder,
+      final boolean globalHubMode) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       if (!options.getClass().getName().equals("io.sentry.android.core.SentryAndroidOptions")
           && Platform.isAndroid()) {
@@ -345,22 +372,23 @@ public final class Sentry {
 
         globalScope.replaceOptions(options);
 
+        // Before the internal services, so that what they create logs to the logger the customer
+        // configured.
+        initLogger(options);
+        // Also replaces an executor that a previous init closed, when the options are reused.
+        final @NotNull InternalServices services =
+            LegacyOptionsBridge.buildServices(servicesBuilder, options);
+        InternalServices.setCurrent(services);
+
         final IScope rootScope = new Scope(options);
         final IScope rootIsolationScope = new Scope(options);
         rootScopes = new Scopes(rootScope, rootIsolationScope, globalScope, "Sentry.init");
 
-        initLogger(options);
         initForOpenTelemetryMaybe(options);
         getScopesStorage().set(rootScopes);
-        initConfigurations(options);
+        initConfigurations(options, services);
 
-        globalScope.bindClient(new SentryClient(options));
-
-        // If the executorService passed in the init is the same that was previously closed, we have
-        // to set a new one
-        if (options.getExecutorService().isClosed()) {
-          options.setExecutorService(new SentryExecutorService(options));
-        }
+        globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -370,7 +398,7 @@ public final class Sentry {
 
         // load lazy fields of the options in a separate thread
         try {
-          options.getExecutorService().submit(() -> options.loadLazyFields());
+          services.getExecutorService().submit(() -> options.loadLazyFields());
         } catch (RejectedExecutionException e) {
           options
               .getLogger()
@@ -380,14 +408,19 @@ public final class Sentry {
                   e);
         }
 
-        movePreviousSession(options);
+        movePreviousSession(options, services);
         // when integrations are registered on Scopes ctor and async integrations are fired,
         // it might and actually happened that integrations called captureSomething
         // and Scopes was still NoOp.
         // Registering integrations here make sure that Scopes is already created.
         for (final Integration integration : options.getIntegrations()) {
           try {
-            integration.register(ScopesAdapter.getInstance(), options);
+            if (integration instanceof InternalIntegration) {
+              ((InternalIntegration) integration)
+                  .register(ScopesAdapter.getInstance(), options, services);
+            } else {
+              integration.register(ScopesAdapter.getInstance(), options);
+            }
           } catch (Throwable t) {
             options
                 .getLogger()
@@ -398,11 +431,12 @@ public final class Sentry {
           }
         }
 
-        notifyOptionsObservers(options);
+        notifyOptionsObservers(options, services);
 
-        finalizePreviousSession(options, ScopesAdapter.getInstance());
+        finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(options, options.getExecutorService());
+        handleAppStartProfilingConfig(
+            options, services.getExecutorService(), services.getSerializer());
 
         options
             .getLogger()
@@ -466,64 +500,63 @@ public final class Sentry {
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void handleAppStartProfilingConfig(
       final @NotNull SentryOptions options,
-      final @NotNull ISentryExecutorService sentryExecutorService) {
+      final @NotNull ISentryExecutorService sentryExecutorService,
+      final @NotNull ISerializer serializer) {
     try {
-      sentryExecutorService.submit(
-          () -> {
-            final String cacheDirPath = options.getCacheDirPathWithoutDsn();
-            if (cacheDirPath != null) {
-              final @NotNull File cacheDir = new File(cacheDirPath);
-              final @NotNull File appStartProfilingConfigFile =
-                  new File(cacheDir, APP_START_PROFILING_CONFIG_FILE_NAME);
-              try {
-                // We always delete the config file for app start profiling
-                FileUtils.deleteRecursively(appStartProfilingConfigFile);
-                if (!options.isEnableAppStartProfiling() && !options.isStartProfilerOnAppStart()) {
-                  return;
-                }
-                // isStartProfilerOnAppStart doesn't need tracing, as it can be started/stopped
-                // manually
-                if (!options.isStartProfilerOnAppStart() && !options.isTracingEnabled()) {
-                  options
-                      .getLogger()
-                      .log(
-                          SentryLevel.INFO,
-                          "Tracing is disabled and app start profiling will not start.");
-                  return;
-                }
-                // The cache dir is no longer created during init, so create it here before writing:
-                // createNewFile() fails if the parent is missing.
-                if (!FileUtils.createDirectory(cacheDir)) {
-                  options
-                      .getLogger()
-                      .log(SentryLevel.ERROR, "Failed to create cache dir %s", cacheDirPath);
-                  return;
-                }
-                if (appStartProfilingConfigFile.createNewFile()) {
-                  // If old app start profiling is false, it means the transaction will not be
-                  // sampled, but we create the file anyway to allow continuous profiling on app
-                  // start
-                  final @NotNull TracesSamplingDecision appStartSamplingDecision =
-                      options.isEnableAppStartProfiling()
-                          ? sampleAppStartProfiling(options)
-                          : new TracesSamplingDecision(false);
-                  final @NotNull SentryAppStartProfilingOptions appStartProfilingOptions =
-                      new SentryAppStartProfilingOptions(options, appStartSamplingDecision);
-                  try (final OutputStream outputStream =
-                          new FileOutputStream(appStartProfilingConfigFile);
-                      final Writer writer =
-                          new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-                    options.getSerializer().serialize(appStartProfilingOptions, writer);
-                  }
-                }
-              } catch (Throwable e) {
-                options
-                    .getLogger()
-                    .log(
-                        SentryLevel.ERROR, "Unable to create app start profiling config file. ", e);
+      sentryExecutorService.submit(() -> {
+        final String cacheDirPath = options.getCacheDirPathWithoutDsn();
+        if (cacheDirPath != null) {
+          final @NotNull File cacheDir = new File(cacheDirPath);
+          final @NotNull File appStartProfilingConfigFile =
+              new File(cacheDir, APP_START_PROFILING_CONFIG_FILE_NAME);
+          try {
+            // We always delete the config file for app start profiling
+            FileUtils.deleteRecursively(appStartProfilingConfigFile);
+            if (!options.isEnableAppStartProfiling() && !options.isStartProfilerOnAppStart()) {
+              return;
+            }
+            // isStartProfilerOnAppStart doesn't need tracing, as it can be started/stopped
+            // manually
+            if (!options.isStartProfilerOnAppStart() && !options.isTracingEnabled()) {
+              options
+                  .getLogger()
+                  .log(
+                      SentryLevel.INFO,
+                      "Tracing is disabled and app start profiling will not start.");
+              return;
+            }
+            // The cache dir is no longer created during init, so create it here before writing:
+            // createNewFile() fails if the parent is missing.
+            if (!FileUtils.createDirectory(cacheDir)) {
+              options
+                  .getLogger()
+                  .log(SentryLevel.ERROR, "Failed to create cache dir %s", cacheDirPath);
+              return;
+            }
+            if (appStartProfilingConfigFile.createNewFile()) {
+              // If old app start profiling is false, it means the transaction will not be
+              // sampled, but we create the file anyway to allow continuous profiling on app
+              // start
+              final @NotNull TracesSamplingDecision appStartSamplingDecision =
+                  options.isEnableAppStartProfiling()
+                      ? sampleAppStartProfiling(options)
+                      : new TracesSamplingDecision(false);
+              final @NotNull SentryAppStartProfilingOptions appStartProfilingOptions =
+                  new SentryAppStartProfilingOptions(options, appStartSamplingDecision);
+              try (final OutputStream outputStream =
+                      new FileOutputStream(appStartProfilingConfigFile);
+                  final Writer writer =
+                      new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
+                serializer.serialize(appStartProfilingOptions, writer);
               }
             }
-          });
+          } catch (Throwable e) {
+            options
+                .getLogger()
+                .log(SentryLevel.ERROR, "Unable to create app start profiling config file. ", e);
+          }
+        }
+      });
     } catch (Throwable e) {
       options
           .getLogger()
@@ -545,10 +578,13 @@ public final class Sentry {
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void movePreviousSession(final @NotNull SentryOptions options) {
+  private static void movePreviousSession(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      options.getExecutorService().submit(new MovePreviousSession(options));
+      services
+          .getExecutorService()
+          .submit(new MovePreviousSession(options, services.getEnvelopeDiskCache()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -556,55 +592,60 @@ public final class Sentry {
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void finalizePreviousSession(
-      final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services,
+      final @NotNull IScopes scopes) {
     // enqueue a task to finalize previous session. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      options.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
+      services
+          .getExecutorService()
+          .submit(
+              new PreviousSessionFinalizer(
+                  options, scopes, services.getEnvelopeDiskCache(), services.getSerializer()));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
-  private static void notifyOptionsObservers(final @NotNull SentryOptions options) {
+  private static void notifyOptionsObservers(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to trigger the static options change for the observers. Since the executor
     // is single-threaded, this task will be enqueued sequentially after all integrations that rely
     // on the observers have done their work, even if they do that async.
     try {
-      options
+      services
           .getExecutorService()
-          .submit(
-              () -> {
-                // for static things like sentry options we can immediately trigger observers
-                for (final IOptionsObserver observer : options.getOptionsObservers()) {
-                  observer.setRelease(options.getRelease());
-                  observer.setProguardUuid(options.getProguardUuid());
-                  observer.setSdkVersion(options.getSdkVersion());
-                  observer.setDist(options.getDist());
-                  observer.setEnvironment(options.getEnvironment());
-                  observer.setTags(options.getTags());
-                  observer.setReplayErrorSampleRate(
-                      options.getSessionReplay().getOnErrorSampleRate());
-                }
+          .submit(() -> {
+            // for static things like sentry options we can immediately trigger observers
+            for (final IOptionsObserver observer : options.getOptionsObservers()) {
+              observer.setRelease(options.getRelease());
+              observer.setProguardUuid(options.getProguardUuid());
+              observer.setSdkVersion(options.getSdkVersion());
+              observer.setDist(options.getDist());
+              observer.setEnvironment(options.getEnvironment());
+              observer.setTags(options.getTags());
+              observer.setReplayErrorSampleRate(options.getSessionReplay().getOnErrorSampleRate());
+            }
 
-                // since it's a new SDK init we clean up persisted scope values before serializing
-                // new ones, so they are not making it to the new events if they were e.g. disabled
-                // (e.g. replayId) or are simply irrelevant (e.g. breadcrumbs). NOTE: this happens
-                // after the integrations relying on those values are done with processing them.
-                final @Nullable PersistingScopeObserver scopeCache =
-                    options.findPersistingScopeObserver();
-                if (scopeCache != null) {
-                  scopeCache.resetCache();
-                  // the scope environment is configuration, not telemetry state, so we persist it
-                  // again after the reset to keep it available for the next app launch
-                  final @Nullable String environment = globalScope.getEnvironment();
-                  if (environment != null) {
-                    scopeCache.setEnvironment(environment);
-                  }
-                }
-              });
+            // since it's a new SDK init we clean up persisted scope values before serializing
+            // new ones, so they are not making it to the new events if they were e.g. disabled
+            // (e.g. replayId) or are simply irrelevant (e.g. breadcrumbs). NOTE: this happens
+            // after the integrations relying on those values are done with processing them.
+            final @Nullable PersistingScopeObserver scopeCache =
+                options.findPersistingScopeObserver();
+            if (scopeCache != null) {
+              scopeCache.resetCache();
+              // the scope environment is configuration, not telemetry state, so we persist it
+              // again after the reset to keep it available for the next app launch
+              final @Nullable String environment = globalScope.getEnvironment();
+              if (environment != null) {
+                scopeCache.setEnvironment(environment);
+              }
+            }
+          });
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to notify options observers.", e);
     }
@@ -633,7 +674,8 @@ public final class Sentry {
 
   // older AGP versions do not support method references
   @SuppressWarnings({"FutureReturnValueIgnored", "Convert2MethodRef"})
-  private static void initConfigurations(final @NotNull SentryOptions options) {
+  private static void initConfigurations(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     final @NotNull ILogger logger = options.getLogger();
     logger.log(SentryLevel.INFO, "Initializing SDK with DSN: '%s'", options.getDsn());
 
@@ -646,15 +688,6 @@ public final class Sentry {
       logger.log(SentryLevel.INFO, "No outbox dir path is defined in options.");
     }
 
-    final String cacheDirPath = options.getCacheDirPath();
-    if (cacheDirPath != null) {
-      final IEnvelopeCache envelopeCache = options.getEnvelopeDiskCache();
-      // only overwrite the cache impl if it's not already set
-      if (envelopeCache instanceof NoOpEnvelopeCache) {
-        options.setEnvelopeDiskCache(EnvelopeCache.create(options));
-      }
-    }
-
     final String profilingTracesDirPath = options.getProfilingTracesDirPath();
     if ((options.isProfilingEnabled() || options.isContinuousProfilingEnabled())
         && profilingTracesDirPath != null) {
@@ -663,22 +696,21 @@ public final class Sentry {
       profilingTracesDir.mkdirs();
 
       try {
-        options
+        services
             .getExecutorService()
-            .submit(
-                () -> {
-                  final File[] oldTracesDirContent = profilingTracesDir.listFiles();
-                  if (oldTracesDirContent == null) return;
-                  // Method trace files are normally deleted at the end of traces, but if that fails
-                  // for some reason we try to clear any old files here.
-                  for (File f : oldTracesDirContent) {
-                    // We delete files 5 minutes older than class creation to account for app
-                    // start profiles, as an app start profile could have a lower creation date.
-                    if (f.lastModified() < classCreationTimestamp - TimeUnit.MINUTES.toMillis(5)) {
-                      FileUtils.deleteRecursively(f);
-                    }
-                  }
-                });
+            .submit(() -> {
+              final File[] oldTracesDirContent = profilingTracesDir.listFiles();
+              if (oldTracesDirContent == null) return;
+              // Method trace files are normally deleted at the end of traces, but if that fails
+              // for some reason we try to clear any old files here.
+              for (File f : oldTracesDirContent) {
+                // We delete files 5 minutes older than class creation to account for app
+                // start profiles, as an app start profile could have a lower creation date.
+                if (f.lastModified() < classCreationTimestamp - TimeUnit.MINUTES.toMillis(5)) {
+                  FileUtils.deleteRecursively(f);
+                }
+              }
+            });
       } catch (RejectedExecutionException e) {
         options
             .getLogger()
@@ -718,14 +750,19 @@ public final class Sentry {
     }
 
     if (options.isEnableBackpressureHandling() && Platform.isJvm()) {
-      if (options.getBackpressureMonitor() instanceof NoOpBackpressureMonitor) {
+      // The SDK's monitor holds the executor of the init that built it, so a re-init that reuses
+      // the options needs a new one.
+      final @NotNull IBackpressureMonitor backpressureMonitor = options.getBackpressureMonitor();
+      if (backpressureMonitor instanceof NoOpBackpressureMonitor
+          || backpressureMonitor instanceof BackpressureMonitor) {
         options.setBackpressureMonitor(
-            new BackpressureMonitor(options, ScopesAdapter.getInstance()));
+            new BackpressureMonitor(
+                options, ScopesAdapter.getInstance(), services.getExecutorService()));
       }
       options.getBackpressureMonitor().start();
     }
 
-    initJvmContinuousProfiling(options);
+    initJvmContinuousProfiling(options, services);
 
     options
         .getLogger()
@@ -736,8 +773,18 @@ public final class Sentry {
             options.getProfileLifecycle());
   }
 
-  private static void initJvmContinuousProfiling(@NotNull SentryOptions options) {
-    InitUtil.initializeProfiler(options);
+  @SuppressWarnings("ReferenceEquality")
+  private static void initJvmContinuousProfiling(
+      final @NotNull SentryOptions options, final @NotNull InternalServices services) {
+    // The profiler holds the executor of the init that loaded it, so a re-init that reuses the
+    // options needs a new one.
+    options.resetSdkLoadedContinuousProfiler();
+    final @NotNull IContinuousProfiler existingProfiler = options.getContinuousProfiler();
+    final @NotNull IContinuousProfiler profiler =
+        InitUtil.initializeProfiler(options, services.getExecutorService());
+    if (profiler != existingProfiler) {
+      options.setSdkLoadedContinuousProfiler(profiler);
+    }
     InitUtil.initializeProfileConverter(options);
   }
 
@@ -746,6 +793,7 @@ public final class Sentry {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       final IScopes scopes = getCurrentScopes();
       rootScopes = NoOpScopes.getInstance();
+      InternalServices.setCurrent(null);
       // remove thread local to avoid memory leak
       getScopesStorage().close();
       scopes.close(false);

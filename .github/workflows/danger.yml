@@ -8,4 +8,4 @@ jobs:
   danger:
     runs-on: ubuntu-latest
     steps:
-      - uses: getsentry/github-workflows/danger@959162c159b866489d3fabe93327f48f9b8cb7ee # v3
+      - uses: getsentry/github-workflows/danger@81aaeda66dce00e85113047badc5581f5a8f5540 # v3

@@ -28,7 +28,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.painter.BrushPainter
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.LayoutNode
@@ -83,39 +86,42 @@ internal class ComposeTextLayout(internal val layout: TextLayoutResult) : TextLa
  *
  * That's not going to cover all cases, but probably 90%.
  *
+ * Returns null if the node has no such modifier, otherwise whether the image should be masked (see
+ * [isMaskable]). If the modifier has no readable `painter` member, e.g. Coil 3.1+ keeps the painter
+ * on its Modifier.Node instead, we can't tell what it draws, so we treat it as maskable. For Coil
+ * that's the same result as reading it: its painter is always the `AsyncImagePainter` wrapper,
+ * which [isMaskable] can't tell apart from a remote image.
+ *
  * We also add special proguard rules to keep the `Painter` class names and their `painter` member.
  */
-internal fun LayoutNode.findPainter(): Painter? {
+internal fun LayoutNode.isMaskableImage(): Boolean? {
   val modifierInfos = getModifierInfo()
   for (index in modifierInfos.indices) {
     val modifier = modifierInfos[index].modifier
     if (modifier::class.java.name.contains("Painter")) {
-      return try {
-        modifier::class.java.getDeclaredField("painter").apply { isAccessible = true }.get(modifier)
-          as? Painter
-      } catch (e: Throwable) {
-        null
-      }
+      // a lookup by name instead of getDeclaredField, which throws on every frame for Coil 3.1+
+      val painter =
+        modifier::class
+          .java
+          .declaredFields
+          .firstOrNull { it.name == "painter" }
+          ?.apply { isAccessible = true }
+          ?.get(modifier) as? Painter
+      return painter?.isMaskable() ?: true
     }
   }
   return null
 }
 
 /**
- * We heuristically check the known classes that are coming from local assets usually:
- * [androidx.compose.ui.graphics.vector.VectorPainter]
- * [androidx.compose.ui.graphics.painter.ColorPainter]
- * [androidx.compose.ui.graphics.painter.BrushPainter]
+ * Only [VectorPainter], [ColorPainter], and [BrushPainter] are left unmasked, because they draw
+ * local vectors and fills. Every other Painter may draw a remote image, so it is masked.
  *
  * In theory, [androidx.compose.ui.graphics.painter.BitmapPainter] can also come from local assets,
  * but it can as well come from a network resource, so we preemptively mask it.
  */
-internal fun Painter.isMaskable(): Boolean {
-  val className = this::class.java.name
-  return !className.contains("Vector") &&
-    !className.contains("Color") &&
-    !className.contains("Brush")
-}
+internal fun Painter.isMaskable(): Boolean =
+  this !is VectorPainter && this !is ColorPainter && this !is BrushPainter
 
 /**
  * This method is necessary to mask text in Compose.

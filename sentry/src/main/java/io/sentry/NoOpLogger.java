@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** No-op implementation of ILogger */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class NoOpLogger implements ILogger {
 
@@ -29,8 +30,8 @@ public final class NoOpLogger implements ILogger {
   public void log(
       @NotNull SentryLevel level,
       @NotNull String message,
-      @Nullable Object arg1,
-      @Nullable Object arg2) {}
+      @Nullable Object firstArg,
+      @Nullable Object secondArg) {}
 
   @Override
   public void log(

@@ -13,6 +13,7 @@ import android.view.Choreographer;
 import android.view.FrameMetrics;
 import android.view.Window;
 import androidx.annotation.RequiresApi;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
@@ -37,6 +38,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public final class SentryFrameMetricsCollector implements Application.ActivityLifecycleCallbacks {
   private static final long oneSecondInNanos = TimeUnit.SECONDS.toNanos(1);
@@ -132,29 +134,26 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
     // The Choreographer instance should be initialized asynchronously on the main thread to avoid
     // reflection during SDK init.
     new Handler(Looper.getMainLooper())
-        .post(
-            () -> {
-              try {
-                choreographer = Choreographer.getInstance();
-              } catch (Throwable e) {
-                logger.log(
-                    SentryLevel.ERROR,
-                    "Error retrieving Choreographer instance. Slow and frozen frames will not be reported.",
-                    e);
-              }
+        .post(() -> {
+          try {
+            choreographer = Choreographer.getInstance();
+          } catch (Throwable e) {
+            logger.log(
+                SentryLevel.ERROR,
+                "Error retrieving Choreographer instance. Slow and frozen frames will not be reported.",
+                e);
+          }
 
-              // Let's get the last frame timestamp from the choreographer private field
-              try {
-                choreographerLastFrameTimeField =
-                    Choreographer.class.getDeclaredField("mLastFrameTimeNanos");
-                choreographerLastFrameTimeField.setAccessible(true);
-              } catch (NoSuchFieldException e) {
-                logger.log(
-                    SentryLevel.ERROR,
-                    "Unable to get the frame timestamp from the choreographer: ",
-                    e);
-              }
-            });
+          // Let's get the last frame timestamp from the choreographer private field
+          try {
+            choreographerLastFrameTimeField =
+                Choreographer.class.getDeclaredField("mLastFrameTimeNanos");
+            choreographerLastFrameTimeField.setAccessible(true);
+          } catch (NoSuchFieldException e) {
+            logger.log(
+                SentryLevel.ERROR, "Unable to get the frame timestamp from the choreographer: ", e);
+          }
+        });
 
     frameMetricsAvailableListener =
         (window, frameMetrics, dropCountSinceLastInvocation) -> {
@@ -361,19 +360,18 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
   @SuppressLint("NewApi")
   private void stopTrackingWindow(final @NotNull Window window) {
     new Handler(Looper.getMainLooper())
-        .post(
-            () -> {
-              try {
-                // Re-check if we should still remove the listener for this window
-                // in case trackCurrentWindow was called in the meantime
-                if (trackedWindows.remove(window)) {
-                  windowFrameMetricsManager.removeOnFrameMetricsAvailableListener(
-                      window, frameMetricsAvailableListener);
-                }
-              } catch (Throwable e) {
-                logger.log(SentryLevel.ERROR, "Failed to remove frameMetricsAvailableListener", e);
-              }
-            });
+        .post(() -> {
+          try {
+            // Re-check if we should still remove the listener for this window
+            // in case trackCurrentWindow was called in the meantime
+            if (trackedWindows.remove(window)) {
+              windowFrameMetricsManager.removeOnFrameMetricsAvailableListener(
+                  window, frameMetricsAvailableListener);
+            }
+          } catch (Throwable e) {
+            logger.log(SentryLevel.ERROR, "Failed to remove frameMetricsAvailableListener", e);
+          }
+        });
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -401,17 +399,16 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
     if (handler != null) {
       // Ensure the addOnFrameMetricsAvailableListener is called on the main thread
       new Handler(Looper.getMainLooper())
-          .post(
-              () -> {
-                if (trackedWindows.add(window)) {
-                  try {
-                    windowFrameMetricsManager.addOnFrameMetricsAvailableListener(
-                        window, frameMetricsAvailableListener, handler);
-                  } catch (Throwable e) {
-                    logger.log(SentryLevel.ERROR, "Failed to add frameMetricsAvailableListener", e);
-                  }
-                }
-              });
+          .post(() -> {
+            if (trackedWindows.add(window)) {
+              try {
+                windowFrameMetricsManager.addOnFrameMetricsAvailableListener(
+                    window, frameMetricsAvailableListener, handler);
+              } catch (Throwable e) {
+                logger.log(SentryLevel.ERROR, "Failed to add frameMetricsAvailableListener", e);
+              }
+            }
+          });
     }
   }
 

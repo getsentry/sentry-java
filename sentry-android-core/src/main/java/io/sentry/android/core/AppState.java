@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.NoOpLogger;
@@ -21,8 +22,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 /** AppState holds the state of the App, e.g. whether the app is in background/foreground, etc. */
+@HybridSdkApi
 @ApiStatus.Internal
-public final class AppState implements Closeable {
+public final class AppState implements Closeable, AppStateProvider {
   private static @NotNull AppState instance = new AppState();
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
   private volatile @Nullable LifecycleObserver lifecycleObserver;
@@ -61,6 +63,7 @@ public final class AppState implements Closeable {
     this.inBackground = inBackground;
   }
 
+  @Override
   public void addAppStateListener(final @NotNull AppStateListener listener) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       ensureLifecycleObserver(NoOpLogger.getInstance());
@@ -71,6 +74,7 @@ public final class AppState implements Closeable {
     }
   }
 
+  @Override
   public void removeAppStateListener(final @NotNull AppStateListener listener) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       if (lifecycleObserver != null) {

@@ -80,7 +80,7 @@ class PerfettoContinuousProfilerTest {
     }
 
     fun getSut(
-      optionConfig: ((options: SentryAndroidOptions) -> Unit) = {}
+      optionConfig: ((options: SentryAndroidOptions) -> Unit) = {},
     ): PerfettoContinuousProfiler {
       options.executorService = executor
       optionConfig(options)
@@ -90,6 +90,8 @@ class PerfettoContinuousProfilerTest {
         frameMetricsCollector,
         { options.executorService },
         { mockPerfettoProfiler },
+        options.epochClock,
+        options.monotonicTicker,
       )
     }
   }

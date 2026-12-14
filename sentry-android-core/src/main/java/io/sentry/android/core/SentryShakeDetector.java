@@ -11,6 +11,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.HandlerThread;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.SentryLevel;
 import org.jetbrains.annotations.ApiStatus;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Sensor events are delivered on a background {@link HandlerThread} to avoid polluting the main
  * thread.
  */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class SentryShakeDetector implements SensorEventListener {
 
@@ -76,7 +78,10 @@ public final class SentryShakeDetector implements SensorEventListener {
       return;
     }
     if (sensorManager == null) {
-      sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+      // An Activity's SensorManager holds on to that Activity, and the cached manager outlives it.
+      sensorManager =
+          (SensorManager)
+              ContextUtils.getApplicationContext(context).getSystemService(Context.SENSOR_SERVICE);
     }
     if (sensorManager != null && accelerometer == null) {
       accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, false);
@@ -114,11 +119,10 @@ public final class SentryShakeDetector implements SensorEventListener {
     }
     final @Nullable Handler h = handler;
     if (h != null) {
-      h.post(
-          () -> {
-            //noinspection Convert2MethodRef
-            queue.clear();
-          });
+      h.post(() -> {
+        //noinspection Convert2MethodRef
+        queue.clear();
+      });
     }
   }
 

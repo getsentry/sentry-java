@@ -41,13 +41,13 @@ class SentryAndroidOptionsTest {
     assertTrue(
       sdkVersion.packageSet.any {
         it.name == "maven:io.sentry:sentry-android-core" && it.version == BuildConfig.VERSION_NAME
-      }
+      },
     )
 
     assertTrue(
       sdkVersion.packageSet.any {
         it.name == "maven:io.sentry:sentry" && it.version == BuildConfig.VERSION_NAME
-      }
+      },
     )
   }
 
@@ -187,7 +187,7 @@ class SentryAndroidOptionsTest {
   fun `ndk handler strategy option can be changed`() {
     val sentryOptions = SentryAndroidOptions()
     sentryOptions.setNativeHandlerStrategy(
-      NdkHandlerStrategy.SENTRY_HANDLER_STRATEGY_CHAIN_AT_START
+      NdkHandlerStrategy.SENTRY_HANDLER_STRATEGY_CHAIN_AT_START,
     )
     assertEquals(
       NdkHandlerStrategy.SENTRY_HANDLER_STRATEGY_CHAIN_AT_START.value,
@@ -245,6 +245,29 @@ class SentryAndroidOptionsTest {
   fun `anr profiling rejects invalid sample rate`() {
     val sentryOptions = SentryAndroidOptions()
     sentryOptions.anrProfilingSampleRate = 2.0
+  }
+
+  @Test
+  fun `non fatal anr defaults`() {
+    val sentryOptions = SentryAndroidOptions()
+
+    assertNull(sentryOptions.nonFatalAnrSampleRate)
+    assertEquals(700L, sentryOptions.nonFatalAnrThresholdMs)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun `non fatal anr rejects invalid sample rate`() {
+    SentryAndroidOptions().nonFatalAnrSampleRate = -0.1
+  }
+
+  @Test
+  fun `non fatal anr ignores a negative threshold`() {
+    val sentryOptions = SentryAndroidOptions()
+    sentryOptions.nonFatalAnrThresholdMs = 1_500
+
+    sentryOptions.nonFatalAnrThresholdMs = -1
+
+    assertEquals(1_500L, sentryOptions.nonFatalAnrThresholdMs)
   }
 
   @Test

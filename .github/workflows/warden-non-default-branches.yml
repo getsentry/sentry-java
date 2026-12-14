@@ -1,0 +1,71 @@
+name: Warden (non-default branches)
+
+# The org-wide Warden workflow in getsentry/.github only runs on PRs into the
+# default branch. This covers stacked PRs and long-lived branches such as 9.x.x.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches-ignore: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  warden:
+    # Fork PRs get no secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    env:
+      WARDEN_OPENROUTER_API_KEY: ${{ secrets.WARDEN_OPENROUTER_API_KEY }}
+      WARDEN_MODEL: ${{ secrets.WARDEN_MODEL }}
+      WARDEN_SENTRY_DSN: ${{ secrets.WARDEN_SENTRY_DSN }}
+      WARDEN_SERVICE_URL: ${{ vars.WARDEN_SERVICE_URL }}
+      WARDEN_SERVICE_TOKEN: ${{ secrets.WARDEN_SERVICE_TOKEN }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout Org GitHub Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/.github
+          path: .warden-org
+          persist-credentials: false
+
+      - name: Analyze
+        id: warden-analyze
+        uses: getsentry/warden@c27b196bbf16630f2093ba19e5263f3ef77c4b30 # v0.56.0
+        with:
+          mode: analyze
+          base-config-path: .warden-org/warden.toml
+
+      - name: Get Warden app token
+        id: app-token
+        if: ${{ always() && steps.warden-analyze.outputs.findings-file != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.WARDEN_APP_ID }}
+          private-key: ${{ secrets.WARDEN_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-checks: write
+          permission-pull-requests: write
+          # Warden resolves its own review threads, which GitHub gates on contents: write.
+          permission-contents: write
+
+      - name: Report
+        if: ${{ always() && steps.warden-analyze.outputs.findings-file != '' && steps.app-token.outcome == 'success' }}
+        uses: getsentry/warden@c27b196bbf16630f2093ba19e5263f3ef77c4b30 # v0.56.0
+        with:
+          mode: report
+          findings-file: ${{ steps.warden-analyze.outputs.findings-file }}
+          github-token: ${{ steps.app-token.outputs.token }}
+          base-config-path: .warden-org/warden.toml

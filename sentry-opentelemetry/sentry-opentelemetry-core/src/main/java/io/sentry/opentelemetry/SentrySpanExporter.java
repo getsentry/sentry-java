@@ -3,6 +3,7 @@ package io.sentry.opentelemetry;
 import static io.sentry.TransactionContext.DEFAULT_TRANSACTION_NAME;
 import static io.sentry.opentelemetry.InternalSemanticAttributes.IS_REMOTE_PARENT;
 import static io.sentry.opentelemetry.OtelInternalSpanDetectionUtil.isSentryRequest;
+import static io.sentry.opentelemetry.OtelSpanUtils.getMessagingSystem;
 import static io.sentry.opentelemetry.OtelSpanUtils.maybeTransferOtelAttribute;
 
 import io.opentelemetry.api.common.Attributes;
@@ -120,7 +121,7 @@ public final class SentrySpanExporter implements SpanExporter {
     final @NotNull SentryInstantDate now = new SentryInstantDate();
 
     final @NotNull List<SpanData> nonExpired =
-        remaining.stream().filter((span) -> !isSpanTooOld(span, now)).collect(Collectors.toList());
+        remaining.stream().filter(span -> !isSpanTooOld(span, now)).collect(Collectors.toList());
 
     this.finishedSpans.addAll(nonExpired);
 
@@ -146,7 +147,7 @@ public final class SentrySpanExporter implements SpanExporter {
 
   private @NotNull List<SpanData> filterOutSentrySpans(final @NotNull Collection<SpanData> spans) {
     return spans.stream()
-        .filter((span) -> !isSentryRequest(scopes, span.getKind(), span.getAttributes()))
+        .filter(span -> !isSentryRequest(scopes, span.getKind(), span.getAttributes()))
         .collect(Collectors.toList());
   }
 
@@ -177,8 +178,8 @@ public final class SentrySpanExporter implements SpanExporter {
     }
 
     return remaining.stream()
-        .map((node) -> node.getSpan())
-        .filter((it) -> it != null)
+        .map(node -> node.getSpan())
+        .filter(it -> it != null)
         .collect(Collectors.toList());
   }
 
@@ -242,6 +243,7 @@ public final class SentrySpanExporter implements SpanExporter {
     setOtelInstrumentationInfo(spanData, sentryChildSpan);
     setOtelSpanKind(spanData, sentryChildSpan);
     transferSpanDetails(sentrySpanMaybe, sentryChildSpan);
+    transferMessagingSystem(spanData, sentryChildSpan);
 
     for (SpanNode childNode : spanNode.getChildren()) {
       createAndFinishSpanForOtelSpan(childNode, sentryChildSpan, remaining);
@@ -362,8 +364,7 @@ public final class SentrySpanExporter implements SpanExporter {
     maybeTransferOtelAttribute(span, sentryTransaction, ThreadIncubatingAttributes.THREAD_ID);
     maybeTransferOtelAttribute(span, sentryTransaction, ThreadIncubatingAttributes.THREAD_NAME);
 
-    maybeTransferOtelAttribute(
-        span, sentryTransaction, MessagingIncubatingAttributes.MESSAGING_SYSTEM);
+    transferMessagingSystem(span, sentryTransaction);
     maybeTransferOtelAttribute(
         span, sentryTransaction, MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME);
     maybeTransferOtelAttribute(
@@ -382,9 +383,18 @@ public final class SentrySpanExporter implements SpanExporter {
     return sentryTransaction;
   }
 
+  @SuppressWarnings("deprecation")
+  private static void transferMessagingSystem(
+      final @NotNull SpanData span, final @NotNull ISpan sentrySpan) {
+    final @Nullable String messagingSystem = getMessagingSystem(span.getAttributes());
+    if (messagingSystem != null) {
+      sentrySpan.setData(MessagingIncubatingAttributes.MESSAGING_SYSTEM.getKey(), messagingSystem);
+    }
+  }
+
   private List<SpanNode> findCompletedRootNodes(final @NotNull List<SpanNode> grouped) {
     final @NotNull Predicate<SpanNode> isRootPredicate =
-        (node) -> {
+        node -> {
           return node.getParentNode() == null && node.getSpan() != null;
         };
     return grouped.stream().filter(isRootPredicate).collect(Collectors.toList());
@@ -512,15 +522,14 @@ public final class SentrySpanExporter implements SpanExporter {
     final @NotNull Map<String, Object> mapWithStringKeys = new HashMap<>();
 
     if (attributes != null) {
-      attributes.forEach(
-          (key, value) -> {
-            if (key != null) {
-              final @NotNull String stringKey = key.getKey();
-              if (!shouldRemoveAttribute(stringKey)) {
-                mapWithStringKeys.put(stringKey, value);
-              }
-            }
-          });
+      attributes.forEach((key, value) -> {
+        if (key != null) {
+          final @NotNull String stringKey = key.getKey();
+          if (!shouldRemoveAttribute(stringKey)) {
+            mapWithStringKeys.put(stringKey, value);
+          }
+        }
+      });
     }
 
     return mapWithStringKeys;

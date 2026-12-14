@@ -9,17 +9,25 @@ import android.os.SystemClock;
 import android.os.Trace;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.Integration;
 import io.sentry.Sentry;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.Session;
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.android.fragment.FragmentLifecycleIntegration;
 import io.sentry.android.timber.SentryTimberIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
+import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
+import io.sentry.util.FileUtils;
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +40,10 @@ public final class SentryAndroid {
 
   // SystemClock.uptimeMillis() isn't affected by phone provider or clock changes.
   private static final long sdkInitMillis = SystemClock.uptimeMillis();
+
+  // There are no options to take the ticker from at class load.
+  private static final @NotNull Stopwatch sdkInitStopwatch =
+      Stopwatch.started(AndroidMonotonicTicker.getInstance());
 
   static final String SENTRY_FRAGMENT_INTEGRATION_CLASS_NAME =
       "io.sentry.android.fragment.FragmentLifecycleIntegration";
@@ -94,11 +106,18 @@ public final class SentryAndroid {
    * @param logger your custom logger that implements ILogger
    * @param configuration Sentry.OptionsConfiguration configuration handler
    */
-  @SuppressLint("NewApi")
   public static void init(
       @NotNull final Context context,
       @NotNull ILogger logger,
       @NotNull Sentry.OptionsConfiguration<SentryAndroidOptions> configuration) {
+    init(context, logger, (options, services) -> configuration.configure(options));
+  }
+
+  @SuppressLint("NewApi")
+  static void init(
+      @NotNull final Context context,
+      @NotNull ILogger logger,
+      @NotNull InternalSentrySdk.OptionsAndServicesConfiguration configuration) {
     if (isNdkCrashServiceProcess()) {
       logger.log(
           SentryLevel.DEBUG, "Skipping SentryAndroid.init in the NDK crash service process.");
@@ -109,6 +128,8 @@ public final class SentryAndroid {
     // even if acquire() throws.
     Trace.beginSection("SentryAndroid.init");
     try (final @NotNull ISentryLifecycleToken ignored = staticLock.acquire()) {
+      final @NotNull InternalServices.Builder services =
+          InternalServices.builder().monotonicTicker(AndroidMonotonicTicker.getInstance());
       Sentry.init(
           new SentryAndroidOptionsContainer(),
           options -> {
@@ -152,7 +173,7 @@ public final class SentryAndroid {
                 isDistributionAvailable);
 
             try {
-              configuration.configure(options);
+              configuration.configure(options, services);
             } catch (Throwable t) {
               // let it slip, but log it
               options
@@ -180,10 +201,18 @@ public final class SentryAndroid {
             final @NotNull TimeSpan sdkInitTimeSpan = appStartMetrics.getSdkInitTimeSpan();
             if (sdkInitTimeSpan.hasNotStarted()) {
               sdkInitTimeSpan.setStartedAt(sdkInitMillis);
+              appStartMetrics.setSdkInitStopwatch(sdkInitStopwatch);
             }
+
+            // Created before the integrations and processors, which start using it right away.
+            final @NotNull ISentryExecutorService executorService =
+                LegacyOptionsBridge.executorOrNew(options);
+            services.executorService(executorService);
 
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
                 options,
+                executorService,
+                services,
                 context,
                 buildInfoProvider,
                 loadClass,
@@ -192,6 +221,7 @@ public final class SentryAndroid {
 
             deduplicateIntegrations(options, isFragmentAvailable, isTimberAvailable);
           },
+          services,
           true);
 
       final @NotNull IScopes scopes = Sentry.getCurrentScopes();
@@ -201,13 +231,12 @@ public final class SentryAndroid {
           // so only start a session if it's not already started
           // This e.g. happens on React Native, or e.g. on deferred SDK init
           final AtomicBoolean sessionStarted = new AtomicBoolean(false);
-          scopes.configureScope(
-              scope -> {
-                final @Nullable Session currentSession = scope.getSession();
-                if (currentSession != null && currentSession.getStarted() != null) {
-                  sessionStarted.set(true);
-                }
-              });
+          scopes.configureScope(scope -> {
+            final @Nullable Session currentSession = scope.getSession();
+            if (currentSession != null && currentSession.getStarted() != null) {
+              sessionStarted.set(true);
+            }
+          });
           if (!sessionStarted.get()) {
             scopes.startSession();
           }
@@ -291,13 +320,30 @@ public final class SentryAndroid {
     }
   }
 
-  // the crash service only runs on API 30+
   @SuppressLint("NewApi")
   private static boolean isNdkCrashServiceProcess() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+    if (!new io.sentry.util.LoadClass()
+        .isClassAvailable(NdkIntegration.SENTRY_NDK_OUTPROC_CLASS_NAME, (ILogger) null)) {
       return false;
     }
-    final @Nullable String processName = Application.getProcessName();
+    final @Nullable String processName =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? Application.getProcessName()
+            : readProcessName();
     return processName != null && processName.endsWith(NDK_CRASH_SERVICE_PROCESS_SUFFIX);
+  }
+
+  // argv[0] of an app process is its process name
+  private static @Nullable String readProcessName() {
+    try {
+      final @Nullable String cmdline = FileUtils.readText(new File("/proc/self/cmdline"));
+      if (cmdline == null) {
+        return null;
+      }
+      final int end = cmdline.indexOf('\0');
+      return end >= 0 ? cmdline.substring(0, end) : cmdline;
+    } catch (IOException e) {
+      return null;
+    }
   }
 }

@@ -4,11 +4,16 @@ import static io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion;
 
 import io.sentry.ILogger;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
-import io.sentry.Integration;
+import io.sentry.ISerializer;
+import io.sentry.NoOpSentryExecutorService;
 import io.sentry.OutboxSender;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.InternalIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.FileUtils;
 import io.sentry.util.Objects;
@@ -19,7 +24,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 /** Watches the envelope dir. and send them (events) over. */
-public abstract class EnvelopeFileObserverIntegration implements Integration, Closeable {
+public abstract class EnvelopeFileObserverIntegration implements InternalIntegration, Closeable {
+
+  private volatile @NotNull ISentryExecutorService executorService =
+      NoOpSentryExecutorService.getInstance();
   private @Nullable EnvelopeFileObserver observer;
   private @Nullable ILogger logger;
   private boolean isClosed = false;
@@ -29,9 +37,23 @@ public abstract class EnvelopeFileObserverIntegration implements Integration, Cl
     return new OutboxEnvelopeFileObserverIntegration();
   }
 
+  /**
+   * @deprecated the SDK registers this integration with its internal services; registering it
+   *     without them will stop working in 9.0.
+   */
+  @Deprecated
+  @Override
+  public final void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options));
+  }
+
   @Override
   @SuppressWarnings("FutureReturnValueIgnored")
-  public final void register(final @NotNull IScopes scopes, final @NotNull SentryOptions options) {
+  public final void register(
+      final @NotNull IScopes scopes,
+      final @NotNull SentryOptions options,
+      final @NotNull InternalServices services) {
+    this.executorService = services.getExecutorService();
     Objects.requireNonNull(scopes, "Scopes are required");
     Objects.requireNonNull(options, "SentryOptions is required");
 
@@ -47,16 +69,13 @@ public abstract class EnvelopeFileObserverIntegration implements Integration, Cl
           SentryLevel.DEBUG, "Registering EnvelopeFileObserverIntegration for path: %s", path);
 
       try {
-        options
-            .getExecutorService()
-            .submit(
-                () -> {
-                  try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
-                    if (!isClosed) {
-                      startOutboxSender(scopes, options, path);
-                    }
-                  }
-                });
+        executorService.submit(() -> {
+          try (final @NotNull ISentryLifecycleToken ignored = startLock.acquire()) {
+            if (!isClosed) {
+              startOutboxSender(scopes, options, services.getSerializer(), path);
+            }
+          }
+        });
       } catch (Throwable e) {
         logger.log(
             SentryLevel.DEBUG,
@@ -69,6 +88,7 @@ public abstract class EnvelopeFileObserverIntegration implements Integration, Cl
   private void startOutboxSender(
       final @NotNull IScopes scopes,
       final @NotNull SentryOptions options,
+      final @NotNull ISerializer serializer,
       final @NotNull String path) {
     // Create the outbox dir here (on the executor) so the observer can watch it for envelopes
     // written by hybrid SDKs, instead of blocking Sentry.init on the mkdirs.
@@ -80,7 +100,7 @@ public abstract class EnvelopeFileObserverIntegration implements Integration, Cl
         new OutboxSender(
             scopes,
             options.getEnvelopeReader(),
-            options.getSerializer(),
+            serializer,
             options.getLogger(),
             options.getFlushTimeoutMillis(),
             options.getMaxQueueSize());

@@ -1,8 +1,10 @@
 package io.sentry.protocol;
 
+import io.sentry.HybridSdkApi;
 import java.util.Locale;
 import org.jetbrains.annotations.ApiStatus;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public enum TransactionNameSource {
   /**
@@ -74,11 +76,11 @@ public enum TransactionNameSource {
    */
   TASK
 
-//  /**
-//   * This is the default value set by Relay for legacy SDKs.
-//   */
-//  UNKNOWN
-;
+  //  /**
+  //   * This is the default value set by Relay for legacy SDKs.
+  //   */
+  //  UNKNOWN
+  ;
 
   public String apiName() {
     return name().toLowerCase(Locale.ROOT);

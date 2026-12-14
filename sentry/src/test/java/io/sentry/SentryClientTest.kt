@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.Scope.IWithPropagationContext
 import io.sentry.SentryLevel.WARNING
 import io.sentry.Session.State.Crashed
+import io.sentry.cache.IEnvelopeCache
 import io.sentry.clientreport.ClientReportTestHelper.Companion.assertClientReport
 import io.sentry.clientreport.DiscardReason
 import io.sentry.clientreport.DiscardedEvent
@@ -15,6 +16,7 @@ import io.sentry.hints.Cached
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.TransactionEnd
 import io.sentry.internal.eventprocessor.SentryEventProcessor
+import io.sentry.internal.hints.NonErrored
 import io.sentry.logger.ILoggerBatchProcessor
 import io.sentry.logger.ILoggerBatchProcessorFactory
 import io.sentry.metrics.IMetricsBatchProcessor
@@ -33,6 +35,7 @@ import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
 import io.sentry.protocol.ViewHierarchy
 import io.sentry.test.callMethod
+import io.sentry.test.getProperty
 import io.sentry.test.injectForField
 import io.sentry.transport.ITransport
 import io.sentry.transport.ITransportGate
@@ -467,7 +470,7 @@ class SentryClientTest {
     scope.addEventProcessor(
       object : EventProcessor {
         override fun process(event: SentryLogEvent): SentryLogEvent? = null
-      }
+      },
     )
 
     val sut = fixture.getSut()
@@ -630,7 +633,7 @@ class SentryClientTest {
     scope.addEventProcessor(
       object : EventProcessor {
         override fun process(event: SentryMetricsEvent, hint: Hint): SentryMetricsEvent? = null
-      }
+      },
     )
 
     val sut = fixture.getSut()
@@ -1065,7 +1068,7 @@ class SentryClientTest {
           assertEquals("application/json", item.header.contentType)
 
           assertEnvelopeItemDataForUserFeedback(item)
-        }
+        },
       )
   }
 
@@ -1267,6 +1270,18 @@ class SentryClientTest {
     fixture.sentryOptions.setTransportFactory(NoOpTransportFactory.getInstance())
     fixture.getSut()
     assertTrue(fixture.sentryOptions.transportFactory is AsyncHttpTransportFactory)
+  }
+
+  @Test
+  fun `a client built on reused options uses its own envelope cache, not the previous client's`() {
+    val sentryOptions = SentryOptions().apply { dsn = dsnString }
+    SentryClient(sentryOptions, mock<IEnvelopeCache>())
+    val envelopeCache = mock<IEnvelopeCache>()
+
+    val sut = SentryClient(sentryOptions, envelopeCache)
+
+    val transport = sut.getProperty<ITransport>("transport")
+    assertSame(envelopeCache, transport.getProperty<IEnvelopeCache>("envelopeCache"))
   }
 
   @Test
@@ -1590,7 +1605,7 @@ class SentryClientTest {
           transaction.spans.removeIf { it.description != "span2" }
           return transaction
         }
-      }
+      },
     )
 
     fixture.getSut().captureTransaction(transaction, scope, null)
@@ -1889,6 +1904,17 @@ class SentryClientTest {
     val event = SentryEvent().apply { setExceptions(exceptions) }
     fixture.getSut().updateSessionData(event, Hint(), scope)
     scope.withSession { assertEquals(1, it!!.errorCount()) }
+  }
+
+  @Test
+  fun `When event has an exception and a NonErrored hint, do not increase errorCount`() {
+    val scope = Scope(fixture.sentryOptions)
+    scope.startSession()
+    val event = SentryEvent().apply { exceptions = listOf(SentryException()) }
+    fixture
+      .getSut()
+      .updateSessionData(event, HintUtils.createWithTypeCheckHint(NonErroredHint()), scope)
+    scope.withSession { assertEquals(0, it!!.errorCount()) }
   }
 
   @Test
@@ -2250,7 +2276,7 @@ class SentryClientTest {
           assertEquals(1, images.size)
           assertEquals(DebugImage.PROGUARD, images[0].type)
           assertEquals("current-uuid", images[0].uuid)
-        }
+        },
       )
   }
 
@@ -2264,7 +2290,7 @@ class SentryClientTest {
             DebugImage().apply {
               type = DebugImage.PROGUARD
               uuid = "previous-uuid"
-            }
+            },
           )
       }
 
@@ -2280,7 +2306,7 @@ class SentryClientTest {
           assertEquals(1, images.size)
           assertEquals(DebugImage.PROGUARD, images[0].type)
           assertEquals("previous-uuid", images[0].uuid)
-        }
+        },
       )
   }
 
@@ -2525,7 +2551,7 @@ class SentryClientTest {
         }
 
         override fun registerSegmentName(segmentName: String) {}
-      }
+      },
     )
     val sut = fixture.getSut()
     val sentryTracer = SentryTracer(TransactionContext("name", "op"), fixture.scopes)
@@ -2542,7 +2568,7 @@ class SentryClientTest {
         override fun registerSegmentName(segmentName: String) {
           registeredSegmentName = segmentName
         }
-      }
+      },
     )
     val sut = fixture.getSut()
     val sentryTracer =
@@ -3119,7 +3145,7 @@ class SentryClientTest {
           override fun process(transaction: SentryTransaction, hint: Hint): SentryTransaction? {
             return transaction
           }
-        }
+        },
       )
     }
 
@@ -3143,7 +3169,7 @@ class SentryClientTest {
           override fun process(transaction: SentryTransaction, hint: Hint): SentryTransaction? {
             return transaction
           }
-        }
+        },
       )
     }
 
@@ -3208,7 +3234,7 @@ class SentryClientTest {
             hint.addAttachment(fixture.attachment3)
             return transaction
           }
-        }
+        },
       )
     }
 
@@ -3242,7 +3268,7 @@ class SentryClientTest {
             hint.replaceAttachments(listOf(fixture.attachment3))
             return transaction
           }
-        }
+        },
       )
     }
 
@@ -3819,12 +3845,32 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
     sut.captureEvent(SentryEvent().apply { exceptions = listOf(SentryException()) })
     assertTrue(called)
+  }
+
+  @Test
+  fun `does not call captureReplay for error events with a NonErrored hint`() {
+    var called = false
+    fixture.sentryOptions.setReplayController(
+      object : ReplayController by NoOpReplayController.getInstance() {
+        override fun captureReplay(isTerminating: Boolean?): SentryId {
+          called = true
+          return SentryId.EMPTY_ID
+        }
+      },
+    )
+    val sut = fixture.getSut()
+
+    sut.captureEvent(
+      SentryEvent().apply { exceptions = listOf(SentryException()) },
+      HintUtils.createWithTypeCheckHint(NonErroredHint()),
+    )
+    assertFalse(called)
   }
 
   @Test
@@ -3836,7 +3882,7 @@ class SentryClientTest {
           terminated = isTerminating
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -3844,7 +3890,7 @@ class SentryClientTest {
       SentryEvent().apply {
         exceptions =
           listOf(SentryException().apply { mechanism = Mechanism().apply { isHandled = false } })
-      }
+      },
     )
     assertTrue(terminated == true)
   }
@@ -3855,7 +3901,7 @@ class SentryClientTest {
     fixture.sentryOptions.setReplayController(
       object : ReplayController by NoOpReplayController.getInstance() {
         override fun captureReplay(isTerminating: Boolean?): SentryId = replayId
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -3916,7 +3962,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -3939,7 +3985,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -3980,7 +4026,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     fixture.sentryOptions.sessionReplay.beforeErrorSampling =
       SentryReplayOptions.BeforeErrorSamplingCallback { _, _ ->
@@ -4001,7 +4047,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     fixture.sentryOptions.sessionReplay.beforeErrorSampling =
       SentryReplayOptions.BeforeErrorSamplingCallback { _, _ ->
@@ -4022,7 +4068,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -4049,7 +4095,7 @@ class SentryClientTest {
         SentryEvent().apply {
           exceptions =
             listOf(
-              SentryException().apply { mechanism = Mechanism().apply { isHandled = handled } }
+              SentryException().apply { mechanism = Mechanism().apply { isHandled = handled } },
             )
         }
       }
@@ -4112,7 +4158,7 @@ class SentryClientTest {
     fixture.sentryOptions.setReplayController(
       object : ReplayController by NoOpReplayController.getInstance() {
         override fun captureReplay(isTerminating: Boolean?): SentryId = SentryId.EMPTY_ID
-      }
+      },
     )
     fixture.sentryOptions.sessionReplay.beforeErrorSampling =
       SentryReplayOptions.BeforeErrorSamplingCallback { event, hint ->
@@ -4138,7 +4184,7 @@ class SentryClientTest {
           called = true
           return SentryId.EMPTY_ID
         }
-      }
+      },
     )
     val sut = fixture.getSut()
 
@@ -4417,7 +4463,7 @@ class SentryClientTest {
     assertClientReport(
       fixture.sentryOptions.clientReportRecorder,
       listOf(
-        DiscardedEvent(DiscardReason.CALLBACK_ERROR.reason, DataCategory.Feedback.category, 1)
+        DiscardedEvent(DiscardReason.CALLBACK_ERROR.reason, DataCategory.Feedback.category, 1),
       ),
     )
 
@@ -4436,7 +4482,7 @@ class SentryClientTest {
     assertClientReport(
       fixture.sentryOptions.clientReportRecorder,
       listOf(
-        DiscardedEvent(DiscardReason.EVENT_PROCESSOR.reason, DataCategory.Feedback.category, 1)
+        DiscardedEvent(DiscardReason.EVENT_PROCESSOR.reason, DataCategory.Feedback.category, 1),
       ),
     )
 
@@ -4465,7 +4511,7 @@ class SentryClientTest {
     assertClientReport(
       fixture.sentryOptions.clientReportRecorder,
       listOf(
-        DiscardedEvent(DiscardReason.CALLBACK_ERROR.reason, DataCategory.Feedback.category, 1)
+        DiscardedEvent(DiscardReason.CALLBACK_ERROR.reason, DataCategory.Feedback.category, 1),
       ),
     )
     verify(onDiscard).execute(DiscardReason.CALLBACK_ERROR, DataCategory.Feedback, 1)
@@ -4576,7 +4622,7 @@ class SentryClientTest {
 
       val bytesTooBig = ByteArray((fixture.maxAttachmentSize + 1).toInt()) { 0 }
       addAttachment(
-        Attachment(bytesTooBig, "will_get_dropped.txt", "application/octet-stream", true)
+        Attachment(bytesTooBig, "will_get_dropped.txt", "application/octet-stream", true),
       )
     }
   }
@@ -4693,7 +4739,7 @@ class SentryClientTest {
           val attachmentItemTooBig = attachmentItems.last()
           assertFailsWith<SentryEnvelopeException>(
             "Getting data from attachment should" +
-              "throw an exception, because the attachment is too big."
+              "throw an exception, because the attachment is too big.",
           ) {
             attachmentItemTooBig.data
           }
@@ -4725,9 +4771,11 @@ class SentryClientTest {
           val profilingTraceItem =
             actual.items.firstOrNull { item -> item.header.type == SentryItemType.ProfileChunk }
           assertNotNull(profilingTraceItem?.data)
-        }
+        },
       )
   }
+
+  private class NonErroredHint : NonErrored
 
   private class AbnormalHint(private val mechanism: String? = null) : AbnormalExit {
     override fun mechanism(): String? = mechanism

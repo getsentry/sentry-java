@@ -1,7 +1,6 @@
 package io.sentry.android.ndk.outproc
 
 import android.content.Context
-import android.content.ServiceConnection
 import com.google.common.truth.Truth.assertThat
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.ndk.NdkOptions
@@ -38,10 +37,12 @@ class NativeBackendTest {
 
   @Test
   fun `propagates app hang tracking options`() {
-    initialize({
-      isEnableNdkAppHangTracking = true
-      ndkAppHangTimeoutIntervalMillis = 2000
-    }) {
+    initialize(
+      {
+        isEnableNdkAppHangTracking = true
+        ndkAppHangTimeoutIntervalMillis = 2000
+      },
+    ) {
       assertThat(it.isEnableAppHangTracking).isTrue()
       assertThat(it.appHangTimeoutMillis).isEqualTo(2000L)
     }
@@ -50,12 +51,6 @@ class NativeBackendTest {
   @Test
   fun `fails without a context`() {
     assertFailsWith<IllegalStateException> { SentryNdkOutproc.init(options()) }
-  }
-
-  @Test
-  @Config(sdk = [29])
-  fun `fails below API 30`() {
-    assertFailsWith<IllegalStateException> { SentryNdkOutproc.init(mock<Context>(), options()) }
   }
 
   private fun options() =
@@ -77,8 +72,10 @@ class NativeBackendTest {
           .`when`<Any> { io.sentry.ndk.SentryNdk.init(any<NdkOptions>()) }
           .doAnswer { captured = it.arguments[0] as NdkOptions }
         service
-          .`when`<ServiceConnection> { SentryNdkCrashService.start(context, options) }
-          .thenReturn(mock<ServiceConnection>())
+          .`when`<SentryNdkCrashService.Connection> {
+            SentryNdkCrashService.start(context, options)
+          }
+          .thenReturn(mock<SentryNdkCrashService.Connection>())
 
         SentryNdkOutproc.init(context, options)
 

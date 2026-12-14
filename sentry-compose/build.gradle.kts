@@ -17,6 +17,7 @@ plugins {
   id("io.sentry.publish.multiplatform")
   id("io.sentry.api-validation")
   id("io.sentry.robolectric")
+  id("io.sentry.dependency-matrix")
 }
 
 kotlin {
@@ -130,6 +131,22 @@ android {
   }
 }
 
+// The gesture and view hierarchy integrations read Compose internals, which change between Compose
+// versions. .github/workflows/android-integration-matrix.yml runs each version's task.
+dependencyMatrix {
+  androidUnitTests(
+    name = "composeUi",
+    groups =
+      listOf(
+        "androidx.compose.ui",
+        "androidx.compose.foundation",
+        "androidx.compose.animation",
+        "androidx.compose.runtime",
+      ),
+    versionsFile = "compose-ui-versions.json",
+  )
+}
+
 // The default detekt source set is src/{main,test}, which doesn't exist in a multiplatform module.
 detekt { source.setFrom("src/androidMain/kotlin", "src/androidUnitTest/kotlin") }
 
@@ -142,9 +159,9 @@ tasks.withType<DokkaTask>().configureEach {
   // suppress unattached source sets for docs
   dokkaSourceSets {
     matching {
-        it.name.contains("androidandroid", ignoreCase = true) ||
-          it.name.contains("testfixtures", ignoreCase = true)
-      }
+      it.name.contains("androidandroid", ignoreCase = true) ||
+        it.name.contains("testfixtures", ignoreCase = true)
+    }
       .configureEach { suppress.set(true) }
   }
 }
