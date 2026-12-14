@@ -6,6 +6,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.internal.common.ArgumentProtocolException
 import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
 import kotlin.test.assertFailsWith
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -149,6 +150,18 @@ class KotlinxBackStackEntryMapperPropertiesTest {
 
     assertThat(mapped).isNull()
     assertThat(fixture.detailSerializer.serialized).isEmpty()
+  }
+
+  @Test
+  fun `gives the name lookup's reason for entries it can't name, as it does without properties`() {
+    val fixture = KotlinxMapperFixture.create(includeProperties = true)
+    fixture.lookUp = { null }
+    val mapper = fixture.mapper
+    mapper.map(Detail("1"))
+
+    val reason = mapper.unknownEntryReason(Detail("2"))
+
+    assertThat(reason).isEqualTo(UnknownEntryReason.SERIALIZER_NOT_FOUND)
   }
 
   @Test

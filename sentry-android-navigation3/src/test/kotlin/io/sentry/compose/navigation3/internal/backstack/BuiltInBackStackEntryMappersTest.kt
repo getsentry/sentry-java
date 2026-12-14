@@ -45,6 +45,12 @@ class BuiltInBackStackEntryMappersTest {
 
   private data object NeverMappedBySerialName
 
+  @Serializable
+  @SerialName("NamedBySerialNameAndProperties")
+  private data object NamedBySerialNameAndProperties
+
+  private data object UnnamedBySerialNameAndProperties
+
   private val kotlinxMapper = BackStackEntryMapper<Any> { SentryBackStackEntry("Kotlinx") }
   private val logger = mock<ILogger>()
 
@@ -176,6 +182,15 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
+  fun `unknownEntryReason() - returns the reason serialNameAndProperties couldn't name entries of the type`() {
+    BuiltInBackStackEntryMappers.serialNameAndProperties.map(UnnamedBySerialNameAndProperties)
+
+    val reason = BuiltInBackStackEntryMappers.unknownEntryReason(UnnamedBySerialNameAndProperties)
+
+    assertThat(reason).isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
+  }
+
+  @Test
   fun `unknownEntryReason() - returns null for an entry type serialName named`() {
     BuiltInBackStackEntryMappers.serialName.map(NamedBySerialName)
 
@@ -185,14 +200,23 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
-  fun `unknownEntryReason() - returns null for an entry type serialName hasn't been asked to map`() {
+  fun `unknownEntryReason() - returns null for an entry type serialNameAndProperties named`() {
+    BuiltInBackStackEntryMappers.serialNameAndProperties.map(NamedBySerialNameAndProperties)
+
+    val reason = BuiltInBackStackEntryMappers.unknownEntryReason(NamedBySerialNameAndProperties)
+
+    assertThat(reason).isNull()
+  }
+
+  @Test
+  fun `unknownEntryReason() - returns null for an entry type no built-in mapper has been asked to map`() {
     val reason = BuiltInBackStackEntryMappers.unknownEntryReason(NeverMappedBySerialName)
 
     assertThat(reason).isNull()
   }
 
   @Test
-  fun `unknownEntryReason() - doesn't create the kotlinx mapper before serialName maps an entry`() {
+  fun `unknownEntryReason() - doesn't create a kotlinx mapper before a built-in mapper maps an entry`() {
     val classLoader = KotlinxMapperHidingClassLoader()
 
     val reason = classLoader.builtInUnknownEntryReason(Home)

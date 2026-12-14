@@ -43,7 +43,7 @@ internal object BuiltInBackStackEntryMappers {
    *
    * See [BackStackEntryMapper.SerialNameAndProperties] for more details.
    */
-  val serialNameAndProperties: BackStackEntryMapper<Any> =
+  val serialNameAndProperties: DeferredBackStackEntryMapper =
     // Deferred for the same reason as serialName.
     DeferredBackStackEntryMapper {
       create(logger) { KotlinxBackStackEntryMapper(includeProperties = true, logger = logger) }
@@ -84,7 +84,11 @@ internal object BuiltInBackStackEntryMappers {
    * properties.
    */
   fun unknownEntryReason(backStackEntry: Any): UnknownEntryReason? =
+    // Custom mappers may delegate to any of our built-in mappers, so we check all of them. The
+    // order doesn't matter because they share the same encoding infrastructure and so generate
+    // the same UnknownEntryReason for a given entry type.
     serialName.unknownEntryReason(backStackEntry)
+      ?: serialNameAndProperties.unknownEntryReason(backStackEntry)
 }
 
 /**

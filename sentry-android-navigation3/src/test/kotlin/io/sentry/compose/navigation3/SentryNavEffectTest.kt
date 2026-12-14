@@ -95,6 +95,8 @@ class SentryNavEffectTest {
 
   private data object NeverDelegatedRoute
 
+  private data object DelegatedToPropertiesUnannotatedRoute
+
   @Serializable
   @SerialName("Checkout")
   private data class CheckoutRoute(val cartId: String, val authToken: String)
@@ -509,6 +511,36 @@ class SentryNavEffectTest {
       .containsExactly(
         mapOf("entry" to "/unknown", "unknown_entry_reason" to "unmapped"),
         mapOf("entry" to "/SerializableHome"),
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `a custom mapper delegating to SerialNameAndProperties records SerialNameAndProperties's reason`() {
+    val fixture = Fixture()
+    val backStack =
+      mutableStateListOf(CartRoute(cartId = "c-1"), DelegatedToPropertiesUnannotatedRoute)
+    val entryMapper =
+      BackStackEntryMapper<Any> { entry -> BackStackEntryMapper.SerialNameAndProperties.map(entry) }
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = backStack,
+        backStackEntryMapper = entryMapper,
+        options = SentryNavOptions(),
+        scopes = fixture.scopes,
+        coordinator = fixture.coordinator,
+      )
+    }
+    composeRule.waitForIdle()
+
+    assertThat(fixture.scope.screen).isEqualTo("/unknown")
+    assertThat(fixture.breadcrumbs.single().data["to_unknown_entry_reason"])
+      .isEqualTo("entry_not_annotated")
+    assertThat(fixture.scope.navigationBackStack())
+      .containsExactly(
+        mapOf("entry" to "/unknown", "unknown_entry_reason" to "entry_not_annotated"),
+        mapOf("entry" to "/Cart", "entry_arguments" to mapOf("cartId" to "c-1")),
       )
       .inOrder()
   }
