@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Android: Reduce per-frame CPU and allocation overhead in frame metrics collection by replacing `ConcurrentSkipListSet` with ring buffers ([#6933](https://github.com/getsentry/sentry-java/pull/6933))
+
 ### Fixes
 
 - Android: Count deep sleep in breadcrumb, screenshot and view hierarchy debounce windows, so the first low-memory or battery breadcrumb after a long Doze is no longer dropped ([#6590](https://github.com/getsentry/sentry-java/pull/6590))
