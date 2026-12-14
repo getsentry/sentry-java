@@ -26,6 +26,7 @@ import io.sentry.Sentry
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.SentryTracer
+import io.sentry.SpanDataConvention
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.clientreport.DiscardReason
@@ -64,6 +65,10 @@ class SentryInstrumentationTest {
         """
         type Query {
             shows: [Show]
+        }
+
+        type Mutation {
+            addShow: Show
         }
 
         type Show {
@@ -106,6 +111,7 @@ class SentryInstrumentationTest {
             }
           }
         }
+        .type("Mutation") { it.dataFetcher("addShow") { Show(Random.nextInt()) } }
         .build()
   }
 
@@ -116,16 +122,37 @@ class SentryInstrumentationTest {
     val sut = fixture.getSut()
 
     withMockScopes {
-      val result = sut.execute("{ shows { id } }")
+      val result = sut.execute("query ShowsQuery { shows { id } }")
 
       assertTrue(result.errors.isEmpty())
       assertEquals(1, fixture.activeSpan.children.size)
       val span = fixture.activeSpan.children.first()
       assertEquals("graphql", span.operation)
       assertEquals("Query.shows", span.description)
+      assertEquals("resolve", span.data[SpanDataConvention.GRAPHQL_PROCESSING_TYPE])
+      assertEquals("query", span.data[SpanDataConvention.GRAPHQL_OPERATION_TYPE])
+      assertEquals("ShowsQuery", span.data[SpanDataConvention.GRAPHQL_OPERATION_NAME])
       assertEquals("auto.graphql.graphql", span.spanContext.origin)
       assertTrue(span.isFinished)
       assertEquals(SpanStatus.OK, span.status)
+    }
+  }
+
+  @Test
+  fun `when mutation is executed, adds operation data to resolver span`() {
+    val sut = fixture.getSut()
+
+    withMockScopes {
+      val result = sut.execute("mutation AddShow { addShow { id } }")
+
+      assertTrue(result.errors.isEmpty())
+      assertEquals(1, fixture.activeSpan.children.size)
+      val span = fixture.activeSpan.children.first()
+      assertEquals("graphql", span.operation)
+      assertEquals("Mutation.addShow", span.description)
+      assertEquals("resolve", span.data[SpanDataConvention.GRAPHQL_PROCESSING_TYPE])
+      assertEquals("mutation", span.data[SpanDataConvention.GRAPHQL_OPERATION_TYPE])
+      assertEquals("AddShow", span.data[SpanDataConvention.GRAPHQL_OPERATION_NAME])
     }
   }
 
@@ -141,6 +168,9 @@ class SentryInstrumentationTest {
       val span = fixture.activeSpan.children.first()
       assertEquals("graphql", span.operation)
       assertEquals("Query.shows", span.description)
+      assertEquals("resolve", span.data[SpanDataConvention.GRAPHQL_PROCESSING_TYPE])
+      assertEquals("query", span.data[SpanDataConvention.GRAPHQL_OPERATION_TYPE])
+      assertThat(span.data[SpanDataConvention.GRAPHQL_OPERATION_NAME]).isNull()
       assertTrue(span.isFinished)
       assertEquals(SpanStatus.INTERNAL_ERROR, span.status)
     }
