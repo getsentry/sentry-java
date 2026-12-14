@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Timber: Skip redundant string formatting, stack trace printing, and allocations in `SentryTimberTree` for dropped and kept logs ([#6934](https://github.com/getsentry/sentry-java/pull/6934))
+
 ### Fixes
 
 - Android: Count deep sleep in breadcrumb, screenshot and view hierarchy debounce windows, so the first low-memory or battery breadcrumb after a long Doze is no longer dropped ([#6590](https://github.com/getsentry/sentry-java/pull/6590))
