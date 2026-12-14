@@ -391,7 +391,7 @@ final class AndroidOptionsInitializer {
                   () -> new PerfettoProfiler(appContext, options.getLogger(), executorService),
                   options.getEpochClock(),
                   options.getMonotonicTicker()));
-          // The profiler is created even when profiling is off, so report it only when it can run.
+          // Report adoption of the Perfetto continuous profiling backend (API 35+).
           if (options.isContinuousProfilingEnabled()) {
             addIntegrationToSdkVersion("PerfettoContinuousProfiling");
           }
