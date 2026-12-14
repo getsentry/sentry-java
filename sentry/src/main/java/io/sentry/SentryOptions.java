@@ -440,6 +440,9 @@ public class SentryOptions implements RateLimiterConfig {
   /** Profiler that runs continuously until stopped. */
   private @NotNull IContinuousProfiler continuousProfiler = NoOpContinuousProfiler.getInstance();
 
+  /** The continuous profiler that {@link Sentry#init} loaded, as opposed to one the user set. */
+  private @Nullable IContinuousProfiler sdkLoadedContinuousProfiler;
+
   /** Profiler that runs continuously until stopped. */
   private @NotNull IProfileConverter profilerConverter = NoOpProfileConverter.getInstance();
 
@@ -2247,6 +2250,20 @@ public class SentryOptions implements RateLimiterConfig {
         && continuousProfiler != null) {
       this.continuousProfiler = continuousProfiler;
     }
+  }
+
+  void setSdkLoadedContinuousProfiler(
+      final @Nullable IContinuousProfiler sdkLoadedContinuousProfiler) {
+    this.sdkLoadedContinuousProfiler = sdkLoadedContinuousProfiler;
+  }
+
+  /** Unsets the continuous profiler if {@link Sentry#init} loaded it, keeping one the user set. */
+  @SuppressWarnings("ReferenceEquality")
+  void resetSdkLoadedContinuousProfiler() {
+    if (continuousProfiler == sdkLoadedContinuousProfiler) {
+      continuousProfiler = NoOpContinuousProfiler.getInstance();
+    }
+    sdkLoadedContinuousProfiler = null;
   }
 
   /**
