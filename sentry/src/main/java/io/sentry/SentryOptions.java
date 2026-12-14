@@ -927,11 +927,7 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the Serializer interface
    *
    * @return the serializer
-   * @deprecated the serializer is SDK-internal; it will be removed in 9.0. Hybrid SDKs use {@code
-   *     InternalServices.getCurrent().getSerializer()} instead, after {@code Sentry.init}.
    */
-  @Deprecated
-  @ApiStatus.Internal
   @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
@@ -941,10 +937,7 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the Serializer interface if null, Serializer will be NoOp
    *
    * @param serializer the serializer
-   * @deprecated the serializer is SDK-internal; it will be removed in 9.0.
    */
-  @Deprecated
-  @ApiStatus.Internal
   public void setSerializer(@Nullable ISerializer serializer) {
     this.serializer.setValue(serializer != null ? serializer : NoOpSerializer.getInstance());
   }
@@ -1710,10 +1703,7 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the EnvelopeCache interface
    *
    * @return the EnvelopeCache object
-   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
-  @Deprecated
-  @ApiStatus.Internal
   @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
@@ -1723,10 +1713,7 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the EnvelopeCache interface
    *
    * @param envelopeDiskCache the EnvelopeCache object
-   * @deprecated the envelope cache is SDK-internal; it will be removed in 9.0.
    */
-  @Deprecated
-  @ApiStatus.Internal
   public void setEnvelopeDiskCache(final @Nullable IEnvelopeCache envelopeDiskCache) {
     this.envelopeDiskCache =
         envelopeDiskCache != null ? envelopeDiskCache : NoOpEnvelopeCache.getInstance();
