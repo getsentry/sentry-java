@@ -56,21 +56,19 @@ runApk() {
   local mapper="$2"
   adb uninstall "$appId" > /dev/null 2>&1 || true
   adb install "$apk" > /dev/null || return 1
-  # Reads only this launch's lines, so the previous APK's RESULT=PASS can't hide a failure. The
-  # timestamp has second precision, hence the sleep.
-  local since
-  sleep 1
-  since="$(adb shell "date +'%m-%d %H:%M:%S.000'" | tr -d '\r')" || return 1
+  # Leaves only this launch's lines in the log, so the previous launch's RESULT=PASS or crash can't
+  # be read as this one's.
+  adb logcat -b main -b crash -c || return 1
   adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" --es mapper "$mapper" \
     > /dev/null || return 1
 
   local output=""
   for _ in $(seq 1 60); do
-    output="$(adb logcat -d -T "$since" -s "${tag}:I" | grep "${tag}" || true)"
+    output="$(adb logcat -d -s "${tag}:I" | grep "${tag}" || true)"
     if grep -q "RESULT=" <<< "$output"; then
       break
     fi
-    if adb logcat -d -T "$since" -b crash | grep -q "$appId"; then
+    if adb logcat -d -b crash | grep -q "$appId"; then
       break
     fi
     sleep 1
@@ -80,7 +78,7 @@ runApk() {
     sed -E "s/^.*${tag}: //" <<< "$output"
   fi
   if ! grep -q "RESULT=PASS" <<< "$output"; then
-    adb logcat -d -T "$since" -b crash | grep -A 20 "$appId" || true
+    adb logcat -d -b crash | grep -A 20 "$appId" || true
     return 1
   fi
   # The Activity checks SerialName if the extra is missing, so a launch that passed for the wrong

@@ -65,8 +65,9 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
       SentryNavEffect(backStack, mapper, options)
 
       LaunchedEffect(Unit) {
-        // The back stack reaches the scope once the effect holds the Activity's nav lease.
         var recorded: List<RecordedEntry>? = null
+        // Polls until SentryNavEffect has written the back stack to the scope, which it
+        // does once it holds the Activity's nav lease.
         for (attempt in 1..RECORD_ATTEMPTS) {
           recorded = recorder.recordedBackStack { Sentry.captureMessage(it) }
           if (recorded != null) break
