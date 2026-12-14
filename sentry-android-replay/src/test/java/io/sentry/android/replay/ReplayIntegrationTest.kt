@@ -2071,6 +2071,44 @@ class ReplayIntegrationTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `pixel frames of the same size reuse one bitmap`() {
+    val stored = mutableListOf<Bitmap>()
+    val copies = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      val bitmap = it.arguments[0] as Bitmap
+      stored += bitmap
+      copies += bitmap.copy(bitmap.config!!, false)
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    replay.onScreenshotRecorded(green + white, 2, 1)
+    replay.onScreenshotRecorded(white + green, 2, 1)
+
+    assertThat(stored).hasSize(2)
+    assertThat(stored[1]).isSameInstanceAs(stored[0])
+    assertThat(stored[1].isRecycled).isFalse()
+    assertThat(copies[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(copies[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(copies[1].getPixel(1, 0)).isEqualTo(Color.GREEN)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun `stop releases the pixel frames' bitmap after the queued frames`() {
     val stored = mutableListOf<Bitmap>()
     whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
