@@ -1561,6 +1561,42 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
+  fun `traces why a nav root that paused since it registered doesn't take the lease on its first back stack update`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(RESUMED)
+    val registration = fixture.register("owner", owner)
+    owner.lifecycle.currentState = STARTED
+    fixture.trace.clear()
+
+    registration.onBackStackUpdate()
+
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 applied its first back stack update",
+        "  no lease for owner#1 (it isn't resumed, and it has paused since it registered)",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `traces why a nav root that stopped since it registered doesn't take the lease on its first back stack update`() {
+    val fixture = Fixture.create()
+    val owner = TestOwner(STARTED)
+    val registration = fixture.register("owner", owner)
+    owner.lifecycle.currentState = CREATED
+    fixture.trace.clear()
+
+    registration.onBackStackUpdate()
+
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 applied its first back stack update",
+        "  no lease for owner#1 (it isn't resumed, and it has stopped since it registered)",
+      )
+      .inOrder()
+  }
+
+  @Test
   fun `traces why a resumed nav root without a back stack update doesn't take the lease`() {
     val fixture = Fixture.create()
     val owner = TestOwner(CREATED)
@@ -1575,6 +1611,36 @@ class NavLeaseCoordinatorTest {
         "owner#1 resumed",
         "  no lease for owner#1 (it hasn't applied its first back stack update)",
       )
+      .inOrder()
+  }
+
+  @Test
+  fun `traces why a nav root resuming without a scope doesn't take the lease while no nav root holds it`() {
+    val fixture = Fixture.create()
+    val host = fixture.lifecycleOwnerActivity(TestOwner(RESUMED).lifecycle)
+    val owner = TestOwner(STARTED)
+    fixture.acquireLease("owner", owner, host = host)
+    fixture.trace.clear()
+
+    fixture.withoutScope { owner.lifecycle.currentState = RESUMED }
+
+    assertThat(fixture.trace)
+      .containsExactly("owner#1 resumed", "  no lease for owner#1 (no scope to publish to)")
+      .inOrder()
+  }
+
+  @Test
+  fun `traces the leaseholder releasing the lease when it pauses beside a resumed nav root without a scope`() {
+    val fixture = Fixture.create()
+    fixture.acquireLease("other", TestOwner(RESUMED))
+    val owner = TestOwner(RESUMED)
+    fixture.acquireLease("owner", owner)
+    fixture.trace.clear()
+
+    fixture.withoutScope { owner.lifecycle.currentState = STARTED }
+
+    assertThat(fixture.trace)
+      .containsExactly("owner#1 paused", "  lease: owner#1 → none (no scope to hand it off)")
       .inOrder()
   }
 
@@ -1611,6 +1677,43 @@ class NavLeaseCoordinatorTest {
         "owner#1 destroyed",
         "  unpublish owner#1",
         "  lease: owner#1 → none (no other nav root can take it)",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `traces the leaseholder's nav state staying published, then its lease released, on leaving without a scope`() {
+    val fixture = Fixture.create()
+    fixture.acquireLease("other", TestOwner(RESUMED))
+    val registration = fixture.acquireLease("owner", TestOwner(RESUMED))
+    fixture.trace.clear()
+
+    fixture.withoutScope { registration.dispose() }
+
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 left the composition",
+        "  unpublish skipped: owner#1 (no scope, so its nav state stays published)",
+        "  lease: owner#1 → none (no scope to hand it off)",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `traces a former leaseholder's nav state staying published when it leaves the composition without a scope`() {
+    val fixture = Fixture.create()
+    fixture.acquireLease("other", TestOwner(RESUMED))
+    val owner = TestOwner(RESUMED)
+    val registration = fixture.acquireLease("owner", owner)
+    fixture.withoutScope { owner.lifecycle.currentState = STARTED }
+    fixture.trace.clear()
+
+    fixture.withoutScope { registration.dispose() }
+
+    assertThat(fixture.trace)
+      .containsExactly(
+        "owner#1 left the composition",
+        "  unpublish skipped: owner#1 (no scope, so its nav state stays published)",
       )
       .inOrder()
   }

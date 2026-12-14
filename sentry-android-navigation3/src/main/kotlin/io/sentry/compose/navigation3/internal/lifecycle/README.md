@@ -284,9 +284,16 @@ Each decision takes one of these forms:
 
 A reason names its subject rather than saying "it", so a line reads correctly on its own.
 
-When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
-nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
-logger, so a trace call can sit anywhere in a decision.
+The coordinator separates deciding from acting so that a reason can't drift from the policy it explains. Each event handler records the
+event, then asks a `decide` function what to do. That function reads the coordinator's state without changing it and returns a
+`Decision`: transfer, release, withdraw, keep, decline, retry, or skip retry. Each decision carries a reason from `NavLeaseReason`, which
+has a closed set of reasons per kind of decision. One `apply` function then carries out the decision, publishing and unpublishing nav
+state, and traces it. A reason's text is written once, in `NavLeaseReason`, not at each place the policy uses it.
+
+When changing the lease policy, return a decision from the `decide` function, with a new `NavLeaseReason` if none of the existing reasons
+explains it, rather than changing the lease or tracing in the handler. This keeps the trace able to explain a missing nav transaction or
+nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's logger, so a
+decision is carried out in full even if a trace line fails partway through it.
 
 `NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
 against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease

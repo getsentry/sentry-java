@@ -48,7 +48,8 @@ Only a device makes every row real.
    what Android does. A more realistic simulation only narrows that gap.
 4. **Run scenarios at every API level whose callbacks differ.** `NavLeaseGoldenTest` runs each scenario below API 29 and on API 29+.
 5. **Trace every decision, including decisions to do nothing.** A silent decision makes different paths produce the same transcript, so
-   a golden can't show which path ran or that one changed.
+   a golden can't show which path ran or that one changed. In the coordinator, this means returning a `Decision` with its reason, such
+   as a keep or a decline, rather than returning early.
 6. **Leave events no app flow produces to unit tests.** Missing scopes, races, and defensive checks belong in `NavLeaseCoordinatorTest`,
    where a scenario's realism doesn't matter.
 
