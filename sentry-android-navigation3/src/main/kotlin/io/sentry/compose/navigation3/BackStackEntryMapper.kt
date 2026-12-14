@@ -7,7 +7,26 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Maps a back stack entry to a displayable name and optional diagnostic arguments.
  *
- * See [SerialName] for an out-of-the-box mapper, or else provide your own.
+ * See [SerialName] for an out-of-the-box mapper, or else implement your own. Custom
+ * `BackStackEntryMapper`s may delegate to built-in mappers for entries the host app doesn't need to
+ * special-case:
+ * ```kotlin
+ * val mapper = BackStackEntryMapper<Any> { entry ->
+ *   when (entry) {
+ *     // Special-case any entries that need it (e.g., remove sensitive
+ *     // properties).
+ *     is Cart -> SentryBackStackEntry(
+ *       name = Cart.serializer().descriptor.serialName,
+ *       arguments = mapOf("cartId" to entry.cartId),
+ *     )
+ *
+ *     // Consider falling back to a built-in mapper for the rest.
+ *     else -> BackStackEntryMapper.SerialName.map(entry)
+ *   }
+ * }
+ * ```
+ *
+ * See the relevant built-in mapper's documentation for more details.
  *
  * **Privacy / PII**
  *
@@ -28,19 +47,24 @@ import org.jetbrains.annotations.ApiStatus
  * In particular, avoid `::class.simpleName`, as R8 obfuscates class names and may associate them
  * with different symbols across builds.
  *
- * **Names fall back to "/unknown"**
+ * **Sentry reports unavailable mappings as "/unknown"**
  *
- * If [map] throws a non-fatal error, returns `null`, or returns a blank
- * [name][SentryBackStackEntry.name], Sentry records the destination as "/unknown". (Fatal errors,
- * such as [OutOfMemoryError] or [LinkageError], are propagated rather than being caught.)
+ * If [map] returns `null`, returns a blank [name][SentryBackStackEntry.name], or throws a non-fatal
+ * error when called by Sentry's Nav3 integration, Sentry records the destination as "/unknown".
+ * (Fatal errors, such as [OutOfMemoryError] or [LinkageError], are propagated rather than being
+ * caught.)
  *
- * Each "/unknown" entry records an `unknown_entry_reason` describing why it couldn't be named
- * (e.g., `"mapping_failed"` if [map] threw).
+ * Each "/unknown" entry is accompanied by an `unknown_entry_reason` which describes why the entry
+ * didn't have a mapping (e.g., `"mapping_failed"` if [map] threw).
  *
- * An "/unknown" entry signals that name extraction needs to be fixed while avoiding misleading gaps
+ * An "/unknown" entry signals that mapping logic needs to be fixed while avoiding misleading gaps
  * in nav state. For instance, if a user navigates from /home -> /detail -> /settings, but the
  * mapper for /detail throws, the back stack record will be /home -> /unknown -> /settings rather
  * than /home -> /settings.
+ *
+ * See the
+ * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
+ * for more details.
  *
  * **Choosing appropriate arguments**
  *
@@ -79,31 +103,17 @@ import org.jetbrains.annotations.ApiStatus
  *
  * In that case, it records why under `dropped_by_sentry` in the entry's arguments (e.g.,
  * `"max_argument_count_exceeded"`).
- *
- * **Delegating to built-in mappers**
- *
- * Custom `BackStackEntryMapper`s may delegate to built-in mappers for entries the host app doesn't
- * need to special-case:
- * ```kotlin
- * val mapper = BackStackEntryMapper<Any> { entry ->
- *   when (entry) {
- *     // Special-case any entries with sensitive info.
- *     is Cart -> SentryBackStackEntry(
- *       name = Cart.serializer().descriptor.serialName,
- *       arguments = mapOf("cartId" to entry.cartId),
- *     )
- *
- *     // Consider falling back to a built-in mapper for the rest.
- *     else -> BackStackEntryMapper.SerialName.map(entry)
- *   }
- * }
- * ```
- *
- * See the relevant built-in mapper's documentation for more details.
  */
 @ApiStatus.Experimental
 public fun interface BackStackEntryMapper<in T : Any> {
 
+  /**
+   * Returns the name and optional arguments Sentry should record for the provided [backStackEntry],
+   * or `null` if a mapping for the entry isn't available.
+   *
+   * See the class KDoc for important details, including the necessity of removing any PII or other
+   * sensitive info from returned values.
+   */
   public fun map(backStackEntry: T): SentryBackStackEntry?
 
   public companion object {
@@ -146,7 +156,7 @@ public fun interface BackStackEntryMapper<in T : Any> {
      * To tell such entries apart, define a custom [BackStackEntryMapper], e.g., one that names enum
      * constants after [Enum.name].
      *
-     * **Unknown names**
+     * **Unavailable mappings**
      *
      * This mapper throws an [UnknownEntryException] for any entry it can't map to a Sentry name,
      * e.g., back stack entries that lack a `@Serializable` annotation, are generic, or whose
@@ -161,9 +171,8 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * With SDK debugging enabled, the first unnamed entry of each entry type also logs a warning.
      *
-     * See the
-     * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
-     * for more details.
+     * See the [BackStackEntryMapper] KDoc for details about how Sentry displays unavailable
+     * mappings and for troubleshooting info.
      */
     public val SerialName: BackStackEntryMapper<Any>
       get() = BuiltInBackStackEntryMappers.serialName

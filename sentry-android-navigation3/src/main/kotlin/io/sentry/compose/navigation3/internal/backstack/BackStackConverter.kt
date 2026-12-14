@@ -78,37 +78,38 @@ internal class BackStackConverter<T : Any>(
     sanitizer: ArgumentSanitizer,
     warningState: WarningState,
   ): NormalizedSentryBackStackEntry {
-    var unknownEntryReason = UnknownEntryReason.UNMAPPED
-    val info =
+    val mappedEntry =
       try {
         entryMapper.map(backStackEntry)
       } catch (e: UnknownEntryException) {
         // Already logged by the built-in mapper that threw it, so we don't log here.
-        unknownEntryReason = e.reason
-        null
+        return unknownEntry(reason = e.reason)
       } catch (t: Throwable) {
-        // Back stack entry mappers are host app callbacks.
+        // Broad catch because back stack entry mappers execute host app code.
         ExceptionUtils.rethrowIfFatal(t)
         warningState.logMapperFailureWarning(logger, t)
-        unknownEntryReason = UnknownEntryReason.MAPPING_FAILED
-        null
+        return unknownEntry(reason = UnknownEntryReason.MAPPING_FAILED)
       }
 
-    if (info == null) {
-      return NormalizedSentryBackStackEntry(
-        name = UNKNOWN_ENTRY_NAME,
-        unknownEntryReason = unknownEntryReason,
-      )
+    return if (mappedEntry == null) {
+      unknownEntry(reason = UnknownEntryReason.UNMAPPED)
+    } else {
+      normalize(mappedEntry, sanitizer, warningState)
     }
+  }
 
+  private fun normalize(
+    entry: SentryBackStackEntry,
+    sanitizer: ArgumentSanitizer,
+    warningState: WarningState,
+  ): NormalizedSentryBackStackEntry {
     val sanitizedArguments =
-      info.arguments?.let { arguments ->
-        // Argument conversion may read Compose state through host app code. Suppress read
-        // observation so changes to that state don't trigger recomposition solely b/c our
-        // telemetry code read it.
+      entry.arguments?.let { arguments ->
+        // Argument conversion may read Compose state through host app code. Suppress
+        // observation so our reads don't cause unnecessary recompositions.
         Snapshot.withoutReadObservation { sanitizer.sanitizeEntry(arguments) }
       } ?: SanitizedArguments(emptyMap())
-    val formattedName = NormalizedSentryBackStackEntry.formatName(info.name)
+    val formattedName = NormalizedSentryBackStackEntry.formatName(entry.name)
 
     return if (formattedName.isBlank()) {
       warningState.logInvalidNameWarning(logger)
@@ -126,6 +127,9 @@ internal class BackStackConverter<T : Any>(
       )
     }
   }
+
+  private fun unknownEntry(reason: UnknownEntryReason): NormalizedSentryBackStackEntry =
+    NormalizedSentryBackStackEntry(name = UNKNOWN_ENTRY_NAME, unknownEntryReason = reason)
 
   /**
    * Specifies whether entry info starting at the initial or final element of a back stack list

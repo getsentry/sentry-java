@@ -409,8 +409,8 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. Confine its use to the main thread. The
- * [NavLeaseCoordinator] it registers with acts on the nav root's lifecycle callbacks, which Android
- * delivers on the main thread.
+ * [NavLeaseCoordinator] it registers with acts on the nav root's lifecycle callbacks, and the
+ * Android framework invokes those callbacks from the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,

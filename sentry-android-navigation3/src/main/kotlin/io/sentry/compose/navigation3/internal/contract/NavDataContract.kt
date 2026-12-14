@@ -45,7 +45,10 @@ internal enum class UnknownEntryReason(val serializedValue: String) {
   /** The mapper threw an exception other than an `UnknownEntryException`. */
   MAPPING_FAILED("mapping_failed"),
 
-  /** The mapper returned `null`, i.e., a custom mapper chose not to name the entry. */
+  /**
+   * The entry was deliberately not mapped, e.g., a custom mapper chose to return `null` rather than
+   * provide a mapping.
+   */
   UNMAPPED("unmapped"),
 
   // Reasons specific to built-in mappers
