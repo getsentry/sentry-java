@@ -25,11 +25,9 @@ import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.ApiStatus;
@@ -64,9 +62,11 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
   private long lastFrameStartNanos = 0;
   private long lastFrameEndNanos = 0;
 
-  // frame buffer for getFramesDelay queries, sorted by frame end time
-  private final @NotNull ConcurrentSkipListSet<DelayedFrame> delayedFrames =
-      new ConcurrentSkipListSet<>();
+  // Leaf lock guarding delayedFrames only; never held across SDK or listener calls.
+  private final @NotNull AutoClosableReentrantLock delayedFramesLock =
+      new AutoClosableReentrantLock();
+  // Frame buffer for getFramesDelay queries, sorted monotonically by frame end time.
+  private final @NotNull DelayedFramesBuffer delayedFrames = new DelayedFramesBuffer();
 
   @SuppressLint("NewApi")
   public SentryFrameMetricsCollector(
@@ -198,9 +198,9 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
 
           // store frames with delay for getFramesDelay queries
           if (delayNanos > 0) {
-            pruneOldFrames(lastFrameEndNanos);
-            if (delayedFrames.size() < MAX_FRAMES_COUNT) {
-              delayedFrames.add(new DelayedFrame(frameStartTime, lastFrameEndNanos, delayNanos));
+            final long cutoff = lastFrameEndNanos - MAX_FRAME_AGE_NANOS;
+            try (final @NotNull ISentryLifecycleToken ignored = delayedFramesLock.acquire()) {
+              delayedFrames.pruneAndAdd(frameStartTime, lastFrameEndNanos, delayNanos, cutoff);
             }
           }
 
@@ -454,65 +454,129 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
       return new SentryFramesDelayResult(-1, 0);
     }
 
-    long totalDelayNanos = 0;
-    int delayFrameCount = 0;
+    try (final @NotNull ISentryLifecycleToken ignored = delayedFramesLock.acquire()) {
+      return delayedFrames.getFramesDelay(startSystemNanos, endSystemNanos);
+    }
+  }
 
-    if (!delayedFrames.isEmpty()) {
-      final Iterator<DelayedFrame> iterator =
-          delayedFrames.tailSet(new DelayedFrame(startSystemNanos)).iterator();
+  /**
+   * Ring buffer of delayed frames ordered monotonically by {@code endNanos}. All access must be
+   * guarded by {@link #delayedFramesLock}.
+   */
+  private static final class DelayedFramesBuffer {
+    private static final int INITIAL_CAPACITY = 64;
+    private static final long[] EMPTY = new long[0];
 
-      while (iterator.hasNext()) {
-        final @NotNull DelayedFrame frame = iterator.next();
+    private long[] startNanos = EMPTY;
+    private long[] endNanos = EMPTY;
+    private long[] delayNanos = EMPTY;
+    private int head = 0;
+    private int size = 0;
 
-        if (frame.startNanos >= endSystemNanos) {
+    void pruneAndAdd(
+        final long frameStartNanos,
+        final long frameEndNanos,
+        final long frameDelayNanos,
+        final long cutoffNanos) {
+      final int cap = endNanos.length;
+      while (size > 0 && endNanos[head] <= cutoffNanos) {
+        if (++head == cap) {
+          head = 0;
+        }
+        size--;
+      }
+      if (size >= MAX_FRAMES_COUNT) {
+        return;
+      }
+      if (size == cap) {
+        grow();
+      }
+      final int newCap = endNanos.length;
+      int tail = head + size;
+      if (tail >= newCap) {
+        tail -= newCap;
+      }
+      startNanos[tail] = frameStartNanos;
+      endNanos[tail] = frameEndNanos;
+      delayNanos[tail] = frameDelayNanos;
+      size++;
+    }
+
+    private void grow() {
+      final int oldCap = endNanos.length;
+      final int newCap = oldCap == 0 ? INITIAL_CAPACITY : Math.min(oldCap * 2, MAX_FRAMES_COUNT);
+      final long[] newStart = new long[newCap];
+      final long[] newEnd = new long[newCap];
+      final long[] newDelay = new long[newCap];
+      if (size > 0) {
+        final int firstPart = Math.min(size, oldCap - head);
+        System.arraycopy(startNanos, head, newStart, 0, firstPart);
+        System.arraycopy(endNanos, head, newEnd, 0, firstPart);
+        System.arraycopy(delayNanos, head, newDelay, 0, firstPart);
+        final int secondPart = size - firstPart;
+        if (secondPart > 0) {
+          System.arraycopy(startNanos, 0, newStart, firstPart, secondPart);
+          System.arraycopy(endNanos, 0, newEnd, firstPart, secondPart);
+          System.arraycopy(delayNanos, 0, newDelay, firstPart, secondPart);
+        }
+      }
+      startNanos = newStart;
+      endNanos = newEnd;
+      delayNanos = newDelay;
+      head = 0;
+    }
+
+    @NotNull
+    SentryFramesDelayResult getFramesDelay(final long startSystemNanos, final long endSystemNanos) {
+      if (size == 0) {
+        return new SentryFramesDelayResult(0.0, 0);
+      }
+
+      final int cap = endNanos.length;
+      // Binary search for the first frame with endNanos > startSystemNanos
+      int lo = 0;
+      int hi = size;
+      while (lo < hi) {
+        final int mid = (lo + hi) >>> 1;
+        int idx = head + mid;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        if (endNanos[idx] <= startSystemNanos) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+
+      long totalDelayNanos = 0;
+      int delayFrameCount = 0;
+
+      for (int i = lo; i < size; i++) {
+        int idx = head + i;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        if (startNanos[idx] >= endSystemNanos) {
           break;
         }
 
+        final long frameEnd = endNanos[idx];
         // The delay portion of a frame is at the end: [frameEnd - delay, frameEnd]
-        final long delayStart = frame.endNanos - frame.delayNanos;
-        final long delayEnd = frame.endNanos;
+        final long delayStart = frameEnd - delayNanos[idx];
 
         // Intersect the delay interval with the query range
         final long overlapStart = Math.max(delayStart, startSystemNanos);
-        final long overlapEnd = Math.min(delayEnd, endSystemNanos);
+        final long overlapEnd = Math.min(frameEnd, endSystemNanos);
 
         if (overlapEnd > overlapStart) {
           totalDelayNanos += (overlapEnd - overlapStart);
           delayFrameCount++;
         }
       }
-    }
 
-    final double delaySeconds = totalDelayNanos / 1e9d;
-    return new SentryFramesDelayResult(delaySeconds, delayFrameCount);
-  }
-
-  private void pruneOldFrames(final long currentNanos) {
-    final long cutoff = currentNanos - MAX_FRAME_AGE_NANOS;
-    delayedFrames.headSet(new DelayedFrame(cutoff)).clear();
-  }
-
-  private static class DelayedFrame implements Comparable<DelayedFrame> {
-    final long startNanos;
-    final long endNanos;
-    final long delayNanos;
-
-    /** Sentinel constructor for set range queries (tailSet/headSet). */
-    DelayedFrame(final long timestampNanos) {
-      this(timestampNanos, timestampNanos, 0);
-    }
-
-    DelayedFrame(final long startNanos, final long endNanos, final long delayNanos) {
-      this.startNanos = startNanos;
-      this.endNanos = endNanos;
-      this.delayNanos = delayNanos;
-    }
-
-    @Override
-    public int compareTo(final @NotNull DelayedFrame o) {
-      int cmp = Long.compare(this.endNanos, o.endNanos);
-      if (cmp != 0) return cmp;
-      return Long.compare(this.startNanos, o.startNanos);
+      final double delaySeconds = totalDelayNanos / 1e9d;
+      return new SentryFramesDelayResult(delaySeconds, delayFrameCount);
     }
   }
 

@@ -13,10 +13,8 @@ import io.sentry.SpanDataConvention;
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector;
 import io.sentry.protocol.MeasurementValue;
 import io.sentry.util.AutoClosableReentrantLock;
-import java.util.Iterator;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -59,14 +57,13 @@ public final class SpanFrameMetricsCollector
                 .compareTo(o2.getSpanContext().getSpanId().toString());
           });
 
-  // all collected frames, sorted by frame end time
-  // this is a concurrent set, as the frames are added on the main thread,
-  // but span starts/finish may happen on any thread
-  // the list only holds Frames, but in order to query for a specific span NanoTimeStamp is used
-  private final @NotNull ConcurrentSkipListSet<Frame> frames = new ConcurrentSkipListSet<>();
+  // Leaf lock guarding `frames` only; never held across SDK, span, or listener calls.
+  private final @NotNull AutoClosableReentrantLock framesLock = new AutoClosableReentrantLock();
+  // All collected slow/frozen frames, sorted by frame end time. Guarded by `framesLock`.
+  private final @NotNull FrameBuffer frames = new FrameBuffer();
 
   // assume 60fps until we get a value reported by the system
-  private long lastKnownFrameDurationNanos = 16_666_666L;
+  private volatile long lastKnownFrameDurationNanos = 16_666_666L;
 
   public SpanFrameMetricsCollector(
       final @NotNull SentryAndroidOptions options,
@@ -130,7 +127,10 @@ public final class SpanFrameMetricsCollector
       } else {
         // otherwise only remove old/irrelevant frames
         final @NotNull ISpan oldestSpan = runningSpans.first();
-        frames.headSet(new Frame(toNanoTime(oldestSpan.getStartDate()))).clear();
+        final long oldestSpanStartNanos = toNanoTime(oldestSpan.getStartDate());
+        try (final @NotNull ISentryLifecycleToken ignored2 = framesLock.acquire()) {
+          frames.removeBefore(oldestSpanStartNanos);
+        }
       }
     }
   }
@@ -158,45 +158,10 @@ public final class SpanFrameMetricsCollector
       final @NotNull SentryFrameMetrics frameMetrics = new SentryFrameMetrics();
 
       long frameDurationNanos = lastKnownFrameDurationNanos;
-
-      if (!frames.isEmpty()) {
-        // determine relevant start in frames list
-        final Iterator<Frame> iterator = frames.tailSet(new Frame(spanStartNanos)).iterator();
-
-        //noinspection WhileLoopReplaceableByForEach
-        while (iterator.hasNext()) {
-          final @NotNull Frame frame = iterator.next();
-
-          if (frame.startNanos > spanEndNanos) {
-            break;
-          }
-
-          if (frame.startNanos >= spanStartNanos && frame.endNanos <= spanEndNanos) {
-            // if the frame is contained within the span, add it 1:1 to the span metrics
-            frameMetrics.addFrame(
-                frame.durationNanos, frame.delayNanos, frame.isSlow, frame.isFrozen);
-          } else if ((spanStartNanos > frame.startNanos && spanStartNanos < frame.endNanos)
-              || (spanEndNanos > frame.startNanos && spanEndNanos < frame.endNanos)) {
-            // span start or end are within frame
-            // calculate the intersection
-            final long durationBeforeSpan = Math.max(0, spanStartNanos - frame.startNanos);
-            final long delayBeforeSpan =
-                Math.max(0, durationBeforeSpan - frame.expectedDurationNanos);
-            final long delayWithinSpan =
-                Math.min(frame.delayNanos - delayBeforeSpan, spanDurationNanos);
-
-            final long frameStart = Math.max(spanStartNanos, frame.startNanos);
-            final long frameEnd = Math.min(spanEndNanos, frame.endNanos);
-            final long frameDuration = frameEnd - frameStart;
-            frameMetrics.addFrame(
-                frameDuration,
-                delayWithinSpan,
-                SentryFrameMetricsCollector.isSlow(frameDuration, frame.expectedDurationNanos),
-                SentryFrameMetricsCollector.isFrozen(frameDuration));
-          }
-
-          frameDurationNanos = frame.expectedDurationNanos;
-        }
+      try (final @NotNull ISentryLifecycleToken ignored2 = framesLock.acquire()) {
+        frameDurationNanos =
+            frames.collectInto(
+                spanStartNanos, spanEndNanos, spanDurationNanos, frameMetrics, frameDurationNanos);
       }
 
       int totalFrameCount = frameMetrics.getSlowFrozenFrameCount();
@@ -236,7 +201,9 @@ public final class SpanFrameMetricsCollector
         frameMetricsCollector.stopCollection(listenerId);
         listenerId = null;
       }
-      frames.clear();
+      try (final @NotNull ISentryLifecycleToken ignored2 = framesLock.acquire()) {
+        frames.clear();
+      }
       runningSpans.clear();
     }
   }
@@ -251,26 +218,23 @@ public final class SpanFrameMetricsCollector
       boolean isFrozen,
       float refreshRate) {
 
-    // buffer is full, skip adding new frames for now
-    // once a span finishes, the buffer will trimmed
-    if (frames.size() > MAX_FRAMES_COUNT) {
-      return;
-    }
-
     final long expectedFrameDurationNanos =
         (long) ((double) ONE_SECOND_NANOS / (double) refreshRate);
     lastKnownFrameDurationNanos = expectedFrameDurationNanos;
 
-    if (isSlow || isFrozen) {
+    if (!isSlow && !isFrozen) {
+      return;
+    }
+
+    try (final @NotNull ISentryLifecycleToken ignored = framesLock.acquire()) {
       frames.add(
-          new Frame(
-              frameStartNanos,
-              frameEndNanos,
-              durationNanos,
-              delayNanos,
-              isSlow,
-              isFrozen,
-              expectedFrameDurationNanos));
+          frameStartNanos,
+          frameEndNanos,
+          durationNanos,
+          delayNanos,
+          isSlow,
+          isFrozen,
+          expectedFrameDurationNanos);
     }
   }
 
@@ -330,7 +294,236 @@ public final class SpanFrameMetricsCollector
     return System.nanoTime() - shiftInNanos;
   }
 
-  private static class Frame implements Comparable<Frame> {
+  /**
+   * Ring buffer of slow/frozen frames sorted by {@code endNanos}. All access must be guarded by
+   * {@link #framesLock}.
+   */
+  private static final class FrameBuffer {
+    private static final int INITIAL_CAPACITY = 64;
+    private static final @NotNull Frame[] EMPTY = new Frame[0];
+
+    private @NotNull Frame[] buffer = EMPTY;
+    private int head = 0;
+    private int size = 0;
+
+    void add(
+        final long startNanos,
+        final long endNanos,
+        final long durationNanos,
+        final long delayNanos,
+        final boolean isSlow,
+        final boolean isFrozen,
+        final long expectedDurationNanos) {
+      if (size >= MAX_FRAMES_COUNT) {
+        return;
+      }
+
+      if (size > 0) {
+        final int cap = buffer.length;
+        int lastIdx = head + size - 1;
+        if (lastIdx >= cap) {
+          lastIdx -= cap;
+        }
+        final @Nullable Frame last = buffer[lastIdx];
+        if (last != null) {
+          if (endNanos == last.endNanos) {
+            return;
+          }
+          if (endNanos < last.endNanos) {
+            insertSorted(
+                new Frame(
+                    startNanos,
+                    endNanos,
+                    durationNanos,
+                    delayNanos,
+                    isSlow,
+                    isFrozen,
+                    expectedDurationNanos));
+            return;
+          }
+        }
+      }
+
+      if (size == buffer.length) {
+        grow();
+      }
+      final int cap = buffer.length;
+      int tail = head + size;
+      if (tail >= cap) {
+        tail -= cap;
+      }
+      buffer[tail] =
+          new Frame(
+              startNanos,
+              endNanos,
+              durationNanos,
+              delayNanos,
+              isSlow,
+              isFrozen,
+              expectedDurationNanos);
+      size++;
+    }
+
+    private void insertSorted(final @NotNull Frame frame) {
+      final int lo = lowerBound(frame.endNanos);
+      final int cap = buffer.length;
+      if (lo < size) {
+        int idx = head + lo;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        final @Nullable Frame existing = buffer[idx];
+        if (existing != null && existing.endNanos == frame.endNanos) {
+          return;
+        }
+      }
+      if (size == cap) {
+        grow();
+      }
+      final int newCap = buffer.length;
+      for (int i = size; i > lo; i--) {
+        int dst = head + i;
+        if (dst >= newCap) {
+          dst -= newCap;
+        }
+        int src = head + i - 1;
+        if (src >= newCap) {
+          src -= newCap;
+        }
+        buffer[dst] = buffer[src];
+      }
+      int pos = head + lo;
+      if (pos >= newCap) {
+        pos -= newCap;
+      }
+      buffer[pos] = frame;
+      size++;
+    }
+
+    private void grow() {
+      final int oldCap = buffer.length;
+      final int newCap = oldCap == 0 ? INITIAL_CAPACITY : Math.min(oldCap * 2, MAX_FRAMES_COUNT);
+      final @NotNull Frame[] newBuf = new Frame[newCap];
+      if (size > 0) {
+        final int firstPart = Math.min(size, oldCap - head);
+        System.arraycopy(buffer, head, newBuf, 0, firstPart);
+        final int secondPart = size - firstPart;
+        if (secondPart > 0) {
+          System.arraycopy(buffer, 0, newBuf, firstPart, secondPart);
+        }
+      }
+      buffer = newBuf;
+      head = 0;
+    }
+
+    void removeBefore(final long cutoffNanos) {
+      final int cap = buffer.length;
+      while (size > 0) {
+        final @Nullable Frame first = buffer[head];
+        if (first != null && first.endNanos >= cutoffNanos) {
+          break;
+        }
+        buffer[head] = null;
+        if (++head == cap) {
+          head = 0;
+        }
+        size--;
+      }
+    }
+
+    void clear() {
+      final int cap = buffer.length;
+      for (int i = 0; i < size; i++) {
+        int idx = head + i;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        buffer[idx] = null;
+      }
+      head = 0;
+      size = 0;
+    }
+
+    /** First logical index in [0, size) whose frame has {@code endNanos >= targetEndNanos}. */
+    private int lowerBound(final long targetEndNanos) {
+      final int cap = buffer.length;
+      int lo = 0;
+      int hi = size;
+      while (lo < hi) {
+        final int mid = (lo + hi) >>> 1;
+        int idx = head + mid;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        final @Nullable Frame frame = buffer[idx];
+        if (frame == null || frame.endNanos < targetEndNanos) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      return lo;
+    }
+
+    long collectInto(
+        final long spanStartNanos,
+        final long spanEndNanos,
+        final long spanDurationNanos,
+        final @NotNull SentryFrameMetrics frameMetrics,
+        long frameDurationNanos) {
+      if (size == 0) {
+        return frameDurationNanos;
+      }
+
+      final int cap = buffer.length;
+      final int lo = lowerBound(spanStartNanos);
+
+      for (int i = lo; i < size; i++) {
+        int idx = head + i;
+        if (idx >= cap) {
+          idx -= cap;
+        }
+        final @Nullable Frame frame = buffer[idx];
+        if (frame == null) {
+          continue;
+        }
+
+        if (frame.startNanos > spanEndNanos) {
+          break;
+        }
+
+        if (frame.startNanos >= spanStartNanos && frame.endNanos <= spanEndNanos) {
+          // if the frame is contained within the span, add it 1:1 to the span metrics
+          frameMetrics.addFrame(
+              frame.durationNanos, frame.delayNanos, frame.isSlow, frame.isFrozen);
+        } else if ((spanStartNanos > frame.startNanos && spanStartNanos < frame.endNanos)
+            || (spanEndNanos > frame.startNanos && spanEndNanos < frame.endNanos)) {
+          // span start or end are within frame
+          // calculate the intersection
+          final long durationBeforeSpan = Math.max(0, spanStartNanos - frame.startNanos);
+          final long delayBeforeSpan =
+              Math.max(0, durationBeforeSpan - frame.expectedDurationNanos);
+          final long delayWithinSpan =
+              Math.min(frame.delayNanos - delayBeforeSpan, spanDurationNanos);
+
+          final long frameStart = Math.max(spanStartNanos, frame.startNanos);
+          final long frameEnd = Math.min(spanEndNanos, frame.endNanos);
+          final long frameDuration = frameEnd - frameStart;
+          frameMetrics.addFrame(
+              frameDuration,
+              delayWithinSpan,
+              SentryFrameMetricsCollector.isSlow(frameDuration, frame.expectedDurationNanos),
+              SentryFrameMetricsCollector.isFrozen(frameDuration));
+        }
+
+        frameDurationNanos = frame.expectedDurationNanos;
+      }
+
+      return frameDurationNanos;
+    }
+  }
+
+  private static final class Frame {
     private final long startNanos;
     private final long endNanos;
     private final long durationNanos;
@@ -338,10 +531,6 @@ public final class SpanFrameMetricsCollector
     private final boolean isSlow;
     private final boolean isFrozen;
     private final long expectedDurationNanos;
-
-    Frame(final long timestampNanos) {
-      this(timestampNanos, timestampNanos, 0, 0, false, false, 0);
-    }
 
     Frame(
         final long startNanos,
@@ -358,11 +547,6 @@ public final class SpanFrameMetricsCollector
       this.isSlow = isSlow;
       this.isFrozen = isFrozen;
       this.expectedDurationNanos = expectedFrameDurationNanos;
-    }
-
-    @Override
-    public int compareTo(final @NotNull Frame o) {
-      return Long.compare(this.endNanos, o.endNanos);
     }
   }
 }
