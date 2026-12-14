@@ -2061,23 +2061,25 @@ class ReplayIntegrationTest {
     whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
       stored += it.arguments[0] as Bitmap
     }
+    lateinit var replay: ReplayIntegration
     val captureStrategy =
       mock<CaptureStrategy> {
         doAnswer {
-            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
-              fixture.replayCache,
-              1720693523997,
-            )
+            val store = it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit
+            replay.replayExecutor.submit { store(fixture.replayCache, 1720693523997) }
           }
           .whenever(mock)
           .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
       }
-    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
     replay.register(fixture.scopes, fixture.options)
     replay.start()
+    val executorHeld = CountDownLatch(1)
+    replay.replayExecutor.submit { executorHeld.await(10, TimeUnit.SECONDS) }
     replay.onScreenshotRecorded(ByteArray(8), 2, 1)
 
     replay.stop()
+    executorHeld.countDown()
     replay.replayExecutor.submit {}!!.get(10, TimeUnit.SECONDS)
 
     assertThat(stored).hasSize(1)
