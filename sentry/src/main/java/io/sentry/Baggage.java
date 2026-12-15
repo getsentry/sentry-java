@@ -48,12 +48,16 @@ public final class Baggage {
   private final @NotNull ConcurrentHashMap<String, String> keyValues;
   private final @NotNull AutoClosableReentrantLock keyValuesLock = new AutoClosableReentrantLock();
 
-  private @Nullable Double sampleRate;
-  private @Nullable Double sampleRand;
+  private volatile @Nullable Double sampleRate;
+  private volatile @Nullable Double sampleRand;
 
   private final @Nullable String thirdPartyHeader;
-  private boolean mutable;
+  private volatile boolean mutable;
   private final boolean shouldFreeze;
+  // Cached encoded header string when frozen (!mutable) and no third-party header is prepended.
+  // Invalidated under keyValuesLock whenever forceSet* mutates a frozen baggage.
+  private volatile @Nullable String cachedHeaderString;
+  private int headerVersion = 0;
   final @NotNull ILogger logger;
 
   @NotNull
@@ -262,6 +266,16 @@ public final class Baggage {
   // < 24.
   @SuppressWarnings("JdkObsolete")
   public @NotNull String toHeaderString(@Nullable String thirdPartyBaggageHeaderString) {
+    final boolean hasThirdParty =
+        thirdPartyBaggageHeaderString != null && !thirdPartyBaggageHeaderString.isEmpty();
+    final boolean isFrozen = !mutable;
+    if (isFrozen && !hasThirdParty) {
+      final @Nullable String cached = cachedHeaderString;
+      if (cached != null) {
+        return cached;
+      }
+    }
+
     final StringBuilder sb = new StringBuilder();
     String separator = "";
     int listMemberCount = 0;
@@ -273,7 +287,9 @@ public final class Baggage {
     }
 
     final Set<String> keys;
+    final int versionSnapshot;
     try (final @NotNull ISentryLifecycleToken ignored = keyValuesLock.acquire()) {
+      versionSnapshot = headerVersion;
       keys = new TreeSet<>(Collections.list(keyValues.keys()));
     }
     keys.add(DSCKeys.SAMPLE_RATE);
@@ -326,13 +342,41 @@ public final class Baggage {
         }
       }
     }
-    return sb.toString();
+    final @NotNull String result = sb.toString();
+    if (isFrozen && !hasThirdParty) {
+      try (final @NotNull ISentryLifecycleToken ignored = keyValuesLock.acquire()) {
+        if (!mutable && headerVersion == versionSnapshot) {
+          cachedHeaderString = result;
+        }
+      }
+    }
+    return result;
   }
 
   // temp fix for JDK 21: The Charset overload requires Java 10.
   @SuppressWarnings("JdkObsolete")
   private String encode(final @NotNull String value) throws UnsupportedEncodingException {
-    return URLEncoder.encode(value, CHARSET).replaceAll("\\+", "%20");
+    if (isUrlEncoderSafeAscii(value)) {
+      return value;
+    }
+    return URLEncoder.encode(value, CHARSET).replace("+", "%20");
+  }
+
+  private static boolean isUrlEncoderSafeAscii(final @NotNull String value) {
+    final int len = value.length();
+    for (int i = 0; i < len; i++) {
+      final char c = value.charAt(i);
+      if (!((c >= 'a' && c <= 'z')
+          || (c >= 'A' && c <= 'Z')
+          || (c >= '0' && c <= '9')
+          || c == '-'
+          || c == '_'
+          || c == '.'
+          || c == '*')) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // temp fix for JDK 21: The Charset overload requires Java 10.
@@ -429,7 +473,11 @@ public final class Baggage {
 
   @ApiStatus.Internal
   public void forceSetSampleRate(final @Nullable Double sampleRate) {
-    this.sampleRate = sampleRate;
+    try (final @NotNull ISentryLifecycleToken ignored = keyValuesLock.acquire()) {
+      this.sampleRate = sampleRate;
+      this.cachedHeaderString = null;
+      this.headerVersion++;
+    }
   }
 
   @ApiStatus.Internal
@@ -468,7 +516,11 @@ public final class Baggage {
   @ApiStatus.Internal
   public void forceSetReplayId(final @NotNull SentryId replayId) {
     if (!SentryId.EMPTY_ID.equals(replayId)) {
-      keyValues.put(DSCKeys.REPLAY_ID, replayId.toString());
+      try (final @NotNull ISentryLifecycleToken ignored = keyValuesLock.acquire()) {
+        keyValues.put(DSCKeys.REPLAY_ID, replayId.toString());
+        this.cachedHeaderString = null;
+        this.headerVersion++;
+      }
     }
   }
 
@@ -508,7 +560,12 @@ public final class Baggage {
         final @Nullable String value = keyValue.getValue();
         if (!DSCKeys.ALL.contains(key)) {
           if (value != null) {
-            final @NotNull String unknownKey = key.replaceFirst(SENTRY_BAGGAGE_PREFIX, "");
+            final int prefixIdx = key.indexOf(SENTRY_BAGGAGE_PREFIX);
+            final @NotNull String unknownKey =
+                prefixIdx >= 0
+                    ? key.substring(0, prefixIdx)
+                        + key.substring(prefixIdx + SENTRY_BAGGAGE_PREFIX.length())
+                    : key;
             unknown.put(unknownKey, value);
           }
         }

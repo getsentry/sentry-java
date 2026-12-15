@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,7 +106,7 @@ public final class NetworkDetailCaptureUtils {
     // If there are deny patterns and URL matches any, don't capture.
     if (networkDetailDenyUrls != null) {
       for (String pattern : networkDetailDenyUrls) {
-        if (pattern != null && url.matches(pattern)) {
+        if (pattern != null && matchesPattern(url, pattern)) {
           return false;
         }
       }
@@ -117,12 +119,29 @@ public final class NetworkDetailCaptureUtils {
 
     // If there are allow patterns, URL must match at least one
     for (String pattern : networkDetailAllowUrls) {
-      if (pattern != null && url.matches(pattern)) {
+      if (pattern != null && matchesPattern(url, pattern)) {
         return true;
       }
     }
 
     return false;
+  }
+
+  private static final int MAX_CACHED_PATTERNS = 256;
+  private static final ConcurrentHashMap<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
+
+  private static boolean matchesPattern(final @NotNull String url, final @NotNull String regex) {
+    if (".*".equals(regex) && url.indexOf('\n') < 0 && url.indexOf('\r') < 0) {
+      return true;
+    }
+    Pattern compiled = PATTERN_CACHE.get(regex);
+    if (compiled == null) {
+      compiled = Pattern.compile(regex);
+      if (PATTERN_CACHE.size() < MAX_CACHED_PATTERNS) {
+        PATTERN_CACHE.putIfAbsent(regex, compiled);
+      }
+    }
+    return compiled.matcher(url).matches();
   }
 
   @VisibleForTesting
