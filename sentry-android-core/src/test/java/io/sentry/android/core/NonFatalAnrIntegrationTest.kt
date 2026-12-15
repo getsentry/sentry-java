@@ -16,8 +16,8 @@ import io.sentry.android.core.hang.HangRecordingListener
 import io.sentry.android.core.internal.util.AndroidThreadChecker
 import io.sentry.internal.hints.NonErrored
 import io.sentry.util.HintUtils
-import io.sentry.vendor.pcg.Random
 import io.sentry.util.SentryRandom
+import io.sentry.vendor.pcg.Random
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import org.junit.Rule
