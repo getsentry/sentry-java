@@ -39,7 +39,7 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  *                     ArgumentSource
  *        Custom mapper              Built-in mappers
  *   ┌────────────────────┐        ┌───────────────────────┐
- *   │ HostArgumentSource │        │ KotlinxArgumentSource │
+ *   │ HostArgumentSource │        │   KotlinxArguments    │
  *   │  (plain host map)  │        │   (drives encoder)    │
  *   └────────┬───────────┘        └────────┬──────────────┘
  *            │                             │ via
@@ -60,8 +60,10 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  *           │      violation (e.g., depth)  │ throws ──▶│ DropArgumentsException │
  *           └───────────────────────────────┘           └────────────────────────┘
  *
- *   Note: BackStackConverter.ArgumentSanitizer owns the ArgumentBudget. It
- *   selects the ArgumentSource based on the mapper the host app provides.
+ *   Note: KotlinxArguments encodes each entry into a plain map, using an
+ *   ArgumentBudget per entry. BackStackConverter.ArgumentSanitizer then writes
+ *   the map from any mapper, built-in or custom, via HostArgumentSource, using
+ *   one ArgumentBudget for the whole back stack update.
  * ```
  */
 internal interface ArgumentSink {

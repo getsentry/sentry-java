@@ -118,6 +118,13 @@ internal enum class ArgumentDropReason(
   }
 }
 
+/**
+ * Limits on the arguments Sentry records for back stack entries.
+ *
+ * `SerialNameAndProperties` also applies the character and value limits to each entry by itself,
+ * before the entry counts toward the limits for the whole update. An entry that exceeds one by
+ * itself loses only its own arguments; older entries keep theirs.
+ */
 internal object ArgumentConstraints {
 
   /**
