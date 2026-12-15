@@ -19,7 +19,8 @@ Boot an emulator or device, then run:
 
 Versions come from `gradle/dependency-matrix.versions.toml`. Both floor and latestStable run in R8 full mode; floor also runs in compat mode
 to cover older named-companion rules. Each APK is launched once per mapper (`--es mapper SerialName` or `SerialNameAndProperties`), and
-each launch must report `RESULT=PASS`.
+each launch must report `RESULT=PASS`. A launch that reports nothing within 30s is retried once, after the script prints what the device
+was doing.
 
 CI also runs the module's unit tests against latestStable.
 

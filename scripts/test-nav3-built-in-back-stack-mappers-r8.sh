@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Verifies BackStackEntryMapper.SerialName and SerialNameAndProperties in R8-minified builds on a
 # booted emulator or device. Each APK is launched once per mapper.
 # See sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check/README.md.
@@ -7,13 +7,18 @@
 #   test-nav3-built-in-back-stack-mappers-r8.sh             Build all APKs, then run them.
 #   test-nav3-built-in-back-stack-mappers-r8.sh build DIR   Build all APKs into DIR.
 #   test-nav3-built-in-back-stack-mappers-r8.sh run DIR     Install and run every APK built into DIR.
-set -euo pipefail
+set -eu
 
 module="nav3-built-in-back-stack-mappers-r8-check"
 moduleDir="sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check"
 appId="io.sentry.tests.nav3.r8"
 tag="NAV3_R8_CHECK"
-mappers=(SerialName SerialNameAndProperties)
+mappers="SerialName SerialNameAndProperties"
+# A launch reports in about 2s. The Activity reports at most 5s after its first composition, even
+# if SentryNavEffect never records the back stack.
+resultTimeoutSeconds=30
+# A launch that reports nothing in time is retried: a real failure logs RESULT=FAIL or crashes.
+launchAttempts=2
 
 copyApk() {
   cp "${moduleDir}/build/outputs/apk/release/nav3-built-in-back-stack-mappers-r8-check-release.apk" "$1"
@@ -25,14 +30,13 @@ apkDirIn() {
 }
 
 build() {
-  local outDir
   outDir="$(apkDirIn "$1")"
   mkdir -p "$outDir"
   # Otherwise run() would also run APKs for versions no longer tested.
   rm -f "$outDir"/*.apk
   for mode in full compat; do
-    local fullMode=true
-    [[ "$mode" == "compat" ]] && fullMode=false
+    fullMode=true
+    [ "$mode" = "compat" ] && fullMode=false
     echo "Building R8 $mode mode APK (kotlinx floor)..."
     ./gradlew -p sentry-android-integration-tests ":${module}:assembleRelease" "-Pandroid.enableR8.fullMode=${fullMode}"
     copyApk "${outDir}/${mode}.apk"
@@ -40,7 +44,7 @@ build() {
     # Compat mode keeps more than full mode, so it's only tested with the floor, where it changes
     # the outcome for named companion objects (kotlinx.serialization's own R8 rules only cover them
     # from 1.10.0 on).
-    [[ "$mode" == "compat" ]] && continue
+    [ "$mode" = "compat" ] && continue
 
     echo "Building R8 $mode mode APK (kotlinx latestStable)..."
     ./gradlew -p sentry-android-integration-tests ":${module}:assembleRelease" \
@@ -49,61 +53,94 @@ build() {
   done
 }
 
-# Installs and launches APK $1 to check mapper $2, prints its check's output, and fails unless the
-# check passed.
-runApk() {
-  local apk="$1"
-  local mapper="$2"
-  adb uninstall "$appId" > /dev/null 2>&1 || true
-  adb install "$apk" > /dev/null || return 1
+# Prints what the device was doing during a launch that reported nothing, to tell a launch that
+# never started from an app that hung or was killed.
+printNoResultDiagnostics() {
+  printf 'No RESULT within %ss. am start -W printed:\n%s\n' "$resultTimeoutSeconds" "$startOutput"
+  if windows="$(adb shell dumpsys window windows)"; then
+    printf '%s\n' "$windows" | grep -E 'mCurrentFocus|mFocusedApp' || true
+  fi
+  echo "Log since the launch (ActivityManager, and warnings or worse from any tag):"
+  if launchLog="$(adb logcat -d -b main -b system -b crash -v time 'ActivityManager:I' '*:W')"; then
+    printf '%s\n' "$launchLog" | tail -n 150
+  fi
+}
+
+# Launches the installed app to check mapper $1 and prints its check's output. Returns 0 if the
+# check passed, 1 if it failed or crashed, and 2 if it reported nothing in time.
+launch() {
+  launchMapper="$1"
   # Leaves only this launch's lines in the log, so the previous launch's RESULT=PASS or crash can't
   # be read as this one's.
-  adb logcat -b main -b crash -c || return 1
-  adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" --es mapper "$mapper" \
-    > /dev/null || return 1
-
-  local output=""
-  for _ in $(seq 1 60); do
-    output="$(adb logcat -d -s "${tag}:I" | grep "${tag}" || true)"
-    if grep -q "RESULT=" <<< "$output"; then
-      break
-    fi
-    if adb logcat -d -b crash | grep -q "$appId"; then
-      break
-    fi
-    sleep 1
-  done
-
-  if [[ -n "$output" ]]; then
-    sed -E "s/^.*${tag}: //" <<< "$output"
-  fi
-  if ! grep -q "RESULT=PASS" <<< "$output"; then
-    adb logcat -d -b crash | grep -A 20 "$appId" || true
+  adb logcat -b main -b system -b crash -c || return 1
+  if ! startOutput="$(adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" --es mapper "$launchMapper")"; then
+    printf '%s\n' "$startOutput"
     return 1
   fi
+
+  output=""
+  crashLog=""
+  elapsed=0
+  while [ "$elapsed" -lt "$resultTimeoutSeconds" ]; do
+    tagLog="$(adb logcat -d -s "${tag}:I")" || return 1
+    output="$(printf '%s\n' "$tagLog" | tr -d '\r' | sed -n "s/^.*${tag}: //p")"
+    case "$output" in *RESULT=*) break ;; esac
+    crashLog="$(adb logcat -d -b crash)" || return 1
+    case "$crashLog" in *"$appId"*) break ;; esac
+    crashLog=""
+    sleep 1
+    elapsed=$((elapsed + 1))
+  done
+
+  if [ -n "$output" ]; then
+    printf '%s\n' "$output"
+  fi
+  case "$output" in
+    *RESULT=PASS*) ;;
+    *RESULT=*) return 1 ;;
+    *)
+      if [ -n "$crashLog" ]; then
+        printf '%s\n' "$crashLog"
+        return 1
+      fi
+      printNoResultDiagnostics
+      return 2
+      ;;
+  esac
   # The Activity checks SerialName if the extra is missing, so a launch that passed for the wrong
   # mapper would otherwise go unnoticed.
-  if ! sed -E "s/^.*${tag}: //" <<< "$output" | tr -d '\r' | grep -qx "MAPPER=${mapper}"; then
-    echo "Expected MAPPER=${mapper}, but the Activity checked another mapper."
+  if ! printf '%s\n' "$output" | grep -qx "MAPPER=${launchMapper}"; then
+    echo "Expected MAPPER=${launchMapper}, but the Activity checked another mapper."
     return 1
   fi
 }
 
-run() {
-  local apkDir
-  apkDir="$(apkDirIn "$1")"
-  local failed=0
-  shopt -s nullglob
-  local apks=("$apkDir"/*.apk)
-  if [[ ${#apks[@]} -eq 0 ]]; then
-    echo "No APKs found in $apkDir"
-    exit 1
-  fi
+# Installs APK $1 and launches it to check mapper $2, and fails unless the check passed.
+runApk() {
+  adb uninstall "$appId" > /dev/null 2>&1 || true
+  adb install "$1" > /dev/null || return 1
+  attempt=1
+  while :; do
+    status=0
+    launch "$2" || status=$?
+    if [ "$status" -ne 2 ] || [ "$attempt" -ge "$launchAttempts" ]; then
+      return "$status"
+    fi
+    attempt=$((attempt + 1))
+    echo "Retrying the launch (attempt $attempt of $launchAttempts)..."
+    adb shell am force-stop "$appId" || return 1
+  done
+}
 
-  for apk in "${apks[@]}"; do
-    local name
+run() {
+  apkDir="$(apkDirIn "$1")"
+  failed=0
+  found=0
+  for apk in "$apkDir"/*.apk; do
+    [ -e "$apk" ] || continue
+    found=1
     name="$(basename "$apk" .apk)"
-    for mapper in "${mappers[@]}"; do
+    for mapper in $mappers; do
       echo "=== $name ($mapper)"
       if ! runApk "$apk" "$mapper"; then
         echo "FAILED: $name ($mapper)"
@@ -111,8 +148,12 @@ run() {
       fi
     done
   done
+  if [ "$found" -eq 0 ]; then
+    echo "No APKs found in $apkDir"
+    exit 1
+  fi
 
-  if [[ $failed -ne 0 ]]; then
+  if [ "$failed" -ne 0 ]; then
     echo "Nav3 Built-in Back Stack Mappers R8 check failed."
     exit 1
   fi
