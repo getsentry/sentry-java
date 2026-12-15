@@ -73,8 +73,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.jetbrains.annotations.ApiStatus
 
-public class ReplayIntegration
 @HybridSdkApi
+@ApiStatus.Internal
+public class ReplayIntegration
 constructor(
   private val context: Context,
   private val dateProvider: ICurrentDateProvider,
@@ -172,8 +173,6 @@ constructor(
    * that size from the app's window, as it does for its own recorder. With it off, nothing sizes
    * the recorder until [onConfigurationChanged] is called.
    */
-  @ApiStatus.Internal
-  @HybridSdkApi
   public fun setRecorder(recorder: Recorder?) {
     if (isEnabled.get()) {
       options.logger.log(
@@ -525,7 +524,6 @@ constructor(
     )
   }
 
-  @HybridSdkApi
   override fun onScreenshotRecorded(bitmap: Bitmap) {
     var screen: String? = null
     scopes?.configureScope { screen = it.screen?.substringAfterLast('.') }
@@ -540,8 +538,6 @@ constructor(
    * the pixels are copied into a bitmap and stored on the replay's own thread. A frame that arrives
    * while the replay is stopped or paused is dropped.
    */
-  @ApiStatus.Internal
-  @HybridSdkApi
   override fun onScreenshotRecorded(pixels: ByteArray, width: Int, height: Int) {
     val current = state.get()
     if (current.lifecycleState != STARTED && current.lifecycleState != RESUMED) {
@@ -868,7 +864,6 @@ constructor(
     }
   }
 
-  @HybridSdkApi
   public fun onConfigurationChanged(config: ScreenshotRecorderConfig) {
     val current = state.get()
     if (!isEnabled.get() || !current.isRecording) {
