@@ -82,13 +82,14 @@ fun compatibilityLogChecks(logger: RecordingLogger): List<Check> {
 }
 
 /**
- * The prefixes of the messages the mapper logs when its compatibility check fails, or a built-in
- * mapper can't be created.
+ * The prefixes of the messages the mapper logs when one of its compatibility checks fails, or a
+ * built-in mapper can't be created.
  *
  * See `KotlinxMapperDiagnostics` and `BuiltInBackStackEntryMappers` in sentry-android-navigation3.
  */
 private val COMPATIBILITY_MESSAGE_PREFIXES =
   listOf(
     "Nav3 couldn't verify kotlinx.serialization compatibility",
+    "Nav3 SerialNameAndProperties is incompatible",
     "Nav3 built-in mapper creation failed",
   )

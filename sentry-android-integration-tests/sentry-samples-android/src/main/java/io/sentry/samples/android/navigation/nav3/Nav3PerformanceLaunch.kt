@@ -10,7 +10,7 @@ import android.content.Intent
  * applied first, then [mapperMode] and [integrationMode], then [run] starts. For example:
  * ```
  * adb shell am start -n io.sentry.samples.android.debug/io.sentry.samples.android.navigation.nav3.Nav3Activity \
- *   --es nav3_perf_preset capture_100_of_100 --es nav3_perf_mapper_mode serial_name \
+ *   --es nav3_perf_preset capture_25_of_100 --es nav3_perf_mapper_mode serial_name \
  *   --es nav3_perf_run ab_comparison
  * ```
  *

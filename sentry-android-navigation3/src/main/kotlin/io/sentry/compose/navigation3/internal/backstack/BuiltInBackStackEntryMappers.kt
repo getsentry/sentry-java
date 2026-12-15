@@ -22,7 +22,8 @@ internal object BuiltInBackStackEntryMappers {
    * A built-in [BackStackEntryMapper] for apps that use kotlinx.serialization and only need to
    * track the serial name of each of their back stack entries (and not each entry's properties).
    *
-   * Falls back to [UnavailableBackStackEntryMapper] if the kotlinx mapper can't be created.
+   * Falls back to [UnavailableBackStackEntryMapper] if the underlying kotlinx mapper can't be
+   * created.
    *
    * See [BackStackEntryMapper.SerialName] for more details.
    */
@@ -31,6 +32,21 @@ internal object BuiltInBackStackEntryMappers {
     // SentryNavEffect is careful to call serialName.map() only from an effect.
     DeferredBackStackEntryMapper {
       create(logger) { KotlinxBackStackEntryMapper(logger = logger) }
+    }
+
+  /**
+   * Like [serialName], but also returns the properties of each back stack entry as Sentry
+   * arguments.
+   *
+   * Falls back to [UnavailableBackStackEntryMapper] if the underlying kotlinx mapper can't be
+   * created.
+   *
+   * See [BackStackEntryMapper.SerialNameAndProperties] for more details.
+   */
+  val serialNameAndProperties: DeferredBackStackEntryMapper =
+    // Deferred for the same reason as serialName.
+    DeferredBackStackEntryMapper {
+      create(logger) { KotlinxBackStackEntryMapper(includeProperties = true, logger = logger) }
     }
 
   /**
@@ -68,7 +84,11 @@ internal object BuiltInBackStackEntryMappers {
    * properties.
    */
   fun unknownEntryReason(backStackEntry: Any): UnknownEntryReason? =
+    // Custom mappers may delegate to any of our built-in mappers, so we check all of them. The
+    // order doesn't matter because they share the same encoding infrastructure and so generate
+    // the same UnknownEntryReason for a given entry type.
     serialName.unknownEntryReason(backStackEntry)
+      ?: serialNameAndProperties.unknownEntryReason(backStackEntry)
 }
 
 /**

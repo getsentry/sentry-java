@@ -1,4 +1,4 @@
-// Checks BackStackEntryMapper.SerialName in R8-minified release builds. See README.md.
+// Checks the built-in BackStackEntryMappers in R8-minified release builds. See README.md.
 plugins {
   id("com.android.application")
   alias(libs.plugins.kotlin.android)

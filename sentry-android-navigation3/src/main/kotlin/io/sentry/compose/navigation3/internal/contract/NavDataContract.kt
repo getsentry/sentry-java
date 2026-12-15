@@ -96,7 +96,7 @@ internal enum class UnknownEntryReason(val serializedValue: String) {
 }
 
 /**
- * Why host-provided arguments were unavailable in emitted nav state.
+ * Why a back stack entry's arguments were unavailable in emitted nav state.
  *
  * Recorded under [ARGUMENT_DROP_REASON_KEY].
  */
@@ -107,6 +107,7 @@ internal enum class ArgumentDropReason(
 
   CHARACTER_LIMIT("max_character_limit_exceeded", exhaustsUpdateBudget = true),
   DUPLICATE_KEY("duplicate_key"),
+  ENCODING_FAILED("encoding_failed"),
   INVALID_STRUCTURE("invalid_structure"),
   MAX_COUNT("max_argument_count_exceeded", exhaustsUpdateBudget = true),
   SANITIZATION_FAILED("sanitization_failed");
@@ -117,6 +118,13 @@ internal enum class ArgumentDropReason(
   }
 }
 
+/**
+ * Limits on the arguments Sentry records for back stack entries.
+ *
+ * `SerialNameAndProperties` also applies the character and value limits to each entry by itself,
+ * before the entry counts toward the limits for the whole update. An entry that exceeds one by
+ * itself loses only its own arguments; older entries keep theirs.
+ */
 internal object ArgumentConstraints {
 
   /**

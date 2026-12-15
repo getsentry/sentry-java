@@ -35,6 +35,8 @@ class BuiltInBackStackEntryMappersTest {
 
   @Serializable @SerialName("Home") data object Home
 
+  @Serializable @SerialName("Detail") data class Detail(val id: String)
+
   data class NotSerializable(val id: String)
 
   @Serializable @SerialName("NamedBySerialName") private data object NamedBySerialName
@@ -42,6 +44,12 @@ class BuiltInBackStackEntryMappersTest {
   private data object UnnamedBySerialName
 
   private data object NeverMappedBySerialName
+
+  @Serializable
+  @SerialName("NamedBySerialNameAndProperties")
+  private data object NamedBySerialNameAndProperties
+
+  private data object UnnamedBySerialNameAndProperties
 
   private val kotlinxMapper = BackStackEntryMapper<Any> { SentryBackStackEntry("Kotlinx") }
   private val logger = mock<ILogger>()
@@ -103,6 +111,65 @@ class BuiltInBackStackEntryMappersTest {
     assertThat(race.unavailableTypeWarnings).isEqualTo(1)
   }
 
+  // serialNameAndProperties
+
+  @Test
+  fun `serialNameAndProperties - records properties as arguments`() {
+    val mapper = BuiltInBackStackEntryMappers.serialNameAndProperties
+
+    val mapped = listOf(Home, Detail("1")).map(mapper::map)
+
+    assertThat(mapped)
+      .containsExactly(
+        SentryBackStackEntry("Home"),
+        SentryBackStackEntry("Detail", mapOf("id" to "1")),
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `serialNameAndProperties - returns the same mapper on every access`() {
+    assertThat(BuiltInBackStackEntryMappers.serialNameAndProperties)
+      .isSameInstanceAs(BuiltInBackStackEntryMappers.serialNameAndProperties)
+  }
+
+  @Test
+  fun `serialNameAndProperties - is a different mapper from serialName`() {
+    assertThat(BuiltInBackStackEntryMappers.serialNameAndProperties)
+      .isNotSameInstanceAs(BuiltInBackStackEntryMappers.serialName)
+  }
+
+  @Test
+  fun `serialNameAndProperties - doesn't create the kotlinx mapper when read`() {
+    val classLoader = KotlinxMapperHidingClassLoader()
+
+    classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(classLoader.wasKotlinxMapperRequested).isFalse()
+  }
+
+  @Test
+  fun `serialNameAndProperties - maps entries to null when the kotlinx mapper can't be loaded`() {
+    val classLoader = KotlinxMapperHidingClassLoader()
+
+    val mapper = classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(mapper.map(Home)).isNull()
+    assertThat(classLoader.wasKotlinxMapperRequested).isTrue()
+  }
+
+  @Test
+  fun `serialNameAndProperties - maps entries to null when kotlinx serialization is missing`() {
+    val classLoader = KotlinxMapperHidingClassLoader(hidesKotlinx = true)
+    val entry = classLoader.notSerializableEntry("1")
+
+    val mapper = classLoader.companionMapper("getSerialNameAndProperties")
+
+    assertThat(mapper.map("home")).isNull()
+    assertThat(mapper.map(entry)).isNull()
+    assertThat(classLoader.wasKotlinxRequested).isTrue()
+  }
+
   // unknownEntryReason()
 
   @Test
@@ -110,6 +177,15 @@ class BuiltInBackStackEntryMappersTest {
     BuiltInBackStackEntryMappers.serialName.map(UnnamedBySerialName)
 
     val reason = BuiltInBackStackEntryMappers.unknownEntryReason(UnnamedBySerialName)
+
+    assertThat(reason).isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
+  }
+
+  @Test
+  fun `unknownEntryReason() - returns the reason serialNameAndProperties couldn't name entries of the type`() {
+    BuiltInBackStackEntryMappers.serialNameAndProperties.map(UnnamedBySerialNameAndProperties)
+
+    val reason = BuiltInBackStackEntryMappers.unknownEntryReason(UnnamedBySerialNameAndProperties)
 
     assertThat(reason).isEqualTo(UnknownEntryReason.ENTRY_NOT_ANNOTATED)
   }
@@ -124,14 +200,23 @@ class BuiltInBackStackEntryMappersTest {
   }
 
   @Test
-  fun `unknownEntryReason() - returns null for an entry type serialName hasn't been asked to map`() {
+  fun `unknownEntryReason() - returns null for an entry type serialNameAndProperties named`() {
+    BuiltInBackStackEntryMappers.serialNameAndProperties.map(NamedBySerialNameAndProperties)
+
+    val reason = BuiltInBackStackEntryMappers.unknownEntryReason(NamedBySerialNameAndProperties)
+
+    assertThat(reason).isNull()
+  }
+
+  @Test
+  fun `unknownEntryReason() - returns null for an entry type no built-in mapper has been asked to map`() {
     val reason = BuiltInBackStackEntryMappers.unknownEntryReason(NeverMappedBySerialName)
 
     assertThat(reason).isNull()
   }
 
   @Test
-  fun `unknownEntryReason() - doesn't create the kotlinx mapper before serialName maps an entry`() {
+  fun `unknownEntryReason() - doesn't create a kotlinx mapper before a built-in mapper maps an entry`() {
     val classLoader = KotlinxMapperHidingClassLoader()
 
     val reason = classLoader.builtInUnknownEntryReason(Home)
