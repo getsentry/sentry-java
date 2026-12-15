@@ -11,6 +11,7 @@
 
 ### Features
 
+- Nav3: Add `BackStackEntryMapper.SerialName`, a convenience mapper that names back stack entries after their [serial names](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html) ([#6703](https://github.com/getsentry/sentry-java/pull/6703))
 - Non-fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6721](https://github.com/getsentry/sentry-java/pull/6721))
   See the [non-fatal ANR SDK docs](https://docs.sentry.io/platforms/android/) for a complete overview of this feature.
   - Enable the feature via options:
@@ -23,6 +24,14 @@
   ```xml
   <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
   ```
+
+### Behavioral Changes
+
+- Nav3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
+
+### Improvements
+
+- Nav3: Record why a back stack entry is `/unknown` via an `unknown_entry_reason` next to it in the Sentry UI ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
 
 ### Fixes
 
