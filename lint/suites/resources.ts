@@ -40,18 +40,11 @@ export default {
     ),
     unitlessQuantity: yesNo(
       "Do the new lines add a numeric field, parameter, or method for a time or size whose name has no " +
-        "unit (`Ms`, `Millis`, `Nanos`, `Seconds`, `Bytes`) and whose type does not carry one?",
+        "unit (`Ms`, `Millis`, `Nanos`, `Seconds`, `Bytes`) and whose type does not carry one? A name " +
+        "that overrides or mirrors an existing SDK or third-party API is not a finding.",
       "A time or size quantity has no unit in its name or type.",
       "Every new time or size quantity names its unit, or there are none.",
       "Add the unit to the name, for example `timeoutMs` or `maxSizeBytes`.",
-    ),
-    unclearClock: yesNo(
-      "Do the new lines add a timestamp or duration without making clear (by name, type, or comment) " +
-        "whether it comes from the wall clock or a monotonic clock?",
-      "A new time value leaves its clock type unclear.",
-      "The new lines add no time values, or each one makes its clock clear.",
-      "Use `EpochClock` for wall-clock timestamps and `MonotonicTicker` for durations, and make the clock " +
-        "clear in the name.",
     ),
     unexplainedWorkaround: yesNo(
       "Do the new lines add code whose reason is not obvious and that a future maintainer would likely " +

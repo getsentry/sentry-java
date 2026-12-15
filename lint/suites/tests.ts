@@ -10,9 +10,9 @@ export default {
     // A `com.android.test` module keeps its tests in `src/main`.
     "sentry-android-integration-tests/sentry-uitest-android-macrobenchmark/src/main/**/*.kt",
   ],
-  // The config ignores the UI test modules for the SDK suites; lint their tests again here. Matching
-  // only `src` keeps their build outputs ignored.
-  ignores: ["!sentry-android-integration-tests/*/src/**"],
+  // The config ignores the UI test modules and the test helpers for the SDK suites; lint their tests
+  // again here. Matching only `src` keeps build outputs ignored.
+  ignores: ["!sentry-android-integration-tests/*/src/**", "!sentry-test-support/src/test/**"],
   rules: {
     hollowAssertion: yesNo(
       "Does a new or changed test have assertions that would still pass if the behavior its name " +

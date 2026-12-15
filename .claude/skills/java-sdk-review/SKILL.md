@@ -18,7 +18,7 @@ Other reviewers already cover the rest. Do not report:
   and code, banned calls or imports (detekt, Error Prone, Android Lint), compile errors, `.api`
   formatting or manual edits, PR title format, or missing changelog entries (Danger).
 - Rules the `decision-model-linter` checks from one file's changed lines, such as broad catches,
-  PII gating, and test assertions. See `lint/suites/`.
+  PII gating, fail-closed scrubbing and masking, and test assertions. See `lint/suites/`.
 - Anything the diff did not introduce or make worse. Existing code that breaks a rule is not
   precedent, but it is not this PR's finding either.
 
@@ -178,9 +178,9 @@ Internal refactors that keep behavior the same do not need new tests.
   swallow them, and must not capture an error the global handlers will also report. Automatic
   instrumentation must not emit quota-consuming events or SDK logs for non-failure signals unless
   explicitly opt-in.
-- Check sibling integration modules for PII and data-collection parity, and keep masking fail-closed
-  when reflective inspection fails. When catching `Throwable` or `LinkageError` around customer
-  code, log only the error class, not the raw `Throwable` or message if it can carry user data.
+- Check sibling integration modules for PII and data-collection parity. When catching `Throwable` or
+  `LinkageError` around customer code, log only the error class, not the raw `Throwable` or message
+  if it can carry user data.
 - When the SDK drops data early (rate limit, sampling, backoff, full queue), it records a client
   report with the matching discard reason.
 

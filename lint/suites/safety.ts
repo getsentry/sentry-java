@@ -8,45 +8,72 @@ import { yesNo } from "../yes-no.ts";
 export default {
   files: MAIN_SOURCES,
   rules: {
-    unjustifiedBroadCatch: yesNo(
-      "Do the new lines add a catch of `Throwable`, `Exception`, `RuntimeException`, or `Error` (in " +
-        "Java, or Kotlin `catch (e: Exception)` and `runCatching`) that does not both call " +
-        "`ExceptionUtils.rethrowIfFatal` first and carry a comment saying why the catch must be broad? A " +
-        "catch whose comment says it must also catch `LinkageError` (such as `NoSuchMethodError` from an " +
-        "old optional dependency) does not need `rethrowIfFatal`, which would rethrow exactly that.",
-      "A new broad catch is missing the `rethrowIfFatal` call, the comment explaining why it is broad, or both.",
-      "No new broad catch, or every new broad catch rethrows fatal errors and explains why it is broad, or " +
-        "its comment says it must also catch `LinkageError`.",
-      "Catch the narrowest type the guarded code can throw. A broad catch is only for boundaries such as " +
-        "public API entry points, calls into another process, or the body of a task submitted to an " +
-        "executor; it must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why it is " +
-        "broad and what happens on failure.",
-    ),
-    swallowedException: yesNo(
-      "Do the new lines add a catch block that neither rethrows, logs through the SDK logger " +
-        "(`options.getLogger()` or a logger field), nor handles the failure in a way a comment explains?",
-      "A new catch block silently drops the exception.",
-      "Every new catch block rethrows, logs through the SDK logger, or handles the failure with an explanation.",
-      "Don't swallow the exception silently. Log it with `options.getLogger().log(...)` so the failure can " +
-        "be diagnosed, and say what the customer sees when it fires.",
-    ),
+    // One rule for every catch block, so one bad catch gets one finding with one piece of advice.
+    catchBlock: {
+      prompt:
+        "Which best describes the catch blocks the new lines add? If several apply, pick the first in this " +
+        "list. `ExceptionUtils.rethrowIfFatal` rethrows `VirtualMachineError`, `ThreadDeath`, and every " +
+        "`LinkageError`, and restores the interrupt flag of an `InterruptedException`.",
+      values: [
+        {
+          value: "OPTIONAL_DEPENDENCY_BROAD",
+          description:
+            "A call into an optional (`compileOnly`) dependency is guarded by a broad catch that calls " +
+            "`rethrowIfFatal`, which rethrows the `LinkageError` thrown when the dependency is missing.",
+          report:
+            "Check once whether the dependency is available (`LoadClass`, `Platform`) and catch the specific " +
+            "`LinkageError` subclass (`NoClassDefFoundError`, `NoSuchMethodError`). `rethrowIfFatal` " +
+            "rethrows it and crashes the app when the dependency is missing.",
+          severity: "warn",
+        },
+        {
+          value: "BROAD_UNJUSTIFIED",
+          description:
+            "A new catch of `Throwable`, `Exception`, `RuntimeException`, or `Error` (or Kotlin " +
+            "`runCatching`) doesn't call `rethrowIfFatal` first, or has no comment saying why it must be " +
+            "broad. A catch whose comment says it must also catch `LinkageError` needs no `rethrowIfFatal`.",
+          report:
+            "Catch the narrowest type the guarded code can throw. A broad catch is only for boundaries such " +
+            "as public API entry points, calls into another process, or the body of a task submitted to an " +
+            "executor; it must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why it is " +
+            "broad and what happens on failure.",
+          severity: "warn",
+        },
+        {
+          value: "INTERRUPT_LOST",
+          description:
+            "A new catch of `InterruptedException` neither calls `Thread.currentThread().interrupt()` nor " +
+            "`rethrowIfFatal`, nor rethrows it.",
+          report: "Call `Thread.currentThread().interrupt()` so callers up the stack see the interrupt.",
+          severity: "warn",
+        },
+        {
+          value: "SILENT",
+          description:
+            "A new catch neither rethrows nor handles the failure, and no comment says what the customer " +
+            "sees when it fires. Logging alone is not handling: the SDK logger is silent unless `debug` is on.",
+          report:
+            "Say in a comment what the customer sees when this fires (event dropped, feature disabled, ...), " +
+            "or handle the failure. Log through `options.getLogger()` too, so it can be diagnosed with " +
+            "`debug` on.",
+          severity: "warn",
+        },
+        {
+          value: "FINE",
+          description:
+            "The new lines add no catch block, or every new catch is narrow or justified as above and " +
+            "rethrows, handles, or explains its failure.",
+        },
+      ],
+    },
     lostExecutorException: yesNo(
-      "Do the new lines submit or schedule a task (`execute`, `submit`, `schedule*`) on an executor where " +
-        "an exception thrown by the task would be lost, because the task doesn't catch and log it and " +
-        "nobody reads the returned `Future`?",
+      "Do the new lines submit or schedule a task (`submit`, `schedule*`) on an executor and discard the " +
+        "returned `Future` (not stored, returned, or passed on), with a task body shown in the lines that " +
+        "doesn't catch its exceptions?",
       "A task's exception would be lost: the task doesn't catch it, and nobody reads the returned `Future`.",
       "The new lines submit no task, or the task catches and logs its exceptions, or the `Future` is read.",
       "The executor keeps the exception in a `Future` nobody reads, so the failure vanishes and can leave " +
-        "state broken. Catch inside the task and log through `options.getLogger()`. The task body is a " +
-        "boundary, so the catch must call `ExceptionUtils.rethrowIfFatal(t)` first and say in a comment why " +
-        "it is broad.",
-    ),
-    interruptedException: yesNo(
-      "Do the new lines handle `InterruptedException` inside a broad catch, or catch it without calling " +
-        "`Thread.currentThread().interrupt()`?",
-      "`InterruptedException` is caught without restoring the interrupt flag, or only via a broad catch.",
-      "The new lines do not catch `InterruptedException`, or catch it in its own clause and restore the flag.",
-      "Catch `InterruptedException` in its own clause and call `Thread.currentThread().interrupt()`.",
+        "state broken. Catch inside the task, which is a boundary where a broad catch is allowed.",
     ),
     throwsBeforeTry: yesNo(
       "Do the new lines put code that can throw (`!!`, casts, parsing, lookups) just before a `try` block " +
@@ -74,21 +101,13 @@ export default {
       "Gate new personal data behind `options.isSendDefaultPii()`; it must not be sent by default.",
     ),
     scrubberFailsOpen: yesNo(
-      "Do the new lines scrub or redact sensitive data in a way that passes the original value, or parts " +
-        "of it, through when the input cannot be parsed?",
-      "A scrubber passes data through when it cannot parse its input.",
-      "The new lines add no scrubbing, or the scrubbing redacts the whole value when parsing fails.",
-      "Fail closed: when the input cannot be parsed reliably, redact the whole value.",
-    ),
-    optionalDependencyProbe: yesNo(
-      "Do the new lines guard a call into an optional (`compileOnly`) dependency with a broad catch, or " +
-        "with try/catch at each call site, instead of checking once whether the class is available and " +
-        "catching the specific `LinkageError` subclass?",
-      "An optional dependency is probed with a broad catch or per-call try/catch.",
-      "No optional dependency is probed in the new lines, or it is checked once with a specific LinkageError.",
-      "Check availability once up front (`LoadClass`, `Platform`) and catch the specific `LinkageError` " +
-        "subclass (`NoClassDefFoundError`, `NoSuchMethodError`). A broad catch with `rethrowIfFatal` " +
-        "rethrows every `LinkageError` and crashes the app when the dependency is missing.",
+      "Do the new lines scrub, redact, or mask sensitive data in a way that passes the original value, or " +
+        "parts of it, through when the input cannot be parsed or inspected (for example when reflection " +
+        "fails)?",
+      "A scrubber or mask passes data through when it cannot parse or inspect its input.",
+      "The new lines add no scrubbing or masking, or they redact the whole value when parsing or " +
+        "inspection fails.",
+      "Fail closed: when the input cannot be parsed or inspected reliably, redact or mask the whole value.",
     ),
   },
 } satisfies Suite;
