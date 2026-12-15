@@ -7,8 +7,14 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import kotlinx.serialization.KSerializer
 
-/** Builds arguments from back stack entries using kotlinx.serialization. */
-internal object KotlinxArguments {
+/**
+ * Builds arguments from back stack entries using kotlinx.serialization.
+ *
+ * Note that this object isn't itself an
+ * [ArgumentSource][io.sentry.compose.navigation3.internal.common.ArgumentSource]. Instead, [encode]
+ * creates one for each entry, writes it to a sink of its own, and returns the resulting map.
+ */
+internal object KotlinxArgumentSource {
 
   /**
    * The arguments of an entry whose properties can't be encoded, e.g., because the app's

@@ -21,7 +21,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.encodeStructure
 import org.junit.Test
 
-class KotlinxArgumentsTest {
+class KotlinxArgumentSourceTest {
 
   @Serializable data class Values(val values: List<Int>)
 
@@ -191,10 +191,10 @@ class KotlinxArgumentsTest {
 
   @Test
   fun `UNENCODABLE - is only the encoding failure`() {
-    assertThat(KotlinxArguments.UNENCODABLE).isEqualTo(encodingFailed)
+    assertThat(KotlinxArgumentSource.UNENCODABLE).isEqualTo(encodingFailed)
   }
 
   @Suppress("UNCHECKED_CAST")
   private fun <T : Any> encode(serializer: KSerializer<T>, entry: T): Map<String, Any?> =
-    KotlinxArguments.encode(entry, serializer as KSerializer<Any>) { failures += it }
+    KotlinxArgumentSource.encode(entry, serializer as KSerializer<Any>) { failures += it }
 }

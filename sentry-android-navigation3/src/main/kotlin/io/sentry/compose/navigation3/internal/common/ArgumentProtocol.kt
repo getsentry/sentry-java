@@ -36,16 +36,19 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  *
  * Here are the moving parts:
  * ```text
- *                     ArgumentSource
- *        Custom mapper              Built-in mappers
- *   ┌────────────────────┐        ┌───────────────────────┐
- *   │ HostArgumentSource │        │   KotlinxArguments    │
- *   │  (plain host map)  │        │   (drives encoder)    │
- *   └────────┬───────────┘        └────────┬──────────────┘
- *            │                             │ via
- *            │        KotlinxPropertiesEncoder + SensitiveKeyFilter
- *            │                             │
- *            └──────────────┬──────────────┘
+ *      Custom mapper       SerialNameAndProperties
+ *            │          ┌───────────────────────────┐
+ *            │          │   KotlinxArgumentSource   │
+ *            │          │  (drives encoder, writes  │
+ *            │          │      to its own sink)     │
+ *            │          └─────────────┬─────────────┘
+ *            │ plain map              │ plain map
+ *            └──────────────┬─────────┘
+ *                           ▼
+ *                ┌─────────────────────┐
+ *                │ HostArgumentSource  │
+ *                │ (any mapper's map)  │
+ *                └──────────┬──────────┘
  *                           ▼
  *           ┌───────────────────────────────┐
  *           │         ArgumentSink          │
@@ -59,12 +62,11 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  *           │   • prevents constraint       │           ┌────────────────────────┐
  *           │      violation (e.g., depth)  │ throws ──▶│ DropArgumentsException │
  *           └───────────────────────────────┘           └────────────────────────┘
- *
- *   Note: KotlinxArguments encodes each entry into a plain map, using an
- *   ArgumentBudget per entry. BackStackConverter.ArgumentSanitizer then writes
- *   the map from any mapper, built-in or custom, via HostArgumentSource, using
- *   one ArgumentBudget for the whole back stack update.
  * ```
+ *
+ * Note: we walk arguments twice for SerialNameAndProperties. Doing so greatly simplifies our code
+ * by allowing `ArgumentSanitizer` to treat every mapper's arguments identically. The cost is
+ * bounded by the argument limits and the cap on captured back stack entries.
  */
 internal interface ArgumentSink {
 
