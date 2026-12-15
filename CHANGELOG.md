@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Reduce allocations and eliminate quadratic child-span scans in `SentryTracer` by replacing `CopyOnWriteArrayList` with a lock-guarded `ArrayList` and `O(1)` completion tracking ([#6938](https://github.com/getsentry/sentry-java/pull/6938))
+
 ### Fixes
 
 - Android: Count deep sleep in breadcrumb, screenshot and view hierarchy debounce windows, so the first low-memory or battery breadcrumb after a long Doze is no longer dropped ([#6590](https://github.com/getsentry/sentry-java/pull/6590))
