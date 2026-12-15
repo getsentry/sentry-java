@@ -173,6 +173,10 @@ run() {
     exit 1
   fi
 
+  # Corrupted memory can crash any process, so a passing run needs to show whether there was any.
+  adb logcat -b kernel -d |
+    awk '/Bad page state/ { bad++ } END { printf "Kernel log: %d bad memory pages in %d lines\n", bad, NR }' || true
+
   for apk in "${apks[@]}"; do
     local name
     name="$(basename "$apk" .apk)"

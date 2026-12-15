@@ -111,7 +111,8 @@ jobs:
           disable-spellchecker: true
           # A new API 23 emulator is still encrypting its storage when it reports that it booted, then
           # restarts Android, which can interrupt a launch.
-          emulator-options: -memory 4096 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
+          # More than 3072 MB puts memory above the 4 GB address, where this image's kernel corrupts it.
+          emulator-options: -memory 3072 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
           script: ./scripts/test-nav3-built-in-back-stack-mappers-r8.sh run "${{ env.APK_DIR }}"
 
       - name: Upload diagnostics
