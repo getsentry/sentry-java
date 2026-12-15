@@ -35,6 +35,10 @@
 
 - Nav3: Record why a back stack entry is `/unknown` via an `unknown_entry_reason` next to it in the Sentry UI ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
 
+### Internal
+
+- Session Replay: Mark `ReplayIntegration` as `@ApiStatus.Internal`. Use `Sentry.replay()` and `SentryReplayOptions` to control Session Replay ([#6941](https://github.com/getsentry/sentry-java/pull/6941))
+
 ### Fixes
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
