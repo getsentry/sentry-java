@@ -109,7 +109,9 @@ jobs:
           arch: x86_64
           disable-animations: true
           disable-spellchecker: true
-          emulator-options: -memory 4096 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          # A new API 23 emulator is still encrypting its storage when it reports that it booted, then
+          # restarts Android, which can interrupt a launch.
+          emulator-options: -memory 4096 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
           script: ./scripts/test-nav3-built-in-back-stack-mappers-r8.sh run "${{ env.APK_DIR }}"
 
       - name: Upload diagnostics
