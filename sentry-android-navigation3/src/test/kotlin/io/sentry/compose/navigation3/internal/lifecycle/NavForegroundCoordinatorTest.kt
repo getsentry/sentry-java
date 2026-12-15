@@ -34,7 +34,8 @@ class NavForegroundCoordinatorTest {
   private var providesScope = true
   private val calls = mutableListOf<String>()
   private lateinit var callbacks: ActivityLifecycleCallbacks
-  private val coordinator = NavForegroundCoordinator()
+  private val trace = mutableListOf<String>()
+  private val coordinator = NavForegroundCoordinator(tracer = { _, line -> trace += line() })
 
   private val scopes =
     mock<IScopes>().also {
@@ -133,6 +134,19 @@ class NavForegroundCoordinatorTest {
     assertThat(calls)
       .containsExactly("publish first", "unpublish first", "publish second")
       .inOrder()
+  }
+
+  @Test
+  fun `traces activities while no nav root is registered`() {
+    val owner = TestOwner(RESUMED)
+    val activity = activity(owner.lifecycle)
+    register("root", owner, activity).dispose()
+    trace.clear()
+
+    callbacks.onActivityDestroyed(activity)
+
+    assertThat(trace)
+      .containsExactly("${activity.debugName} destroyed; front: no nav root in no Activity")
   }
 
   @Test

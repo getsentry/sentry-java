@@ -48,6 +48,9 @@ internal class NavForegroundCoordinator(
   /** Weak, as this coordinator outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
+  /** The scopes last registered with, whose options say where to trace Activity events. */
+  private var tracingScopes: IScopes? = null
+
   /** How many nav roots have registered under each name, to number them in traces. */
   private val registrationsByName = mutableMapOf<String, Int>()
 
@@ -86,6 +89,7 @@ internal class NavForegroundCoordinator(
     val lifecycle = rootInfo.lifecycle
     val activity = rootInfo.activity
     val name = rootInfo.name ?: "NavRoot"
+    tracingScopes = scopes
 
     if (lifecycle.currentState == Lifecycle.State.DESTROYED) {
       trace(scopes.options) { "$name not registered (its lifecycle is already destroyed)" }
@@ -132,9 +136,10 @@ internal class NavForegroundCoordinator(
   /** Records [event] in [foreground] by running [block]. */
   private fun record(event: String, block: () -> Unit) {
     block()
-    registrations.firstOrNull()?.let { first ->
-      trace(first.options) {
-        "$event; front: ${foreground.frontRoot ?: "no nav root"} in ${foreground.frontActivity}"
+    tracingScopes?.let { scopes ->
+      trace(scopes.options) {
+        val root = foreground.frontRoot ?: "no nav root"
+        "$event; front: $root in ${foreground.frontActivity ?: "no Activity"}"
       }
     }
   }
