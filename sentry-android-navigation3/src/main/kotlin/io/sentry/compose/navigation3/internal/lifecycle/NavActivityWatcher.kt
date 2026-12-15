@@ -46,6 +46,10 @@ import android.os.Bundle
 internal class NavActivityWatcher(
   private val onActivityCreatedOrResumed: (activity: Activity, event: ActivityEvent) -> Unit,
   private val onActivityDestroyed: (activity: Activity) -> Unit,
+  /** Called before the Activity's Fragments pause. */
+  private val onActivityPaused: (activity: Activity) -> Unit = {},
+  /** Called before the Activity's Fragments are destroyed, and before [onActivityDestroyed]. */
+  private val onActivityDestroying: (activity: Activity) -> Unit = {},
   /** The API level whose callbacks to rely on. Only tests pass one other than the device's. */
   private val apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
@@ -92,7 +96,9 @@ internal class NavActivityWatcher(
 
     override fun onActivityStarted(activity: Activity) = Unit
 
-    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) {
+      this@NavActivityWatcher.onActivityPaused(activity)
+    }
 
     override fun onActivityStopped(activity: Activity) = Unit
 
@@ -100,6 +106,7 @@ internal class NavActivityWatcher(
 
     // Covers API levels below 29, which don't call onActivityPostDestroyed.
     override fun onActivityDestroyed(activity: Activity) {
+      onActivityDestroying(activity)
       if (apiLevel < Build.VERSION_CODES.Q) {
         this@NavActivityWatcher.onActivityDestroyed(activity)
       }

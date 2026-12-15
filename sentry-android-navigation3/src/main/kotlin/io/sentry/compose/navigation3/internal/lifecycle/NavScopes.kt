@@ -63,7 +63,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val coordinator: NavLeaseCoordinator,
+  private val coordinator: INavCoordinator,
 ) : INavScopes {
 
   override val options: SentryOptions

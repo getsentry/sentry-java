@@ -41,8 +41,10 @@ import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
+import io.sentry.compose.navigation3.internal.lifecycle.INavCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -67,7 +69,14 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class SentryNavEffectLifecycleIntegrationTest {
+open class SentryNavEffectLifecycleIntegrationTest {
+
+  internal open fun newCoordinator(): INavCoordinator = NavLeaseCoordinator()
+
+  @Before
+  fun setUp() {
+    Fixture.newCoordinator = ::newCoordinator
+  }
 
   @After
   fun tearDown() {
@@ -1415,7 +1424,7 @@ class SentryNavEffectLifecycleIntegrationTest {
 
     val scope = Scope(options)
     val scopes = Scopes(scope, Scope(options), Scope(options), "navigation lifecycle test")
-    val coordinator = NavLeaseCoordinator()
+    val coordinator = newCoordinator()
     val navOptions = SentryNavOptions()
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 
@@ -1528,6 +1537,8 @@ class SentryNavEffectLifecycleIntegrationTest {
 
     companion object {
       var current: Fixture? = null
+
+      lateinit var newCoordinator: () -> INavCoordinator
 
       fun require(): Fixture = checkNotNull(current) { "Fixture.create() was not called" }
 

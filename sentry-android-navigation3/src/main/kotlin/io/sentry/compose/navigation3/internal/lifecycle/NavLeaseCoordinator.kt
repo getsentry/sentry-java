@@ -48,7 +48,7 @@ internal class NavLeaseCoordinator(
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
    */
   apiLevel: Int = Build.VERSION.SDK_INT,
-) {
+) : INavCoordinator {
 
   /** A list of all possible leaseholders. */
   private val candidates = mutableListOf<Candidate>()
@@ -85,7 +85,7 @@ internal class NavLeaseCoordinator(
    *
    * Returns `null` if the lifecycle is already destroyed.
    */
-  fun register(
+  override fun register(
     scopes: IScopes,
     rootInfo: NavRootInfo,
     publisher: INavStatePublisher,

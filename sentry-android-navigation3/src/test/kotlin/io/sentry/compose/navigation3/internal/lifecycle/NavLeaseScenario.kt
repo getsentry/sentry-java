@@ -20,6 +20,7 @@ import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
 import java.io.File
 import kotlin.reflect.KClass
+import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -41,8 +42,8 @@ import org.mockito.kotlin.whenever
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
 internal fun leaseScenario(name: String, description: String, block: NavLeaseScenario.() -> Unit) {
-  collectedScenarioNames.get()?.let {
-    it += name
+  collectedScenarios.get()?.let {
+    it += CollectedScenario(name, block)
     return
   }
 
@@ -59,6 +60,11 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
     }
   val file = File(GOLDEN_DIRECTORY, "$name.txt")
 
+  checkGolden(file, transcript)
+}
+
+/** Checks that [file] holds [transcript], or writes it there when updating the golden files. */
+internal fun checkGolden(file: File, transcript: String) {
   if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
     check(System.getenv("CI") == null) {
       "-P$UPDATE_GOLDENS_PROPERTY rewrites the golden files instead of checking them, so CI " +
@@ -87,19 +93,26 @@ private const val GOLDEN_DIRECTORY = "src/test/resources/nav-lease-goldens"
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-/** While set, [leaseScenario] adds its scenario's name here instead of running the scenario. */
-private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
+internal class CollectedScenario(val name: String, val block: NavLeaseScenario.() -> Unit)
 
-/** Runs [block] and returns the names of the scenarios it defines, without running them. */
-internal fun collectScenarioNames(block: () -> Unit): List<String> {
-  val names = mutableListOf<String>()
-  collectedScenarioNames.set(names)
+/** While set, [leaseScenario] adds its scenario here instead of running it. */
+private val collectedScenarios = ThreadLocal<MutableList<CollectedScenario>?>()
+
+/** Returns the scenarios [NavLeaseGoldenTest] defines, without running them. */
+internal fun collectScenarios(): List<CollectedScenario> {
+  val scenarios = mutableListOf<CollectedScenario>()
+  collectedScenarios.set(scenarios)
   try {
-    block()
+    val tests = NavLeaseGoldenTest()
+    NavLeaseGoldenTest::class
+      .java
+      .declaredMethods
+      .filter { it.isAnnotationPresent(Test::class.java) }
+      .forEach { it.invoke(tests) }
   } finally {
-    collectedScenarioNames.remove()
+    collectedScenarios.remove()
   }
-  return names
+  return scenarios
 }
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
@@ -108,7 +121,7 @@ private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
 private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 
 /** The API levels each scenario runs at. */
-private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
+internal val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
  * A sequence of Activity, Fragment, and nav root events run against a [NavLeaseCoordinator].
@@ -130,7 +143,10 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
  * API 29+, after.
  */
-internal class NavLeaseScenario(private val apiLevel: Int) {
+internal class NavLeaseScenario(
+  private val apiLevel: Int,
+  newCoordinator: (NavLeaseTracer, apiLevel: Int) -> INavCoordinator = ::NavLeaseCoordinator,
+) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -157,13 +173,13 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
 
   private val coordinator =
-    NavLeaseCoordinator(
-      apiLevel = apiLevel,
-      tracer = { _, line ->
+    newCoordinator(
+      NavLeaseTracer { _, line ->
         val traced = line()
         // The coordinator indents its decisions under the event they respond to.
         lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
       },
+      apiLevel,
     )
 
   private val application = mock<Application>()
@@ -171,6 +187,11 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
   /** Labels of the nav roots whose nav state is published, in publication order. */
   private val published = linkedSetOf<String>()
+
+  /** What each step did to the scope, for comparing coordinators. */
+  val outcomes = mutableListOf<StepOutcome>()
+
+  private val publisherCalls = mutableListOf<String>()
 
   private val roots = mutableListOf<NavRoot>()
   private val registrationsByName = mutableMapOf<String, Int>()
@@ -203,7 +224,9 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
   private fun step(description: String, action: () -> Unit) {
     lines += "▶ $description"
+    publisherCalls.clear()
     action()
+    outcomes += StepOutcome(description, publisherCalls.toList(), published.toList())
     val state = describeState()
     if (state != lastState) {
       lines += "    = $state"
@@ -224,6 +247,9 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
+
+    /** Whether this handle's content is in a dialog window above [activity]'s own window. */
+    open val isInDialogWindow: Boolean = false
 
     open fun create() = move("creates", CREATED)
 
@@ -249,7 +275,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      * composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
-      val root = NavRoot(name, lifecycle, activity)
+      val root = NavRoot(name, lifecycle, activity, isInDialogWindow)
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
           Lifecycle.Event.ON_CREATE -> root.attach()
@@ -303,6 +329,13 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     override fun resume() =
       move("resumes", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
 
+    /** ON_PAUSE, then paused callbacks. */
+    override fun pause() =
+      step("Android pauses $name") {
+        lifecycle.currentState = STARTED
+        callbacks.toList().forEach { it.onActivityPaused(activity) }
+      }
+
     /**
      * ON_DESTROY, then destroyed callbacks, then the destruction of the Fragments this Activity
      * still hosts, then post-destroyed (API 29+) callbacks.
@@ -325,10 +358,18 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     /** A Fragment named [name] that this Activity hosts, in the INITIALIZED state. */
     fun fragment(name: String): FragmentHandle = FragmentHandle(name, this).also { fragments += it }
+
+    /** Like [fragment], but for a `DialogFragment`, whose content is in a dialog window. */
+    fun dialogFragment(name: String): FragmentHandle =
+      FragmentHandle(name, this, isInDialogWindow = true).also { fragments += it }
   }
 
   /** A Fragment, whose lifecycle a scenario moves on its own, apart from its host Activity's. */
-  inner class FragmentHandle(name: String, host: ActivityHandle) : LifecycleHandle(name) {
+  inner class FragmentHandle(
+    name: String,
+    host: ActivityHandle,
+    override val isInDialogWindow: Boolean = false,
+  ) : LifecycleHandle(name) {
 
     private val owner =
       object : LifecycleOwner {
@@ -346,6 +387,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     private val name: String,
     private val lifecycle: Lifecycle,
     private val activity: Activity,
+    private val isInDialogWindow: Boolean,
   ) {
 
     val label: String
@@ -367,7 +409,11 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        coordinator.register(scopes, NavRootInfo(lifecycle, activity, name), Publisher(label))
+        coordinator.register(
+          scopes,
+          NavRootInfo(lifecycle, activity, name, isInDialogWindow),
+          Publisher(label),
+        )
       registration?.onBackStackUpdate()
     }
 
@@ -389,17 +435,28 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     override fun publishTo(scope: IScope) {
       published += label
+      publisherCalls += "publish $label"
     }
 
-    override fun retryTransactionPublication(scope: IScope) = Unit
+    override fun retryTransactionPublication(scope: IScope) {
+      publisherCalls += "retry $label"
+    }
 
     override fun unpublishFrom(scope: IScope) {
       published -= label
+      publisherCalls += "unpublish $label"
     }
 
     override fun onUnregistered(scope: IScope?) = Unit
   }
 }
+
+/** What [step] of a scenario did: the [calls] to publishers, and what was [published] after it. */
+internal data class StepOutcome(
+  val step: String,
+  val calls: List<String>,
+  val published: List<String>,
+)
 
 /**
  * Base class of the Activities scenarios mock, named after their class in traces. Its lifecycle is

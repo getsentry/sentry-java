@@ -1,0 +1,65 @@
+# Steps where NavForegroundCoordinator (new) treats the scope differently from
+# NavLeaseCoordinator (old), in the scenarios of NavLeaseGoldenTest.
+
+Same in 13 of 18 scenarios:
+  activity-over-activity
+  activity-recreated
+  activity-without-nav-root-covers-leaseholder
+  back-to-activity-without-nav-root
+  dialog-fragment-over-fragment
+  fragment-host-recreated
+  fragment-replaced
+  leaseholder-stops-beside-resumed-nav-root
+  predictive-back-between-activities
+  single-activity
+  translucent-activity-over-leaseholder
+  view-pager-page-without-nav-root
+  view-pager-pages-with-nav-roots
+
+## dialog-fragment-restored-after-recreation
+
+▶ MainFragment's content composes, showing Main
+  old: unpublish PickerDialog#2, publish MainFragment#2 → published: MainFragment#2
+  new: nothing → published: PickerDialog#2
+
+## dialog-fragment-shown-at-launch
+
+▶ MainFragment's content composes, showing Main
+  old: unpublish PickerDialog#1, publish MainFragment#1 → published: MainFragment#1
+  new: nothing → published: PickerDialog#1
+▶ Android pauses PickerDialog
+  old: nothing → published: MainFragment#1
+  new: unpublish PickerDialog#1, publish MainFragment#1 → published: MainFragment#1
+
+## incoming-activity-leaves-before-outgoing-stops
+
+▶ DetailActivity#1's effect leaves the composition
+  old: unpublish DetailActivity#1, publish HomeActivity#1 → published: HomeActivity#1
+  new: unpublish DetailActivity#1 → published: none
+▶ Android pauses DetailActivity
+  old: nothing → published: HomeActivity#1
+  new: nothing → published: none
+▶ Android resumes HomeActivity
+  old: nothing → published: HomeActivity#1
+  new: publish HomeActivity#1 → published: HomeActivity#1
+
+## no-scope-while-activity-opens
+
+▶ Android pauses DetailActivity
+  old: nothing → published: HomeActivity#1
+  new: unpublish HomeActivity#1, publish DetailActivity#1 → published: DetailActivity#1
+▶ Android starts HomeActivity
+  old: nothing → published: HomeActivity#1
+  new: nothing → published: DetailActivity#1
+▶ Android resumes HomeActivity
+  old: publish HomeActivity#1 → published: HomeActivity#1
+  new: unpublish DetailActivity#1, publish HomeActivity#1 → published: HomeActivity#1
+
+## two-fragment-roots-backgrounded
+
+▶ Android resumes ListPane
+  old: unpublish DetailPane#1, publish ListPane#1 → published: ListPane#1
+  new: nothing → published: DetailPane#1
+▶ Android resumes DetailPane
+  old: unpublish ListPane#1, publish DetailPane#1 → published: DetailPane#1
+  new: nothing → published: DetailPane#1
