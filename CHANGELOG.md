@@ -12,6 +12,18 @@
 ### Features
 
 - Nav3: Add `BackStackEntryMapper.SerialName`, a convenience mapper that names back stack entries after their [serial names](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html) ([#6703](https://github.com/getsentry/sentry-java/pull/6703))
+- Non-fatal ANRs: New, experimental, opt-in reporting of main-thread hangs that last more than 700ms ([#6721](https://github.com/getsentry/sentry-java/pull/6721))
+  See the [non-fatal ANR SDK docs](https://docs.sentry.io/platforms/android/) for a complete overview of this feature.
+  - Enable the feature via options:
+  ```kotlin
+  SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = <sample-rate>
+  }
+  ```
+  - Or via `AndroidManifest.xml`:
+  ```xml
+  <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
+  ```
 
 ### Improvements
 
@@ -22,10 +34,19 @@
 
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
+- Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
 
 ### Internal
 
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
+- Session Replay: Let hybrid SDKs, such as `sentry-unity`, record replays with their own recorder, set with `ReplayIntegration.setRecorder`, and hand in frames as raw pixels ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
+- Core: Undeprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getEnvelopeDiskCache()`, `setEnvelopeDiskCache()`, the `SentryClient(SentryOptions)` and `AsyncHttpTransportFactory()` constructors, and the `AsyncHttpTransport` constructors that read the envelope cache, since customers use them. They stay until there's a replacement ([#6926](https://github.com/getsentry/sentry-java/pull/6926))
+
+### Dependencies
+
+- Bump Native SDK from v0.17.7 to v0.17.8 ([#6909](https://github.com/getsentry/sentry-java/pull/6909))
+  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0178)
+  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.7...0.17.8)
 
 ## 8.68.0
 

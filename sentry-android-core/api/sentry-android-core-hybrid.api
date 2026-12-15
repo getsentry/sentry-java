@@ -24,7 +24,7 @@ public final class io/sentry/android/core/AndroidProfiler$ProfileEndData {
 	public fun <init> (JJZLjava/io/File;Ljava/util/Map;)V
 }
 
-public final class io/sentry/android/core/AppState : java/io/Closeable {
+public final class io/sentry/android/core/AppState : io/sentry/android/core/AppStateProvider, java/io/Closeable {
 	public fun addAppStateListener (Lio/sentry/android/core/AppState$AppStateListener;)V
 	public fun close ()V
 	public static fun getInstance ()Lio/sentry/android/core/AppState;

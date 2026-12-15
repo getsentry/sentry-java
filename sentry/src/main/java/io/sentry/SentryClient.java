@@ -11,6 +11,7 @@ import io.sentry.hints.DiskFlushNotification;
 import io.sentry.hints.TransactionEnd;
 import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.internal.eventprocessor.SentryEventProcessor;
+import io.sentry.internal.hints.NonErrored;
 import io.sentry.logger.ILoggerBatchProcessor;
 import io.sentry.metrics.IMetricsBatchProcessor;
 import io.sentry.protocol.Contexts;
@@ -49,11 +50,6 @@ public final class SentryClient implements ISentryClient {
     return enabled;
   }
 
-  /**
-   * @deprecated reads the envelope cache from the deprecated {@link
-   *     SentryOptions#getEnvelopeDiskCache()}; it will be removed in 9.0.
-   */
-  @Deprecated
   public SentryClient(final @NotNull SentryOptions options) {
     this(options, options.getEnvelopeDiskCache());
   }
@@ -235,7 +231,10 @@ public final class SentryClient implements ISentryClient {
     // if event is backfillable or cached we don't wanna trigger capture replay, because it's
     // an event from the past. If it's cached, but with ApplyScopeData, it comes from the outbox
     // folder and we still want to capture replay (e.g. a native captureException error)
-    if (event != null && !isBackfillable && !isCached && (event.isErrored() || event.isCrashed())) {
+    if (event != null
+        && !isBackfillable
+        && !isCached
+        && (isErrored(event, hint) || event.isCrashed())) {
       boolean shouldCaptureReplay = true;
       final SentryReplayOptions.BeforeErrorSamplingCallback beforeErrorSampling =
           options.getSessionReplay().getBeforeErrorSampling();
@@ -895,6 +894,10 @@ public final class SentryClient implements ISentryClient {
     return new SentryEnvelope(envelopeHeader, envelopeItems);
   }
 
+  private static boolean isErrored(final @NotNull SentryEvent event, final @NotNull Hint hint) {
+    return event.isErrored() && !HintUtils.hasType(hint, NonErrored.class);
+  }
+
   /**
    * Updates the session data based on the event, hint and scope data
    *
@@ -919,7 +922,7 @@ public final class SentryClient implements ISentryClient {
                 }
 
                 boolean crashedOrErrored = false;
-                if (Session.State.Crashed == status || event.isErrored()) {
+                if (Session.State.Crashed == status || isErrored(event, hint)) {
                   crashedOrErrored = true;
                 }
 
