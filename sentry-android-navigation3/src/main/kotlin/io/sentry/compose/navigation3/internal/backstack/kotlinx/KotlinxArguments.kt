@@ -10,11 +10,20 @@ import kotlinx.serialization.KSerializer
 /**
  * Builds arguments from back stack entries using kotlinx.serialization.
  *
- * Note that this object isn't itself an
- * [ArgumentSource][io.sentry.compose.navigation3.internal.common.ArgumentSource]. Instead, [encode]
- * creates one for each entry, writes it to a sink of its own, and returns the resulting map.
+ * **Encoding and argument limits**
+ *
+ * Under the hood, this object joins two parts of our argument protocol that don't know about each
+ * other:
+ *
+ * - [KotlinxPropertiesEncoder], which understands serializers but not how arguments are stored.
+ *
+ * - [TreeArgumentSink], which enforces argument limits and builds an entry's argument map but knows
+ *   nothing about kotlinx.serialization.
+ *
+ * Combining the two lets us use the same argument limits with our built-in mapper(s) that apply to
+ * a host app's custom mappers.
  */
-internal object KotlinxArgumentSource {
+internal object KotlinxArguments {
 
   /**
    * The arguments of an entry whose properties can't be encoded, e.g., because the app's
@@ -26,11 +35,15 @@ internal object KotlinxArgumentSource {
    * Returns [backStackEntry]'s properties, encoded with [serializer] and an [ArgumentBudget] of
    * their own.
    *
-   * If the entry breaks an argument limit or can't be encoded, reports why to [onFailure] and
-   * returns only the reason under [ARGUMENT_DROP_REASON_KEY], e.g., `{"dropped_by_sentry":
-   * "encoding_failed"}`. The reason is an ordinary argument so that it survives if a host app
-   * mapper copies or filters these arguments. Otherwise, Sentry would record the entry as having no
-   * arguments rather than dropped ones.
+   * **Error reporting**
+   *
+   * If the entry's properties violate an argument limitation or can't be encoded, the reason for
+   * the violation is reported to [onFailure] and this method returns a map containing only that
+   * reason under [ARGUMENT_DROP_REASON_KEY], e.g., `{"dropped_by_sentry": "encoding_failed"}`.
+   *
+   * The violation reason is an ordinary argument, which means it will survive if a host app mapper
+   * copies or filters the returned arguments. (Otherwise, Sentry would wrongly record the entry as
+   * having no arguments instead of having dropped its arguments.)
    */
   fun encode(
     backStackEntry: Any,

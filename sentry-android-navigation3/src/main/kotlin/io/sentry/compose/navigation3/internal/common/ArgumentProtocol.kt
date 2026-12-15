@@ -38,7 +38,7 @@ import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
  * ```text
  *      Custom mapper       SerialNameAndProperties
  *            │          ┌───────────────────────────┐
- *            │          │   KotlinxArgumentSource   │
+ *            │          │     KotlinxArguments      │
  *            │          │  (drives encoder, writes  │
  *            │          │      to its own sink)     │
  *            │          └─────────────┬─────────────┘

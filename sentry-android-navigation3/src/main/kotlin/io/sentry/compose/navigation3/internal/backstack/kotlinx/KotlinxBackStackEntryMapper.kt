@@ -282,11 +282,10 @@ internal class KotlinxBackStackEntryMapper(
       return null
     }
     if (isEncodingIncompatible) {
-      return KotlinxArgumentSource.UNENCODABLE
+      return KotlinxArguments.UNENCODABLE
     }
     @Suppress("UNCHECKED_CAST")
-    return KotlinxArgumentSource.encode(backStackEntry, cached.serializer as KSerializer<Any>) {
-      error ->
+    return KotlinxArguments.encode(backStackEntry, cached.serializer as KSerializer<Any>) { error ->
       diagnostics.propertyFailure(type, error)
     }
   }
