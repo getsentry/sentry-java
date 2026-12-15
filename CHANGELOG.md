@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Avoid per-request regex compilation in trace propagation / network detail matching and cache frozen `Baggage` header strings ([#6940](https://github.com/getsentry/sentry-java/pull/6940))
+
 ### Fixes
 
 - Android: Count deep sleep in breadcrumb, screenshot and view hierarchy debounce windows, so the first low-memory or battery breadcrumb after a long Doze is no longer dropped ([#6590](https://github.com/getsentry/sentry-java/pull/6590))
