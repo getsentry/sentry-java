@@ -11,13 +11,15 @@ export default {
   // The config ignores build logic for the SDK suites; lint it again here.
   ignores: ["!build-logic/**", "!buildSrc/**"],
   rules: {
-    configurationCacheHazard: yesNo(
-      "Do the new lines read a hard-coded local path (such as `~/.m2` or a user directory), or read " +
-        "`project`, system properties, or environment variables at execution time in a way that breaks " +
-        "the configuration cache?",
-      "Build logic reads local paths or breaks the configuration cache.",
-      "The new lines read no local paths and stay configuration-cache compatible.",
-      "Use providers (`providers.environmentVariable`, `layout`) and avoid machine-specific paths.",
+    // Configuration cache problems are left to Gradle: `gradle.properties` turns the cache on, so the
+    // build fails on them.
+    machineSpecificPath: yesNo(
+      "Do the new lines hard-code a path that exists only on some machines, such as `~/.m2`, a user's home " +
+        "directory, or an absolute path outside the repository?",
+      "Build logic hard-codes a machine-specific path.",
+      "The new lines hard-code no machine-specific path.",
+      "Resolve the path from the project (`layout`, `rootProject.layout`) or a provider " +
+        "(`providers.gradleProperty`, `providers.environmentVariable`), so the build works on every machine.",
     ),
     raisedSupportFloor: yesNo(
       "Do the new lines raise `minSdk`, the Java or JVM target level, or the lowest supported version of " +
