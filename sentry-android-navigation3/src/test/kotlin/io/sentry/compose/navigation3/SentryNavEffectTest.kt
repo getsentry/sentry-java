@@ -34,6 +34,8 @@ import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestWatcher
@@ -74,6 +76,16 @@ class SentryNavEffectTest {
   private data class HomeRoute(val id: String = "home")
 
   private data class ProfileRoute(val userId: String)
+
+  @Serializable @SerialName("SerializableHome") private data object SerializableHomeRoute
+
+  @Serializable private data class SerializableProfileRoute(val userId: String)
+
+  private data object DelegatedUnannotatedRoute
+
+  private data object FallbackNamedRoute
+
+  private data object NeverDelegatedRoute
 
   private class Fixture {
     val options =
@@ -351,6 +363,124 @@ class SentryNavEffectTest {
     composeRule.waitForIdle()
 
     assertThat(observedTransactionNames).containsExactly("/HomeRoute", "/ProfileRoute").inOrder()
+  }
+
+  @Test
+  fun `SerialName records serial names, and unknown names with their reason for entries that aren't @Serializable`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf<Any>(SerializableHomeRoute)
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = backStack,
+        backStackEntryMapper = BackStackEntryMapper.SerialName,
+        options = SentryNavOptions(),
+        scopes = fixture.scopes,
+        coordinator = fixture.coordinator,
+      )
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle {
+      backStack.add(SerializableProfileRoute("123"))
+      backStack.add(ProfileRoute("456"))
+    }
+    composeRule.waitForIdle()
+
+    val profileName = "/io.sentry.compose.navigation3.SentryNavEffectTest.SerializableProfileRoute"
+    assertThat(fixture.breadcrumbs.first().data["to"]).isEqualTo("/SerializableHome")
+    assertThat(fixture.transactions.first().name).isEqualTo("/SerializableHome")
+    assertThat(fixture.scope.screen).isEqualTo("/unknown")
+    assertThat(fixture.breadcrumbs.last().data["to_unknown_entry_reason"])
+      .isEqualTo("entry_not_annotated")
+    assertThat(fixture.scope.navigationBackStack())
+      .containsExactly(
+        mapOf("entry" to "/unknown", "unknown_entry_reason" to "entry_not_annotated"),
+        mapOf("entry" to profileName),
+        mapOf("entry" to "/SerializableHome"),
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `a custom mapper delegating to SerialName records its mappings, otherwise SerialName's reason`() {
+    val fixture = Fixture()
+    val backStack =
+      mutableStateListOf(
+        SerializableHomeRoute,
+        SerializableProfileRoute("123"),
+        HomeRoute(),
+        FallbackNamedRoute,
+        DelegatedUnannotatedRoute,
+      )
+    val entryMapper =
+      BackStackEntryMapper<Any> { entry ->
+        when (entry) {
+          is HomeRoute -> SentryBackStackEntry("CustomHome")
+          is SerializableProfileRoute ->
+            BackStackEntryMapper.SerialName.map(entry)?.let {
+              SentryBackStackEntry(it.name, mapOf("userId" to entry.userId))
+            }
+          is FallbackNamedRoute ->
+            BackStackEntryMapper.SerialName.map(entry) ?: SentryBackStackEntry("Fallback")
+          else -> BackStackEntryMapper.SerialName.map(entry)
+        }
+      }
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = backStack,
+        backStackEntryMapper = entryMapper,
+        options = SentryNavOptions(),
+        scopes = fixture.scopes,
+        coordinator = fixture.coordinator,
+      )
+    }
+    composeRule.waitForIdle()
+
+    val profileName = "/io.sentry.compose.navigation3.SentryNavEffectTest.SerializableProfileRoute"
+    assertThat(fixture.scope.screen).isEqualTo("/unknown")
+    assertThat(fixture.breadcrumbs.single().data["to_unknown_entry_reason"])
+      .isEqualTo("entry_not_annotated")
+    assertThat(fixture.scope.navigationBackStack())
+      .containsExactly(
+        mapOf("entry" to "/unknown", "unknown_entry_reason" to "entry_not_annotated"),
+        mapOf("entry" to "/Fallback"),
+        mapOf("entry" to "/CustomHome"),
+        mapOf("entry" to profileName, "entry_arguments" to mapOf("userId" to "123")),
+        mapOf("entry" to "/SerializableHome"),
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `a custom mapper records the unmapped reason for an entry it returns null for without asking SerialName`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf(SerializableHomeRoute, NeverDelegatedRoute)
+    val entryMapper =
+      BackStackEntryMapper<Any> { entry ->
+        if (entry is NeverDelegatedRoute) null else BackStackEntryMapper.SerialName.map(entry)
+      }
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = backStack,
+        backStackEntryMapper = entryMapper,
+        options = SentryNavOptions(),
+        scopes = fixture.scopes,
+        coordinator = fixture.coordinator,
+      )
+    }
+    composeRule.waitForIdle()
+
+    assertThat(fixture.scope.screen).isEqualTo("/unknown")
+    assertThat(fixture.breadcrumbs.single().data["to_unknown_entry_reason"]).isEqualTo("unmapped")
+    assertThat(fixture.scope.navigationBackStack())
+      .containsExactly(
+        mapOf("entry" to "/unknown", "unknown_entry_reason" to "unmapped"),
+        mapOf("entry" to "/SerializableHome"),
+      )
+      .inOrder()
   }
 
   @Test
