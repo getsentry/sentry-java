@@ -225,18 +225,9 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * **Argument encoding failures**
      *
-     * If any of an entry's properties can't be encoded, the entry keeps its name, but ***all*** of
-     * its arguments are replaced with a drop reason, e.g., `{"dropped_by_sentry":
-     * "encoding_failed"}`. With `debug` enabled, the first failure of each kind for each entry type
-     * also logs a warning.
-     *
-     * The following can't be encoded unless they're `null`:
-     * - properties with an open polymorphic type, e.g., `NavKey` or another non-sealed interface;
-     * - `@Contextual` properties whose type isn't `@Serializable`; and
-     * - maps with structured keys, e.g., data classes or lists.
-     *
-     * This applies even if your app registers serializers for them in a `SerializersModule`, as
-     * this mapper doesn't have access to it. Use a custom [BackStackEntryMapper] for such entries.
+     * Argument encoding failures preserve the entry's name and replace all of its arguments with a
+     * drop reason, e.g., {"dropped_by_sentry": "encoding_failed"}. With debug enabled, the first
+     * failure of each kind for each entry type also logs a warning.
      *
      * See the
      * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
