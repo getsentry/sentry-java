@@ -525,6 +525,31 @@ class NavLeaseGoldenTest {
     }
 
   @Test
+  fun `an activity is recreated in a preserved window with a dialog fragment showing`() =
+    leaseScenario(
+      "dialog-fragment-restored-in-preserved-window",
+      "An Activity with a DialogFragment over a Fragment, both with nav roots, is recreated as it " +
+        "enters split screen. Android reuses the Activity's window, so the Fragment beneath " +
+        "composes as soon as its view is created, before the Activity resumes. The dialog's new " +
+        "window composes once the dialog has resumed. Recorded on API 37.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      val main = home.fragment("MainFragment")
+      main.create()
+      main.compose("Main")
+      val dialog = home.dialogFragment("PickerDialog")
+      dialog.create()
+      home.start()
+      main.start()
+      dialog.start()
+      home.resume()
+      main.resume()
+      dialog.resume()
+      dialog.compose("Picker")
+    }
+
+  @Test
   fun `predictive back between activities, cancelled and then committed`() =
     leaseScenario(
       "predictive-back-between-activities",
