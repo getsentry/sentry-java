@@ -4,8 +4,10 @@ import type { Suite } from "@sentry/decision-model-linter";
 
 import { yesNo } from "../yes-no.ts";
 
+const BUILD_SCRIPTS = ["**/*.gradle.kts", "build-logic/**/*.kt", "buildSrc/**/*.kt"];
+
 export default {
-  files: ["**/*.gradle.kts", "build-logic/**/*.kt", "buildSrc/**/*.kt"],
+  files: BUILD_SCRIPTS,
   // The config ignores build logic for the SDK suites; lint it again here.
   ignores: ["!build-logic/**", "!buildSrc/**"],
   rules: {
@@ -24,6 +26,8 @@ export default {
       "No support floor is raised.",
       "Raising a support floor drops customers. Make sure the PR calls it out and `CHANGELOG.md` (and " +
         "`MIGRATION.md` if needed) says so.",
+      // `minSdk` and most library versions are set in the version catalog.
+      { files: [...BUILD_SCRIPTS, "gradle/libs.versions.toml"] },
     ),
   },
 } satisfies Suite;

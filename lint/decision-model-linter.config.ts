@@ -23,8 +23,10 @@ const jev = {
 export default {
   model: jev,
   threshold: 0.7,
-  // A file the model could not check must never look like a clean pass.
-  unchecked: "error",
+  // A file the model could not check is reported, so it never looks like a clean pass. It stays a
+  // warning while every rule does: otherwise an outage or a spent key would be the only thing that
+  // fails the check. Raise it to `error` with the first rule.
+  unchecked: "warn",
   ignores: [
     "**/build/**",
     "**/generated/**",
@@ -32,7 +34,6 @@ export default {
     "sentry-samples/**",
     "sentry-android-integration-tests/**",
     "sentry-test-support/**",
-    "sentry-system-test-support/**",
     // Build logic is not SDK code; only the gradle suite lints it again.
     "build-logic/**",
     "buildSrc/**",

@@ -1,3 +1,5 @@
+// Whether code is on a hot path depends on its callers, so the `java-sdk-review` skill checks wasted
+// work there.
 import type { Suite } from "@sentry/decision-model-linter";
 
 import { MAIN_KOTLIN, MAIN_SOURCES } from "../files.ts";
@@ -27,14 +29,6 @@ export default {
       "The new lines don't handle coroutine cancellation, or handle it as cancellation.",
       "Handle `CancellationException` separately: set `SpanStatus.CANCELLED` and rethrow it.",
       { files: MAIN_KOTLIN },
-    ),
-    wastedWork: yesNo(
-      "Do the new lines do measurement, allocation, or other expensive work on a hot path (per span, per " +
-        "event, per frame, per request) before checking whether the result is needed, for example when " +
-        "there is no active span or the feature's option is disabled?",
-      "Work is done on a hot path even when its result is thrown away.",
-      "The new lines check whether the work is needed first, or are not on a hot path.",
-      "Check first, and skip the work when its result would be discarded.",
     ),
   },
 } satisfies Suite;
