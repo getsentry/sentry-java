@@ -161,6 +161,18 @@ Alternative at rollback point: B disposes before A stops
                              Finish txB if unfinished                 │
 ```
 
+#### When the incoming nav root leaves early: `NavForegroundCoordinator`
+
+`NavForegroundCoordinator`, the prototype that may replace `NavLeaseCoordinator`, deliberately differs at the rollback point above. It only
+publishes nav roots of the front Activity, i.e., the one created or resumed last. If B's effect leaves while B's Activity is still in front,
+nothing is published until A's Activity resumes, even though A may still be visible. A's nav data is then reinstated, and its nav
+transaction is restored or replaced as described above.
+
+We accept that gap because B's Activity is what's running in it, as in the gap before B's first back stack update. Errors in the gap carry
+no nav data, rather than A's, and closing it would take a special case for an Activity that isn't in front.
+
+When A and B share an Activity, e.g., B is a dialog over A, there's no gap: A's nav data is reinstated as soon as B pauses or leaves.
+
 ### Non-candidate roots and lease withdrawal
 
 An Activity or Fragment without a `SentryNavEffect` (aka, a "non-candidate root") can't acquire the lease. When one replaces the
