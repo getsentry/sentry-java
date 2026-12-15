@@ -62,6 +62,7 @@ public final class AppStartMetrics extends ActivityLifecycleCallbacksAdapter {
     void onHeadlessAppStart();
   }
 
+  @HybridSdkApi
   public enum AppStartType {
     UNKNOWN,
     COLD,

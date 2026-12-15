@@ -29,6 +29,11 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
   private final @NotNull ISentryExecutorService executorService;
   private final @NotNull INativeScope nativeScope;
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public NdkScopeObserver(final @NotNull SentryOptions options) {
     this(options, LegacyOptionsBridge.executorOf(options));
   }
@@ -88,7 +93,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
         try {
           final Map<String, Object> dataRef = crumb.getData();
           if (!dataRef.isEmpty()) {
-            data = options.getSerializer().serialize(dataRef);
+            data = LegacyOptionsBridge.serializerOf(options).serialize(dataRef);
           }
         } catch (Throwable e) {
           // The data can hold any object the app put there, and the serializer reads it

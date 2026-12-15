@@ -1,5 +1,6 @@
 package io.sentry;
 
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.Objects;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +35,7 @@ public final class SendFireAndForgetEnvelopeSender
     final EnvelopeSender envelopeSender =
         new EnvelopeSender(
             scopes,
-            options.getSerializer(),
+            LegacyOptionsBridge.serializerOf(options),
             options.getLogger(),
             options.getFlushTimeoutMillis(),
             options.getMaxQueueSize());

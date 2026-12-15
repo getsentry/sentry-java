@@ -47,6 +47,7 @@
 -keep class io.sentry.android.core.SentryAndroidOptions { public <init>(); }
 
 -keepnames class io.sentry.android.core.ApplicationNotResponding
+-keepnames class io.sentry.android.core.NonFatalAnr
 
 
 ##---------------End: proguard configuration for android-core  ----------

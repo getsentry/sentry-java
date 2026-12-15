@@ -11,12 +11,20 @@ class WebViewTracePropagationScriptTest {
 
   private data class Result(val metas: List<Meta>, val pwned: Boolean)
 
-  /**
-   * Runs the injection script against a minimal fake DOM, like the React Native SDK tests do, and
-   * returns the meta tags present afterwards. A breakout payload would set `window.__pwned`.
-   */
   private fun runInjection(
     script: String,
+    hostname: String,
+    existing: List<Meta> = emptyList(),
+    mainFrame: Boolean = true,
+  ): Result = runInjections(listOf(script), hostname, existing, mainFrame)
+
+  /**
+   * Runs one or more injection scripts in order against a minimal fake DOM, like the React Native
+   * SDK tests do, and returns the meta tags present afterwards. A breakout payload would set
+   * `window.__pwned`.
+   */
+  private fun runInjections(
+    scripts: List<String>,
     hostname: String,
     existing: List<Meta> = emptyList(),
     mainFrame: Boolean = true,
@@ -31,18 +39,60 @@ class WebViewTracePropagationScriptTest {
         scope,
         """
         var metas = [];
-        var head = { appendChild: function(el) { metas.push({ name: el.name, content: el.content }); } };
+        function makeMeta() {
+          return {
+            attrs: {},
+            parentNode: null,
+            setAttribute: function(k, v) { this.attrs[k] = String(v); },
+            getAttribute: function(k) { return k in this.attrs ? this.attrs[k] : null; },
+            hasAttribute: function(k) { return k in this.attrs; },
+            remove: function() { if (this.parentNode) this.parentNode.removeChild(this); }
+          };
+        }
+        function matchesAttr(el, expr) {
+          var eq = expr.indexOf('=');
+          if (eq === -1) return el.hasAttribute(expr);
+          var key = expr.slice(0, eq);
+          var val = expr.slice(eq + 1).replace(/^["']|["']$/g, '');
+          return el.getAttribute(key) === val;
+        }
+        function matchesSelector(el, selector) {
+          if (selector.indexOf('meta') !== 0) return false;
+          var rest = selector.slice(4);
+          var notRe = /:not\(\[([^\]]+)\]\)/g;
+          var m;
+          while ((m = notRe.exec(rest)) !== null) {
+            if (matchesAttr(el, m[1])) return false;
+          }
+          rest = rest.replace(notRe, '');
+          var attrRe = /\[([^\]]+)\]/g;
+          while ((m = attrRe.exec(rest)) !== null) {
+            if (!matchesAttr(el, m[1])) return false;
+          }
+          return true;
+        }
+        var head = {
+          appendChild: function(el) {
+            el.parentNode = head;
+            metas.push(el);
+            return el;
+          },
+          removeChild: function(el) {
+            var idx = metas.indexOf(el);
+            if (idx !== -1) {
+              metas.splice(idx, 1);
+              el.parentNode = null;
+            }
+            return el;
+          }
+        };
         var document = {
           head: head,
           documentElement: head,
-          createElement: function() {
-            return { name: '', content: '', setAttribute: function(k, v) { this[k] = v; } };
-          },
+          createElement: function() { return makeMeta(); },
           querySelector: function(selector) {
-            var match = /meta\[name="([^"]+)"\]/.exec(selector);
-            if (!match) return null;
             for (var i = 0; i < metas.length; i++) {
-              if (metas[i].name === match[1]) return metas[i];
+              if (matchesSelector(metas[i], selector)) return metas[i];
             }
             return null;
           }
@@ -58,22 +108,30 @@ class WebViewTracePropagationScriptTest {
       for (meta in existing) {
         cx.evaluateString(
           scope,
-          "metas.push({ name: ${WebViewTracePropagationScript.toJsStringLiteral(meta.name)}, " +
-            "content: ${WebViewTracePropagationScript.toJsStringLiteral(meta.content)} });",
+          "var m = makeMeta();" +
+            "m.setAttribute('name', ${WebViewTracePropagationScript.toJsStringLiteral(meta.name)});" +
+            "m.setAttribute('content', ${WebViewTracePropagationScript.toJsStringLiteral(meta.content)});" +
+            "head.appendChild(m);",
           "existing",
           1,
           null,
         )
       }
 
-      cx.evaluateString(scope, script, "injection", 1, null)
+      scripts.forEachIndexed { index, script ->
+        cx.evaluateString(scope, script, "injection-$index", 1, null)
+      }
 
       val count = Context.toNumber(cx.evaluateString(scope, "metas.length", "count", 1, null))
       val metas =
         (0 until count.toInt()).map { i ->
           Meta(
-            Context.toString(cx.evaluateString(scope, "metas[$i].name", "name", 1, null)),
-            Context.toString(cx.evaluateString(scope, "metas[$i].content", "content", 1, null)),
+            Context.toString(
+              cx.evaluateString(scope, "metas[$i].getAttribute('name')", "name", 1, null),
+            ),
+            Context.toString(
+              cx.evaluateString(scope, "metas[$i].getAttribute('content')", "content", 1, null),
+            ),
           )
         }
       val pwned =
@@ -142,6 +200,64 @@ class WebViewTracePropagationScriptTest {
     val existing = listOf(Meta("sentry-trace", "already-there"))
 
     val result = runInjection(script(), "example.com", existing)
+
+    assertThat(result.metas).containsExactly(Meta("sentry-trace", "already-there"))
+  }
+
+  @Test
+  fun `a later script replaces Sentry-written sentry-trace and baggage meta tags`() {
+    val first = script(sentryTrace = SENTRY_TRACE, baggage = BAGGAGE)
+    val second = script(sentryTrace = NEW_SENTRY_TRACE, baggage = NEW_BAGGAGE)
+
+    val result = runInjections(listOf(first, second), "example.com")
+
+    assertThat(result.metas)
+      .containsExactly(Meta("sentry-trace", NEW_SENTRY_TRACE), Meta("baggage", NEW_BAGGAGE))
+      .inOrder()
+  }
+
+  @Test
+  fun `a later script without baggage removes a Sentry-written baggage meta tag`() {
+    val first = script(sentryTrace = SENTRY_TRACE, baggage = BAGGAGE)
+    val second = script(sentryTrace = NEW_SENTRY_TRACE, baggage = null)
+
+    val result = runInjections(listOf(first, second), "example.com")
+
+    assertThat(result.metas).containsExactly(Meta("sentry-trace", NEW_SENTRY_TRACE))
+  }
+
+  @Test
+  fun `a later script adds baggage when an earlier Sentry script had none`() {
+    val first = script(sentryTrace = SENTRY_TRACE, baggage = null)
+    val second = script(sentryTrace = NEW_SENTRY_TRACE, baggage = NEW_BAGGAGE)
+
+    val result = runInjections(listOf(first, second), "example.com")
+
+    assertThat(result.metas)
+      .containsExactly(Meta("sentry-trace", NEW_SENTRY_TRACE), Meta("baggage", NEW_BAGGAGE))
+      .inOrder()
+  }
+
+  @Test
+  fun `a later script keeps a page-written baggage meta tag when replacing Sentry tags`() {
+    val existing = listOf(Meta("baggage", "vendor=keep"))
+    val first = script(sentryTrace = SENTRY_TRACE, baggage = BAGGAGE)
+    val second = script(sentryTrace = NEW_SENTRY_TRACE, baggage = null)
+
+    val result = runInjections(listOf(first, second), "example.com", existing)
+
+    assertThat(result.metas)
+      .containsExactly(Meta("baggage", "vendor=keep"), Meta("sentry-trace", NEW_SENTRY_TRACE))
+      .inOrder()
+  }
+
+  @Test
+  fun `a later script still skips when the page already has a sentry-trace meta tag`() {
+    val existing = listOf(Meta("sentry-trace", "already-there"))
+    val first = script(sentryTrace = SENTRY_TRACE, baggage = BAGGAGE)
+    val second = script(sentryTrace = NEW_SENTRY_TRACE, baggage = NEW_BAGGAGE)
+
+    val result = runInjections(listOf(first, second), "example.com", existing)
 
     assertThat(result.metas).containsExactly(Meta("sentry-trace", "already-there"))
   }
@@ -346,8 +462,11 @@ class WebViewTracePropagationScriptTest {
 
   companion object {
     private const val SENTRY_TRACE = "d4cda95b652f4a1592b449d5929fda1b-6e0c63257de34c92-1"
+    private const val NEW_SENTRY_TRACE = "11111111111111111111111111111111-2222222222222222-1"
     private const val BAGGAGE =
       "sentry-trace_id=d4cda95b652f4a1592b449d5929fda1b,sentry-environment=prod"
+    private const val NEW_BAGGAGE =
+      "sentry-trace_id=11111111111111111111111111111111,sentry-environment=prod"
 
     private val BREAKOUT_PAYLOADS =
       listOf(

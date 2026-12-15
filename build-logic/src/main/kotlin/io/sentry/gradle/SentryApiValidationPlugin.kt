@@ -3,6 +3,7 @@ package io.sentry.gradle
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.create
+import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinTopLevelExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
@@ -16,7 +17,8 @@ private val KOTLIN_PLUGIN_IDS =
 /**
  * Checks the public ABI of a module against the dump checked into its `api` directory, using the
  * Kotlin Gradle plugin's own ABI validation. Adds `checkKotlinAbi`, which `check` depends on, and
- * `updateKotlinAbi`, which rewrites the dump.
+ * `updateKotlinAbi`, which rewrites the dump. Both also cover the hybrid SDK API dump, see
+ * [registerHybridSdkApiDump].
  */
 @OptIn(ExperimentalAbiValidation::class)
 class SentryApiValidationPlugin : Plugin<Project> {
@@ -34,12 +36,22 @@ class SentryApiValidationPlugin : Plugin<Project> {
     val kotlin = project.extensions.getByName("kotlin") as KotlinTopLevelExtension
     kotlin.abiValidation {
       filters {
-        // Lazy, because the module configures the extension after this plugin has been applied.
         exclude {
           byNames.add("io.sentry.vendor.**")
+          // Lazy, because the module configures the extension after this plugin has been applied.
           byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } })
+          // Internal API has no compatibility guarantee, so changing it isn't an API change.
+          annotatedWith.add("org.jetbrains.annotations.ApiStatus.Internal")
         }
       }
+    }
+    // KGP's check reads the api directory that its update writes but doesn't order the two, so
+    // Gradle fails `updateKotlinAbi check` for using an output without a dependency.
+    val update = project.tasks.named("updateKotlinAbi")
+    project.tasks.named("checkKotlinAbi") { mustRunAfter(update) }
+    // Multiplatform modules have no hybrid SDK API.
+    if (kotlin is KotlinSingleTargetExtension<*>) {
+      registerHybridSdkApiDump(project, kotlin.target)
     }
   }
 }

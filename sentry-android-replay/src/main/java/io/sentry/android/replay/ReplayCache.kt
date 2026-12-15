@@ -11,6 +11,7 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.SentryReplayEvent.ReplayType
 import io.sentry.SentryReplayEvent.ReplayType.SESSION
+import io.sentry.internal.LegacyOptionsBridge
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryId
 import io.sentry.rrweb.RRWebEvent
@@ -477,7 +478,9 @@ public class ReplayCache(private val options: SentryOptions, private val replayI
       val events =
         lastSegment[SEGMENT_KEY_REPLAY_RECORDING]?.let {
           val reader = StringReader(it)
-          val recording = options.serializer.deserialize(reader, ReplayRecording::class.java)
+          val recording =
+            LegacyOptionsBridge.serializerOf(options)
+              .deserialize(reader, ReplayRecording::class.java)
           if (recording?.payload != null) {
             LinkedList(recording.payload!!)
           } else {

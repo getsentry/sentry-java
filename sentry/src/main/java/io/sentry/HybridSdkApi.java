@@ -21,7 +21,8 @@ import org.jetbrains.annotations.ApiStatus;
  * element unless a keep rule covers it.
  */
 @ApiStatus.Internal
-@Retention(RetentionPolicy.SOURCE)
+// The hybrid SDK API dump reads the marker from the bytecode.
+@Retention(RetentionPolicy.CLASS)
 @Target({
   ElementType.TYPE,
   ElementType.METHOD,

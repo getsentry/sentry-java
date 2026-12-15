@@ -114,7 +114,8 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
                 try (final Reader reader =
                     new BufferedReader(
                         new InputStreamReader(new ByteArrayInputStream(source), UTF_8))) {
-                  return options.getSerializer().deserialize(reader, Breadcrumb.class);
+                  return LegacyOptionsBridge.serializerOf(options)
+                      .deserialize(reader, Breadcrumb.class);
                 } catch (Throwable e) {
                   // The queue file was written by an earlier launch and may be corrupt, so we
                   // can't know what deserializing it throws. The breadcrumb is skipped.
@@ -128,7 +129,7 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
               public void toStream(Breadcrumb value, OutputStream sink) throws IOException {
                 try (final Writer writer =
                     new BufferedWriter(new OutputStreamWriter(sink, UTF_8))) {
-                  options.getSerializer().serialize(value, writer);
+                  LegacyOptionsBridge.serializerOf(options).serialize(value, writer);
                 }
               }
             });
@@ -142,6 +143,11 @@ public final class PersistingScopeObserver extends ScopeObserverAdapter {
   private final @NotNull Queue<Object> pendingBreadcrumbs = new ConcurrentLinkedQueue<>();
   private final @NotNull AtomicBoolean hasPendingFlush = new AtomicBoolean(false);
 
+  /**
+   * @deprecated reads the executor from the deprecated {@link SentryOptions#getExecutorService()};
+   *     it will be removed in 9.0.
+   */
+  @Deprecated
   public PersistingScopeObserver(final @NotNull SentryOptions options) {
     this.options = options;
     this.executorService = null;

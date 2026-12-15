@@ -191,8 +191,10 @@ final class WebViewTracePropagationScript {
   /**
    * Builds the script run at document start. Values are embedded as escaped string literals so any
    * character in them stays inert. The script only writes the tags in the main frame of a page
-   * whose hostname is (a subdomain of) an allowed host, and does nothing if a {@code sentry-trace}
-   * meta tag already exists.
+   * whose hostname is (a subdomain of) an allowed host. It leaves tags written by the page alone,
+   * while replacing tags written by an earlier Sentry script (for example when a {@code WebView}
+   * wrapper like {@code androidx.web}'s {@code WebContent} reattaches a new view to the same
+   * underlying engine and an earlier script could not be removed).
    */
   static @NotNull String build(
       final @NotNull List<String> normalizedHosts,
@@ -215,11 +217,15 @@ final class WebViewTracePropagationScript {
         + "var host=(window.location&&window.location.hostname||'').toLowerCase();\n"
         + "if(!host)return;\n"
         + "if(!allowed.some(function(h){return host===h||host.slice(-(h.length+1))==='.'+h;}))return;\n"
-        + "if(document.querySelector('meta[name=\"sentry-trace\"]'))return;\n"
+        + "if(document.querySelector('meta[name=\"sentry-trace\"]:not([data-sentry])'))return;\n"
         + "var head=document.head||document.documentElement;\n"
         + "if(!head)return;\n"
-        + "var set=function(n,c){if(!c)return;var m=document.createElement('meta');"
-        + "m.setAttribute('name',n);m.setAttribute('content',c);head.appendChild(m);};\n"
+        + "var set=function(n,c){"
+        + "var m=document.querySelector('meta[name=\"'+n+'\"][data-sentry]');"
+        + "if(!c){if(m&&m.parentNode)m.parentNode.removeChild(m);return;}"
+        + "if(m){m.setAttribute('content',c);return;}"
+        + "m=document.createElement('meta');m.setAttribute('name',n);"
+        + "m.setAttribute('content',c);m.setAttribute('data-sentry','1');head.appendChild(m);};\n"
         + "set('sentry-trace',"
         + toJsStringLiteral(sentryTrace)
         + ");\n"

@@ -16,6 +16,7 @@ import io.sentry.hints.Cached
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.TransactionEnd
 import io.sentry.internal.eventprocessor.SentryEventProcessor
+import io.sentry.internal.hints.NonErrored
 import io.sentry.logger.ILoggerBatchProcessor
 import io.sentry.logger.ILoggerBatchProcessorFactory
 import io.sentry.metrics.IMetricsBatchProcessor
@@ -2005,6 +2006,17 @@ class SentryClientTest {
   }
 
   @Test
+  fun `When event has an exception and a NonErrored hint, do not increase errorCount`() {
+    val scope = Scope(fixture.sentryOptions)
+    scope.startSession()
+    val event = SentryEvent().apply { exceptions = listOf(SentryException()) }
+    fixture
+      .getSut()
+      .updateSessionData(event, HintUtils.createWithTypeCheckHint(NonErroredHint()), scope)
+    scope.withSession { assertEquals(0, it!!.errorCount()) }
+  }
+
+  @Test
   fun `When event is handled and not errored, do not increase errorsCount`() {
     val scope = Scope(fixture.sentryOptions)
     val sessionPair = scope.startSession()
@@ -3949,6 +3961,26 @@ class SentryClientTest {
   }
 
   @Test
+  fun `does not call captureReplay for error events with a NonErrored hint`() {
+    var called = false
+    fixture.sentryOptions.setReplayController(
+      object : ReplayController by NoOpReplayController.getInstance() {
+        override fun captureReplay(isTerminating: Boolean?): SentryId {
+          called = true
+          return SentryId.EMPTY_ID
+        }
+      },
+    )
+    val sut = fixture.getSut()
+
+    sut.captureEvent(
+      SentryEvent().apply { exceptions = listOf(SentryException()) },
+      HintUtils.createWithTypeCheckHint(NonErroredHint()),
+    )
+    assertFalse(called)
+  }
+
+  @Test
   fun `calls captureReplay on replay controller for crash events and sets isTerminating`() {
     var terminated: Boolean? = false
     fixture.sentryOptions.setReplayController(
@@ -4843,6 +4875,8 @@ class SentryClientTest {
         },
       )
   }
+
+  private class NonErroredHint : NonErrored
 
   private class AbnormalHint(private val mechanism: String? = null) : AbnormalExit {
     override fun mechanism(): String? = mechanism

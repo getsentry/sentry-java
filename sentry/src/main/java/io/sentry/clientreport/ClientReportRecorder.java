@@ -7,6 +7,7 @@ import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryItemType;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.SentrySpan;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.util.ExceptionUtils;
@@ -44,7 +45,9 @@ public final class ClientReportRecorder implements IClientReportRecorder {
         items.add(item);
       }
 
-      items.add(SentryEnvelopeItem.fromClientReport(options.getSerializer(), clientReport));
+      items.add(
+          SentryEnvelopeItem.fromClientReport(
+              LegacyOptionsBridge.serializerOf(options), clientReport));
 
       return new SentryEnvelope(envelope.getHeader(), items);
     } catch (Throwable e) {
@@ -75,7 +78,8 @@ public final class ClientReportRecorder implements IClientReportRecorder {
       final @NotNull SentryItemType itemType = envelopeItem.getHeader().getType();
       if (SentryItemType.ClientReport.equals(itemType)) {
         try {
-          final ClientReport clientReport = envelopeItem.getClientReport(options.getSerializer());
+          final ClientReport clientReport =
+              envelopeItem.getClientReport(LegacyOptionsBridge.serializerOf(options));
           restoreCountsFromClientReport(clientReport);
         } catch (Exception e) {
           options
@@ -86,7 +90,7 @@ public final class ClientReportRecorder implements IClientReportRecorder {
         final @NotNull DataCategory itemCategory = categoryFromItemType(itemType);
         if (itemCategory.equals(DataCategory.Transaction)) {
           final @Nullable SentryTransaction transaction =
-              envelopeItem.getTransaction(options.getSerializer());
+              envelopeItem.getTransaction(LegacyOptionsBridge.serializerOf(options));
           if (transaction != null) {
             final @NotNull List<SentrySpan> spans = transaction.getSpans();
             // When a transaction is dropped, we also record its spans as dropped plus one,
