@@ -13,8 +13,7 @@ set -eu
 
 android_cli_version=1.1.17205650
 android_cli_sha256=b212fd14721f4d8eb384da72901230546bc67277a211eb1f41ef32f964896981
-# The official launcher installs the CLI to this path. Keep it in sync with the cache paths in
-# .github/workflows/ui-tests-droidsim.yml.
+# The official launcher installs the CLI to this path.
 android_cli="$HOME/.android/bin/android-cli"
 # droidsim's adbd registers itself with the adb server as emulator-<port - 1>.
 adbd_port=5555

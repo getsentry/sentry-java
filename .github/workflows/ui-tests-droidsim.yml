@@ -38,28 +38,8 @@ jobs:
       - name: Make assembleUiTests
         run: make assembleUiTests
 
-      # scripts/droidsim.sh pins the Android CLI version, so a change to it gets a fresh cache.
-      - name: Restore droidsim cache
-        id: droidsim-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.android/bin/android-cli
-            ~/.android/cli/packs
-          key: droidsim-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/droidsim.sh') }}
-
       - name: Install droidsim
         run: ./scripts/droidsim.sh install
-
-      # Saved right after the install, so a failing test run still caches it.
-      - name: Save droidsim cache
-        if: steps.droidsim-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.android/bin/android-cli
-            ~/.android/cli/packs
-          key: ${{ steps.droidsim-cache.outputs.cache-primary-key }}
 
       # droidsim has no WebView provider under `am instrument`.
       - name: Run instrumentation tests
