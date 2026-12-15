@@ -79,6 +79,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.jetbrains.annotations.ApiStatus
 
+@ApiStatus.Internal
+@HybridSdkApi
 public class ReplayIntegration
 @HybridSdkApi
 @Deprecated(
