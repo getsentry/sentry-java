@@ -4,8 +4,6 @@ import io.sentry.protocol.Contexts;
 import io.sentry.protocol.MeasurementValue;
 import io.sentry.protocol.SentryId;
 import io.sentry.util.Objects;
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,6 +37,8 @@ public final class Span implements ISpan {
   private boolean finished = false;
 
   private final @NotNull AtomicBoolean isFinishing = new AtomicBoolean(false);
+
+  private volatile boolean registeredAsChild = false;
 
   private final @NotNull SpanOptions options;
 
@@ -231,6 +231,9 @@ public final class Span implements ISpan {
 
     if (throwable != null) {
       scopes.setSpanContext(throwable, this, this.transaction.getName());
+    }
+    if (registeredAsChild) {
+      transaction.onChildSpanFinished(this);
     }
     if (spanFinishedCallback != null) {
       spanFinishedCallback.execute(this);
@@ -446,18 +449,13 @@ public final class Span implements ISpan {
     return options;
   }
 
+  void markRegisteredAsChild() {
+    this.registeredAsChild = true;
+  }
+
   @NotNull
   private List<Span> getDirectChildren() {
-    final List<Span> children = new ArrayList<>();
-    final Iterator<Span> iterator = transaction.getSpans().iterator();
-
-    while (iterator.hasNext()) {
-      final Span span = iterator.next();
-      if (span.getParentSpanId() != null && span.getParentSpanId().equals(getSpanId())) {
-        children.add(span);
-      }
-    }
-    return children;
+    return transaction.getDirectChildren(getSpanId());
   }
 
   @Override

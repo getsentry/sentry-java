@@ -6,16 +6,16 @@ import io.sentry.protocol.SentryId;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.protocol.TransactionNameSource;
 import io.sentry.util.AutoClosableReentrantLock;
-import io.sentry.util.CollectionUtils;
 import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
 import io.sentry.util.thread.IThreadChecker;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +26,12 @@ import org.jetbrains.annotations.TestOnly;
 public final class SentryTracer implements ITransaction {
   private final @NotNull SentryId eventId = new SentryId();
   private final @NotNull Span root;
-  private final @NotNull List<Span> children = new CopyOnWriteArrayList<>();
+  // Leaf lock guarding `children` only; never held across SDK, span, or listener calls.
+  private final @NotNull AutoClosableReentrantLock childrenLock = new AutoClosableReentrantLock();
+  private final @NotNull List<Span> children = new ArrayList<>();
+  private volatile int childrenCount = 0;
+  private final @NotNull AtomicInteger unfinishedNonIdleChildren = new AtomicInteger(0);
+  private volatile boolean hasIdleChildren = false;
   private final @NotNull IScopes scopes;
   private @NotNull String name;
 
@@ -35,7 +40,7 @@ public final class SentryTracer implements ITransaction {
    * itself when `waitForChildren` is set to `true`, `#finish()` method was called but there are
    * unfinished children spans.
    */
-  private @NotNull FinishStatus finishStatus = FinishStatus.NOT_FINISHED;
+  private volatile @NotNull FinishStatus finishStatus = FinishStatus.NOT_FINISHED;
 
   private volatile @Nullable Future<?> idleTimeoutFuture;
   private volatile @Nullable Future<?> deadlineTimeoutFuture;
@@ -165,11 +170,9 @@ public final class SentryTracer implements ITransaction {
     // abort all child-spans first, this ensures the transaction can be finished,
     // even if waitForChildren is true
     // iterate in reverse order to ensure leaf spans are processed before their parents
-    @NotNull
-    final ListIterator<Span> iterator =
-        CollectionUtils.reverseListIterator((CopyOnWriteArrayList<Span>) this.children);
-    while (iterator.hasPrevious()) {
-      @NotNull final Span span = iterator.previous();
+    final @NotNull List<Span> childrenSnapshot = getChildrenSnapshot();
+    for (int i = childrenSnapshot.size() - 1; i >= 0; i--) {
+      final @NotNull Span span = childrenSnapshot.get(i);
       span.setSpanFinishedCallback(null);
       span.finish(status, finishTimestamp);
     }
@@ -196,9 +199,13 @@ public final class SentryTracer implements ITransaction {
     }
 
     // auto-finish any idle spans first
-    for (final Span span : children) {
-      if (span.getOptions().isIdle()) {
-        span.finish((status != null) ? status : getSpanContext().status, finishTimestamp);
+    if (hasIdleChildren) {
+      final @NotNull List<Span> childrenSnapshot = getChildrenSnapshot();
+      for (int i = 0; i < childrenSnapshot.size(); i++) {
+        final @NotNull Span span = childrenSnapshot.get(i);
+        if (span.getOptions().isIdle()) {
+          span.finish((status != null) ? status : getSpanContext().status, finishTimestamp);
+        }
       }
     }
 
@@ -276,7 +283,7 @@ public final class SentryTracer implements ITransaction {
         }
       }
 
-      if (dropIfNoChildren && children.isEmpty() && transactionOptions.getIdleTimeout() != null) {
+      if (dropIfNoChildren && isChildrenEmpty() && transactionOptions.getIdleTimeout() != null) {
         // if it's an idle transaction which has no children, we drop it to save user's quota
         scopes
             .getOptions()
@@ -341,7 +348,42 @@ public final class SentryTracer implements ITransaction {
   }
 
   public @NotNull List<Span> getChildren() {
-    return children;
+    return getChildrenSnapshot();
+  }
+
+  private @NotNull List<Span> getChildrenSnapshot() {
+    try (final @NotNull ISentryLifecycleToken ignored = childrenLock.acquire()) {
+      return children.isEmpty() ? Collections.emptyList() : new ArrayList<>(children);
+    }
+  }
+
+  private int getChildrenSize() {
+    return childrenCount;
+  }
+
+  private boolean isChildrenEmpty() {
+    return childrenCount == 0;
+  }
+
+  @NotNull
+  List<Span> getDirectChildren(final @NotNull SpanId parentSpanId) {
+    final @NotNull List<Span> directChildren = new ArrayList<>();
+    try (final @NotNull ISentryLifecycleToken ignored = childrenLock.acquire()) {
+      for (int i = 0; i < children.size(); i++) {
+        final @NotNull Span span = children.get(i);
+        final @Nullable SpanId childParentId = span.getParentSpanId();
+        if (childParentId != null && parentSpanId.equals(childParentId)) {
+          directChildren.add(span);
+        }
+      }
+    }
+    return directChildren;
+  }
+
+  void onChildSpanFinished(final @NotNull Span span) {
+    if (!span.getOptions().isIdle()) {
+      unfinishedNonIdleChildren.decrementAndGet();
+    }
   }
 
   @Override
@@ -466,7 +508,8 @@ public final class SentryTracer implements ITransaction {
     final @NotNull String operation = spanContext.getOperation();
     final @Nullable String description = spanContext.getDescription();
 
-    if (children.size() < scopes.getOptions().getMaxSpans()) {
+    final int maxSpans = scopes.getOptions().getMaxSpans();
+    if (getChildrenSize() < maxSpans) {
       Objects.requireNonNull(parentSpanId, "parentSpanId is required");
       Objects.requireNonNull(operation, "operation is required");
 
@@ -494,41 +537,39 @@ public final class SentryTracer implements ITransaction {
                   if (!transactionOptions.isWaitForChildren() || hasAllChildrenFinished()) {
                     scheduleFinish();
                   }
-                } else if (finishStatus.isFinishing) {
+                } else if (finishStatus.isFinishing
+                    && (!transactionOptions.isWaitForChildren() || hasAllChildrenFinished())) {
                   finish(finishStatus.spanStatus);
                 }
               });
-      // TODO [POTEL] missing features
-      //      final Span span =
-      //          new Span(
-      //              root.getTraceId(),
-      //              parentSpanId,
-      //              this,
-      //              operation,
-      //              this.scopes,
-      //              timestamp,
-      //              spanOptions,
-      //              finishingSpan -> {
-      //                if (compositePerformanceCollector != null) {
-      //                  compositePerformanceCollector.onSpanFinished(finishingSpan);
-      //                }
-      //                final FinishStatus finishStatus = this.finishStatus;
-      //                if (transactionOptions.getIdleTimeout() != null) {
-      //                  // if it's an idle transaction, no matter the status, we'll reset the
-      // timeout here
-      //                  // so the transaction will either idle and finish itself, or a new child
-      // will be
-      //                  // added and we'll wait for it again
-      //                  if (!transactionOptions.isWaitForChildren() || hasAllChildrenFinished()) {
-      //                    scheduleFinish();
-      //                  }
-      //                } else if (finishStatus.isFinishing) {
-      //                  finish(finishStatus.spanStatus);
-      //                }
-      //              });
-      //      span.setDescription(description);
       setDefaultSpanData(span);
-      this.children.add(span);
+      final boolean added;
+      try (final @NotNull ISentryLifecycleToken ignored = childrenLock.acquire()) {
+        if (children.size() < maxSpans) {
+          this.children.add(span);
+          this.childrenCount = this.children.size();
+          span.markRegisteredAsChild();
+          if (spanOptions.isIdle()) {
+            hasIdleChildren = true;
+          } else {
+            unfinishedNonIdleChildren.incrementAndGet();
+          }
+          added = true;
+        } else {
+          added = false;
+        }
+      }
+      if (!added) {
+        scopes
+            .getOptions()
+            .getLogger()
+            .log(
+                SentryLevel.WARNING,
+                "Span operation: %s, description: %s dropped due to limit reached. Returning NoOpSpan.",
+                operation,
+                description);
+        return NoOpSpan.getInstance();
+      }
       if (compositePerformanceCollector != null) {
         compositePerformanceCollector.onSpanStarted(span);
       }
@@ -582,7 +623,9 @@ public final class SentryTracer implements ITransaction {
               "No profile was recorded for transaction, dropping its profiler id.");
     }
 
-    for (final @NotNull Span child : children) {
+    final @NotNull List<Span> childrenSnapshot = getChildrenSnapshot();
+    for (int i = 0; i < childrenSnapshot.size(); i++) {
+      final @NotNull Span child = childrenSnapshot.get(i);
       if (isProfileMissing(continuousProfiler, child, finishTimestamp)) {
         child.setData(SpanDataConvention.PROFILER_ID, null);
       }
@@ -687,7 +730,7 @@ public final class SentryTracer implements ITransaction {
       return NoOpSpan.getInstance();
     }
 
-    if (children.size() < scopes.getOptions().getMaxSpans()) {
+    if (getChildrenSize() < scopes.getOptions().getMaxSpans()) {
       return root.startChild(operation, description, timestamp, instrumenter, spanOptions);
     } else {
       scopes
@@ -782,19 +825,7 @@ public final class SentryTracer implements ITransaction {
    * its deadline.
    */
   private boolean hasAllChildrenFinished() {
-    @NotNull final ListIterator<Span> iterator = this.children.listIterator();
-    while (iterator.hasNext()) {
-      @NotNull final Span span = iterator.next();
-      if (span.getOptions().isIdle()) {
-        continue;
-      }
-      // This is used in the spanFinishCallback, when the span isn't finished, but has a finish
-      // date
-      if (!span.isFinished() && span.getFinishDate() == null) {
-        return false;
-      }
-    }
-    return true;
+    return unfinishedNonIdleChildren.get() == 0;
   }
 
   @Override
@@ -1011,18 +1042,17 @@ public final class SentryTracer implements ITransaction {
 
   @Override
   public @NotNull List<Span> getSpans() {
-    return this.children;
+    return getChildrenSnapshot();
   }
 
   @Override
   public @Nullable ISpan getLatestActiveSpan() {
-    @NotNull
-    final ListIterator<Span> iterator =
-        CollectionUtils.reverseListIterator((CopyOnWriteArrayList<Span>) this.children);
-    while (iterator.hasPrevious()) {
-      @NotNull final Span span = iterator.previous();
-      if (!span.isFinished()) {
-        return span;
+    try (final @NotNull ISentryLifecycleToken ignored = childrenLock.acquire()) {
+      for (int i = children.size() - 1; i >= 0; i--) {
+        final @NotNull Span span = children.get(i);
+        if (!span.isFinished()) {
+          return span;
+        }
       }
     }
     return null;

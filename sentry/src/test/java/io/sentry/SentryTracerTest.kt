@@ -10,6 +10,10 @@ import io.sentry.test.getProperty
 import io.sentry.util.thread.IThreadChecker
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1869,5 +1873,97 @@ class SentryTracerTest {
     transaction.setTag(null, "v")
     assertNull(transaction.getTag(null))
     assertNull(transaction.getTag("k"))
+  }
+
+  @Test
+  fun `concurrent startChild enforces maxSpans and snapshot iteration stays thread-safe`() {
+    fixture.options.maxSpans = 100
+    val tracer = fixture.getSut()
+    val pool = Executors.newFixedThreadPool(6)
+    val startLatch = CountDownLatch(1)
+    val doneLatch = CountDownLatch(6)
+    val failure = AtomicReference<Throwable?>()
+
+    // 4 writers racing past maxSpans
+    repeat(4) { workerId ->
+      pool.submit {
+        try {
+          startLatch.await()
+          repeat(100) { i ->
+            val child = tracer.startChild("op-$workerId", "desc-$i")
+            child.finish()
+          }
+        } catch (t: Throwable) {
+          failure.compareAndSet(null, t)
+        } finally {
+          doneLatch.countDown()
+        }
+      }
+    }
+
+    // 2 concurrent readers iterating getChildren() / getSpans() / getLatestActiveSpan()
+    repeat(2) {
+      pool.submit {
+        try {
+          startLatch.await()
+          repeat(200) {
+            for (span in tracer.children) {
+              assertNotNull(span.spanId)
+            }
+            for (span in tracer.spans) {
+              assertNotNull(span.spanId)
+            }
+            tracer.latestActiveSpan
+          }
+        } catch (t: Throwable) {
+          failure.compareAndSet(null, t)
+        } finally {
+          doneLatch.countDown()
+        }
+      }
+    }
+
+    startLatch.countDown()
+    assertTrue(doneLatch.await(10, TimeUnit.SECONDS))
+    pool.shutdown()
+
+    assertNull(failure.get())
+    assertThat(tracer.children.size).isEqualTo(100)
+    assertThat(tracer.spans.size).isEqualTo(100)
+  }
+
+  @Test
+  fun `waitForChildren completes on forceFinish even with open non-idle children`() {
+    val tracer = fixture.getSut(waitForChildren = true)
+    val child1 = tracer.startChild("op1")
+    val child2 = tracer.startChild("op2")
+
+    tracer.forceFinish(SpanStatus.DEADLINE_EXCEEDED, false, null)
+
+    assertThat(child1.isFinished).isTrue()
+    assertThat(child2.isFinished).isTrue()
+    assertThat(tracer.isFinished).isTrue()
+  }
+
+  @Test
+  fun `detached span finish does not prematurely satisfy waitForChildren`() {
+    val tracer = fixture.getSut(waitForChildren = true)
+    val realChild = tracer.startChild("real-child")
+    val detached =
+      Span(
+        tracer,
+        fixture.scopes,
+        SpanContext("detached"),
+        SpanOptions(),
+        null,
+      )
+
+    // Finishing the detached span must not decrement unfinishedNonIdleChildren
+    detached.finish()
+    tracer.finish()
+    assertThat(tracer.isFinished).isFalse()
+
+    realChild.finish()
+    assertThat(tracer.isFinished).isTrue()
   }
 }
