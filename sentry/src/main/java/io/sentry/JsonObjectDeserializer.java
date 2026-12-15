@@ -1,6 +1,8 @@
 package io.sentry;
 
+import io.sentry.vendor.gson.stream.MalformedJsonException;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import org.jetbrains.annotations.ApiStatus;
@@ -9,6 +11,9 @@ import org.jetbrains.annotations.Nullable;
 
 @ApiStatus.Internal
 public final class JsonObjectDeserializer {
+
+  /** {@link Long#MAX_VALUE} has 19 digits, so any integer of up to 18 characters fits in a long. */
+  private static final int MAX_LENGTH_ALWAYS_FITS_LONG = 18;
 
   private interface NextValue {
     @Nullable
@@ -171,12 +176,54 @@ public final class JsonObjectDeserializer {
     return false;
   }
 
-  private Object nextNumber(JsonObjectReader reader) throws IOException {
-    // JSON has no int/double token distinction. Probing with reader.nextInt() and catching the
-    // NumberFormatException it throws for every non-integer (e.g. timestamps) dominated the cost of
-    // deserializing arbitrary objects. Read once as a double and narrow to an int only when the
-    // value is integral and fits, which reproduces the previous return types without any throws.
-    final double value = reader.nextDouble();
+  /**
+   * Returns the next number as an {@link Integer} if it's whole and fits in one. Otherwise, returns
+   * a {@link Long} or, if that's too small, a {@link BigInteger} for numbers written as integers
+   * (e.g., {@code 9007199254740993}), and a {@link Double} for those written with a fraction or
+   * exponent (e.g., {@code 1e10}).
+   */
+  private @NotNull Number nextNumber(@NotNull JsonObjectReader reader) throws IOException {
+    // Reading integers as doubles would round those beyond 2^53, such as large IDs. JSON has no
+    // int/double token distinction, and probing with nextInt() or nextLong() is slow because they
+    // throw for numbers that don't fit, so we go by how the number is written.
+    final @NotNull String literal = reader.nextString();
+    if (isWrittenAsInteger(literal)) {
+      return parseInteger(literal);
+    }
+
+    final double value = Double.parseDouble(literal);
+    if (Double.isInfinite(value)) {
+      throw new MalformedJsonException("JSON forbids infinities: " + value);
+    }
+    final int intValue = (int) value;
+    if (intValue == value) {
+      return intValue;
+    }
+    return value;
+  }
+
+  private static boolean isWrittenAsInteger(final @NotNull String literal) {
+    for (int i = 0; i < literal.length(); i++) {
+      final char c = literal.charAt(i);
+      if (c == '.' || c == 'e' || c == 'E') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static @NotNull Number parseInteger(final @NotNull String literal) {
+    final long value;
+    if (literal.length() <= MAX_LENGTH_ALWAYS_FITS_LONG) {
+      value = Long.parseLong(literal);
+    } else {
+      final @NotNull BigInteger bigValue = new BigInteger(literal);
+      if (bigValue.bitLength() >= Long.SIZE) {
+        return bigValue;
+      }
+      value = bigValue.longValue();
+    }
+
     final int intValue = (int) value;
     if (intValue == value) {
       return intValue;

@@ -249,8 +249,9 @@ public final class JsonObjectReader implements ObjectReader {
   }
 
   /**
-   * Decodes JSON into Java primitives/objects (null, boolean, int, long, double, String, Map, List)
-   * with full nesting support. To be used at the root level or after calling `nextName()`.
+   * Decodes JSON into Java primitives/objects (null, boolean, int, long, BigInteger, double,
+   * String, Map, List) with full nesting support. To be used at the root level or after calling
+   * `nextName()`.
    *
    * @return The deserialized object from json.
    */
