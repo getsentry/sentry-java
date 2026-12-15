@@ -582,9 +582,7 @@ public final class Sentry {
       final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      services
-          .getExecutorService()
-          .submit(new MovePreviousSession(options, options.getEnvelopeDiskCache()));
+      services.getExecutorService().submit(new MovePreviousSession(options));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -599,11 +597,7 @@ public final class Sentry {
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      services
-          .getExecutorService()
-          .submit(
-              new PreviousSessionFinalizer(
-                  options, scopes, options.getEnvelopeDiskCache(), options.getSerializer()));
+      services.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
