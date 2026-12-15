@@ -173,9 +173,9 @@ public fun interface BackStackEntryMapper<in T : Any> {
       get() = BuiltInBackStackEntryMappers.serialName
 
     /**
-     * Like [SerialName], but also returns the properties of each back stack entry, if any, as
-     * Sentry arguments. (Note: Properties may contain PII or other sensitive information; see below
-     * for details about how to filter sensitive properties so they aren't sent to Sentry.)
+     * Like [SerialName], but also returns the properties of each back stack entry as Sentry
+     * arguments. (Note: Properties may contain PII or other sensitive information; see below for
+     * details about how to filter sensitive properties so they aren't sent to Sentry.)
      *
      * For instance, given:
      * ```
@@ -195,13 +195,14 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * Entry names follow the rules for [SerialName], including returning `null` for any entry that
      * can't be mapped to a Sentry name. Since such entries have no usable serializer, their
-     * properties aren't recorded either. The argument limits described in [BackStackEntryMapper]
-     * apply.
+     * properties aren't recorded either.
+     *
+     * The argument limits described in [BackStackEntryMapper] apply.
      *
      * **Privacy / PII**
      *
-     * ***Warning!*** This mapper returns every property that each back stack entry's serializer
-     * encodes, which may include private data and PII. Properties the serializer doesn't encode
+     * ***Warning!*** This mapper returns every property encoded by each back stack entry's
+     * serializer, which may include private data and PII. Properties the serializer doesn't encode
      * (e.g., `@Transient` ones) aren't returned. Apart from the limited filtering of secrets
      * described below, properties are sent as-is.
      *
@@ -236,6 +237,10 @@ public fun interface BackStackEntryMapper<in T : Any> {
      *
      * This applies even if your app registers serializers for them in a `SerializersModule`, as
      * this mapper doesn't have access to it. Use a custom [BackStackEntryMapper] for such entries.
+     *
+     * See the
+     * [Troubleshooting Guide](https://docs.sentry.io/platforms/android/integrations/navigation/#troubleshooting-back-stack-mapping)
+     * for info about how to address encoding failures.
      */
     public val SerialNameAndProperties: BackStackEntryMapper<Any>
       get() = BuiltInBackStackEntryMappers.serialNameAndProperties

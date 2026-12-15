@@ -1,4 +1,4 @@
-name: Nav3 kotlinx.serialization Matrix
+name: Nav3 Latest Stable kotlinx.serialization
 
 # The build workflow runs sentry-android-navigation3's unit tests against the
 # kotlinx-serialization-core version the module compiles against (the floor). Apps
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   unit-tests:
-    name: Unit tests (latest stable kotlinx.serialization)
+    name: Unit tests
     timeout-minutes: 30
     runs-on: ubuntu-latest
 
