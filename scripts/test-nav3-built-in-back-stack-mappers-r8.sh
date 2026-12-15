@@ -17,8 +17,9 @@ mappers="SerialName SerialNameAndProperties"
 # A launch reports in about 2s. The Activity reports at most 5s after its first composition, even
 # if SentryNavEffect never records the back stack.
 resultTimeoutSeconds=30
-# A launch that reports nothing in time is retried: a real failure logs RESULT=FAIL or crashes.
-launchAttempts=2
+# An install or launch that ends without a check result is retried: a real failure logs RESULT=FAIL
+# or crashes.
+attempts=2
 
 copyApk() {
   cp "${moduleDir}/build/outputs/apk/release/nav3-built-in-back-stack-mappers-r8-check-release.apk" "$1"
@@ -53,21 +54,32 @@ build() {
   done
 }
 
-# Prints what the device was doing during a launch that reported nothing, to tell a launch that
-# never started from an app that hung or was killed.
-printNoResultDiagnostics() {
-  printf 'No RESULT within %ss. am start -W printed:\n%s\n' "$resultTimeoutSeconds" "$startOutput"
+# Prints what the device was doing since the last log clear, to tell a launch that never started
+# from an app that hung or was killed.
+printDeviceState() {
   if windows="$(adb shell dumpsys window windows)"; then
     printf '%s\n' "$windows" | grep -E 'mCurrentFocus|mFocusedApp' || true
   fi
-  echo "Log since the launch (ActivityManager, and warnings or worse from any tag):"
-  if launchLog="$(adb logcat -d -b main -b system -b crash -v time 'ActivityManager:I' '*:W')"; then
+  echo "Log since the launch (ActivityManager, PackageManager, and errors from any tag):"
+  if launchLog="$(adb logcat -d -b main -b system -b crash -v time 'ActivityManager:I' 'PackageManager:I' '*:E')"; then
     printf '%s\n' "$launchLog" | tail -n 150
   fi
 }
 
+# Installs APK $1. Returns 2 if the package manager doesn't have it afterwards.
+installApk() {
+  adb uninstall "$appId" > /dev/null 2>&1 || true
+  # On API 23, adb install can exit 0 without installing the APK, so the package manager is asked.
+  if installOutput="$(adb install "$1" 2>&1)" && installedPath="$(adb shell pm path "$appId")"; then
+    case "$installedPath" in *package:*) return 0 ;; esac
+  fi
+  printf 'The APK is not installed. adb install printed:\n%s\n' "$installOutput"
+  return 2
+}
+
 # Launches the installed app to check mapper $1 and prints its check's output. Returns 0 if the
-# check passed, 1 if it failed or crashed, and 2 if it reported nothing in time.
+# check passed, 1 if it failed or crashed, and 2 if the Activity didn't start or reported nothing in
+# time.
 launch() {
   launchMapper="$1"
   # Leaves only this launch's lines in the log, so the previous launch's RESULT=PASS or crash can't
@@ -77,6 +89,15 @@ launch() {
     printf '%s\n' "$startOutput"
     return 1
   fi
+  # am start -W prints a Status line once the Activity starts, and an error or nothing otherwise.
+  case "$startOutput" in
+    *Status:*) ;;
+    *)
+      printf 'am start -W did not start the Activity. It printed:\n%s\n' "$startOutput"
+      printDeviceState
+      return 2
+      ;;
+  esac
 
   output=""
   crashLog=""
@@ -103,7 +124,8 @@ launch() {
         printf '%s\n' "$crashLog"
         return 1
       fi
-      printNoResultDiagnostics
+      printf 'No RESULT within %ss. am start -W printed:\n%s\n' "$resultTimeoutSeconds" "$startOutput"
+      printDeviceState
       return 2
       ;;
   esac
@@ -117,18 +139,18 @@ launch() {
 
 # Installs APK $1 and launches it to check mapper $2, and fails unless the check passed.
 runApk() {
-  adb uninstall "$appId" > /dev/null 2>&1 || true
-  adb install "$1" > /dev/null || return 1
   attempt=1
   while :; do
     status=0
-    launch "$2" || status=$?
-    if [ "$status" -ne 2 ] || [ "$attempt" -ge "$launchAttempts" ]; then
+    installApk "$1" || status=$?
+    if [ "$status" -eq 0 ]; then
+      launch "$2" || status=$?
+    fi
+    if [ "$status" -ne 2 ] || [ "$attempt" -ge "$attempts" ]; then
       return "$status"
     fi
     attempt=$((attempt + 1))
-    echo "Retrying the launch (attempt $attempt of $launchAttempts)..."
-    adb shell am force-stop "$appId" || return 1
+    echo "Reinstalling and retrying (attempt $attempt of $attempts)..."
   done
 }
 
