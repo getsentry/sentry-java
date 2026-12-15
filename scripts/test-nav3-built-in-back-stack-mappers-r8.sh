@@ -23,7 +23,7 @@ exec 3>&2
 adb() {
   local status=0
   # macOS has no timeout command.
-  perl -e 'alarm shift; exec @ARGV' "$adbTimeout" adb "$@" 3>&- || status=$?
+  perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$adbTimeout" adb "$@" 3>&- || status=$?
   # 128 + SIGALRM
   if [[ $status -eq 142 ]]; then
     echo "Timed out after ${adbTimeout}s: adb $*" >&3
@@ -98,8 +98,9 @@ diagnose() {
   adb shell cat /data/anr/traces.txt > "$dir/stacks.txt" 2>&1 || true
 
   echo "--- Device load average: $(head -1 "$dir/processes.txt")"
-  echo "--- Log lines about the app, ANRs, and the system's watchdog"
-  grep -aE "${appId}|ANR |Watchdog|am_(anr|kill|proc_died|crash)" "$dir/logcat.txt" |
+  echo "--- Log lines about the app, crashes, ANRs, and restarts of Android"
+  grep -aE "${appId}|ANR |Watchdog|am_(anr|crash)|init +: Service .* killed|boot_progress_start" \
+    "$dir/logcat.txt" |
     grep -av "$tag" | tail -40 || true
   echo "--- Main threads of system_server and, if it's running, the app"
   tr -d '\r' < "$dir/stacks.txt" | awk '/^Cmd line:/; /^"main"/ { p = 1 } /^$/ { p = 0 } p'
@@ -119,8 +120,14 @@ runApk() {
   local launchOutput
   local launchStart=$SECONDS
   launchOutput="$(adb shell am start -W -n "${appId}/.BuiltInBackStackMappersActivity" \
-    --es mapper "$mapper" 2>&1)" || { echo "$launchOutput"; diagnose "$diagnosticsDir"; return 1; }
+    --es mapper "$mapper" 2>&1)" || true
   local launchSeconds=$((SECONDS - launchStart))
+  # am prints no status if it couldn't launch the Activity, so there's no result to wait for.
+  if ! grep -q "^Status:" <<< "$launchOutput"; then
+    echo "am start -W didn't launch the app: ${launchOutput:-no output}"
+    diagnose "$diagnosticsDir"
+    return 1
+  fi
 
   local output=""
   local pollEnd=$((SECONDS + 90))
@@ -174,6 +181,11 @@ run() {
       if ! runApk "$apk" "$mapper" "$apkDir/diagnostics/$name-$mapper"; then
         echo "FAILED: $name ($mapper)"
         failed=1
+        # Otherwise every remaining launch would wait for all of its timeouts.
+        if ! adbTimeout=20 adb shell true; then
+          echo "The device doesn't respond to adb, so the remaining launches were skipped."
+          break 2
+        fi
       fi
     done
   done
