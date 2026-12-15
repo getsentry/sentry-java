@@ -16,6 +16,7 @@ import io.sentry.Hint
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.CONNECTED
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryEvent
@@ -270,6 +271,7 @@ class ReplayIntegrationTest {
       InternalServices.builder()
         .epochClock(epochClock)
         .monotonicTicker(fixture.options.monotonicTicker)
+        .executorService(mock())
         .buildForTest()
     val replay = fixture.getSut(context)
 
@@ -1091,6 +1093,22 @@ class ReplayIntegrationTest {
 
     verify(captureStrategy).onConfigurationChanged(eq(recorderConfig))
     verify(recorder, times(1)).start()
+  }
+
+  @Test
+  fun `register finalizes the previous replay on the services' executor`() {
+    val executor = mock<ISentryExecutorService>()
+    val services =
+      InternalServices.builder()
+        .executorService(executor)
+        .epochClock(SystemEpochClock.getInstance())
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .buildForTest()
+    val replay = fixture.getSut(context)
+
+    replay.register(fixture.scopes, fixture.options, services)
+
+    verify(executor).submit(any<Runnable>())
   }
 
   @Test

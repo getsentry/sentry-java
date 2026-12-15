@@ -15,6 +15,7 @@ import io.sentry.IConnectionStatusProvider.ConnectionStatus
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IConnectionStatusProvider.IConnectionStatusObserver
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.NoOpReplayBreadcrumbConverter
 import io.sentry.ReplayBreadcrumbConverter
 import io.sentry.ReplayController
@@ -250,7 +251,7 @@ constructor(
 
     addIntegrationToSdkVersion("Replay")
 
-    finalizePreviousReplay()
+    finalizePreviousReplay(services.executorService)
   }
 
   override fun isRecording(): Boolean = state.get().isRecording
@@ -832,11 +833,8 @@ constructor(
     }
   }
 
-  private fun finalizePreviousReplay() {
-    LegacyOptionsBridge.executorOf(options).submitSafely(
-      options,
-      "ReplayIntegration.finalize_previous_replay",
-    ) {
+  private fun finalizePreviousReplay(executor: ISentryExecutorService) {
+    executor.submitSafely(options, "ReplayIntegration.finalize_previous_replay") {
       val persistingScopeObserver = options.findPersistingScopeObserver()
       val previousReplayIdString =
         persistingScopeObserver?.read(options, REPLAY_FILENAME, String::class.java)
