@@ -82,17 +82,12 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 @HybridSdkApi
 public class ReplayIntegration
-@HybridSdkApi
-@Deprecated(
-  "The integration takes the wall clock from the SDK when it is registered.",
-  ReplaceWith("ReplayIntegration(context, recorderProvider, replayCacheProvider)"),
-)
-constructor(
+private constructor(
   private val context: Context,
   /** Null reads the wall clock from [InternalServices.getEpochClock] once registered. */
-  dateProvider: ICurrentDateProvider?,
-  private val recorderProvider: (() -> Recorder)? = null,
-  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  private val injectedEpochClock: EpochClock?,
+  private val recorderProvider: (() -> Recorder)?,
+  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
 ) :
   InternalIntegration,
   Closeable,
@@ -116,26 +111,38 @@ constructor(
     private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
+  // Each public constructor takes a different number of parameters, so a null argument can't
+  // match two of them.
+  @HybridSdkApi public constructor(context: Context) : this(context.appContext(), null, null, null)
+
   @HybridSdkApi
-  @JvmOverloads
-  @Suppress("DEPRECATION")
   public constructor(
     context: Context,
-    recorderProvider: (() -> Recorder)? = null,
-    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
-  ) : this(context.appContext(), dateProvider = null, recorderProvider, replayCacheProvider)
+    recorderProvider: (() -> Recorder)?,
+    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
+  ) : this(context.appContext(), null, recorderProvider, replayCacheProvider)
 
   @Deprecated(
     "The integration takes the wall clock from the SDK when it is registered.",
     ReplaceWith("ReplayIntegration(context)"),
   )
-  @Suppress("DEPRECATION")
   public constructor(
     context: Context,
     dateProvider: ICurrentDateProvider,
-  ) : this(context.appContext(), dateProvider, null, null)
+  ) : this(context.appContext(), dateProvider.toEpochClock(), null, null)
 
-  @Suppress("DEPRECATION")
+  @HybridSdkApi
+  @Deprecated(
+    "The integration takes the wall clock from the SDK when it is registered.",
+    ReplaceWith("ReplayIntegration(context, recorderProvider, replayCacheProvider)"),
+  )
+  public constructor(
+    context: Context,
+    dateProvider: ICurrentDateProvider,
+    recorderProvider: (() -> Recorder)? = null,
+    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  ) : this(context, dateProvider.toEpochClock(), recorderProvider, replayCacheProvider)
+
   internal constructor(
     context: Context,
     epochClock: EpochClock?,
@@ -144,8 +151,7 @@ constructor(
     replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
     mainLooperHandler: MainLooperHandler? = null,
     gestureRecorderProvider: (() -> GestureRecorder)? = null,
-  ) : this(context.appContext(), dateProvider = null, recorderProvider, replayCacheProvider) {
-    this.injectedEpochClock = epochClock
+  ) : this(context.appContext(), epochClock, recorderProvider, replayCacheProvider) {
     this.replayCaptureStrategyProvider = replayCaptureStrategyProvider
     this.mainLooperHandler = mainLooperHandler ?: MainLooperHandler()
     this.gestureRecorderProvider = gestureRecorderProvider
@@ -153,11 +159,6 @@ constructor(
 
   private var lastKnownConnectionStatus: ConnectionStatus = ConnectionStatus.UNKNOWN
   @Volatile private var debugMaskingEnabled: Boolean = false
-  // TODO [v9]: Drop the adapter with the constructors that take an ICurrentDateProvider (JAVA-827).
-  @Suppress("DEPRECATION")
-  private var injectedEpochClock: EpochClock? = dateProvider?.let { provider ->
-    EpochClock { Timestamp.ofEpochNanos(DateUtils.millisToNanos(provider.currentTimeMillis)) }
-  }
   private lateinit var options: SentryOptions
   private lateinit var epochClock: EpochClock
   private lateinit var monotonicTicker: MonotonicTicker
@@ -993,4 +994,10 @@ private fun SentryReplayEvent.applyRecordingMetadata(
     dist = PersistingOptionsObserver.read(options, DIST_FILENAME, String::class.java)
     sdk = options.sessionReplay.sdkVersion ?: options.sdkVersion
   }
+}
+
+// TODO [v9]: Remove with the constructors that take an ICurrentDateProvider (JAVA-827).
+@Suppress("DEPRECATION")
+private fun ICurrentDateProvider.toEpochClock(): EpochClock = EpochClock {
+  Timestamp.ofEpochNanos(DateUtils.millisToNanos(currentTimeMillis))
 }
