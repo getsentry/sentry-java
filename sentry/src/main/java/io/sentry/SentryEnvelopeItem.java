@@ -49,15 +49,16 @@ public final class SentryEnvelopeItem {
   private final @Nullable Callable<byte[]> dataFactory;
   // TODO: Can we have a slice or a reader here instead?
   private @Nullable byte[] data;
-  // Optional in-memory span count for transaction items (not serialized to envelope headers),
-  // avoiding a serialize + deserialize round-trip on the ClientReportRecorder discard path.
-  private final @Nullable Integer spanCount;
+  // Original in-memory transaction when created via fromEvent(), avoiding a full JSON
+  // serialize + deserialize round-trip when getTransaction() is called (e.g. on discard).
+  // CachedItem's lambda already retains the same event reference for this item's lifetime.
+  private final @Nullable SentryTransaction transaction;
 
   SentryEnvelopeItem(final @NotNull SentryEnvelopeItemHeader header, final byte[] data) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.data = data;
     this.dataFactory = null;
-    this.spanCount = null;
+    this.transaction = null;
   }
 
   SentryEnvelopeItem(
@@ -69,16 +70,11 @@ public final class SentryEnvelopeItem {
   private SentryEnvelopeItem(
       final @NotNull SentryEnvelopeItemHeader header,
       final @Nullable Callable<byte[]> dataFactory,
-      final @Nullable Integer spanCount) {
+      final @Nullable SentryTransaction transaction) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.dataFactory = Objects.requireNonNull(dataFactory, "DataFactory is required.");
     this.data = null;
-    this.spanCount = spanCount;
-  }
-
-  @ApiStatus.Internal
-  public @Nullable Integer getSpanCount() {
-    return spanCount;
+    this.transaction = transaction;
   }
 
   // TODO: Should be a Stream
@@ -156,18 +152,21 @@ public final class SentryEnvelopeItem {
             "application/json",
             null);
 
-    final @Nullable Integer spanCount =
-        event instanceof SentryTransaction ? ((SentryTransaction) event).getSpans().size() : null;
+    final @Nullable SentryTransaction transaction =
+        event instanceof SentryTransaction ? (SentryTransaction) event : null;
 
     // avoid method refs on Android due to some issues with older AGP setups
     // noinspection Convert2MethodRef
-    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes(), spanCount);
+    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes(), transaction);
   }
 
   public @Nullable SentryTransaction getTransaction(final @NotNull ISerializer serializer)
       throws Exception {
     if (header == null || header.getType() != SentryItemType.Transaction) {
       return null;
+    }
+    if (transaction != null) {
+      return transaction;
     }
     try (final Reader eventReader =
         new BufferedReader(new InputStreamReader(new ByteArrayInputStream(getData()), UTF_8))) {

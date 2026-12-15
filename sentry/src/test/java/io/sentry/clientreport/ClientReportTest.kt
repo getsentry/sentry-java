@@ -567,7 +567,7 @@ class ClientReportTest {
   }
 
   @Test
-  fun `recording lost transaction item uses cached spanCount without serializing or deserializing`() {
+  fun `recording lost transaction item avoids serializing or deserializing in-memory transaction`() {
     val onDiscardMock = mock<SentryOptions.OnDiscardCallback>()
     val serializerMock = mock<ISerializer>()
     givenClientReportRecorder { options ->
@@ -597,7 +597,7 @@ class ClientReportTest {
   }
 
   @Test
-  fun `recording lost transaction item without cached spanCount falls back to deserializing`() {
+  fun `recording lost transaction item read from bytes still deserializes span count`() {
     val onDiscardMock = mock<SentryOptions.OnDiscardCallback>()
     givenClientReportRecorder { options -> options.onDiscard = onDiscardMock }
 
@@ -615,7 +615,6 @@ class ClientReportTest {
     val bytes = ByteArrayOutputStream().also { opts.serializer.serialize(originalEnvelope, it) }
     val deserializedItem =
       opts.envelopeReader.read(ByteArrayInputStream(bytes.toByteArray()))!!.items.first()
-    assertThat(deserializedItem.spanCount).isNull()
 
     clientReportRecorder.recordLostEnvelopeItem(DiscardReason.NETWORK_ERROR, deserializedItem)
 

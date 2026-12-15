@@ -3244,7 +3244,6 @@ public final class io/sentry/SentryEnvelopeItem {
 	public fun getHeader ()Lio/sentry/SentryEnvelopeItemHeader;
 	public fun getLogs (Lio/sentry/ISerializer;)Lio/sentry/SentryLogEvents;
 	public fun getMetrics (Lio/sentry/ISerializer;)Lio/sentry/SentryMetricsEvents;
-	public fun getSpanCount ()Ljava/lang/Integer;
 	public fun getTransaction (Lio/sentry/ISerializer;)Lio/sentry/protocol/SentryTransaction;
 }
 
