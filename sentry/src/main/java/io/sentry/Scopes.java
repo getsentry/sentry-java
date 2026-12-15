@@ -10,6 +10,7 @@ import io.sentry.metrics.IMetricsApi;
 import io.sentry.metrics.MetricsApi;
 import io.sentry.protocol.*;
 import io.sentry.transport.RateLimiter;
+import io.sentry.util.ExceptionUtils;
 import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
@@ -165,6 +166,9 @@ public final class Scopes implements IScopes {
         sentryId = getClient().captureEvent(event, localScope, hint);
         updateLastEventId(sentryId);
       } catch (Throwable e) {
+        // A public API entry point: capturing runs integration and app code, such as event
+        // processors, so we can't know what it throws. The event is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(
@@ -236,6 +240,9 @@ public final class Scopes implements IScopes {
 
         sentryId = getClient().captureMessage(message, level, localScope);
       } catch (Throwable e) {
+        // A public API entry point: capturing runs integration and app code, such as event
+        // processors, so we can't know what it throws. The message is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(SentryLevel.ERROR, "Error while capturing message: " + message, e);
@@ -267,6 +274,9 @@ public final class Scopes implements IScopes {
 
         sentryId = getClient().captureFeedback(feedback, hint, localScope);
       } catch (Throwable e) {
+        // A public API entry point: capturing runs integration and app code, such as event
+        // processors, so we can't know what it throws. The feedback is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(SentryLevel.ERROR, "Error while capturing feedback: " + feedback.getMessage(), e);
@@ -296,6 +306,9 @@ public final class Scopes implements IScopes {
           sentryId = capturedEnvelopeId;
         }
       } catch (Throwable e) {
+        // An entry point for hybrid SDKs and cached envelopes, whose items may run their own data
+        // factories, so we can't know what it throws. The envelope is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions().getLogger().log(SentryLevel.ERROR, "Error while capturing envelope.", e);
       }
     }
@@ -341,6 +354,9 @@ public final class Scopes implements IScopes {
 
         sentryId = getClient().captureEvent(event, localScope, hint);
       } catch (Throwable e) {
+        // A public API entry point: capturing runs integration and app code, such as event
+        // processors, so we can't know what it throws. The exception is not reported.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(
@@ -349,29 +365,6 @@ public final class Scopes implements IScopes {
     }
     updateLastEventId(sentryId);
     return sentryId;
-  }
-
-  @Deprecated
-  @Override
-  public void captureUserFeedback(final @NotNull UserFeedback userFeedback) {
-    if (!isEnabled()) {
-      getOptions()
-          .getLogger()
-          .log(
-              SentryLevel.WARNING,
-              "Instance is disabled and this 'captureUserFeedback' call is a no-op.");
-    } else {
-      try {
-        getClient().captureUserFeedback(userFeedback);
-      } catch (Throwable e) {
-        getOptions()
-            .getLogger()
-            .log(
-                SentryLevel.ERROR,
-                "Error while capturing captureUserFeedback: " + userFeedback.toString(),
-                e);
-      }
-    }
   }
 
   @Override
@@ -678,25 +671,6 @@ public final class Scopes implements IScopes {
     return Sentry.setCurrentScopes(this);
   }
 
-  /**
-   * @deprecated please call {@link ISentryLifecycleToken#close()} on the token returned by {@link
-   *     IScopes#pushScope()} or {@link IScopes#pushIsolationScope()} instead.
-   */
-  @Override
-  @Deprecated
-  public void popScope() {
-    if (!isEnabled()) {
-      getOptions()
-          .getLogger()
-          .log(SentryLevel.WARNING, "Instance is disabled and this 'popScope' call is a no-op.");
-    } else {
-      final @Nullable Scopes parent = parentScopes;
-      if (parent != null) {
-        parent.makeCurrent();
-      }
-    }
-  }
-
   @Override
   public void withScope(final @NotNull ScopeCallback callback) {
     if (!isEnabled()) {
@@ -785,23 +759,12 @@ public final class Scopes implements IScopes {
       try {
         getClient().flush(timeoutMillis);
       } catch (Throwable e) {
+        // A public API entry point: flushing runs the transport, which integrations and the app can
+        // replace, so we can't know what it throws. Whatever was not flushed stays queued.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions().getLogger().log(SentryLevel.ERROR, "Error in the 'client.flush'.", e);
       }
     }
-  }
-
-  /**
-   * @deprecated please use {@link IScopes#forkedScopes(String)} or {@link
-   *     IScopes#forkedCurrentScope(String)} instead.
-   */
-  @Override
-  @Deprecated
-  @SuppressWarnings("deprecation")
-  public @NotNull IHub clone() {
-    if (!isEnabled()) {
-      getOptions().getLogger().log(SentryLevel.WARNING, "Disabled Scopes cloned.");
-    }
-    return new HubScopesWrapper(forkedScopes("scopes clone"));
   }
 
   @ApiStatus.Internal
@@ -868,6 +831,10 @@ public final class Scopes implements IScopes {
                         hint,
                         profilingTraceData);
           } catch (Throwable e) {
+            // An entry point that finishing a transaction calls on the app's thread: capturing
+            // runs integration and app code, such as event processors, so we can't know what it
+            // throws. The transaction is dropped.
+            ExceptionUtils.rethrowIfFatal(e);
             getOptions()
                 .getLogger()
                 .log(
@@ -898,6 +865,10 @@ public final class Scopes implements IScopes {
       try {
         sentryId = getClient().captureProfileChunk(profilingContinuousData, getCombinedScopeView());
       } catch (Throwable e) {
+        // Capturing reads and converts the profiler's trace file, possibly with a third-party
+        // converter, and runs event processors, so we can't know what it throws. The chunk is
+        // dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(
@@ -914,7 +885,7 @@ public final class Scopes implements IScopes {
   public @NotNull ITransaction startTransaction(
       final @NotNull TransactionContext transactionContext,
       final @NotNull TransactionOptions transactionOptions) {
-    return createTransaction(transactionContext, transactionOptions);
+    return createTransaction(transactionContext, new TransactionOptions(transactionOptions));
   }
 
   private @NotNull ITransaction createTransaction(
@@ -932,7 +903,7 @@ public final class Scopes implements IScopes {
               "Instance is disabled and this 'startTransaction' returns a no-op.");
       transaction = NoOpTransaction.getInstance();
     } else if (SpanUtils.isIgnored(
-        getOptions().getIgnoredSpanOrigins(), transactionContext.getOrigin())) {
+        getOptions().getIgnoredSpanOriginFilters(), transactionContext.getOrigin())) {
       getOptions()
           .getLogger()
           .log(
@@ -941,15 +912,6 @@ public final class Scopes implements IScopes {
               transactionContext.getOrigin());
       transaction = NoOpTransaction.getInstance();
 
-    } else if (!getOptions().getInstrumenter().equals(transactionContext.getInstrumenter())) {
-      getOptions()
-          .getLogger()
-          .log(
-              SentryLevel.DEBUG,
-              "Returning no-op for instrumenter %s as the SDK has been configured to use instrumenter %s",
-              transactionContext.getInstrumenter(),
-              getOptions().getInstrumenter());
-      transaction = NoOpTransaction.getInstance();
     } else if (!getOptions().isTracingEnabled()) {
       getOptions()
           .getLogger()
@@ -1201,6 +1163,9 @@ public final class Scopes implements IScopes {
       try {
         sentryId = getClient().captureCheckIn(checkIn, getCombinedScopeView(), null);
       } catch (Throwable e) {
+        // A public API entry point: capturing runs integration and app code, such as the
+        // transport, so we can't know what it throws. The check-in is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions()
             .getLogger()
             .log(SentryLevel.ERROR, "Error while capturing check-in for slug", e);
@@ -1224,6 +1189,9 @@ public final class Scopes implements IScopes {
       try {
         sentryId = getClient().captureReplayEvent(replay, getCombinedScopeView(), hint);
       } catch (Throwable e) {
+        // Capturing runs integration and app code, such as event processors, so we can't know
+        // what it throws. The replay segment is dropped.
+        ExceptionUtils.rethrowIfFatal(e);
         getOptions().getLogger().log(SentryLevel.ERROR, "Error while capturing replay", e);
       }
     }

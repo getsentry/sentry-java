@@ -20,6 +20,7 @@ import io.sentry.internal.InternalServices
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.getProperty
+import io.sentry.util.LoadClass
 import java.io.File
 import java.util.concurrent.Future
 import kotlin.test.AfterTest
@@ -107,7 +108,6 @@ class AndroidContinuousProfilerTest {
     context = ApplicationProvider.getApplicationContext()
     val buildInfoProvider = BuildInfoProvider(fixture.mockLogger)
     val loadClass = LoadClass()
-    val activityFramesTracker = ActivityFramesTracker(loadClass, fixture.options)
     AndroidOptionsInitializer.loadDefaultAndMetadataOptions(
       fixture.options,
       context,
@@ -120,7 +120,6 @@ class AndroidContinuousProfilerTest {
       fixture.options,
       buildInfoProvider,
       loadClass,
-      activityFramesTracker,
       false,
       false,
       false,
@@ -134,7 +133,6 @@ class AndroidContinuousProfilerTest {
       context,
       buildInfoProvider,
       loadClass,
-      activityFramesTracker,
       false,
     )
     // Profiler doesn't start if the folder doesn't exists.
@@ -308,17 +306,6 @@ class AndroidContinuousProfilerTest {
     verify(fixture.mockLogger).log(eq(SentryLevel.DEBUG), eq("Profiler is already running."))
     assertTrue(profiler.isRunning)
     assertEquals(0, profiler.rootSpanCounter)
-  }
-
-  @Test
-  fun `profiler works only on api 22+`() {
-    val buildInfo =
-      mock<BuildInfoProvider> {
-        whenever(it.sdkInfoVersion).thenReturn(Build.VERSION_CODES.LOLLIPOP)
-      }
-    val profiler = fixture.getSut(buildInfo)
-    profiler.startProfiler(ProfileLifecycle.MANUAL, fixture.mockTracesSampler)
-    assertFalse(profiler.isRunning)
   }
 
   @Test

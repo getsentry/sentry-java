@@ -17,6 +17,7 @@ import io.sentry.internal.InternalServices
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.getCtor
 import io.sentry.test.getProperty
+import io.sentry.util.LoadClass
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Future
@@ -125,7 +126,6 @@ class AndroidTransactionProfilerTest {
     context = ApplicationProvider.getApplicationContext()
     val buildInfoProvider = BuildInfoProvider(fixture.mockLogger)
     val loadClass = LoadClass()
-    val activityFramesTracker = ActivityFramesTracker(loadClass, fixture.options)
     AndroidOptionsInitializer.loadDefaultAndMetadataOptions(
       fixture.options,
       context,
@@ -138,7 +138,6 @@ class AndroidTransactionProfilerTest {
       fixture.options,
       buildInfoProvider,
       loadClass,
-      activityFramesTracker,
       false,
       false,
       false,
@@ -152,7 +151,6 @@ class AndroidTransactionProfilerTest {
       context,
       buildInfoProvider,
       loadClass,
-      activityFramesTracker,
       false,
     )
     // Profiler doesn't start if the folder doesn't exists.
@@ -244,17 +242,6 @@ class AndroidTransactionProfilerTest {
     assertNotNull(profilingTraceData)
     assertNull(profilingTraceData2)
     assertEquals(profilingTraceData.transactionId, fixture.transaction1.eventId.toString())
-  }
-
-  @Test
-  fun `profiler works only on api 22+`() {
-    val buildInfo =
-      mock<BuildInfoProvider> {
-        whenever(it.sdkInfoVersion).thenReturn(Build.VERSION_CODES.LOLLIPOP)
-      }
-    val profiler = fixture.getSut(context, buildInfo)
-    profiler.start()
-    assertFalse(profiler.isRunning)
   }
 
   @Test

@@ -55,6 +55,7 @@ import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.getProperty
 import io.sentry.time.JavaMonotonicTicker
 import io.sentry.transport.ITransportGate
+import io.sentry.util.LoadClass
 import io.sentry.util.thread.IThreadChecker
 import java.io.File
 import kotlin.test.BeforeTest
@@ -117,14 +118,12 @@ class AndroidOptionsInitializerTest {
       )
 
       val loadClass = LoadClass()
-      val activityFramesTracker = ActivityFramesTracker(loadClass, sentryOptions)
 
       AndroidOptionsInitializer.installDefaultIntegrations(
         if (useRealContext) context else mockContext,
         sentryOptions,
         BuildInfoProvider(AndroidLogger()),
         loadClass,
-        activityFramesTracker,
         false,
         false,
         false,
@@ -139,7 +138,6 @@ class AndroidOptionsInitializerTest {
         if (useRealContext) context else mockContext,
         BuildInfoProvider(AndroidLogger()),
         loadClass,
-        activityFramesTracker,
         false,
       )
     }
@@ -163,7 +161,6 @@ class AndroidOptionsInitializerTest {
       loadedClasses.forEach { (name, clazz) ->
         whenever(loadClass.loadClass(eq(name), anyOrNull())).thenReturn(clazz)
       }
-      val activityFramesTracker = ActivityFramesTracker(loadClass, sentryOptions)
 
       AndroidOptionsInitializer.loadDefaultAndMetadataOptions(
         sentryOptions,
@@ -177,7 +174,6 @@ class AndroidOptionsInitializerTest {
         sentryOptions,
         buildInfo,
         loadClass,
-        activityFramesTracker,
         isFragmentAvailable,
         isTimberAvailable,
         isReplayAvailable,
@@ -191,7 +187,6 @@ class AndroidOptionsInitializerTest {
         context,
         buildInfo,
         loadClass,
-        activityFramesTracker,
         isReplayAvailable,
       )
     }
@@ -436,12 +431,11 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
-  fun `init should set Android continuous profiler`() {
+  fun `init below API 35 uses no-op profiler by default`() {
     fixture.initSut()
 
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertEquals(fixture.sentryOptions.transactionProfiler, NoOpTransactionProfiler.getInstance())
-    assertTrue(fixture.sentryOptions.continuousProfiler is AndroidContinuousProfiler)
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
   }
 
   @Config(sdk = [35])
@@ -460,6 +454,15 @@ class AndroidOptionsInitializerTest {
 
   @Config(sdk = [35])
   @Test
+  fun `init on API 35+ noops profilers when only transaction profiling is configured by default`() {
+    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+  }
+
+  @Config(sdk = [35])
+  @Test
   fun `init on API 35+ reports PerfettoContinuousProfiling integration when continuous profiling is enabled`() {
     SentryIntegrationPackageStorage.getInstance().clearStorage()
     fixture.initSut(configureOptions = { profileSessionSampleRate = 1.0 })
@@ -469,6 +472,26 @@ class AndroidOptionsInitializerTest {
         .integrations
         .contains("PerfettoContinuousProfiling"),
     )
+  }
+
+  @Config(sdk = [35])
+  @Test
+  fun `init on API 35+ prefers UI profiling when both profiling modes are configured`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 1.0
+        profilesSampler = mock()
+        profileSessionSampleRate = 1.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.continuousProfiler is PerfettoContinuousProfiler)
+    assertTrue(fixture.sentryOptions.isContinuousProfilingEnabled)
+    assertFalse(fixture.sentryOptions.isProfilingEnabled)
+    assertNull(fixture.sentryOptions.profilesSampleRate)
+    assertNull(fixture.sentryOptions.profilesSampler)
   }
 
   @Config(sdk = [35])
@@ -511,41 +534,68 @@ class AndroidOptionsInitializerTest {
     assertTrue(fixture.sentryOptions.continuousProfiler is NoOpContinuousProfiler)
   }
 
+  @Config(sdk = [33])
   @Test
-  fun `init with profilesSampleRate should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampleRate 0 should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampleRate = 0.0 })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampler should set Android transaction profiler`() {
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
-
-    assertNotNull(fixture.sentryOptions.transactionProfiler)
-    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
-    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
-  }
-
-  @Test
-  fun `init with profilesSampleRate and enableLegacyProfiling false noops both profilers`() {
+  fun `init below API 35 keeps transaction profiling precedence when both modes are configured`() {
     fixture.initSut(
       configureOptions = {
         profilesSampleRate = 1.0
-        isEnableLegacyProfiling = false
+        profileSessionSampleRate = 1.0
+        isEnableLegacyProfiling = true
       },
     )
+
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+    assertTrue(fixture.sentryOptions.isProfilingEnabled)
+    assertFalse(fixture.sentryOptions.isContinuousProfilingEnabled)
+  }
+
+  @Test
+  fun `init with profilesSampleRate and legacy profiling enabled sets transaction profiler`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 1.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampleRate 0 and legacy profiling enabled sets transaction profiler`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampleRate = 0.0
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampler and legacy profiling enabled sets transaction profiler`() {
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
+
+    assertNotNull(fixture.sentryOptions.transactionProfiler)
+    assertTrue(fixture.sentryOptions.transactionProfiler is AndroidTransactionProfiler)
+    assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
+  }
+
+  @Test
+  fun `init with profilesSampleRate noops both profilers by default`() {
+    fixture.initSut(configureOptions = { profilesSampleRate = 1.0 })
 
     assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
     assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
@@ -587,7 +637,12 @@ class AndroidOptionsInitializerTest {
   fun `init reuses transaction profiler of appStartMetrics, if exists`() {
     val appStartProfiler = mock<ITransactionProfiler>()
     AppStartMetrics.getInstance().appStartProfiler = appStartProfiler
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
 
     assertEquals(appStartProfiler, fixture.sentryOptions.transactionProfiler)
     assertEquals(fixture.sentryOptions.continuousProfiler, NoOpContinuousProfiler.getInstance())
@@ -601,12 +656,31 @@ class AndroidOptionsInitializerTest {
   fun `init reuses continuous profiler of appStartMetrics, if exists`() {
     val appStartContinuousProfiler = mock<IContinuousProfiler>()
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut()
+    fixture.initSut(configureOptions = { isEnableLegacyProfiling = true })
 
     assertEquals(fixture.sentryOptions.transactionProfiler, NoOpTransactionProfiler.getInstance())
     assertEquals(appStartContinuousProfiler, fixture.sentryOptions.continuousProfiler)
 
     // AppStartMetrics should be cleared
+    assertNull(AppStartMetrics.getInstance().appStartProfiler)
+    assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
+  }
+
+  @Test
+  fun `init with transaction profiling and legacy disabled closes app start continuous profiler`() {
+    val appStartContinuousProfiler = mock<IContinuousProfiler>()
+    AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = false
+      },
+    )
+
+    assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+    verify(appStartContinuousProfiler).close(eq(true))
+
     assertNull(AppStartMetrics.getInstance().appStartProfiler)
     assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
   }
@@ -620,7 +694,12 @@ class AndroidOptionsInitializerTest {
     whenever(appStartContinuousProfiler.chunkId).thenReturn(chunkId)
 
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut(configureOptions = { compositePerformanceCollector = mockPerformanceCollector })
+    fixture.initSut(
+      configureOptions = {
+        compositePerformanceCollector = mockPerformanceCollector
+        isEnableLegacyProfiling = true
+      },
+    )
 
     verify(mockPerformanceCollector).start(eq(chunkId.toString()))
   }
@@ -642,7 +721,12 @@ class AndroidOptionsInitializerTest {
   fun `init with transaction profiling closes continuous profiler of appStartMetrics`() {
     val appStartContinuousProfiler = mock<IContinuousProfiler>()
     AppStartMetrics.getInstance().appStartContinuousProfiler = appStartContinuousProfiler
-    fixture.initSut(configureOptions = { profilesSampler = mock() })
+    fixture.initSut(
+      configureOptions = {
+        profilesSampler = mock()
+        isEnableLegacyProfiling = true
+      },
+    )
 
     assertNotNull(fixture.sentryOptions.transactionProfiler)
     assertNotEquals(
@@ -663,7 +747,7 @@ class AndroidOptionsInitializerTest {
   fun `init with continuous profiling closes transaction profiler of appStartMetrics`() {
     val appStartProfiler = mock<ITransactionProfiler>()
     AppStartMetrics.getInstance().appStartProfiler = appStartProfiler
-    fixture.initSut()
+    fixture.initSut(configureOptions = { isEnableLegacyProfiling = true })
 
     assertEquals(NoOpTransactionProfiler.getInstance(), fixture.sentryOptions.transactionProfiler)
     assertNotNull(fixture.sentryOptions.continuousProfiler)
@@ -898,8 +982,21 @@ class AndroidOptionsInitializerTest {
   fun `SentryTimberIntegration added to the integration list if available on classpath`() {
     fixture.initSutWithClassLoader(isTimberAvailable = true)
 
-    val actual = fixture.sentryOptions.integrations.firstOrNull { it is SentryTimberIntegration }
-    assertNotNull(actual)
+    val actual =
+      fixture.sentryOptions.integrations.firstOrNull { it is SentryTimberIntegration }
+        as SentryTimberIntegration
+    assertFalse(actual.logsEnabled)
+  }
+
+  @Test
+  fun `SentryTimberIntegration receives Timber log capture option`() {
+    fixture.sentryOptions.timberLogCaptureEnabled = true
+    fixture.initSutWithClassLoader(isTimberAvailable = true)
+
+    val actual =
+      fixture.sentryOptions.integrations.firstOrNull { it is SentryTimberIntegration }
+        as SentryTimberIntegration
+    assertTrue(actual.logsEnabled)
   }
 
   @Test
@@ -938,104 +1035,6 @@ class AndroidOptionsInitializerTest {
     fixture.initSut()
 
     assertTrue { fixture.services.buildForTest().envelopeDiskCache is AndroidEnvelopeCache }
-  }
-
-  @Test
-  fun `When Activity Frames Tracking is enabled, the Activity Frames Tracker should be unavailable`() {
-    fixture.initSut(
-      hasAppContext = true,
-      useRealContext = true,
-      configureOptions = { isEnableFramesTracking = true },
-    )
-
-    val activityLifeCycleIntegration =
-      fixture.sentryOptions.integrations.first { it is ActivityLifecycleIntegration }
-
-    assertFalse(
-      (activityLifeCycleIntegration as ActivityLifecycleIntegration)
-        .activityFramesTracker
-        .isFrameMetricsAggregatorAvailable,
-    )
-  }
-
-  @Test
-  fun `When Activity Frames Tracking is enabled, the Activity Frames Tracker should be available if perfv2 is false`() {
-    fixture.initSut(
-      hasAppContext = true,
-      useRealContext = true,
-      configureOptions = {
-        isEnablePerformanceV2 = false
-        isEnableFramesTracking = true
-      },
-    )
-
-    val activityLifeCycleIntegration =
-      fixture.sentryOptions.integrations.first { it is ActivityLifecycleIntegration }
-
-    assertTrue(
-      (activityLifeCycleIntegration as ActivityLifecycleIntegration)
-        .activityFramesTracker
-        .isFrameMetricsAggregatorAvailable,
-    )
-  }
-
-  @Test
-  fun `When Frames Tracking is disabled, the Activity Frames Tracker should not be available`() {
-    fixture.initSut(
-      hasAppContext = true,
-      useRealContext = true,
-      configureOptions = { isEnableFramesTracking = false },
-    )
-
-    val activityLifeCycleIntegration =
-      fixture.sentryOptions.integrations.first { it is ActivityLifecycleIntegration }
-
-    assertFalse(
-      (activityLifeCycleIntegration as ActivityLifecycleIntegration)
-        .activityFramesTracker
-        .isFrameMetricsAggregatorAvailable,
-    )
-  }
-
-  @Test
-  fun `When Frames Tracking is initially disabled, but enabled via configureOptions it should be unavailable`() {
-    fixture.sentryOptions.isEnableFramesTracking = false
-    fixture.initSut(
-      hasAppContext = true,
-      useRealContext = true,
-      configureOptions = { isEnableFramesTracking = true },
-    )
-
-    val activityLifeCycleIntegration =
-      fixture.sentryOptions.integrations.first { it is ActivityLifecycleIntegration }
-
-    assertFalse(
-      (activityLifeCycleIntegration as ActivityLifecycleIntegration)
-        .activityFramesTracker
-        .isFrameMetricsAggregatorAvailable,
-    )
-  }
-
-  @Test
-  fun `When Frames Tracking is initially disabled, but enabled via configureOptions it should be available if perfv2 is false`() {
-    fixture.sentryOptions.isEnableFramesTracking = false
-    fixture.initSut(
-      hasAppContext = true,
-      useRealContext = true,
-      configureOptions = {
-        isEnablePerformanceV2 = false
-        isEnableFramesTracking = true
-      },
-    )
-
-    val activityLifeCycleIntegration =
-      fixture.sentryOptions.integrations.first { it is ActivityLifecycleIntegration }
-
-    assertTrue(
-      (activityLifeCycleIntegration as ActivityLifecycleIntegration)
-        .activityFramesTracker
-        .isFrameMetricsAggregatorAvailable,
-    )
   }
 
   @Test
@@ -1113,6 +1112,15 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `SpanFrameMetricsCollector is set to options`() {
+    fixture.initSut()
+
+    assertTrue {
+      fixture.sentryOptions.performanceCollectors.any { it is SpanFrameMetricsCollector }
+    }
+  }
+
+  @Test
   fun `DefaultCompositePerformanceCollector is set to options`() {
     fixture.initSut()
 
@@ -1166,7 +1174,6 @@ class AndroidOptionsInitializerTest {
       mockOptions,
       mock(),
       mock(),
-      mock(),
       false,
       false,
       false,
@@ -1210,14 +1217,12 @@ class AndroidOptionsInitializerTest {
     val buildInfo = mock<BuildInfoProvider>()
     whenever(buildInfo.sdkInfoVersion).thenReturn(37)
     val loadClass = LoadClass()
-    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
 
     AndroidOptionsInitializer.installDefaultIntegrations(
       fixture.context,
       options,
       buildInfo,
       loadClass,
-      activityFramesTracker,
       false,
       false,
       false,
@@ -1235,14 +1240,12 @@ class AndroidOptionsInitializerTest {
     val buildInfo = mock<BuildInfoProvider>()
     whenever(buildInfo.sdkInfoVersion).thenReturn(36)
     val loadClass = LoadClass()
-    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
 
     AndroidOptionsInitializer.installDefaultIntegrations(
       fixture.context,
       options,
       buildInfo,
       loadClass,
-      activityFramesTracker,
       false,
       false,
       false,
