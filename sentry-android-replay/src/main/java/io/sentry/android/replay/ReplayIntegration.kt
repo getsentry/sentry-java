@@ -8,13 +8,14 @@ import android.view.MotionEvent
 import io.sentry.Breadcrumb
 import io.sentry.DataCategory.All
 import io.sentry.DataCategory.Replay
+import io.sentry.DateUtils
 import io.sentry.Hint
 import io.sentry.HybridSdkApi
 import io.sentry.IConnectionStatusProvider.ConnectionStatus
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IConnectionStatusProvider.IConnectionStatusObserver
 import io.sentry.IScopes
-import io.sentry.Integration
+import io.sentry.ISentryExecutorService
 import io.sentry.NoOpReplayBreadcrumbConverter
 import io.sentry.ReplayBreadcrumbConverter
 import io.sentry.ReplayController
@@ -50,8 +51,13 @@ import io.sentry.cache.PersistingOptionsObserver.RELEASE_FILENAME
 import io.sentry.cache.PersistingScopeObserver.BREADCRUMBS_FILENAME
 import io.sentry.cache.PersistingScopeObserver.REPLAY_FILENAME
 import io.sentry.hints.Backfillable
+import io.sentry.internal.InternalIntegration
+import io.sentry.internal.InternalServices
 import io.sentry.internal.LegacyOptionsBridge
 import io.sentry.protocol.SentryId
+import io.sentry.time.EpochClock
+import io.sentry.time.MonotonicTicker
+import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
 import io.sentry.transport.RateLimiter.IRateLimitObserver
@@ -73,15 +79,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.jetbrains.annotations.ApiStatus
 
-public class ReplayIntegration
+@ApiStatus.Internal
 @HybridSdkApi
-constructor(
+public class ReplayIntegration
+private constructor(
   private val context: Context,
-  private val dateProvider: ICurrentDateProvider,
-  private val recorderProvider: (() -> Recorder)? = null,
-  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  /** Null reads the wall clock from [InternalServices.getEpochClock] once registered. */
+  private val injectedEpochClock: EpochClock?,
+  private val recorderProvider: (() -> Recorder)?,
+  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
 ) :
-  Integration,
+  InternalIntegration,
   Closeable,
   ScreenshotRecorderCallback,
   TouchRecorderCallback,
@@ -103,21 +111,47 @@ constructor(
     private const val RGBA_BYTES_PER_PIXEL = 4
   }
 
-  // needed for the Java's call site
+  // Each public constructor takes a different number of parameters, so a null argument can't
+  // match two of them.
+  @HybridSdkApi public constructor(context: Context) : this(context.appContext(), null, null, null)
+
+  @HybridSdkApi
+  public constructor(
+    context: Context,
+    recorderProvider: (() -> Recorder)?,
+    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
+  ) : this(context.appContext(), null, recorderProvider, replayCacheProvider)
+
+  @Deprecated(
+    "The integration takes the wall clock from the SDK when it is registered.",
+    ReplaceWith("ReplayIntegration(context)"),
+  )
   public constructor(
     context: Context,
     dateProvider: ICurrentDateProvider,
-  ) : this(context.appContext(), dateProvider, null, null)
+  ) : this(context.appContext(), dateProvider.toEpochClock(), null, null)
+
+  @HybridSdkApi
+  @Deprecated(
+    "The integration takes the wall clock from the SDK when it is registered.",
+    ReplaceWith("ReplayIntegration(context, recorderProvider, replayCacheProvider)"),
+  )
+  public constructor(
+    context: Context,
+    dateProvider: ICurrentDateProvider,
+    recorderProvider: (() -> Recorder)? = null,
+    replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  ) : this(context, dateProvider.toEpochClock(), recorderProvider, replayCacheProvider)
 
   internal constructor(
     context: Context,
-    dateProvider: ICurrentDateProvider,
+    epochClock: EpochClock?,
     recorderProvider: (() -> Recorder)?,
     replayCacheProvider: ((replayId: SentryId) -> ReplayCache)?,
     replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
     mainLooperHandler: MainLooperHandler? = null,
     gestureRecorderProvider: (() -> GestureRecorder)? = null,
-  ) : this(context.appContext(), dateProvider, recorderProvider, replayCacheProvider) {
+  ) : this(context.appContext(), epochClock, recorderProvider, replayCacheProvider) {
     this.replayCaptureStrategyProvider = replayCaptureStrategyProvider
     this.mainLooperHandler = mainLooperHandler ?: MainLooperHandler()
     this.gestureRecorderProvider = gestureRecorderProvider
@@ -126,6 +160,8 @@ constructor(
   private var lastKnownConnectionStatus: ConnectionStatus = ConnectionStatus.UNKNOWN
   @Volatile private var debugMaskingEnabled: Boolean = false
   private lateinit var options: SentryOptions
+  private lateinit var epochClock: EpochClock
+  private lateinit var monotonicTicker: MonotonicTicker
   private var scopes: IScopes? = null
   @Volatile private var recorder: Recorder? = null
   private var windowSizeTracker: WindowSizeTracker? = null
@@ -186,7 +222,13 @@ constructor(
   }
 
   override fun register(scopes: IScopes, options: SentryOptions) {
+    register(scopes, options, LegacyOptionsBridge.servicesOf(options))
+  }
+
+  override fun register(scopes: IScopes, options: SentryOptions, services: InternalServices) {
     this.options = options
+    this.epochClock = injectedEpochClock ?: services.epochClock
+    this.monotonicTicker = services.monotonicTicker
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       options.logger.log(INFO, "Session replay is only supported on API 26 and above")
@@ -212,7 +254,7 @@ constructor(
 
     addIntegrationToSdkVersion("Replay")
 
-    finalizePreviousReplay()
+    finalizePreviousReplay(services.executorService)
   }
 
   override fun isRecording(): Boolean = state.get().isRecording
@@ -280,8 +322,8 @@ constructor(
           SessionCaptureStrategy(
             options,
             scopes,
-            dateProvider,
-            options.monotonicTicker,
+            epochClock,
+            monotonicTicker,
             replayExecutor,
             persistingExecutor,
             replayCacheProvider,
@@ -290,8 +332,8 @@ constructor(
           BufferCaptureStrategy(
             options,
             scopes,
-            dateProvider,
-            options.monotonicTicker,
+            epochClock,
+            monotonicTicker,
             replayExecutor,
             persistingExecutor,
             replayCacheProvider,
@@ -794,11 +836,8 @@ constructor(
     }
   }
 
-  private fun finalizePreviousReplay() {
-    LegacyOptionsBridge.executorOf(options).submitSafely(
-      options,
-      "ReplayIntegration.finalize_previous_replay",
-    ) {
+  private fun finalizePreviousReplay(executor: ISentryExecutorService) {
+    executor.submitSafely(options, "ReplayIntegration.finalize_previous_replay") {
       val persistingScopeObserver = options.findPersistingScopeObserver()
       val previousReplayIdString =
         persistingScopeObserver?.read(options, REPLAY_FILENAME, String::class.java)
@@ -955,4 +994,10 @@ private fun SentryReplayEvent.applyRecordingMetadata(
     dist = PersistingOptionsObserver.read(options, DIST_FILENAME, String::class.java)
     sdk = options.sessionReplay.sdkVersion ?: options.sdkVersion
   }
+}
+
+// TODO [v9]: Remove with the constructors that take an ICurrentDateProvider (JAVA-827).
+@Suppress("DEPRECATION")
+private fun ICurrentDateProvider.toEpochClock(): EpochClock = EpochClock {
+  Timestamp.ofEpochNanos(DateUtils.millisToNanos(currentTimeMillis))
 }
