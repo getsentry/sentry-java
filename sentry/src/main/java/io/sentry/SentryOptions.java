@@ -151,7 +151,7 @@ public class SentryOptions implements RateLimiterConfig {
   /** Logger interface to log useful debugging information if debug is enabled */
   private @NotNull ILogger logger = NoOpLogger.getInstance();
 
-  @ApiStatus.Experimental private @NotNull ILogger fatalLogger = NoOpLogger.getInstance();
+  private @NotNull ILogger fatalLogger = NoOpLogger.getInstance();
 
   /** minimum LogLevel to be used if debug is enabled */
   private @NotNull SentryLevel diagnosticLevel = DEFAULT_DIAGNOSTIC_LEVEL;
@@ -612,7 +612,6 @@ public class SentryOptions implements RateLimiterConfig {
               new HttpStatusCodeRange(305, 399),
               new HttpStatusCodeRange(401, 404)));
 
-  @ApiStatus.Experimental
   private @NotNull IBackpressureMonitor backpressureMonitor = NoOpBackpressureMonitor.getInstance();
 
   private boolean enableBackpressureHandling = true;
@@ -646,7 +645,7 @@ public class SentryOptions implements RateLimiterConfig {
    * Controls whether to enable screen tracking. When enabled, the SDK will automatically capture
    * screen transitions as context for events.
    */
-  @ApiStatus.Experimental private boolean enableScreenTracking = true;
+  private boolean enableScreenTracking = true;
 
   private @NotNull ScopeType defaultScopeType = ScopeType.ISOLATION;
 
@@ -896,7 +895,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the logger for fatal SDK messages
    */
-  @ApiStatus.Experimental
   public @NotNull ILogger getFatalLogger() {
     return fatalLogger;
   }
@@ -906,7 +904,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param logger the logger for fatal SDK messages
    */
-  @ApiStatus.Experimental
   public void setFatalLogger(final @Nullable ILogger logger) {
     this.fatalLogger = (logger == null) ? NoOpLogger.getInstance() : logger;
   }
@@ -2146,7 +2143,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the maximum number of spans that can be attached to single transaction.
    */
-  @ApiStatus.Experimental
   public int getMaxSpans() {
     return maxSpans;
   }
@@ -2156,7 +2152,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param maxSpans maximum number of spans that can be attached to single transaction.
    */
-  @ApiStatus.Experimental
   public void setMaxSpans(int maxSpans) {
     this.maxSpans = maxSpans;
   }
@@ -3166,7 +3161,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param ignoredTransaction the string/regex pattern
    */
-  @ApiStatus.Experimental
   public void addIgnoredTransaction(String ignoredTransaction) {
     if (ignoredTransactions == null) {
       ignoredTransactions = new ArrayList<>();
@@ -3180,7 +3174,6 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param ignoredTransactions the list of string/regex patterns
    */
-  @ApiStatus.Experimental
   public void setIgnoredTransactions(final @Nullable List<String> ignoredTransactions) {
     if (ignoredTransactions == null) {
       this.ignoredTransactions = null;
@@ -3435,12 +3428,10 @@ public class SentryOptions implements RateLimiterConfig {
         distributionController != null ? distributionController : NoOpDistributionApi.getInstance();
   }
 
-  @ApiStatus.Experimental
   public boolean isEnableScreenTracking() {
     return enableScreenTracking;
   }
 
-  @ApiStatus.Experimental
   public void setEnableScreenTracking(final boolean enableScreenTracking) {
     this.enableScreenTracking = enableScreenTracking;
   }

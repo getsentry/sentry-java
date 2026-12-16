@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +19,6 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 
 @Open
 @SuppressWarnings("deprecation")
-@ApiStatus.Experimental
 public class SentryRequestResolver {
   private final @NotNull IScopes scopes;
 
