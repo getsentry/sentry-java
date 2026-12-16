@@ -169,8 +169,33 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
+  fun `deserialize 308 digit integer as exact big integer`() {
+    val integer = "9".repeat(308)
+
+    assertThat(deserialize(integer)).isEqualTo(BigInteger(integer))
+    assertThat(deserialize("-$integer")).isEqualTo(BigInteger("-$integer"))
+  }
+
+  @Test
+  fun `deserialize rejects integer too large for a double`() {
+    val integer = "9".repeat(309)
+
+    assertFailsWith<IOException> { deserialize(integer) }
+    assertFailsWith<IOException> { deserialize("-$integer") }
+  }
+
+  @Test
   fun `deserialize keeps literal overflowing to infinity when reader is lenient`() {
     val reader = JsonObjectReader(StringReader("[1e400,-1e400]")).apply { setLenient(true) }
+
+    assertThat(fixture.getSut().deserialize(reader))
+      .isEqualTo(listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY))
+  }
+
+  @Test
+  fun `deserialize reads integer too large for a double as infinity when reader is lenient`() {
+    val integer = "9".repeat(309)
+    val reader = JsonObjectReader(StringReader("[$integer,-$integer]")).apply { setLenient(true) }
 
     assertThat(fixture.getSut().deserialize(reader))
       .isEqualTo(listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY))

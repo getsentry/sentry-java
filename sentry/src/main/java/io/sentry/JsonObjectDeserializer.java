@@ -181,13 +181,19 @@ public final class JsonObjectDeserializer {
    * a {@link Long} or, if that's too small, a {@link BigInteger} for numbers written as integers
    * (e.g., {@code 9007199254740993}), and a {@link Double} for those written with a fraction or
    * exponent (e.g., {@code 1e10}).
+   *
+   * <p>Numbers beyond the range of a double, however they're written, are rejected, or read as
+   * infinity if the reader is lenient.
    */
   private @NotNull Number nextNumber(@NotNull JsonObjectReader reader) throws IOException {
     // nextDouble() rounds integers beyond 2^53, and probing with nextInt() or nextLong() is slow
     // because they throw for numbers that don't fit.
     final @NotNull String literal = reader.nextString();
     if (isWrittenAsInteger(literal)) {
-      return parseInteger(literal);
+      final @NotNull Number integer = parseInteger(literal);
+      if (!Double.isInfinite(integer.doubleValue())) {
+        return integer;
+      }
     }
 
     final double value = Double.parseDouble(literal);
