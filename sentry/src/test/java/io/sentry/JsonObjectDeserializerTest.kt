@@ -110,6 +110,13 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
+  fun `deserialize 18 and 19 digit integers as exact long`() {
+    assertThat(deserialize("999999999999999999")).isEqualTo(999999999999999999L)
+    assertThat(deserialize("-999999999999999999")).isEqualTo(-999999999999999999L)
+    assertThat(deserialize("1000000000000000001")).isEqualTo(1000000000000000001L)
+  }
+
+  @Test
   fun `deserialize max and min long as long`() {
     assertThat(deserialize("9223372036854775807")).isEqualTo(Long.MAX_VALUE)
     assertThat(deserialize("-9223372036854775808")).isEqualTo(Long.MIN_VALUE)

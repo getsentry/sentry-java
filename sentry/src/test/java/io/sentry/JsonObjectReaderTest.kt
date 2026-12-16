@@ -1,5 +1,6 @@
 package io.sentry
 
+import com.google.common.truth.Truth.assertThat
 import java.io.StringReader
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -533,6 +534,19 @@ class JsonObjectReaderTest {
         any<Throwable>(),
       )
     verifyNoMoreInteractions(fixture.logger)
+  }
+
+  @Test
+  fun `nextUnknown skips a number that overflows and reads the next key`() {
+    val unknown = mutableMapOf<String, Any>()
+    val reader = fixture.getSut("{\"bad\": 1e400, \"good\": 7}")
+    reader.beginObject()
+
+    reader.nextUnknown(fixture.logger, unknown, reader.nextName())
+    reader.nextUnknown(fixture.logger, unknown, reader.nextName())
+    reader.endObject()
+
+    assertThat(unknown).containsExactly("good", 7)
   }
 
   // nextDateOrNull
