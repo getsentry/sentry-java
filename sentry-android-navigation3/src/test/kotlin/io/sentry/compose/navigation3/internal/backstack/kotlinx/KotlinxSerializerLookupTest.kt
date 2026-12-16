@@ -218,7 +218,7 @@ class KotlinxSerializerLookupTest {
   /**
    * Fails once a kotlinx.serialization release can look up a private object's serializer itself,
    * e.g., when CI runs the latest stable release. The private object fallback can then be removed
-   * once `kotlinxSerialization-floor` reaches that release.
+   * once the floor reaches that release.
    */
   @Test
   fun `kotlinx serialization's own lookup still throws IllegalAccessException for a private object`() {

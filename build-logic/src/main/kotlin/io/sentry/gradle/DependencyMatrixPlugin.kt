@@ -10,6 +10,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
@@ -31,25 +32,43 @@ class DependencyMatrixPlugin : Plugin<Project> {
 }
 
 /**
- * A version from a versions file, and the version each dependency group is forced to for it.
+ * A version from a versions file, and the version each dependency is forced to for it. The keys of
+ * [forced] are groups, such as `io.ktor`, or modules, such as `io.ktor:ktor-client-core`, whose
+ * name can end in `*`.
  *
  * An entry in the file is either a version string or an object such as `{"version": "1.8.3", "pin":
- * {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group of the matrix, and
- * `pin` forces each of its groups to its own version, for test dependencies whose current version
- * needs a newer version of the matrix's groups.
+ * {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group or module of the
+ * matrix, and `pin` forces each of its groups or modules to its own version, for test dependencies
+ * whose current version needs a newer version of the matrix's dependencies.
  */
-internal class MatrixVersion(val version: String, val forced: Map<String, String>) {
+internal class MatrixVersion(
+  val version: String,
+  val groups: List<String>,
+  pinned: Map<String, String>,
+) {
+  val forced = groups.associateWith { version } + pinned
   val suffix = version.replace('.', '_').replace('-', '_')
 }
 
 abstract class DependencyMatrixExtension @Inject constructor(private val project: Project) {
   /**
+   * The first version in `gradle/<versionsFile>`, which is the oldest. A module that compiles
+   * against the oldest version it supports can read it here rather than repeat it.
+   */
+  fun oldestVersion(versionsFile: String): String =
+    versions(emptyList(), versionsFile).first().version
+
+  /**
    * Runs an Android library module's unit tests with every dependency in [groups] at each version
    * in `gradle/<versionsFile>`, in `<name>Test<version>`, such as `composeUiTest1_13_0_rc01`.
+   *
+   * An entry in [groups] can also be a module, such as
+   * `org.jetbrains.kotlinx:kotlinx-serialization-*`, for a group whose other modules have versions
+   * of their own.
    */
   fun androidUnitTests(name: String, groups: List<String>, versionsFile: String) {
     matrix(name, groups, versionsFile) { version ->
-      listOf(androidUnitTest("$name${version.suffix}", version.forced))
+      listOf(androidUnitTest("$name${version.suffix}", version))
     }
   }
 
@@ -111,21 +130,21 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
       val version = if (entry is Map<*, *>) entry["version"] as String else entry as String
       val pin = (entry as? Map<*, *>)?.get("pin") as Map<*, *>?
       val pinned = pin.orEmpty().entries.associate { (group, v) -> group as String to v as String }
-      MatrixVersion(version, groups.associateWith { version } + pinned)
+      MatrixVersion(version, groups, pinned)
     }
   }
 
   /**
    * A build type of [name] based on the test build type, whose unit tests compile and run with the
-   * [forced] versions. Android needs a variant per version, because AGP builds the R class and
-   * resources the unit tests run with from the variant's dependencies. The tests also compile
-   * against the [forced] versions: Kotlin compiler plugins such as the Compose compiler emit calls
-   * into the library's runtime that older versions don't have.
+   * [version]. Android needs a variant per version, because AGP builds the R class and resources
+   * the unit tests run with from the variant's dependencies. The tests also compile against
+   * [version]: Kotlin compiler plugins such as the Compose compiler emit calls into the library's
+   * runtime that older versions don't have.
    *
    * Revisit this once the modules can use AGP test suites: a test suite per version could replace
    * the extra build types.
    */
-  private fun androidUnitTest(name: String, forced: Map<String, String>): String {
+  private fun androidUnitTest(name: String, version: MatrixVersion): String {
     val components = project.extensions.getByType(LibraryAndroidComponentsExtension::class.java)
     components.finalizeDsl { android ->
       val base = android.testBuildType
@@ -140,8 +159,9 @@ abstract class DependencyMatrixExtension @Inject constructor(private val project
     }
     components.onVariants(components.selector().withBuildType(name)) {
       val unitTest = (it as HasHostTests).hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE)
-      unitTest.compileConfiguration.force(forced)
-      unitTest.runtimeConfiguration.force(forced)
+      unitTest.compileConfiguration.force(version.forced)
+      unitTest.runtimeConfiguration.force(version.forced)
+      unitTest.runtimeConfiguration.checkResolvesTo(version)
     }
     val unitTest = "test${name.replaceFirstChar(Char::uppercase)}UnitTest"
     // Keeps them out of `check`, which runs the test build type's unit tests only, like without a
@@ -230,6 +250,7 @@ internal constructor(
               configurations.getByName(sources.runtimeClasspathConfigurationName).attributes,
             )
             force(version.forced)
+            checkResolvesTo(version)
           }
           .get()
     return sources.output + dependencies
@@ -240,9 +261,43 @@ internal constructor(
 }
 
 /**
- * Has every dependency in a forced group resolve to its version, as setting the version in the
- * catalog does.
+ * Has every dependency in a forced group or module resolve to its version, as setting the version
+ * in the catalog does. This also overrides a `strictly` version.
  */
 private fun Configuration.force(versions: Map<String, String>) {
-  resolutionStrategy.eachDependency { versions[requested.group]?.let { useVersion(it) } }
+  // A module's own version takes precedence over its group's.
+  val (modules, groups) = versions.entries.partition { ':' in it.key }
+  resolutionStrategy.eachDependency {
+    val forced =
+      (modules + groups).firstOrNull { (key) -> key.matches(requested.group, requested.name) }
+    forced?.let { useVersion(it.value) }
+  }
 }
+
+/**
+ * Fails resolution unless each of the matrix's groups and modules is present at [version].
+ * Otherwise a misspelled one would force nothing, and the tests would pass on the wrong version.
+ * Pins aren't checked, because modules that share a versions file don't all use each pinned group.
+ */
+private fun Configuration.checkResolvesTo(version: MatrixVersion) {
+  val configuration = name
+  incoming.afterResolve {
+    val resolved = resolutionResult.allComponents.mapNotNull { it.id as? ModuleComponentIdentifier }
+    version.groups.forEach { group ->
+      val versions =
+        resolved.filter { group.matches(it.group, it.module) }.map { it.version }.distinct()
+      check(versions == listOf(version.version)) {
+        "The dependency matrix expected $group at ${version.version} in $configuration, but found " +
+          versions.joinToString().ifEmpty { "no such dependency" }
+      }
+    }
+  }
+}
+
+/** Whether this group, or module whose name can end in `*`, includes the module [group]:[name]. */
+private fun String.matches(group: String, name: String) =
+  when {
+    ':' !in this -> this == group
+    endsWith("*") -> "$group:$name".startsWith(removeSuffix("*"))
+    else -> this == "$group:$name"
+  }
