@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
-class IsInDialogWindowOfTest {
+class NavRootInfoTest {
 
   @Test
   fun `isInDialogWindowOf() - returns false for a view in the activity's own window`() {

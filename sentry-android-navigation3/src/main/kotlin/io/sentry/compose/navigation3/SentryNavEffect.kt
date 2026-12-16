@@ -126,10 +126,9 @@ internal fun <T : Any> SentryNavEffect(
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav root, which can't change without the lifecycle changing too, and that
-  // replaces the observer.
-  // The context's identity can change more often (e.g., if the host app provides a new
-  // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
-  // needlessly finish the nav transaction.
+  // replaces the observer. The context's identity can change more often (e.g., if the host app
+  // provides a new ContextThemeWrapper on every recomposition), and re-attaching for those changes
+  // would needlessly finish the nav transaction.
   DisposableEffect(observer) {
     val activity = context.findActivity()
     observer.attach(
