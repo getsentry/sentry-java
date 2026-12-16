@@ -31,17 +31,17 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *          shared IScope
  * ```
  *
- * **Only leaseholders start nav transactions or publish nav data**
+ * **Only the published instance starts nav transactions or writes nav data to the scope**
  *
- * This class works by only allowing `NavScopes` instances holding a lease to start nav transactions
- * and publish their navigation data to the shared `IScope`. (The lease policy is implemented by
- * [NavForegroundCoordinator].)
+ * At any time, at most one `NavScopes` instance is published, i.e., may start nav transactions and
+ * write its nav data to the shared `IScope`: that of the nav root the user is on, as picked by
+ * [NavForegroundCoordinator].
  *
- * `NavScopes` instances without a lease write to their own copy of [stagedNavTransaction] and
- * [stagedNavData], which lets them preserve their latest updates without overwriting another
- * instance's transaction or published data. When an instance acquires the lease, it writes its
- * staged transaction and data to the shared `IScope` (subject to any publishing conditions, e.g.,
- * staged transactions are dropped if another transaction is already bound to the shared `IScope`).
+ * The others write to their own copy of [stagedNavTransaction] and [stagedNavData], which lets them
+ * preserve their latest updates without overwriting the published instance's transaction or data.
+ * When an instance is published, it writes its staged transaction and data to the shared `IScope`
+ * (subject to any publishing conditions, e.g., staged transactions are dropped if another
+ * transaction is already bound to the shared `IScope`).
  *
  * **Usage**
  *
@@ -72,7 +72,7 @@ internal class NavScopes(
   private var attachedLifecycle: Lifecycle? = null
 
   /** This instance's registration with the [coordinator], while it's attached. */
-  private var registration: NavLeaseRegistration? = null
+  private var registration: NavRootRegistration? = null
 
   private val stagedNavTransaction =
     StagedNavTransaction(delegate, delegate.options.monotonicTicker)
@@ -112,8 +112,8 @@ internal class NavScopes(
   }
 
   /**
-   * Announces that a back stack update is about to be applied, so this instance can acquire the nav
-   * lease if it's eligible.
+   * Announces that a back stack update is about to be applied, so this instance can be published if
+   * the user is on its nav root.
    *
    * Must be called before each update.
    */
@@ -129,10 +129,7 @@ internal class NavScopes(
     delegate.addBreadcrumb(breadcrumb, hint)
   }
 
-  /**
-   * Releases the lease (if held), unpublishes this instance's nav state, and finishes its nav
-   * transaction.
-   */
+  /** Unpublishes this instance's nav state and finishes its nav transaction. */
   fun dispose() {
     registration?.dispose()
     stagedNavTransaction.forget()
@@ -142,7 +139,7 @@ internal class NavScopes(
 
   /**
    * Publishes this instance's [stagedNavTransaction] and [stagedNavData] to the shared [IScope]
-   * while it holds the nav lease, as directed by the [coordinator].
+   * when directed by the [coordinator].
    */
   private inner class NavStatePublisher : INavStatePublisher {
 
@@ -180,31 +177,31 @@ internal class NavScopes(
 
   /**
    * An [INavScope] that maintains a [stagedNavTransaction] and [stagedNavData], and only writes to
-   * or reads from the [delegate IScope][IScope] when this instance holds the nav lease.
+   * or reads from the [delegate IScope][IScope] while this instance is published.
    */
   private inner class NavScope(private val delegate: IScope) : INavScope {
 
     override var screen: String?
-      get() = if (hasLease) delegate.screen else stagedNavData.screen
+      get() = if (isPublished) delegate.screen else stagedNavData.screen
       set(value) {
         stagedNavData.stageScreen(value)
-        if (hasLease) {
+        if (isPublished) {
           stagedNavData.publishScreen(delegate)
         }
       }
 
-    private val hasLease: Boolean
-      get() = registration?.hasLease == true
+    private val isPublished: Boolean
+      get() = registration?.isPublished == true
 
     override fun setNavigationContext(value: Any?) {
       stagedNavData.stageNavigationContext(value)
-      if (hasLease) {
+      if (isPublished) {
         stagedNavData.publishNavigationContext(delegate)
       }
     }
 
     override fun rotatePropagationContext() {
-      if (hasLease) {
+      if (isPublished) {
         delegate.withPropagationContext { delegate.propagationContext = PropagationContext() }
       } else {
         stagedNavData.deferPropagationContextRotation()
@@ -216,21 +213,21 @@ internal class NavScopes(
     }
 
     /**
-     * Starts and binds a nav transaction with the nav lease, or defers it until the lease is
-     * acquired (see [StagedNavTransaction]). Callers must [finish][finishNavTransaction] the
-     * previous nav transaction first.
+     * Starts and binds a nav transaction if this instance is published, or defers it until it is
+     * (see [StagedNavTransaction]). Callers must [finish][finishNavTransaction] the previous nav
+     * transaction first.
      *
-     * **Deferred transactions may mis-parent spans generated before lease acquisition**
+     * **Deferred transactions may mis-parent spans generated before publication**
      *
-     * A deferred transaction starts when the lease is acquired, which may be later than when its
-     * destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an
+     * A deferred transaction starts when this instance is published, which may be later than when
+     * its destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an
      * Activity that navigates from a result callback before it resumes). Spans created in the
      * meantime attach to whichever transaction is bound to the scope at that time, usually the
-     * leaseholder's.
+     * published instance's.
      */
     override fun startNavTransaction(request: NavTransactionRequest) {
       stagedNavTransaction.stage(request)
-      if (hasLease) {
+      if (isPublished) {
         // Don't retry b/c ui.load retry is only for returns to a nav root, not for navigation
         // within it.
         stagedNavTransaction.publishTo(delegate, canRetry = false)
@@ -272,8 +269,8 @@ internal sealed interface INavScopes {
  * Protects against accidental misuse of what would otherwise be a partially-implemented `IScope`
  * interface. New operations against the underlying `IScope` instance must be added here. Operations
  * not directly delegable to `IScope` should ***not*** be added. The exception is the nav
- * transaction lifecycle ([startNavTransaction] and [finishNavTransaction]), which depends on the
- * nav lease and so has no `IScope` equivalent.
+ * transaction lifecycle ([startNavTransaction] and [finishNavTransaction]), which depends on
+ * whether the nav root is published and so has no `IScope` equivalent.
  */
 internal sealed interface INavScope {
 
@@ -305,10 +302,10 @@ internal sealed interface INavScope {
    * transaction is already bound to it, in which case none is started.
    *
    * (Note: Callers must first [finish][finishNavTransaction] the nav transaction most recently
-   * requested, if any. Otherwise, with the nav lease, it blocks the new one while it's bound;
-   * without the lease, it's replaced without being finished.)
+   * requested, if any. Otherwise, while the nav root is published, it blocks the new one while it's
+   * bound; while it isn't, it's replaced without being finished.)
    *
-   * The start may be deferred until the nav lease is acquired, in which case whether another
+   * The start may be deferred until the nav root is published, in which case whether another
    * transaction blocks it is decided then (see [StagedNavTransaction.publishTo]). Either way, the
    * request is kept until the next [finishNavTransaction], so that a new transaction can be started
    * from it if the user returns to the nav root after this one finished.

@@ -1,4 +1,4 @@
-# An Activity with a nav root opens over one without, then the user goes back. The Activity beneath resumes over the paused leaseholder, which withdraws the lease.
+# An Activity with a nav root opens over one without, then the user goes back. The Activity beneath resumes, which unpublishes the nav root of the paused one.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates SettingsActivity

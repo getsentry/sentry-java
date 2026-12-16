@@ -30,8 +30,8 @@ import org.mockito.kotlin.whenever
 class NavScopeTest {
 
   @Test
-  fun `getScreen() - reads the real screen with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `getScreen() - reads the real screen while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.screen = "Staged" }
     fixture.scope.screen = "Host"
@@ -42,7 +42,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `getScreen() - reads the staged screen without the nav lease`() {
+  fun `getScreen() - reads the staged screen while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     fixture.scope.screen = "Host"
@@ -54,8 +54,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `setScreen() - publishes the screen with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `setScreen() - publishes the screen while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
 
     navScopes.withNavScope { it.screen = "Profile" }
@@ -64,7 +64,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `setScreen() - stages the screen without the nav lease until the lease is acquired`() {
+  fun `setScreen() - stages the screen until published`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     fixture.scope.screen = "Host"
@@ -72,13 +72,13 @@ class NavScopeTest {
     navScopes.withNavScope { it.screen = "Profile" }
     assertThat(fixture.scope.screen).isEqualTo("Host")
 
-    fixture.acquireLease()
+    fixture.publish()
     assertThat(fixture.scope.screen).isEqualTo("Profile")
   }
 
   @Test
-  fun `setNavigationContext() - publishes the navigation context with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `setNavigationContext() - publishes the navigation context while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
 
     navScopes.withNavScope { it.setNavigationContext(navigationContext) }
@@ -87,8 +87,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `setNavigationContext() - clears the published navigation context given null with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `setNavigationContext() - clears the published navigation context given null while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.setNavigationContext(navigationContext) }
 
@@ -98,7 +98,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `setNavigationContext() - stages the navigation context without the nav lease until the lease is acquired`() {
+  fun `setNavigationContext() - stages the navigation context until published`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     val hostContext = mapOf("route" to "Host")
@@ -107,13 +107,13 @@ class NavScopeTest {
     navScopes.withNavScope { it.setNavigationContext(navigationContext) }
     assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY]).isSameInstanceAs(hostContext)
 
-    fixture.acquireLease()
+    fixture.publish()
     assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY]).isSameInstanceAs(navigationContext)
   }
 
   @Test
-  fun `rotatePropagationContext() - replaces the real propagation context with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `rotatePropagationContext() - replaces the real propagation context while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     val realContext = fixture.scope.propagationContext
 
@@ -123,7 +123,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `rotatePropagationContext() - defers the rotation without the nav lease until the lease is acquired`() {
+  fun `rotatePropagationContext() - defers the rotation until published`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     val realContext = fixture.scope.propagationContext
@@ -131,13 +131,13 @@ class NavScopeTest {
     navScopes.withNavScope { it.rotatePropagationContext() }
     assertThat(fixture.scope.propagationContext).isSameInstanceAs(realContext)
 
-    fixture.acquireLease()
+    fixture.publish()
     assertThat(fixture.scope.propagationContext).isNotSameInstanceAs(realContext)
   }
 
   @Test
-  fun `startNavTransaction() - binds the nav transaction to a free scope with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `startNavTransaction() - binds the nav transaction to a free scope while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
 
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
@@ -146,8 +146,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - starts none and keeps a bound host transaction with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `startNavTransaction() - starts none and keeps a bound host transaction while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     val hostTransaction = mock<ITransaction>()
     fixture.scope.transaction = hostTransaction
@@ -159,8 +159,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - replaces a finished bound transaction with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `startNavTransaction() - replaces a finished bound transaction while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     fixture.scope.transaction =
       mock<ITransaction>().also { whenever(it.isFinished).thenReturn(true) }
@@ -171,7 +171,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - defers the start despite a bound host transaction without the nav lease`() {
+  fun `startNavTransaction() - defers the start despite a bound host transaction while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     val hostTransaction = mock<ITransaction>()
@@ -184,20 +184,20 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - starts a deferred transaction once the host's is unbound and the lease acquired`() {
+  fun `startNavTransaction() - starts a deferred transaction once the host's is unbound and it's published`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     fixture.scope.transaction = mock<ITransaction>()
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     fixture.scope.clearTransaction()
 
-    fixture.acquireLease()
+    fixture.publish()
 
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
   }
 
   @Test
-  fun `startNavTransaction() - defers the start despite another owner's bound nav transaction without the nav lease`() {
+  fun `startNavTransaction() - defers the start despite another owner's bound nav transaction while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     val otherTransaction = fixture.startAnotherOwnersNavTransaction()
@@ -209,7 +209,7 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - defers the start and keeps a finished bound transaction without the nav lease`() {
+  fun `startNavTransaction() - defers the start and keeps a finished bound transaction while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     val finished = mock<ITransaction>().also { whenever(it.isFinished).thenReturn(true) }
@@ -223,7 +223,7 @@ class NavScopeTest {
 
   @Test
   fun `startNavTransaction() - starts none while its unfinished previous nav transaction is bound`() {
-    val fixture = Fixture.create(ownsLease = true)
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val previous = fixture.startedTransactions.single()
@@ -236,8 +236,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - binds the new nav transaction once the previous one is finished with the nav lease`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `startNavTransaction() - binds the new nav transaction once the previous one is finished while published`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     navScopes.withNavScope { it.finishNavTransaction() }
@@ -248,13 +248,13 @@ class NavScopeTest {
   }
 
   @Test
-  fun `startNavTransaction() - replaces the previous deferred transaction without the nav lease`() {
+  fun `startNavTransaction() - replaces the previous deferred transaction while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
 
     navScopes.withNavScope { it.startNavTransaction("/Settings") }
-    fixture.acquireLease()
+    fixture.publish()
 
     assertThat(fixture.startedTransactions.map { it.name }).containsExactly("/Settings")
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
@@ -262,7 +262,7 @@ class NavScopeTest {
 
   @Test
   fun `startNavTransaction() - starts none while a host transaction is bound after the previous one finishes`() {
-    val fixture = Fixture.create(ownsLease = true)
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val previous = fixture.startedTransactions.single()
@@ -286,7 +286,7 @@ class NavScopeTest {
 
     navScopes.withNavScope { it.startNavTransaction("/Settings") }
     fixture.scope.clearTransaction()
-    fixture.acquireLease()
+    fixture.publish()
 
     assertThat(fixture.startedTransactions.map { it.name }).containsExactly("/Settings")
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
@@ -294,7 +294,7 @@ class NavScopeTest {
 
   @Test
   fun `finishNavTransaction() - finishes and unbinds the nav transaction`() {
-    val fixture = Fixture.create(ownsLease = true)
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val started = fixture.startedTransactions.single()
@@ -306,8 +306,8 @@ class NavScopeTest {
   }
 
   @Test
-  fun `finishNavTransaction() - finishes it without the nav lease and keeps the leaseholder's bound`() {
-    val fixture = Fixture.create(ownsLease = true)
+  fun `finishNavTransaction() - finishes it while unpublished and keeps the published nav root's bound`() {
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val started = fixture.startedTransactions.single()
@@ -321,7 +321,7 @@ class NavScopeTest {
 
   @Test
   fun `finishNavTransaction() - forgets the nav transaction if unbinding throws`() {
-    val fixture = Fixture.create(ownsLease = true)
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val started = fixture.startedTransactions.single()
@@ -345,7 +345,7 @@ class NavScopeTest {
 
   @Test
   fun `finishNavTransaction() - keeps a different bound transaction`() {
-    val fixture = Fixture.create(ownsLease = true)
+    val fixture = Fixture.create(isPublished = true)
     val navScopes = fixture.navScopes
     navScopes.withNavScope { it.startNavTransaction("/Profile") }
     val hostTransaction = mock<ITransaction>()
@@ -419,17 +419,17 @@ class NavScopeTest {
           }
       }
 
-    /** Attached to a resumed owner, but without the nav lease until [acquireLease]. */
+    /** Attached to a resumed owner, but not published until [publish]. */
     val navScopes = resumedNavScopes()
 
-    /** Lets [navScopes] acquire the nav lease by applying its first back stack update. */
-    fun acquireLease() {
+    /** Publishes [navScopes] by announcing its first back stack update. */
+    fun publish() {
       navScopes.onBackStackUpdate()
     }
 
     /**
-     * Lets another resumed owner acquire the nav lease and start a nav transaction, which is
-     * returned.
+     * Lets another resumed owner replace [navScopes] as the published one and start a nav
+     * transaction, which is returned.
      */
     fun startAnotherOwnersNavTransaction(): ITransaction {
       val other = resumedNavScopes()
@@ -448,10 +448,10 @@ class NavScopeTest {
       }
 
     companion object {
-      fun create(ownsLease: Boolean = false): Fixture =
+      fun create(isPublished: Boolean = false): Fixture =
         Fixture().also {
-          if (ownsLease) {
-            it.acquireLease()
+          if (isPublished) {
+            it.publish()
           }
         }
     }

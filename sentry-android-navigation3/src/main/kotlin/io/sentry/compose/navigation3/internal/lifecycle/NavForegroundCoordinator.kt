@@ -32,7 +32,7 @@ import java.util.WeakHashMap
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavForegroundCoordinator(
-  private val tracer: NavLeaseTracer = LoggerNavLeaseTracer,
+  private val tracer: NavForegroundTracer = LoggerNavForegroundTracer,
   /**
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
    */
@@ -90,7 +90,7 @@ internal class NavForegroundCoordinator(
     scopes: IScopes,
     rootInfo: NavRootInfo,
     publisher: INavStatePublisher,
-  ): NavLeaseRegistration? {
+  ): NavRootRegistration? {
     val lifecycle = rootInfo.lifecycle
     val activity = rootInfo.activity
     val name = rootInfo.name ?: "NavRoot"
@@ -227,12 +227,12 @@ internal class NavForegroundCoordinator(
     private val lifecycle: Lifecycle,
     val publisher: INavStatePublisher,
     private val scopes: IScopes,
-  ) : NavLeaseRegistration, LifecycleEventObserver {
+  ) : NavRootRegistration, LifecycleEventObserver {
 
     val options: SentryOptions
       get() = scopes.options
 
-    override val hasLease: Boolean
+    override val isPublished: Boolean
       get() = published === this
 
     private val isActivityUnknown = activity == null
@@ -338,10 +338,10 @@ internal class NavForegroundCoordinator(
  * [NavForegroundCoordinator.register] until it's [disposed][dispose] or the nav root's lifecycle is
  * destroyed.
  */
-internal interface NavLeaseRegistration {
+internal interface NavRootRegistration {
 
   /** Whether the nav root's nav state is in the scope. */
-  val hasLease: Boolean
+  val isPublished: Boolean
 
   /** Must be called before each back stack update. The first one gives the nav root nav state. */
   fun onBackStackUpdate()

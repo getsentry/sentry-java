@@ -127,11 +127,11 @@ class SentryNavEffectLifecycleIntegrationTest {
   }
 
   /**
-   * Below API 29, there's no `onActivityPreCreated`, so the outgoing Activity's lease is withdrawn
-   * from `onActivityCreated` if `ActivityLifecycleIntegration` finds that the scope's transaction
-   * slot is taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load` transaction
-   * remains unbound. The incoming Activity's first nav transaction takes the freed slot instead (a
-   * known limitation – see `NavForegroundCoordinator`).
+   * Below API 29, there's no `onActivityPreCreated`, so the outgoing Activity's nav root is
+   * unpublished from `onActivityCreated` if `ActivityLifecycleIntegration` finds that the scope's
+   * transaction slot is taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load`
+   * transaction remains unbound. The incoming Activity's first nav transaction takes the freed slot
+   * instead (a known limitation – see `NavForegroundCoordinator`).
    */
   @Test
   @Config(sdk = [28])
@@ -1001,7 +1001,7 @@ class SentryNavEffectLifecycleIntegrationTest {
   }
 
   /**
-   * Below API 29, there's no `onActivityPreCreated`, so the lease is withdrawn from
+   * Below API 29, there's no `onActivityPreCreated`, so the nav root is unpublished from
    * `onActivityCreated`, after `ActivityLifecycleIntegration` has found the scope's transaction
    * slot taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load` transaction
    * stays unbound (a known limitation – see `NavForegroundCoordinator`). The covered Activity's nav

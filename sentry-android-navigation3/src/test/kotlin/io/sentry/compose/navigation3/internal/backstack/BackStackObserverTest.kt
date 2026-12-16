@@ -102,7 +102,7 @@ class BackStackObserverTest {
       entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
     ): BackStackObserver<Any> {
       scope.options.isEnableScreenTracking = config.enableScreenTracking
-      navScopes = leaseholderNavScopes()
+      navScopes = publishedNavScopes()
 
       return BackStackObserver(
         scopes = navScopes,
@@ -118,10 +118,10 @@ class BackStackObserverTest {
     }
 
     /**
-     * Real [NavScopes] that hold the nav lease for the whole test, so [BackStackObserver] writes
-     * straight through to [scope] without lease coordination getting in the way.
+     * Real [NavScopes] that are published for the whole test, so [BackStackObserver] writes
+     * straight through to [scope] without coordination getting in the way.
      */
-    private fun leaseholderNavScopes(): NavScopes {
+    private fun publishedNavScopes(): NavScopes {
       val owner =
         object : LifecycleOwner {
           override val lifecycle =
@@ -129,7 +129,7 @@ class BackStackObserverTest {
         }
       return NavScopes(scopes, NavForegroundCoordinator()).apply {
         attach(NavRootInfo(owner.lifecycle, activity = null))
-        // The sole resumed owner's first update acquires the lease, which it then keeps.
+        // The sole resumed owner is published on its first update, and stays so.
         onBackStackUpdate()
       }
     }

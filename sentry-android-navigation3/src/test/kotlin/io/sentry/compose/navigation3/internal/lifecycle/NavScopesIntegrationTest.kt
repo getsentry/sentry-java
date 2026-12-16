@@ -15,7 +15,7 @@ import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-/** Exercises navigation lease publication together with real SDK transaction sampling. */
+/** Exercises the publication of nav state together with real SDK transaction sampling. */
 class NavScopesIntegrationTest {
 
   @Test

@@ -1,4 +1,4 @@
-# Two Activities with nav roots share a split screen, where both are resumed. An Activity without a nav root opens over the one that isn't the leaseholder, then closes. The leaseholder stays resumed and navigates meanwhile. Recorded on API 37.
+# Two Activities with nav roots share a split screen, where both are resumed. An Activity without a nav root opens over the one whose nav root isn't published, then closes. The published one stays resumed and navigates meanwhile. Recorded on API 37.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates DetailActivity

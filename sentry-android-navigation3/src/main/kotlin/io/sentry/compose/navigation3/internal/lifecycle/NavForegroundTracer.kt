@@ -10,25 +10,25 @@ import io.sentry.SentryOptions
  *
  * Must be cheap when it doesn't record: [line] should be called only to record its result.
  */
-internal fun interface NavLeaseTracer {
+internal fun interface NavForegroundTracer {
 
   fun trace(options: SentryOptions, line: () -> String)
 }
 
-/** Message template of the lines [LoggerNavLeaseTracer] logs. */
-internal const val NAV_LEASE_TRACE_MESSAGE: String = "Nav3 lease: %s"
+/** Message template of the lines [LoggerNavForegroundTracer] logs. */
+internal const val NAV_FOREGROUND_TRACE_MESSAGE: String = "Nav3 foreground: %s"
 
 /**
  * Logs each line through [SentryOptions.getLogger] at [SentryLevel.DEBUG], formatted with
- * [NAV_LEASE_TRACE_MESSAGE], so the coordinator's decisions are visible when the SDK's debug
+ * [NAV_FOREGROUND_TRACE_MESSAGE], so the coordinator's decisions are visible when the SDK's debug
  * logging is on.
  */
-internal object LoggerNavLeaseTracer : NavLeaseTracer {
+internal object LoggerNavForegroundTracer : NavForegroundTracer {
 
   override fun trace(options: SentryOptions, line: () -> String) {
     val logger = options.logger
     if (logger.isEnabled(SentryLevel.DEBUG)) {
-      logger.log(SentryLevel.DEBUG, NAV_LEASE_TRACE_MESSAGE, line())
+      logger.log(SentryLevel.DEBUG, NAV_FOREGROUND_TRACE_MESSAGE, line())
     }
   }
 }

@@ -31,7 +31,7 @@ import org.mockito.kotlin.whenever
  * Covers what [NavForegroundCoordinator] does with each callback, including when one is missing or
  * comes late, when there's no scope, and when the host app's code throws.
  *
- * [NavForegroundTest] covers the policy on its own, and [NavLeaseGoldenTest] whole scenarios.
+ * [NavForegroundTest] covers the policy on its own, and [NavForegroundGoldenTest] whole scenarios.
  */
 @Suppress("LargeClass")
 class NavForegroundCoordinatorTest {
@@ -103,7 +103,7 @@ class NavForegroundCoordinatorTest {
     home.start()
     home.resume()
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
   }
 
@@ -118,7 +118,7 @@ class NavForegroundCoordinatorTest {
 
     registration.onBackStackUpdate()
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -131,7 +131,7 @@ class NavForegroundCoordinatorTest {
     home.start()
     registration.onBackStackUpdate()
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
   }
 
   @Test
@@ -143,7 +143,7 @@ class NavForegroundCoordinatorTest {
 
     registration.onBackStackUpdate()
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -160,7 +160,7 @@ class NavForegroundCoordinatorTest {
     beneath.start()
     beneathRoot.onBackStackUpdate()
 
-    assertThat(frontRoot.hasLease).isTrue()
+    assertThat(frontRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish front")
   }
 
@@ -178,7 +178,7 @@ class NavForegroundCoordinatorTest {
     beneath.start()
     beneath.resume()
 
-    assertThat(beneathRoot.hasLease).isTrue()
+    assertThat(beneathRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish front", "unpublish front", "publish beneath")
       .inOrder()
@@ -193,8 +193,8 @@ class NavForegroundCoordinatorTest {
 
     val detailRoot = fixture.registerReady("detail", fixture.activity(CREATED))
 
-    assertThat(homeRoot.hasLease).isFalse()
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isFalse()
+    assertThat(detailRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "publish detail")
       .inOrder()
@@ -210,7 +210,7 @@ class NavForegroundCoordinatorTest {
 
     val detailRoot = fixture.registerReady("detail", fixture.activity(CREATED))
 
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(detailRoot.isPublished).isTrue()
   }
 
   @Test
@@ -220,7 +220,7 @@ class NavForegroundCoordinatorTest {
 
     fixture.registerReady("detail", fixture.activity(STARTED))
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -233,7 +233,7 @@ class NavForegroundCoordinatorTest {
 
     detail.resume()
 
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(detailRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "publish detail")
       .inOrder()
@@ -246,8 +246,8 @@ class NavForegroundCoordinatorTest {
 
     val detailRoot = fixture.registerReady("detail", fixture.activity(RESUMED))
 
-    assertThat(homeRoot.hasLease).isFalse()
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isFalse()
+    assertThat(detailRoot.isPublished).isTrue()
   }
 
   @Test
@@ -258,8 +258,8 @@ class NavForegroundCoordinatorTest {
 
     val second = fixture.registerReady("second", home)
 
-    assertThat(first.hasLease).isFalse()
-    assertThat(second.hasLease).isTrue()
+    assertThat(first.isPublished).isFalse()
+    assertThat(second.isPublished).isTrue()
   }
 
   @Test
@@ -269,11 +269,11 @@ class NavForegroundCoordinatorTest {
     val page = fixture.owner(STARTED)
 
     val registration = fixture.registerReady("page", pager, page)
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
 
     page.lifecycle.currentState = RESUMED
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish page")
   }
 
@@ -284,7 +284,7 @@ class NavForegroundCoordinatorTest {
     val registration =
       fixture.registerReady("list", fixture.activity(STARTED), fixture.owner(STARTED))
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
   }
 
   @Test
@@ -294,7 +294,7 @@ class NavForegroundCoordinatorTest {
     val registration =
       fixture.registerReady("list", fixture.activityWithoutLifecycle(), fixture.owner(STARTED))
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
   }
 
   @Test
@@ -304,7 +304,7 @@ class NavForegroundCoordinatorTest {
     val registration =
       fixture.registerReady("list", fixture.activity(RESUMED), fixture.owner(RESUMED))
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish list")
   }
 
@@ -336,7 +336,7 @@ class NavForegroundCoordinatorTest {
 
     preloaded.onBackStackUpdate()
 
-    assertThat(page.hasLease).isTrue()
+    assertThat(page.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish page")
   }
 
@@ -348,7 +348,7 @@ class NavForegroundCoordinatorTest {
 
     homeRoot.onBackStackUpdate()
 
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(detailRoot.isPublished).isTrue()
   }
 
   // endregion
@@ -363,11 +363,11 @@ class NavForegroundCoordinatorTest {
 
     home.pause()
     home.stop()
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
 
     home.start()
     home.resume()
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -414,7 +414,7 @@ class NavForegroundCoordinatorTest {
     home.pause()
     pane.lifecycle.currentState = STARTED
 
-    assertThat(paneRoot.hasLease).isTrue()
+    assertThat(paneRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish list", "unpublish list", "publish pane")
       .inOrder()
@@ -446,7 +446,7 @@ class NavForegroundCoordinatorTest {
 
     fixture.activity(CREATED)
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish home", "unpublish home").inOrder()
   }
 
@@ -459,7 +459,7 @@ class NavForegroundCoordinatorTest {
 
     fixture.callbacks.single().onActivityPreCreated(fixture.activity(INITIALIZED).activity, null)
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
   }
 
   @Test
@@ -471,7 +471,7 @@ class NavForegroundCoordinatorTest {
 
     fixture.callbacks.single().onActivityCreated(fixture.activity(INITIALIZED).activity, null)
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
   }
 
   @Test
@@ -484,7 +484,7 @@ class NavForegroundCoordinatorTest {
 
     settings.resume()
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish home", "unpublish home").inOrder()
   }
 
@@ -499,7 +499,7 @@ class NavForegroundCoordinatorTest {
 
     settings.resume()
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
   }
 
   @Test
@@ -510,7 +510,7 @@ class NavForegroundCoordinatorTest {
     fixture.activity(CREATED)
     fixture.activity(RESUMED)
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -525,7 +525,7 @@ class NavForegroundCoordinatorTest {
 
     returning.resume()
 
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish home", "unpublish home").inOrder()
   }
 
@@ -541,8 +541,8 @@ class NavForegroundCoordinatorTest {
 
     pager.resume()
 
-    assertThat(homeRoot.hasLease).isFalse()
-    assertThat(preloaded.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
+    assertThat(preloaded.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish home", "unpublish home").inOrder()
   }
 
@@ -562,7 +562,7 @@ class NavForegroundCoordinatorTest {
     // Android calls onActivityResumed before it dispatches ON_RESUME to the Activity's lifecycle.
     fixture.callbacks.single().onActivityResumed(home.activity)
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("unpublish detail", "publish home").inOrder()
     assertThat(fixture.trace)
       .containsExactly(
@@ -583,8 +583,8 @@ class NavForegroundCoordinatorTest {
 
     fixture.activity(RESUMED)
 
-    assertThat(list.hasLease).isFalse()
-    assertThat(pane.hasLease).isFalse()
+    assertThat(list.isPublished).isFalse()
+    assertThat(pane.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish list", "unpublish list", "publish pane", "unpublish pane")
       .inOrder()
@@ -633,7 +633,7 @@ class NavForegroundCoordinatorTest {
 
     front.pause()
 
-    assertThat(recent.hasLease).isTrue()
+    assertThat(recent.isPublished).isTrue()
     assertThat(fixture.calls.last()).isEqualTo("publish recent")
   }
 
@@ -649,8 +649,8 @@ class NavForegroundCoordinatorTest {
     detail.pause()
     detail.stop()
 
-    assertThat(detailRoot.hasLease).isTrue()
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(detailRoot.isPublished).isTrue()
+    assertThat(homeRoot.isPublished).isFalse()
   }
 
   @Test
@@ -677,7 +677,7 @@ class NavForegroundCoordinatorTest {
 
     page.lifecycle.currentState = STARTED
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish page", "unpublish page").inOrder()
   }
 
@@ -691,7 +691,7 @@ class NavForegroundCoordinatorTest {
 
     pane.lifecycle.currentState = STARTED
 
-    assertThat(list.hasLease).isTrue()
+    assertThat(list.isPublished).isTrue()
   }
 
   // endregion
@@ -709,7 +709,7 @@ class NavForegroundCoordinatorTest {
     owner.lifecycle.currentState = CREATED
     owner.lifecycle.currentState = RESUMED
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish root")
   }
 
@@ -725,7 +725,7 @@ class NavForegroundCoordinatorTest {
 
     settings.resume()
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish root", "unpublish root").inOrder()
   }
 
@@ -742,7 +742,7 @@ class NavForegroundCoordinatorTest {
 
     first.lifecycle.currentState = RESUMED
 
-    assertThat(firstRoot.hasLease).isTrue()
+    assertThat(firstRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly(
         "publish first",
@@ -764,11 +764,11 @@ class NavForegroundCoordinatorTest {
     val registration = fixture.register("home", fixture.activity(RESUMED))
 
     fixture.withoutScope { registration.onBackStackUpdate() }
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
 
     registration.onBackStackUpdate()
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -783,7 +783,7 @@ class NavForegroundCoordinatorTest {
       home.stop()
     }
 
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
   }
 
   @Test
@@ -799,11 +799,11 @@ class NavForegroundCoordinatorTest {
       detail.resume()
       detailRoot.onBackStackUpdate()
     }
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
 
     home.stop()
 
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(detailRoot.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "publish detail")
       .inOrder()
@@ -817,7 +817,7 @@ class NavForegroundCoordinatorTest {
     home.pause()
     lateinit var detail: TestActivity
     fixture.withoutScope { detail = fixture.activity(RESUMED) }
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
 
     fixture.registerReady("detail", detail)
 
@@ -837,7 +837,7 @@ class NavForegroundCoordinatorTest {
 
     detail.pause()
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
   }
 
   // endregion
@@ -923,7 +923,7 @@ class NavForegroundCoordinatorTest {
 
     registration.dispose()
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "unregister home")
       .inOrder()
@@ -970,8 +970,8 @@ class NavForegroundCoordinatorTest {
 
     fixture.withoutScope { detailRoot.dispose() }
 
-    assertThat(detailRoot.hasLease).isFalse()
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(detailRoot.isPublished).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("unregister detail")
   }
 
@@ -997,7 +997,7 @@ class NavForegroundCoordinatorTest {
 
     registration.onBackStackUpdate()
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("unregister home")
   }
 
@@ -1009,7 +1009,7 @@ class NavForegroundCoordinatorTest {
 
     detailRoot.dispose()
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls.takeLast(3))
       .containsExactly("unpublish detail", "publish home", "unregister detail")
       .inOrder()
@@ -1026,11 +1026,11 @@ class NavForegroundCoordinatorTest {
     val detailRoot = fixture.registerReady("detail", detail)
 
     detailRoot.dispose()
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
 
     detail.pause()
     home.resume()
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
   }
 
   @Test
@@ -1044,7 +1044,7 @@ class NavForegroundCoordinatorTest {
 
     detailRoot.dispose()
 
-    assertThat(homeRoot.hasLease).isTrue()
+    assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("unregister detail")
   }
 
@@ -1056,7 +1056,7 @@ class NavForegroundCoordinatorTest {
 
     list.lifecycle.currentState = DESTROYED
 
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish list", "unpublish list", "unregister list")
       .inOrder()
@@ -1078,7 +1078,7 @@ class NavForegroundCoordinatorTest {
     val registration = fixture.register("detail", detail)
 
     assertThrows(IllegalStateException::class.java) { registration.onBackStackUpdate() }
-    assertThat(registration.hasLease).isTrue()
+    assertThat(registration.isPublished).isTrue()
   }
 
   /**
@@ -1096,7 +1096,7 @@ class NavForegroundCoordinatorTest {
     )
     val second = fixture.register("second", fixture.activity(RESUMED))
     assertThrows(IllegalStateException::class.java) { second.onBackStackUpdate() }
-    assertThat(second.hasLease).isTrue()
+    assertThat(second.isPublished).isTrue()
 
     fixture.registerReady("third", fixture.activity(RESUMED))
 
@@ -1123,10 +1123,10 @@ class NavForegroundCoordinatorTest {
     val detail = fixture.activity(INITIALIZED)
 
     assertThrows(IllegalStateException::class.java) { detail.create() }
-    assertThat(homeRoot.hasLease).isFalse()
+    assertThat(homeRoot.isPublished).isFalse()
 
     val detailRoot = fixture.registerReady("detail", detail)
-    assertThat(detailRoot.hasLease).isTrue()
+    assertThat(detailRoot.isPublished).isTrue()
     assertThat(unpublishAttempts).isEqualTo(1)
   }
 
@@ -1141,7 +1141,7 @@ class NavForegroundCoordinatorTest {
     val thrown = assertThrows(IllegalStateException::class.java) { registration.dispose() }
 
     assertThat(thrown).isSameInstanceAs(failure)
-    assertThat(registration.hasLease).isFalse()
+    assertThat(registration.isPublished).isFalse()
     assertThat(list.lifecycle.observerCount).isEqualTo(0)
     assertThat(fixture.unregistered).containsExactly("list" to fixture.scope)
 
@@ -1431,7 +1431,7 @@ class NavForegroundCoordinatorTest {
       name: String,
       activity: TestActivity,
       owner: LifecycleOwner = activity,
-    ): NavLeaseRegistration = register(name, activity.activity, owner, publisher(name))
+    ): NavRootRegistration = register(name, activity.activity, owner, publisher(name))
 
     /** Like [register], followed by the nav root's first back stack update. */
     fun registerReady(
@@ -1439,7 +1439,7 @@ class NavForegroundCoordinatorTest {
       activity: TestActivity,
       owner: LifecycleOwner = activity,
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
-    ): NavLeaseRegistration =
+    ): NavRootRegistration =
       register(name, activity.activity, owner, publisher(name, onUnpublish)).also {
         it.onBackStackUpdate()
       }
@@ -1448,10 +1448,10 @@ class NavForegroundCoordinatorTest {
       name: String,
       activity: Activity,
       owner: LifecycleOwner,
-    ): NavLeaseRegistration =
+    ): NavRootRegistration =
       register(name, activity, owner, publisher(name)).also { it.onBackStackUpdate() }
 
-    fun registerInUnknownActivity(name: String?, owner: LifecycleOwner): NavLeaseRegistration =
+    fun registerInUnknownActivity(name: String?, owner: LifecycleOwner): NavRootRegistration =
       register(name, activity = null, owner, publisher(name ?: "unnamed"))
 
     private fun register(
@@ -1459,7 +1459,7 @@ class NavForegroundCoordinatorTest {
       activity: Activity?,
       owner: LifecycleOwner,
       publisher: INavStatePublisher,
-    ): NavLeaseRegistration =
+    ): NavRootRegistration =
       checkNotNull(
         coordinator.register(scopes, NavRootInfo(owner.lifecycle, activity, name), publisher),
       )

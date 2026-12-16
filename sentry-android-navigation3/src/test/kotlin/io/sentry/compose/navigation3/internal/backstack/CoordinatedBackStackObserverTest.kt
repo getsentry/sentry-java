@@ -33,19 +33,19 @@ import org.mockito.kotlin.whenever
 class CoordinatedBackStackObserverTest {
 
   @Test
-  fun `onBackStackChanged() - acquires the nav lease before applying the first update`() {
+  fun `onBackStackChanged() - is published before applying the first update`() {
     val fixture = Fixture()
-    fixture.givenPausedLeaseholder()
+    fixture.givenPausedPublishedOwner()
     val sut = fixture.getSut()
 
     sut.onBackStackChanged(listOf("Home"))
 
-    // An update applied before the lease is acquired is staged and gets no nav transaction.
+    // An update applied before that is staged and gets no nav transaction.
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
   }
 
   @Test
-  fun `a resumed owner doesn't rebind a nav transaction it retired by navigating without the nav lease`() {
+  fun `a resumed owner doesn't rebind a nav transaction it retired by navigating while unpublished`() {
     val fixture = Fixture()
     val homeLifecycle = fixture.resumedLifecycle()
     val homeObserver = fixture.getSut(homeLifecycle)
@@ -62,8 +62,8 @@ class CoordinatedBackStackObserverTest {
     homeLifecycle.currentState = Lifecycle.State.RESUMED
 
     assertThat(fixture.scope.screen).isEqualTo("/Result")
-    // "/Result" was reached without the nav lease, so its nav transaction starts when the owner
-    // regains the lease, rather than the one retired by navigating to it being rebound.
+    // "/Result" was reached while unpublished, so its nav transaction starts when the owner
+    // is published again, rather than the one retired by navigating to it being rebound.
     assertThat(fixture.scope.transaction).isNotSameInstanceAs(homeTransaction)
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
   }
@@ -76,7 +76,7 @@ class CoordinatedBackStackObserverTest {
     val pageA = fixture.getSut(pageALifecycle)
     val pageB = fixture.getSut(pageBLifecycle, arguments = { mapOf("page" to it) })
     pageA.onBackStackChanged(listOf("PageA"))
-    // Page B is preloaded while page A is resumed, so it doesn't get the nav lease.
+    // Page B is preloaded while page A is resumed, so it isn't published.
     pageB.onBackStackChanged(listOf("PageB"))
     check(fixture.startedTransactions.map { it.name } == listOf("/PageA"))
 
@@ -391,12 +391,12 @@ class CoordinatedBackStackObserverTest {
   }
 
   @Test
-  fun `dispose() - without the nav lease, leaves the leaseholder's nav data and nav transaction alone`() {
+  fun `dispose() - while unpublished, leaves the published owner's nav data and nav transaction alone`() {
     val fixture = Fixture()
     val homeObserver = fixture.getSut()
     val settingsObserver = fixture.getSut()
     homeObserver.onBackStackChanged(listOf("Home"))
-    // The settings observer's owner is also resumed, so it takes the nav lease from the home one.
+    // The settings observer's owner is also resumed, so it's published instead of the home one.
     settingsObserver.onBackStackChanged(listOf("Settings"))
     val settingsTransaction = fixture.startedTransaction("/Settings")
 
@@ -410,7 +410,7 @@ class CoordinatedBackStackObserverTest {
   }
 
   @Test
-  fun `dispose() - after its lifecycle is destroyed, leaves the leaseholder's nav data and nav transaction alone`() {
+  fun `dispose() - once its lifecycle is destroyed, leaves the published owner's nav data and transaction alone`() {
     val fixture = Fixture()
     val homeLifecycle = fixture.resumedLifecycle()
     val homeObserver = fixture.getSut(homeLifecycle)
@@ -474,8 +474,8 @@ class CoordinatedBackStackObserverTest {
       it.name == name
     }
 
-    /** Registers another owner that takes the nav lease and then pauses, keeping the lease. */
-    fun givenPausedLeaseholder() {
+    /** Registers another owner that's published and then pauses, staying published. */
+    fun givenPausedPublishedOwner() {
       val otherLifecycle = resumedLifecycle()
       val other =
         checkNotNull(
@@ -487,7 +487,7 @@ class CoordinatedBackStackObserverTest {
         )
       other.onBackStackUpdate()
       otherLifecycle.currentState = Lifecycle.State.STARTED
-      check(other.hasLease)
+      check(other.isPublished)
     }
 
     fun getSut(
