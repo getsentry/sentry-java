@@ -43,7 +43,7 @@ jobs:
 
       - name: Analyze
         id: warden-analyze
-        uses: getsentry/warden@c27b196bbf16630f2093ba19e5263f3ef77c4b30 # v0.56.0
+        uses: getsentry/warden@c75bde04e52d448db423cd5a61846b0c3be08f0c # v0.58.0
         with:
           mode: analyze
           base-config-path: .warden-org/warden.toml
@@ -63,7 +63,7 @@ jobs:
 
       - name: Report
         if: ${{ always() && steps.warden-analyze.outputs.findings-file != '' && steps.app-token.outcome == 'success' }}
-        uses: getsentry/warden@c27b196bbf16630f2093ba19e5263f3ef77c4b30 # v0.56.0
+        uses: getsentry/warden@c75bde04e52d448db423cd5a61846b0c3be08f0c # v0.58.0
         with:
           mode: report
           findings-file: ${{ steps.warden-analyze.outputs.findings-file }}
