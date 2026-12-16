@@ -11,8 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Launches the R8-minified check app once per built-in `BackStackEntryMapper`, and fails unless the
- * report it shows says every check passed.
+ * Checks that the built-in `BackStackEntryMapper`s work in an app minified by R8.
+ *
+ * Each test launches the app with one mapper and passes if the report on screen says that all of
+ * the app's checks passed.
  */
 @RunWith(AndroidJUnit4::class)
 class BuiltInBackStackMappersR8Test {

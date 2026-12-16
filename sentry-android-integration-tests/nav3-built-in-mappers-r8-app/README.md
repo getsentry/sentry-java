@@ -9,8 +9,8 @@ Checks that `BackStackEntryMapper.SerialName` and `BackStackEntryMapper.SerialNa
 The app uses kotlinx.serialization's consumer rules and its own `proguard-rules.pro`; the SDK supplies no keep rules for app serialization
 classes.
 
-The tests are in `nav3-built-in-mappers-r8-tests`. They run in their own app and process, so they need no keep rules here,
-which could hide what R8 removes from a real app.
+The tests are in `nav3-built-in-mappers-r8-tests`. They run in their own app and process because tests inside this app would need extra keep
+rules, and those could hide problems that R8 causes in real apps.
 
 ## Run
 
@@ -22,13 +22,13 @@ Boot an emulator or device, then run:
 
 This installs the app on every connected device. To pick one, set `ANDROID_SERIAL`.
 
-| Property | Values |
-|---|---|
-| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode |
-| `-Pnav3CheckKotlinx` | `floor` (default) or `latestStable`, from `gradle/dependency-matrix.versions.toml` |
+| Property                      | Values                                                                             |
+|-------------------------------|------------------------------------------------------------------------------------|
+| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                       |
+| `-Pnav3CheckKotlinx`          | `floor` (default) or `latestStable`, from `gradle/dependency-matrix.versions.toml` |
 
-CI runs both floor and latestStable in R8 full mode, and floor in compat mode too, to cover older named-companion rules. Each test launches
-the app with one mapper and fails unless the report it shows ends in `RESULT=PASS`.
+CI runs both the floor and latestStable in R8 full mode – and also the floor in compat mode – in order to cover older named-companion rules.
+Each test launches the app with one mapper and fails unless the report it shows ends in `RESULT=PASS`.
 
 CI also runs the module's unit tests against latestStable.
 

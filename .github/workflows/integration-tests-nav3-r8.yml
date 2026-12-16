@@ -90,7 +90,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Built before the emulator starts, so that they don't compete for the runner.
+      # Build before the emulator starts, so that the build and the emulator don't compete for CPU and memory.
       - name: Build APKs
         run: ./gradlew -p sentry-android-integration-tests ":$APP_MODULE:assembleRelease" ":$TESTS_MODULE:assembleRelease" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
 
