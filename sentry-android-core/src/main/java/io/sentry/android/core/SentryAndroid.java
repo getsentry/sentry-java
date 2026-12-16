@@ -106,18 +106,11 @@ public final class SentryAndroid {
    * @param logger your custom logger that implements ILogger
    * @param configuration Sentry.OptionsConfiguration configuration handler
    */
+  @SuppressLint("NewApi")
   public static void init(
       @NotNull final Context context,
       @NotNull ILogger logger,
       @NotNull Sentry.OptionsConfiguration<SentryAndroidOptions> configuration) {
-    init(context, logger, (options, services) -> configuration.configure(options));
-  }
-
-  @SuppressLint("NewApi")
-  static void init(
-      @NotNull final Context context,
-      @NotNull ILogger logger,
-      @NotNull InternalSentrySdk.OptionsAndServicesConfiguration configuration) {
     if (isNdkCrashServiceProcess()) {
       logger.log(
           SentryLevel.DEBUG, "Skipping SentryAndroid.init in the NDK crash service process.");
@@ -173,7 +166,7 @@ public final class SentryAndroid {
                 isDistributionAvailable);
 
             try {
-              configuration.configure(options, services);
+              configuration.configure(options);
             } catch (Throwable t) {
               // let it slip, but log it
               options
@@ -212,7 +205,6 @@ public final class SentryAndroid {
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
                 options,
                 executorService,
-                services,
                 context,
                 buildInfoProvider,
                 loadClass,

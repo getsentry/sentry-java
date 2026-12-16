@@ -47,7 +47,6 @@ import io.sentry.cache.IEnvelopeCache
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
 import io.sentry.compose.gestures.ComposeGestureTargetLocator
-import io.sentry.internal.InternalServices
 import io.sentry.internal.debugmeta.IDebugMetaLoader
 import io.sentry.internal.modules.IModulesLoader
 import io.sentry.protocol.SentryId
@@ -83,7 +82,6 @@ private const val SAAS_DSN = "https://key@o1.ingest.us.sentry.io/1"
 class AndroidOptionsInitializerTest {
   class Fixture(val context: Context, private val file: File) {
     val sentryOptions = SentryAndroidOptions()
-    val services = InternalServices.builder()
     lateinit var mockContext: Context
     val logger = mock<ILogger>()
 
@@ -135,7 +133,6 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
-        services,
         if (useRealContext) context else mockContext,
         BuildInfoProvider(AndroidLogger()),
         loadClass,
@@ -187,7 +184,6 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
-        services,
         context,
         buildInfo,
         loadClass,
@@ -715,6 +711,56 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `AnrWarningListenerIntegration added to integrations list for API 37 and above`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(37)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNotNull(integration)
+  }
+
+  @Test
+  fun `AnrWarningListenerIntegration not added to integrations list below API 37`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(36)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNull(integration)
+  }
+
+  @Test
   fun `AnrIntegration is added after AppLifecycleIntegration`() {
     fixture.initSut()
 
@@ -934,10 +980,10 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
-  fun `AndroidEnvelopeCache is set on the internal services`() {
+  fun `AndroidEnvelopeCache is set to options`() {
     fixture.initSut()
 
-    assertTrue { fixture.services.buildForTest().envelopeDiskCache is AndroidEnvelopeCache }
+    assertTrue { fixture.sentryOptions.envelopeDiskCache is AndroidEnvelopeCache }
   }
 
   @Test

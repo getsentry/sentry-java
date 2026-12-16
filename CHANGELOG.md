@@ -25,6 +25,9 @@
   ```xml
   <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
   ```
+- Android: Record ANR warnings from the system as `app.anr` breadcrumbs on Android 17 (API 37) and above ([#6245](https://github.com/getsentry/sentry-java/pull/6245))
+  - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
+  - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
 
 ### Behavioral Changes
 
@@ -37,6 +40,7 @@
 
 ### Fixes
 
+- Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
 - Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
@@ -46,6 +50,8 @@
 - Android: Deprecate `SentryAndroidOptions.getStartupCrashDurationThresholdMillis()`. The threshold is a constant of the SDK, and 9.0 removes this accessor
 - Session Replay: Let hybrid SDKs, such as `sentry-unity`, record replays with their own recorder, set with `ReplayIntegration.setRecorder`, and hand in frames as raw pixels ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
 - Core: Undeprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getEnvelopeDiskCache()`, `setEnvelopeDiskCache()`, the `SentryClient(SentryOptions)` and `AsyncHttpTransportFactory()` constructors, and the `AsyncHttpTransport` constructors that read the envelope cache, since customers use them. They stay until there's a replacement ([#6926](https://github.com/getsentry/sentry-java/pull/6926))
+- Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider`. `ReplayIntegration` is now internal API, since the SDK adds it itself ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
+- Session Replay: Deprecate `ReplayIntegration.register(IScopes, SentryOptions)`. The SDK registers the integration with its internal services, and 9.0 makes this overload throw ([#6942](https://github.com/getsentry/sentry-java/pull/6942))
 
 ### Dependencies
 

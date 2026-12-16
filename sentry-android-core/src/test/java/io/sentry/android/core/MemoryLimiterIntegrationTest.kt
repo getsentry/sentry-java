@@ -89,13 +89,13 @@ class MemoryLimiterIntegrationTest {
         sessionFlushTimeoutMillis = 0L
         isMemoryLimiterEnabled = memoryLimiterEnabled
         isReportHistoricalMemoryLimiterExits = reportHistoricalMemoryLimiterExits
+        setEnvelopeDiskCache(EnvelopeCache.create(this))
       }
       services =
         InternalServices.builder()
           .executorService(
             if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
           )
-          .envelopeDiskCache(EnvelopeCache.create(options))
           .buildForTest()
 
       options.cacheDirPath?.let { cacheDirPath ->

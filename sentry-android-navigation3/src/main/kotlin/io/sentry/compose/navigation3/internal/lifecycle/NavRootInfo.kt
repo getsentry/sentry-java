@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.View
 import androidx.lifecycle.Lifecycle
 
 /**
@@ -25,7 +26,22 @@ internal class NavRootInfo(
    * A short name for the nav root in debug output, e.g., its class name, or `null` if it has none.
    */
   val name: String? = null,
+  /**
+   * Whether the nav root's content is in a window of its own above its host Activity's window, as a
+   * `DialogFragment`'s content is.
+   */
+  val isInDialogWindow: Boolean = false,
 )
+
+/**
+ * Whether this attached view is in a window other than [activity]'s own, e.g., a dialog's. False
+ * when either window is unknown.
+ */
+internal fun View.isInDialogWindowOf(activity: Activity?): Boolean {
+  // peekDecorView() doesn't create the decor view as getDecorView() would.
+  val activityDecorView = activity?.window?.peekDecorView() ?: return false
+  return isAttachedToWindow && rootView !== activityDecorView
+}
 
 /**
  * The Activity the receiver belongs to, found by unwrapping [ContextWrapper]s (e.g., the

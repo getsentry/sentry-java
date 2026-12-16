@@ -62,7 +62,7 @@ These show the kinds of errors to expect. Add to the list when a device check fi
 - **Fragment views:** a scenario restarted a replaced Fragment's nav root on pop. On a device, the replaced Fragment's view is
   destroyed, and popping back creates a new nav root.
 - **Window order:** a scenario showed a dialog over a running Fragment. On a device, a dialog shown at launch, or restored after a
-  configuration change, composes before the Fragment beneath it, which changes who gets the lease.
+  configuration change, composes before the Fragment beneath it, so the order of first back stack updates doesn't say which is on top.
 - **Fragment order:** a scenario paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager`
   pauses, stops, starts, and resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
 - **API levels:** scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the coordinator after its

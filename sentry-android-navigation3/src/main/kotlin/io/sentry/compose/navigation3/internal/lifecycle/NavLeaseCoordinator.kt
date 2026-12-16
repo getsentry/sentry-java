@@ -157,7 +157,32 @@ internal class NavLeaseCoordinator(
           "  no lease for ${candidate.label} (it isn't resumed, while $resumed; it takes the " +
             "lease when it resumes)"
         }
+      // When a dialog and the content beneath it start together (e.g., the dialog is shown at
+      // launch
+      // or restored after a configuration change), the dialog's window can compose first. So the
+      // order of first updates doesn't say which one is on top.
+      isBeneathResumedDialogLeaseholder(candidate) -> traceKeptFromLeaseByDialog(candidate)
       else -> transferLeaseTo(candidate, scope)
+    }
+  }
+
+  /**
+   * Whether the leaseholder is resumed in a dialog window above [candidate].
+   *
+   * A dialog doesn't pause the content beneath it, so that content resuming or applying its first
+   * back stack update doesn't mean the user has moved to it. It gets the lease when the dialog's
+   * nav root pauses or leaves.
+   */
+  private fun isBeneathResumedDialogLeaseholder(candidate: Candidate): Boolean {
+    val holder = leaseHolder ?: return false
+    return holder.state == Lifecycle.State.RESUMED && candidate.isBeneath(holder)
+  }
+
+  /** Traces that the leaseholder's dialog window keeps [candidate] from taking the lease. */
+  private fun traceKeptFromLeaseByDialog(candidate: Candidate) {
+    candidate.trace {
+      "  no lease for ${candidate.label} (it's beneath the dialog of the leaseholder, " +
+        "${leaseHolder.label}, which is resumed)"
     }
   }
 
@@ -284,8 +309,8 @@ internal class NavLeaseCoordinator(
   /**
    * Records that [candidate] resumed.
    *
-   * Gives [candidate] the lease if its back stack has had an initial update and [scope] is
-   * available.
+   * Gives [candidate] the lease if its back stack has had an initial update, no resumed leaseholder
+   * is in a dialog window above it, and [scope] is available.
    */
   private fun resumeCandidate(candidate: Candidate, scope: IScope?) {
     // A null scope (e.g., the SDK is disabled) still records the lifecycle transition so that the
@@ -305,6 +330,7 @@ internal class NavLeaseCoordinator(
           val holder = leaseHolder?.let { "; ${it.label} keeps the lease" }.orEmpty()
           "  no lease for ${candidate.label} (no scope to publish to$holder)"
         }
+      isBeneathResumedDialogLeaseholder(candidate) -> traceKeptFromLeaseByDialog(candidate)
       else -> transferLeaseTo(candidate, scope)
     }
   }
@@ -528,6 +554,18 @@ internal class NavLeaseCoordinator(
     /** The Activity hosting this nav root, or `null` if it's unknown or has been collected. */
     val hostActivity: Activity?
       get() = hostActivityRef?.get()
+
+    /** Whether this nav root's content is in a dialog window above its host Activity's window. */
+    val isInDialogWindow: Boolean = rootInfo.isInDialogWindow
+
+    /**
+     * Whether this nav root is in its host Activity's own window, beneath [other]'s dialog window
+     * in the same Activity.
+     */
+    fun isBeneath(other: Candidate): Boolean {
+      val host = hostActivity ?: return false
+      return !isInDialogWindow && other.isInDialogWindow && other.hostActivity === host
+    }
 
     /** Whether the host Activity is resumed; false when its lifecycle is unavailable. */
     val isHostActivityResumed: Boolean

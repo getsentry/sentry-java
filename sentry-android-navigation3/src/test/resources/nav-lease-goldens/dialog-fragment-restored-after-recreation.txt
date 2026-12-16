@@ -1,4 +1,4 @@
-# A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when their Activity is recreated, e.g., on a configuration change. Both are restored together, the dialog's window composes first, and the Fragment beneath takes the lease.
+# A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when their Activity is recreated, e.g., on a configuration change. Both are restored together, the dialog's window composes first, and it keeps the lease as the Fragment beneath composes.
 
 ## Below API 29
 
@@ -68,12 +68,10 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      lease: PickerDialog#2 → MainFragment#2
-      unpublish PickerDialog#2
-      publish MainFragment#2
+      no lease for MainFragment#2 (it's beneath the dialog of the leaseholder, PickerDialog#2, which is resumed)
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-    = lease: MainFragment#2; published: MainFragment#2
+      no lease for MainFragment#2 (it's beneath the dialog of the leaseholder, PickerDialog#2, which is resumed)
 
 ## API 29+
 
@@ -141,9 +139,7 @@
 ▶ MainFragment's content composes, showing Main
     saw MainFragment#2 registered (RESUMED, in HomeActivity)
     saw MainFragment#2 applied its first back stack update
-      lease: PickerDialog#2 → MainFragment#2
-      unpublish PickerDialog#2
-      publish MainFragment#2
+      no lease for MainFragment#2 (it's beneath the dialog of the leaseholder, PickerDialog#2, which is resumed)
     saw MainFragment#2 started
     saw MainFragment#2 resumed
-    = lease: MainFragment#2; published: MainFragment#2
+      no lease for MainFragment#2 (it's beneath the dialog of the leaseholder, PickerDialog#2, which is resumed)

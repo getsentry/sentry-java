@@ -278,7 +278,7 @@ class NavLeaseGoldenTest {
       main.resume()
       main.compose("Main")
 
-      val dialog = home.fragment("PickerDialog")
+      val dialog = home.dialogFragment("PickerDialog")
       dialog.create()
       dialog.start()
       dialog.resume()
@@ -302,7 +302,7 @@ class NavLeaseGoldenTest {
       home.start()
       home.resume()
       val main = home.fragment("MainFragment")
-      val dialog = home.fragment("PickerDialog")
+      val dialog = home.dialogFragment("PickerDialog")
       main.create()
       dialog.create()
       main.start()
@@ -483,7 +483,8 @@ class NavLeaseGoldenTest {
       "dialog-fragment-restored-after-recreation",
       "A DialogFragment with a nav root, opened over a Fragment with one, holds the lease when " +
         "their Activity is recreated, e.g., on a configuration change. Both are restored " +
-        "together, the dialog's window composes first, and the Fragment beneath takes the lease.",
+        "together, the dialog's window composes first, and it keeps the lease as the Fragment " +
+        "beneath composes.",
     ) {
       val home = activity(HomeActivity::class)
       home.create()
@@ -494,7 +495,7 @@ class NavLeaseGoldenTest {
       main.start()
       main.resume()
       main.compose("Main")
-      val dialog = home.fragment("PickerDialog")
+      val dialog = home.dialogFragment("PickerDialog")
       dialog.create()
       dialog.start()
       dialog.resume()
@@ -513,7 +514,7 @@ class NavLeaseGoldenTest {
       recreated.start()
       recreated.resume()
       val restoredMain = recreated.fragment("MainFragment")
-      val restoredDialog = recreated.fragment("PickerDialog")
+      val restoredDialog = recreated.dialogFragment("PickerDialog")
       restoredMain.create()
       restoredDialog.create()
       restoredMain.start()
