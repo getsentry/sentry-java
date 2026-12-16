@@ -1,12 +1,9 @@
 package io.sentry.internal;
 
 import io.sentry.ISentryExecutorService;
-import io.sentry.ISerializer;
 import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryOptions;
-import io.sentry.cache.IEnvelopeCache;
-import io.sentry.transport.NoOpEnvelopeCache;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,16 +26,8 @@ public final class LegacyOptionsBridge {
    */
   public static @NotNull InternalServices buildServices(
       final @NotNull InternalServices.Builder builder, final @NotNull SentryOptions options) {
-    // Shares the options' lazy serializer, so the expensive JsonSerializer is created only once.
-    builder.lazySerializer(() -> options.getSerializer());
-
     if (!builder.hasExecutorService()) {
       builder.executorService(executorOrNew(options));
-    }
-
-    final @NotNull IEnvelopeCache envelopeDiskCache = options.getEnvelopeDiskCache();
-    if (!(envelopeDiskCache instanceof NoOpEnvelopeCache)) {
-      builder.envelopeDiskCache(envelopeDiskCache);
     }
 
     // The clocks have no setters, but options subclasses, mostly in tests, override the getters.
@@ -51,7 +40,6 @@ public final class LegacyOptionsBridge {
 
     final @NotNull InternalServices services = builder.build(options);
     options.setExecutorService(services.getExecutorService());
-    options.setEnvelopeDiskCache(services.getEnvelopeDiskCache());
     return services;
   }
 
@@ -94,22 +82,12 @@ public final class LegacyOptionsBridge {
   }
 
   /**
-   * The serializer for code that can't have it injected on 8.x, such as a public constructor that
-   * only takes {@link SentryOptions}. Each caller needs a replacement in 9.0.
-   */
-  public static @NotNull ISerializer serializerOf(final @NotNull SentryOptions options) {
-    return options.getSerializer();
-  }
-
-  /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
    * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */
   public static @NotNull InternalServices servicesOf(final @NotNull SentryOptions options) {
     return InternalServices.builder()
-        .lazySerializer(() -> options.getSerializer())
         .executorService(options.getExecutorService())
-        .envelopeDiskCache(options.getEnvelopeDiskCache())
         .epochClock(options.getEpochClock())
         .monotonicTicker(options.getMonotonicTicker())
         .build(options);

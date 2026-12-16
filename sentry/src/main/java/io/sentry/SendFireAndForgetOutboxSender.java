@@ -1,6 +1,5 @@
 package io.sentry;
 
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.Objects;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +35,7 @@ public final class SendFireAndForgetOutboxSender
         new OutboxSender(
             scopes,
             options.getEnvelopeReader(),
-            LegacyOptionsBridge.serializerOf(options),
+            options.getSerializer(),
             options.getLogger(),
             options.getFlushTimeoutMillis(),
             options.getMaxQueueSize());
