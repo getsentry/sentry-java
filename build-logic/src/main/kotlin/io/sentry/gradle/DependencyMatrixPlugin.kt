@@ -20,11 +20,29 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 
 /**
- * Runs a module's tests on each version of a dependency listed in a checked-in JSON file.
+ * Tests a module against several versions of its third-party dependencies, as apps may use older or
+ * newer versions than the ones we compile against.
  *
- * The module's main code compiles against the version catalog's version, and the tests for each
- * version in the file run with that version, which is how users run our published artifacts on a
- * newer or older version of the dependency.
+ * Each matrix in a module's `dependencyMatrix` block tests a single dependency, such as
+ * kotlinx.serialization, or several that are released together, such as the Compose UI groups. A
+ * JSON file in `gradle/` lists the versions to test.
+ *
+ * **How to use it**
+ *
+ * To add a matrix:
+ *
+ * 1. List the dependency versions you want to test against in a new `gradle/<name>-versions.json`,
+ *    oldest first. See [MatrixVersion] for the format.
+ *
+ * 2. Apply `io.sentry.dependency-matrix` in the module's build file, and add a `dependencyMatrix`
+ *    block that calls [DependencyMatrixExtension.androidUnitTests] or
+ *    [DependencyMatrixExtension.jvmTestSuites].
+ *
+ * 3. Add the matrix's `<name>Test` task to a CI workflow, such as `android-integration-matrix.yml`
+ *    or `spring-boot-4-matrix.yml`.
+ *
+ * Once a matrix has been added, you can update the versions you test against by adding or removing
+ * them from the matrix's version file, `gradle/<name>-versions.json`.
  */
 class DependencyMatrixPlugin : Plugin<Project> {
   override fun apply(project: Project) {
@@ -33,15 +51,19 @@ class DependencyMatrixPlugin : Plugin<Project> {
 }
 
 /**
- * A version from a versions file, and the version each dependency is forced to for it. The keys of
- * [forced] are groups, such as `io.ktor`, or modules, such as `io.ktor:ktor-client-core`, whose
- * name can end in `*`.
+ * One entry in a `gradle/<name>-versions.json` file, written as either:
  *
- * An entry in the file is either a version string or an object such as `{"version": "1.8.3", "pin":
- * {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group or module of the
- * matrix, and `pin` forces each of its groups or modules to its own version, for test dependencies
- * whose current version needs a newer version of the matrix's dependencies. A pin can't be for one
- * of the matrix's own dependencies, which are all tested at the same version.
+ * - a version: `"1.13.1"`, or
+ *
+ * - a version with pins: `{"version": "1.8.3", "pin": {"androidx.compose.material3": "1.3.2"}}`
+ *
+ * `version` applies to the dependencies listed in the matrix's `groups`, such as Compose UI. `pin`
+ * sets the version of any other dependency the tests use that aren't covered by the matrix's
+ * `groups`, such as Material 3, when its usual version is too new to work with `version`. Pinning a
+ * dependency that `groups` already covers is an error.
+ *
+ * A dependency is a group (`io.ktor`) or a module (`io.ktor:ktor-client-core`). A module name can
+ * end in `*`.
  */
 internal class MatrixVersion(
   val version: String,
@@ -62,6 +84,7 @@ internal class MatrixVersion(
 }
 
 abstract class DependencyMatrixExtension @Inject constructor(private val project: Project) {
+
   /**
    * The first version in `gradle/<versionsFile>`, which is the oldest. A module that compiles
    * against the oldest version it supports can read it here rather than repeat it.
@@ -286,14 +309,16 @@ private fun Configuration.force(versions: Map<String, String>) {
 }
 
 /**
- * Fails resolution unless each of the matrix's groups and modules is present at [version].
- * Otherwise a misspelled one would force nothing, and the tests would pass on the wrong version.
- * Pins aren't checked, because modules that share a versions file don't all use each pinned group.
+ * Fails the build unless every dependency in the matrix's `groups` resolves to [version]. Without
+ * this, a typo in `groups` would go unnoticed, and the tests would pass on the wrong version.
+ *
+ * Pins aren't checked: modules can share a versions file, so a pin may be for a dependency that this
+ * module doesn't use.
  */
 private fun Configuration.checkResolvesTo(version: MatrixVersion) {
   val configuration = name
   incoming.afterResolve {
-    // Gradle's own error says what it couldn't find and where it looked.
+    // Gradle's own error will indicate what it couldn't find and where it looked.
     if (resolutionResult.allDependencies.any { it is UnresolvedDependencyResult }) {
       return@afterResolve
     }

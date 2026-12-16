@@ -36,7 +36,7 @@ CI also runs `sentry-android-navigation3`'s unit tests against every version in 
 
 ## Handle a failing update
 
-The last version in `gradle/kotlinx-serialization-versions.json` is the latest stable release. Dependabot doesn't update it.
+The last version in `gradle/kotlinx-serialization-versions.json` is the latest stable release. Jr. updates it via a periodic task.
 
 **Compilation failure:** if the release requires newer Kotlin, leave the PR open, file a linked Kotlin upgrade issue, and merge after the
 upgrade and passing checks. The release remains untested here; apps with newer compilers may still work.
