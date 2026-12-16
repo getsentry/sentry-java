@@ -45,6 +45,8 @@
 
 ### Fixes
 
+- Android: Keep integers beyond 2^53, such as large IDs, exact in the contexts, extras, and breadcrumbs of ANR and tombstone events, instead of rounding them
+  - In `beforeSend`, integers in this data that don't fit in an `Int` are now a `Long` or `BigInteger` instead of a `Double`. Update any callback that casts them to `Double`, as the event is dropped if the cast throws
 - Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
