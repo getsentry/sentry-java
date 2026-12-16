@@ -30,6 +30,10 @@ directly and fetch related rules such as `options`, `offline`, or `api` as neede
 
 When reviewing a pull request, follow [`REVIEWS.md`](REVIEWS.md).
 
+Before resolving a review thread from an AI reviewer (Warden, Junior, etc.), reply in it with whether
+the finding is real, a false positive, or partially correct, and a short reason. Never resolve one
+without that reply. See [CONTRIBUTING.md](CONTRIBUTING.md#ai-review-findings).
+
 ## Project Overview
 
 This is the Sentry Java/Android SDK - a comprehensive error monitoring and performance tracking SDK for Java and Android applications. The repository contains multiple modules for different integrations and platforms.
