@@ -17,6 +17,7 @@
   - Quartz `SentryJobListener` now sends the trigger's schedule when the `sentry-upsert-monitor-config` job or trigger data key is missing. Set it to `"false"` if you don't want Sentry to create or update the monitor.
   - The schedule and time zone from code replace the ones set for the monitor in Sentry, on every check-in that sends a monitor config.
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
+- Core: Mark `Baggage`, `TraceContext`, `ISpan.traceContext()`, `BaggageHeader.fromBaggageAndOutgoingHeader()`, `RequestDetailsResolver` and `IScopesStorageFactory` as internal APIs. `BaggageHeader` and `ISpan.toBaggageHeader()` are now stable ([#6961](https://github.com/getsentry/sentry-java/pull/6961))
 
 ## 9.0.0-alpha.1
 
