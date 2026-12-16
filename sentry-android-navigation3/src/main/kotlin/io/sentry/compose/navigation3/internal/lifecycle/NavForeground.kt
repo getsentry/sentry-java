@@ -10,7 +10,10 @@ package io.sentry.compose.navigation3.internal.lifecycle
 @Suppress("TooManyFunctions")
 internal class NavForeground {
 
-  /** The resumed Activities, the most recently resumed one last. Usually at most one. */
+  /**
+   * The resumed Activities, the one the user was last seen to move to last: it resumed, or they
+   * arrived at a nav root in it. Usually at most one, but several in, e.g., split screen.
+   */
   private val resumedActivities = mutableListOf<NavActivity>()
 
   /** How many times a nav root has come to the front of its Activity. */
@@ -24,15 +27,15 @@ internal class NavForeground {
     private set
 
   /**
-   * The nav root the user is on: in the front Activity, the one they arrived at last, where one in
-   * a dialog window is in front of the others. `null` if they're on content without a nav root.
+   * The nav root the user is on, or `null` if they're on content without one.
+   *
+   * It's in the front Activity. If that one has no nav root to show, it's in another Activity
+   * that's still resumed beside it, e.g., in split screen, since the user may still be on that one.
    */
   val frontRoot: NavRoot?
     get() =
-      frontActivity
-        ?.roots
-        ?.filter { it.isReady && it.arrival != null }
-        ?.maxWithOrNull(compareBy({ it.isInDialogWindow }, { it.arrival }))
+      resumedActivities.asReversed().firstNotNullOfOrNull { it.frontRoot }
+        ?: frontActivity?.frontRoot
 
   fun onActivityCreated(activity: NavActivity) {
     if (resumedActivities.isEmpty()) {
@@ -41,9 +44,7 @@ internal class NavForeground {
   }
 
   fun onActivityResumed(activity: NavActivity) {
-    resumedActivities -= activity
-    resumedActivities += activity
-    frontActivity = activity
+    moveToFront(activity)
   }
 
   /** A paused Activity stays in front unless another is resumed, e.g., in split screen. */
@@ -95,7 +96,16 @@ internal class NavForeground {
   private fun arriveAt(root: NavRoot) {
     if (root.arrival == null) {
       root.arrival = ++arrivals
+      if (isResumed(root.activity)) {
+        moveToFront(root.activity)
+      }
     }
+  }
+
+  private fun moveToFront(resumedActivity: NavActivity) {
+    resumedActivities -= resumedActivity
+    resumedActivities += resumedActivity
+    frontActivity = resumedActivity
   }
 }
 
@@ -103,6 +113,16 @@ internal class NavForeground {
 internal class NavActivity(private val name: String) {
 
   val roots = mutableListOf<NavRoot>()
+
+  /**
+   * The nav root the user arrived at last in this Activity, where one in a dialog window is in
+   * front of the others. `null` if they're on content without a nav root.
+   */
+  val frontRoot: NavRoot?
+    get() =
+      roots
+        .filter { it.isReady && it.arrival != null }
+        .maxWithOrNull(compareBy({ it.isInDialogWindow }, { it.arrival }))
 
   override fun toString(): String = name
 }

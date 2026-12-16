@@ -1,10 +1,12 @@
 # Steps where NavForegroundCoordinator (new) treats the scope differently from
 # NavLeaseCoordinator (old), in the scenarios of NavLeaseGoldenTest.
 
-Same in 14 of 19 scenarios:
+Same in 16 of 21 scenarios:
+  activity-opens-in-other-pane
   activity-over-activity
   activity-recreated
   activity-without-nav-root-covers-leaseholder
+  activity-without-nav-root-opens-in-other-pane
   back-to-activity-without-nav-root
   dialog-fragment-over-fragment
   dialog-fragment-restored-in-preserved-window

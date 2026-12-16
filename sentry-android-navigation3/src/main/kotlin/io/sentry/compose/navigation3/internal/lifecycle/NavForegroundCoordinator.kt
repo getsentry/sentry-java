@@ -138,8 +138,9 @@ internal class NavForegroundCoordinator(
     block()
     tracingScopes?.let { scopes ->
       trace(scopes.options) {
-        val root = foreground.frontRoot ?: "no nav root"
-        "$event; front: $root in ${foreground.frontActivity ?: "no Activity"}"
+        val root = foreground.frontRoot
+        val activity = root?.activity ?: foreground.frontActivity
+        "$event; front: ${root ?: "no nav root"} in ${activity ?: "no Activity"}"
       }
     }
   }

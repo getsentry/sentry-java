@@ -22,15 +22,45 @@ class NavForegroundTest {
   }
 
   @Test
-  fun `an activity created while another is resumed isn't in front until it resumes`() {
+  fun `a resumed nav root stays in front while an activity without one is resumed beside it`() {
     foreground.onActivityResumed(home)
     val homeRoot = root(home, isActivity = true)
 
     foreground.onActivityCreated(detail)
+    foreground.onActivityResumed(detail)
     assertThat(foreground.frontRoot).isSameInstanceAs(homeRoot)
 
-    foreground.onActivityResumed(detail)
+    foreground.onActivityPaused(home)
     assertThat(foreground.frontRoot).isNull()
+  }
+
+  @Test
+  fun `a nav root in the activity that resumed last is in front of a resumed one beside it`() {
+    foreground.onActivityResumed(home)
+    val homeRoot = root(home, isActivity = true)
+    foreground.onActivityResumed(detail)
+
+    val detailRoot = root(detail, isActivity = true)
+    assertThat(foreground.frontRoot).isSameInstanceAs(detailRoot)
+
+    foreground.onRootRemoved(detailRoot)
+    assertThat(foreground.frontRoot).isSameInstanceAs(homeRoot)
+  }
+
+  @Test
+  fun `arriving at a nav root in one of two resumed activities puts that activity in front`() {
+    foreground.onActivityResumed(detail)
+    foreground.onActivityResumed(home)
+    val firstPage = root(home)
+    val detailRoot = root(detail, isActivity = true)
+    assertThat(foreground.frontRoot).isSameInstanceAs(detailRoot)
+
+    foreground.onRootPaused(firstPage)
+    val secondPage = root(home)
+    assertThat(foreground.frontRoot).isSameInstanceAs(secondPage)
+
+    foreground.onActivityPaused(home)
+    assertThat(foreground.frontRoot).isSameInstanceAs(detailRoot)
   }
 
   @Test

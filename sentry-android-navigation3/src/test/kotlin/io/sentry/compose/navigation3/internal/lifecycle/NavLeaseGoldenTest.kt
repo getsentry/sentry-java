@@ -385,6 +385,65 @@ class NavLeaseGoldenTest {
     }
 
   @Test
+  fun `activity with a nav root opens in the other pane of a split screen`() =
+    leaseScenario(
+      "activity-opens-in-other-pane",
+      "An Activity with a nav root opens beside the leaseholder in split screen. Android resumes " +
+        "the leaseholder again before the new Activity's content composes. Then the leaseholder " +
+        "pauses, e.g., as Android recreates it in its new size. Recorded on API 37.",
+    ) {
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      home.compose("Home")
+
+      home.pause()
+      val detail = activity(DetailActivity::class)
+      detail.create()
+      detail.start()
+      detail.resume()
+      home.resume()
+      detail.compose("Detail")
+
+      home.pause()
+    }
+
+  @Test
+  fun `activity without a nav root opens in the other pane of a split screen`() =
+    leaseScenario(
+      "activity-without-nav-root-opens-in-other-pane",
+      "Two Activities with nav roots share a split screen, where both are resumed. An Activity " +
+        "without a nav root opens over the one that isn't the leaseholder, then closes. The " +
+        "leaseholder stays resumed and navigates meanwhile. Recorded on API 37.",
+    ) {
+      val detail = activity(DetailActivity::class)
+      detail.create()
+      detail.start()
+      detail.resume()
+      detail.compose("Detail")
+      val home = activity(HomeActivity::class)
+      home.create()
+      home.start()
+      home.resume()
+      val homeRoot = home.compose("Home")
+
+      detail.pause()
+      val settings = activity(SettingsActivity::class)
+      settings.create()
+      settings.start()
+      settings.resume()
+      detail.stop()
+      homeRoot.navigate("List")
+
+      settings.pause()
+      detail.start()
+      detail.resume()
+      settings.stop()
+      settings.destroy()
+    }
+
+  @Test
   fun `back to an activity without a nav root beneath the leaseholder`() =
     leaseScenario(
       "back-to-activity-without-nav-root",

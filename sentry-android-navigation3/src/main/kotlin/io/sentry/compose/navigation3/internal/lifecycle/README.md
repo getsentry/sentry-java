@@ -165,13 +165,17 @@ Alternative at rollback point: B disposes before A stops
 
 `NavForegroundCoordinator`, the prototype that may replace `NavLeaseCoordinator`, deliberately differs at the rollback point above. It only
 publishes nav roots of the front Activity, i.e., the one created or resumed last. If B's effect leaves while B's Activity is still in front,
-nothing is published until A's Activity resumes, even though A may still be visible. A's nav data is then reinstated, and its nav
+nothing is published until A's Activity resumes, even though A may still be visible†. A's nav data is then reinstated, and its nav
 transaction is restored or replaced as described above.
 
 We accept that gap because B's Activity is what's running in it, as in the gap before B's first back stack update. Errors in the gap carry
 no nav data, rather than A's, and closing it would take a special case for an Activity that isn't in front.
 
 When A and B share an Activity, e.g., B is a dialog over A, there's no gap: A's nav data is reinstated as soon as B pauses or leaves.
+
+> † Unless A's Activity is resumed too, e.g., beside B's in split screen. Of several resumed Activities with a nav root to publish, the
+front one is the last to have resumed or to have shown a new nav root. So A also stays published when an Activity without a nav root opens
+beside it, as with `NavLeaseCoordinator`. Neither coordinator notices the user moving between two resumed Activities, which neither pauses nor resumes them.
 
 ### Non-candidate roots and lease withdrawal
 
