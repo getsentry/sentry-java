@@ -32,8 +32,8 @@ android {
 
 androidComponents.beforeVariants { it.enable = it.buildType == "release" }
 
-// Installing over an existing check app fails without failing the build, and the tests would then
-// check the old app.
+// connectedReleaseAndroidTest installs the check app itself. If one is already installed, that can
+// fail without failing the build, and the tests would then check the old app.
 tasks
   .matching { it.name == "connectedReleaseAndroidTest" }
   .configureEach { dependsOn(":nav3-built-in-back-stack-mappers-r8-check:uninstallRelease") }
