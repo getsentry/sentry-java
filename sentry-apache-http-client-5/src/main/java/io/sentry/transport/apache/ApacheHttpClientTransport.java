@@ -11,7 +11,6 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.hints.Retryable;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.transport.ITransport;
 import io.sentry.transport.RateLimiter;
 import io.sentry.transport.ReusableCountLatch;
@@ -89,7 +88,7 @@ public final class ApacheHttpClientTransport implements ITransport {
 
           try (final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
               final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-            LegacyOptionsBridge.serializerOf(options).serialize(envelopeWithClientReport, gzip);
+            options.getSerializer().serialize(envelopeWithClientReport, gzip);
 
             final SimpleHttpRequest request =
                 SimpleHttpRequests.post(requestDetails.getUrl().toString());

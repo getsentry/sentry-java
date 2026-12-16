@@ -24,7 +24,7 @@ public final class io/sentry/android/core/AndroidProfiler$ProfileEndData {
 	public fun <init> (JJZLjava/io/File;Ljava/util/Map;)V
 }
 
-public final class io/sentry/android/core/AppState : java/io/Closeable {
+public final class io/sentry/android/core/AppState : io/sentry/android/core/AppStateProvider, java/io/Closeable {
 	public fun addAppStateListener (Lio/sentry/android/core/AppState$AppStateListener;)V
 	public fun close ()V
 	public static fun getInstance ()Lio/sentry/android/core/AppState;
@@ -71,8 +71,6 @@ public final class io/sentry/android/core/InternalSentrySdk {
 	public static fun captureEnvelopeNonTerminating ([B)Lio/sentry/protocol/SentryId;
 	public static fun getAppStartMeasurement ()Ljava/util/Map;
 	public static fun getCurrentScope ()Lio/sentry/IScope;
-	public static fun getInternalServices ()Lio/sentry/internal/InternalServices;
-	public static fun init (Landroid/content/Context;Lio/sentry/ILogger;Lio/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration;)V
 	public static fun serializeScope (Landroid/content/Context;Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/IScope;)Ljava/util/Map;
 	public static fun setTrace (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)V
 	public static fun updateSessionForDroppedEventNonTerminating (Z)V

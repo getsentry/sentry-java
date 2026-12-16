@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.Scope.IWithPropagationContext
 import io.sentry.SentryLevel.WARNING
 import io.sentry.Session.State.Crashed
-import io.sentry.cache.IEnvelopeCache
 import io.sentry.clientreport.ClientReportTestHelper.Companion.assertClientReport
 import io.sentry.clientreport.DiscardReason
 import io.sentry.clientreport.DiscardedEvent
@@ -16,6 +15,7 @@ import io.sentry.hints.Cached
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.TransactionEnd
 import io.sentry.internal.eventprocessor.SentryEventProcessor
+import io.sentry.internal.hints.NonErrored
 import io.sentry.logger.ILoggerBatchProcessor
 import io.sentry.logger.ILoggerBatchProcessorFactory
 import io.sentry.metrics.IMetricsBatchProcessor
@@ -34,7 +34,6 @@ import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
 import io.sentry.protocol.ViewHierarchy
 import io.sentry.test.callMethod
-import io.sentry.test.getProperty
 import io.sentry.test.injectForField
 import io.sentry.transport.ITransport
 import io.sentry.transport.ITransportGate
@@ -1272,18 +1271,6 @@ class SentryClientTest {
   }
 
   @Test
-  fun `a client built on reused options uses its own envelope cache, not the previous client's`() {
-    val sentryOptions = SentryOptions().apply { dsn = dsnString }
-    SentryClient(sentryOptions, mock<IEnvelopeCache>())
-    val envelopeCache = mock<IEnvelopeCache>()
-
-    val sut = SentryClient(sentryOptions, envelopeCache)
-
-    val transport = sut.getProperty<ITransport>("transport")
-    assertSame(envelopeCache, transport.getProperty<IEnvelopeCache>("envelopeCache"))
-  }
-
-  @Test
   fun `when transport factory is set on options, it should use the custom transport factory`() {
     val sentryOptions: SentryOptions = SentryOptions().apply { dsn = dsnString }
     val transportFactory = mock<ITransportFactory>()
@@ -1903,6 +1890,17 @@ class SentryClientTest {
     val event = SentryEvent().apply { setExceptions(exceptions) }
     fixture.getSut().updateSessionData(event, Hint(), scope)
     scope.withSession { assertEquals(1, it!!.errorCount()) }
+  }
+
+  @Test
+  fun `When event has an exception and a NonErrored hint, do not increase errorCount`() {
+    val scope = Scope(fixture.sentryOptions)
+    scope.startSession()
+    val event = SentryEvent().apply { exceptions = listOf(SentryException()) }
+    fixture
+      .getSut()
+      .updateSessionData(event, HintUtils.createWithTypeCheckHint(NonErroredHint()), scope)
+    scope.withSession { assertEquals(0, it!!.errorCount()) }
   }
 
   @Test
@@ -3842,6 +3840,26 @@ class SentryClientTest {
   }
 
   @Test
+  fun `does not call captureReplay for error events with a NonErrored hint`() {
+    var called = false
+    fixture.sentryOptions.setReplayController(
+      object : ReplayController by NoOpReplayController.getInstance() {
+        override fun captureReplay(isTerminating: Boolean?): SentryId {
+          called = true
+          return SentryId.EMPTY_ID
+        }
+      },
+    )
+    val sut = fixture.getSut()
+
+    sut.captureEvent(
+      SentryEvent().apply { exceptions = listOf(SentryException()) },
+      HintUtils.createWithTypeCheckHint(NonErroredHint()),
+    )
+    assertFalse(called)
+  }
+
+  @Test
   fun `calls captureReplay on replay controller for crash events and sets isTerminating`() {
     var terminated: Boolean? = false
     fixture.sentryOptions.setReplayController(
@@ -4742,6 +4760,8 @@ class SentryClientTest {
         },
       )
   }
+
+  private class NonErroredHint : NonErrored
 
   private class AbnormalHint(private val mechanism: String? = null) : AbnormalExit {
     override fun mechanism(): String? = mechanism

@@ -154,10 +154,6 @@ public final class io/sentry/android/core/FeedbackShakeIntegration : android/app
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public abstract interface class io/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration {
-	public abstract fun configure (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/internal/InternalServices$HybridSdkServices;)V
-}
-
 public final class io/sentry/android/core/LoadClass : io/sentry/util/LoadClass {
 	public fun <init> ()V
 	public fun isClassAvailable (Ljava/lang/String;Lio/sentry/ILogger;)Z
@@ -201,6 +197,8 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun getBeforeViewHierarchyCaptureCallback ()Lio/sentry/android/core/SentryAndroidOptions$BeforeCaptureCallback;
 	public fun getDebugImagesLoader ()Lio/sentry/android/core/IDebugImagesLoader;
 	public fun getNdkAppHangTimeoutIntervalMillis ()J
+	public fun getNonFatalAnrSampleRate ()Ljava/lang/Double;
+	public fun getNonFatalAnrThresholdMs ()J
 	public fun getScreenshot ()Lio/sentry/android/core/SentryScreenshotOptions;
 	public fun getTombstoneMergeTimeThresholdMillis ()J
 	public fun getWebViewTracing ()Lio/sentry/android/core/SentryWebViewTracingOptions;
@@ -269,6 +267,8 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun setEnableSystemEventBreadcrumbsExtras (Z)V
 	public fun setMemoryLimiterEnabled (Z)V
 	public fun setNdkAppHangTimeoutIntervalMillis (J)V
+	public fun setNonFatalAnrSampleRate (Ljava/lang/Double;)V
+	public fun setNonFatalAnrThresholdMs (J)V
 	public fun setReportHistoricalAnrs (Z)V
 	public fun setReportHistoricalMemoryLimiterExits (Z)V
 	public fun setReportHistoricalTombstones (Z)V
@@ -378,7 +378,7 @@ public final class io/sentry/android/core/UserInteractionIntegration : android/a
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
 }
 
-public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable, java/lang/Runnable {
+public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentry/Integration, io/sentry/android/core/AppState$AppStateListener, java/io/Closeable, java/lang/Runnable {
 	public static final field POLLING_INTERVAL_MS J
 	public static final field THRESHOLD_ANR_MS J
 	public fun <init> ()V
@@ -386,7 +386,6 @@ public final class io/sentry/android/core/anr/AnrProfilingIntegration : io/sentr
 	public fun onBackground ()V
 	public fun onForeground ()V
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
-	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 	public fun run ()V
 }
 
