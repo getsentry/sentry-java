@@ -832,6 +832,27 @@ class SentryNavEffectLifecycleIntegrationTest {
   }
 
   @Test
+  fun `a dialog fragment shown at launch keeps its own nav data and transaction over the activity beneath it`() {
+    val fixture = Fixture.create()
+    val home = Robolectric.buildActivity(HomeActivity::class.java).create()
+    PickerDialogFragment().show(home.get().supportFragmentManager, "picker")
+
+    home.start().postCreate(null).resume().visible()
+    fixture.idle()
+    fixture.backStack("Picker") += "Confirmation"
+    fixture.idle()
+
+    assertThat(fixture.events)
+      .containsAtLeast("Picker:composed(RESUMED)", "Home:composed(RESUMED)")
+      .inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.navigationEntries())
+      .containsExactly("/Confirmation", "/Picker")
+      .inOrder()
+  }
+
+  @Test
   fun `a dialog fragment restored with the fragment beneath it keeps its own nav data until dismissed`() {
     val fixture = Fixture.create()
     val host = Robolectric.buildActivity(FragmentHostActivity::class.java).setup()
