@@ -24,23 +24,22 @@ This installs the app on every connected device. To pick one, set `ANDROID_SERIA
 
 Keep the device awake and unlocked. The tests read the report from the screen, so they can time out otherwise.
 
-| Property                      | Values                                                                             |
-|-------------------------------|------------------------------------------------------------------------------------|
-| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                       |
-| `-Pnav3CheckKotlinx`          | `floor` (default) or `latestStable`, from `gradle/dependency-matrix.versions.toml` |
+| Property                      | Values                                                                                                           |
+|-------------------------------|------------------------------------------------------------------------------------------------------------------|
+| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                                                     |
+| `-Pnav3CheckKotlinx`          | `floor` (default) or `latestStable`, the first and last versions in `gradle/kotlinx-serialization-versions.json` |
 
 CI runs both the floor and latestStable in R8 full mode – and also the floor in compat mode – in order to cover older named-companion rules.
 Each test launches the app with one mapper and fails unless the report it shows ends in `RESULT=PASS`.
 
-CI also runs the module's unit tests against latestStable.
+CI also runs `sentry-android-navigation3`'s unit tests against every version in that file.
 
 ## Handle a failing update
 
-Dependabot updates `kotlinxSerialization-latestStable`.
+The last version in `gradle/kotlinx-serialization-versions.json` is the latest stable release. Dependabot doesn't update it.
 
 **Compilation failure:** if the release requires newer Kotlin, leave the PR open, file a linked Kotlin upgrade issue, and merge after the
-upgrade and passing checks. Closing the PR tells Dependabot to ignore that version. The release remains untested here; apps with newer
-compilers may still work.
+upgrade and passing checks. The release remains untested here; apps with newer compilers may still work.
 
 **Test failure:** investigate changes to serializer lookup, serial descriptors, or R8 rules. Fix incorrect names or unexpected `/unknown`
 results or arguments, then merge the fix with the update.

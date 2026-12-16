@@ -51,7 +51,6 @@ dependencyResolutionManagement {
       // gradle.properties links to the SDK build's, so versionName is the SDK version.
       version("sentry", providers.gradleProperty("versionName").get())
     }
-    create("matrixLibs") { from(files("../gradle/dependency-matrix.versions.toml")) }
   }
 }
 
