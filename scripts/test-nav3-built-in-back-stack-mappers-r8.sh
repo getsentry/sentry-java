@@ -98,6 +98,9 @@ diagnose() {
   adb shell cat /data/anr/traces.txt > "$dir/stacks.txt" 2>&1 || true
 
   echo "--- Device load average: $(head -1 "$dir/processes.txt")"
+  # Corrupted memory can crash any process, including Android's own.
+  awk '/Bad page state/ { bad++ } END { printf "--- %d bad memory pages in %d log lines\n", bad, NR }' \
+    "$dir/logcat.txt" || true
   echo "--- Log lines about the app, crashes, ANRs, and restarts of Android"
   grep -aE "${appId}|ANR |Watchdog|am_(anr|crash)|init +: Service .* killed|boot_progress_start" \
     "$dir/logcat.txt" |
@@ -172,10 +175,6 @@ run() {
     echo "No APKs found in $apkDir"
     exit 1
   fi
-
-  # Corrupted memory can crash any process, so a passing run needs to show whether there was any.
-  adb logcat -b kernel -d |
-    awk '/Bad page state/ { bad++ } END { printf "Kernel log: %d bad memory pages in %d lines\n", bad, NR }' || true
 
   for apk in "${apks[@]}"; do
     local name
