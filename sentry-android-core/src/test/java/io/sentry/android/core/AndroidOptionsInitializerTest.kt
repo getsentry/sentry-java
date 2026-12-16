@@ -711,6 +711,56 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `AnrWarningListenerIntegration added to integrations list for API 37 and above`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(37)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNotNull(integration)
+  }
+
+  @Test
+  fun `AnrWarningListenerIntegration not added to integrations list below API 37`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(36)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNull(integration)
+  }
+
+  @Test
   fun `AnrIntegration is added after AppLifecycleIntegration`() {
     fixture.initSut()
 

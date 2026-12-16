@@ -25,6 +25,9 @@
   ```xml
   <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
   ```
+- Android: Record ANR warnings from the system as `app.anr` breadcrumbs on Android 17 (API 37) and above ([#6245](https://github.com/getsentry/sentry-java/pull/6245))
+  - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
+  - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
 
 ### Behavioral Changes
 

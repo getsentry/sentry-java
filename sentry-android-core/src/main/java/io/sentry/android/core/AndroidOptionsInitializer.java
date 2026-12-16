@@ -495,6 +495,7 @@ final class AndroidOptionsInitializer {
     options.addIntegration(AnrIntegrationFactory.create(context, buildInfoProvider));
 
     options.addIntegration(new AnrProfilingIntegration());
+    installAnrWarningListenerIntegration(context, options, buildInfoProvider);
     // Below API 30, AnrIntegration reports the same hangs.
     if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.R) {
       options.addIntegration(new NonFatalAnrIntegration());
@@ -573,6 +574,18 @@ final class AndroidOptionsInitializer {
                     (stackTrace, record) -> record.addStackTrace(stackTrace),
                     new AnrProfileStore(options))));
     options.setHangManager(manager);
+  }
+
+  // Lint does not recognize the buildInfoProvider check as an API 37 guard, and NewApi cannot be
+  // suppressed on a local variable, so the guarded call gets its own method.
+  @SuppressLint("NewApi")
+  private static void installAnrWarningListenerIntegration(
+      final @NotNull Context context,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull BuildInfoProvider buildInfoProvider) {
+    if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.CINNAMON_BUN) {
+      options.addIntegration(new AnrWarningListenerIntegration(context, buildInfoProvider));
+    }
   }
 
   /**
