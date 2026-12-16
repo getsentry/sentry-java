@@ -37,6 +37,7 @@
 
 ### Fixes
 
+- Jetpack Navigation 3: Keep errors and spans attributed to a dialog with its own `SentryNavEffect`, instead of the Fragment beneath it, when the dialog is shown as its Activity launches or is restored after the Activity is recreated ([#6952](https://github.com/getsentry/sentry-java/pull/6952))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
 - Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
