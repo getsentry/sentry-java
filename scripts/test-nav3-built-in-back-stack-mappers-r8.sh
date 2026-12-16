@@ -98,6 +98,9 @@ diagnose() {
   adb shell cat /data/anr/traces.txt > "$dir/stacks.txt" 2>&1 || true
 
   echo "--- Device load average: $(head -1 "$dir/processes.txt")"
+  # Corrupted memory can crash any process, including Android's own.
+  awk '/Bad page state/ { bad++ } END { printf "--- %d bad memory pages in %d log lines\n", bad, NR }' \
+    "$dir/logcat.txt" || true
   echo "--- Log lines about the app, crashes, ANRs, and restarts of Android"
   grep -aE "${appId}|ANR |Watchdog|am_(anr|crash)|init +: Service .* killed|boot_progress_start" \
     "$dir/logcat.txt" |
