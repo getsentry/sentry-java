@@ -10,13 +10,13 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * Only state that occupies a single slot in the shared `IScope` is staged. Nav events (i.e.,
  * breadcrumbs) are excluded as they only append to the scope and are recorded immediately,
- * irrespective of lease ownership.
+ * irrespective of whether the nav root is published.
  *
  * Propagation context isn't staged either, since an earlier propagation context mustn't overwrite
- * the scope's current one. Instead, a rotation requested without the lease, or implied by a nav
- * transaction that couldn't be started without it, is [deferred][deferPropagationContextRotation]
- * and performed once when the lease is acquired. As a result, any destination reached in the
- * meantime still gets a fresh trace.
+ * the scope's current one. Instead, a rotation requested while unpublished, or implied by a nav
+ * transaction that couldn't be started then, is [deferred][deferPropagationContextRotation] and
+ * performed once when it's published. As a result, any destination reached in the meantime still
+ * gets a fresh trace.
  *
  * **Thread safety**
  *
@@ -33,7 +33,7 @@ internal class StagedNavData {
   private var hasNavigationContextUpdate = false
   private var hasScreenUpdate = false
 
-  /** Whether a propagation context rotation was requested while this instance lacked the lease. */
+  /** Whether a propagation context rotation was requested while this instance was unpublished. */
   private var hasDeferredPropagationContextRotation = false
 
   // These may differ from the staged values after background updates. We keep the exact published

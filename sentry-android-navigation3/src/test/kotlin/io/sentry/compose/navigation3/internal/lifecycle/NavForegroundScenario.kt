@@ -27,12 +27,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Runs [block] as a scenario against a new [NavLeaseCoordinator] and checks its transcript against
- * the golden file named [name].
+ * Runs [block] as a scenario against a new [NavForegroundCoordinator] and checks its transcript
+ * against the golden file named [name].
  *
- * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`), with
- * the decisions it made about the lease nested under that (see [NavLeaseTracer]), and the
- * leaseholder and published nav state whenever they change (`=`).
+ * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`) and
+ * the nav root it then took the user to be on, with what it did about that nested under it (see
+ * [NavForegroundTracer]), and whose nav state is published whenever that changes (`=`).
  *
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.
@@ -40,14 +40,18 @@ import org.mockito.kotlin.whenever
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
-internal fun leaseScenario(name: String, description: String, block: NavLeaseScenario.() -> Unit) {
+internal fun foregroundScenario(
+  name: String,
+  description: String,
+  block: NavForegroundScenario.() -> Unit,
+) {
   collectedScenarioNames.get()?.let {
     it += name
     return
   }
 
   val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavLeaseScenario(apiLevel).apply(block).transcript
+    NavForegroundScenario(apiLevel).apply(block).transcript
   }
   val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
   val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
@@ -81,13 +85,15 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
 }
 
 /** Relative to the module's directory, the working directory of its unit tests. */
-private const val GOLDEN_DIRECTORY = "src/test/resources/nav-lease-goldens"
+private const val GOLDEN_DIRECTORY = "src/test/resources/nav-foreground-goldens"
 
 /** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-/** While set, [leaseScenario] adds its scenario's name here instead of running the scenario. */
+/**
+ * While set, [foregroundScenario] adds its scenario's name here instead of running the scenario.
+ */
 private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
 
 /** Runs [block] and returns the names of the scenarios it defines, without running them. */
@@ -111,7 +117,7 @@ private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav root events run against a [NavLeaseCoordinator].
+ * A sequence of Activity, Fragment, and nav root events run against a [NavForegroundCoordinator].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
  * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
@@ -130,7 +136,7 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
  * API 29+, after.
  */
-internal class NavLeaseScenario(private val apiLevel: Int) {
+internal class NavForegroundScenario(private val apiLevel: Int) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -157,7 +163,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
 
   private val coordinator =
-    NavLeaseCoordinator(
+    NavForegroundCoordinator(
       apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
@@ -172,7 +178,6 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   /** Labels of the nav roots whose nav state is published, in publication order. */
   private val published = linkedSetOf<String>()
 
-  private val roots = mutableListOf<NavRoot>()
   private val registrationsByName = mutableMapOf<String, Int>()
   private var lastState = describeState()
 
@@ -211,11 +216,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     }
   }
 
-  private fun describeState(): String {
-    val holder = roots.firstOrNull { it.hasLease }?.label ?: "none"
-    val publishedLabels = published.joinToString().ifEmpty { "none" }
-    return "lease: $holder; published: $publishedLabels"
-  }
+  private fun describeState(): String = "published: ${published.joinToString().ifEmpty { "none" }}"
 
   /** Something with a lifecycle that a scenario moves through states one step at a time. */
   abstract inner class LifecycleHandle(val name: String) {
@@ -306,6 +307,13 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
     override fun resume() =
       move("resumes", RESUMED) { callbacks.toList().forEach { it.onActivityResumed(activity) } }
 
+    /** ON_PAUSE, then paused callbacks. */
+    override fun pause() =
+      step("Android pauses $name") {
+        lifecycle.currentState = STARTED
+        callbacks.toList().forEach { it.onActivityPaused(activity) }
+      }
+
     /**
      * ON_DESTROY, then destroyed callbacks, then the destruction of the Fragments this Activity
      * still hosts, then post-destroyed (API 29+) callbacks.
@@ -362,16 +370,12 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
 
     val label: String
 
-    private var registration: NavLeaseRegistration? = null
-
-    val hasLease: Boolean
-      get() = registration?.hasLease == true
+    private var registration: NavRootRegistration? = null
 
     init {
       val number = (registrationsByName[name] ?: 0) + 1
       registrationsByName[name] = number
       label = "$name#$number"
-      roots += this
     }
 
     /**
@@ -423,7 +427,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
  */
 internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
   override val lifecycle: Lifecycle
-    get() = error("Stubbed by NavLeaseScenario")
+    get() = error("Stubbed by NavForegroundScenario")
 }
 
 internal class HomeActivity : ScenarioActivity()

@@ -10,15 +10,15 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
-class LoggerNavLeaseTracerTest {
+class LoggerNavForegroundTracerTest {
 
   @Test
   fun `logs each line at debug level with the trace message template`() {
     val logger = mock<ILogger>()
 
-    LoggerNavLeaseTracer.trace(options(logger, debug = true)) { "owner#1 resumed" }
+    LoggerNavForegroundTracer.trace(options(logger, debug = true)) { "owner#1 resumed" }
 
-    verify(logger).log(SentryLevel.DEBUG, "Nav3 lease: %s", "owner#1 resumed")
+    verify(logger).log(SentryLevel.DEBUG, "Nav3 foreground: %s", "owner#1 resumed")
   }
 
   @Test
@@ -26,7 +26,7 @@ class LoggerNavLeaseTracerTest {
     val logger = mock<ILogger>()
     var built = false
 
-    LoggerNavLeaseTracer.trace(options(logger, debug = false)) {
+    LoggerNavForegroundTracer.trace(options(logger, debug = false)) {
       built = true
       "owner#1 resumed"
     }

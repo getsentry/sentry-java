@@ -23,7 +23,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.protocol.App
@@ -102,7 +102,7 @@ class BackStackObserverTest {
       entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
     ): BackStackObserver<Any> {
       scope.options.isEnableScreenTracking = config.enableScreenTracking
-      navScopes = leaseholderNavScopes()
+      navScopes = publishedNavScopes()
 
       return BackStackObserver(
         scopes = navScopes,
@@ -118,18 +118,18 @@ class BackStackObserverTest {
     }
 
     /**
-     * Real [NavScopes] that hold the nav lease for the whole test, so [BackStackObserver] writes
-     * straight through to [scope] without lease coordination getting in the way.
+     * Real [NavScopes] that are published for the whole test, so [BackStackObserver] writes
+     * straight through to [scope] without coordination getting in the way.
      */
-    private fun leaseholderNavScopes(): NavScopes {
+    private fun publishedNavScopes(): NavScopes {
       val owner =
         object : LifecycleOwner {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-      return NavScopes(scopes, NavLeaseCoordinator()).apply {
+      return NavScopes(scopes, NavForegroundCoordinator()).apply {
         attach(NavRootInfo(owner.lifecycle, activity = null))
-        // The sole resumed owner's first update acquires the lease, which it then keeps.
+        // The sole resumed owner is published on its first update, and stays so.
         onBackStackUpdate()
       }
     }

@@ -1,14 +1,15 @@
-# Verifying changes to the nav lease
+# Verifying changes to which nav root is published
 
 This note is about how to tell whether a change to this package is right, and why some ways of checking are more trustworthy than
-others. The [README](README.md) describes the lease policy itself and how its trace and golden tests work.
+others. The [README](README.md) describes the policy itself and how its trace and golden tests work.
 
 ## Two things can be wrong
 
-A lease decision depends on two things:
+Which nav root is published depends on two things:
 
-- **The policy:** given a sequence of events (lifecycle changes, Activity callbacks, back stack updates), which nav root gets the lease.
-  The policy is ordinary deterministic code, and the golden scenarios and `NavLeaseCoordinatorTest` check it well.
+- **The policy:** given a sequence of events (lifecycle changes, Activity callbacks, back stack updates), which nav root the user is taken
+  to be on. The policy is ordinary deterministic code in one place (`NavForeground.frontRoot`), and `NavForegroundTest` and the golden
+  scenarios check it well.
 - **The order of events Android produces.** The policy is only as good as the sequence it's fed, and Android doesn't document that
   sequence. It differs by API level, by component (Activity, Fragment, dialog window, Compose composition), and by gesture.
 
@@ -26,7 +27,7 @@ the policy's output.
 
 ## What each way of testing makes real
 
-| Ordering fact | Scenario on the JVM (`NavLeaseGoldenTest`) | Robolectric with real Activities and Fragments | Device |
+| Ordering fact | Scenario on the JVM (`NavForegroundGoldenTest`) | Robolectric with real Activities and Fragments | Device |
 |---|---|---|---|
 | When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand | Mostly real | Real |
 | What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle | Written by hand | Real | Real |
@@ -46,11 +47,14 @@ Only a device makes every row real.
    from a device, e.g., because no app flow produces it.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
-4. **Run scenarios at every API level whose callbacks differ.** `NavLeaseGoldenTest` runs each scenario below API 29 and on API 29+.
-5. **Trace every decision, including decisions to do nothing.** A silent decision makes different paths produce the same transcript, so
-   a golden can't show which path ran or that one changed.
-6. **Leave events no app flow produces to unit tests.** Missing scopes, races, and defensive checks belong in `NavLeaseCoordinatorTest`,
-   where a scenario's realism doesn't matter.
+4. **Run scenarios at every API level whose callbacks differ.** `NavForegroundGoldenTest` runs each scenario below API 29 and on
+   API 29+.
+5. **Trace what's in front after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
+   and a golden can't show that the policy took an event differently until something is published because of it.
+6. **Test each part where it's simplest to.** A rule of the policy belongs in `NavForegroundTest`, which states facts without any Android
+   types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in
+   `NavForegroundCoordinatorTest`, where a scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order
+   Android does, as a test that skips one can pass for the wrong reason.
 
 ## Errors found so far
 
@@ -62,7 +66,9 @@ These show the kinds of errors to expect. Add to the list when a device check fi
 - **Fragment views:** a scenario restarted a replaced Fragment's nav root on pop. On a device, the replaced Fragment's view is
   destroyed, and popping back creates a new nav root.
 - **Window order:** a scenario showed a dialog over a running Fragment. On a device, a dialog shown at launch, or restored after a
-  configuration change, composes before the Fragment beneath it, so the order of first back stack updates doesn't say which is on top.
+  configuration change, composes before the Fragment beneath it, so the nav root that arrives last isn't the one on top.
+- **Preserved windows:** every scenario that recreated an Activity composed its content after it resumed. On a device, entering split
+  screen recreates the Activity in the same window, so its content composes while it's still `CREATED`, and before a dialog over it.
 - **Fragment order:** a scenario paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager`
   pauses, stops, starts, and resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
 - **API levels:** scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the coordinator after its

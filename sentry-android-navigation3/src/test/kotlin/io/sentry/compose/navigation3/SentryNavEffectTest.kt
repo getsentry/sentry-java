@@ -35,7 +35,7 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -130,7 +130,7 @@ class SentryNavEffectTest {
       }
     val scope = Scope(options)
     val scopes = mock<IScopes>()
-    val coordinator = NavLeaseCoordinator()
+    val coordinator = NavForegroundCoordinator()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
@@ -930,7 +930,7 @@ class SentryNavEffectTest {
   }
 
   @Test
-  fun `navigating without the lease records breadcrumbs, then starts a nav transaction with a fresh trace on resume`() {
+  fun `navigating while unpublished records breadcrumbs, then starts a nav transaction with a fresh trace on resume`() {
     val fixture = NavTestFixture()
     val ownerA = NavTestLifecycle(Lifecycle.State.RESUMED)
     val ownerB = NavTestLifecycle()
@@ -975,8 +975,8 @@ class SentryNavEffectTest {
       ownerA.resume()
     }
 
-    // A's nav transaction for /Result starts once it regains the lease: one started without the
-    // lease would have collected no spans of its own.
+    // A's nav transaction for /Result starts once it's published again: one started while
+    // unpublished would have collected no spans of its own.
     composeRule.runOnIdle {
       assertThat(fixture.scope.transaction?.name).isEqualTo("/Result")
       assertThat(fixture.scope.screen).isEqualTo("/Result")
@@ -1029,7 +1029,7 @@ class SentryNavEffectTest {
   }
 
   @Test
-  fun `regaining the lease keeps a host screen name when screen tracking is off`() {
+  fun `being published again keeps a host screen name when screen tracking is off`() {
     val fixture = NavTestFixture()
     fixture.options.isEnableScreenTracking = false
     val owner = NavTestLifecycle(Lifecycle.State.RESUMED)
@@ -1098,8 +1098,8 @@ class SentryNavEffectTest {
   /**
    * Provides [owner] to [content] without a host Activity. Useful for tests whose owners stand in
    * for Activities. Otherwise, the compose rule's Activity, which stays resumed, would be treated
-   * as the owner's host. Pausing the owner would then withdraw the lease, and an owner that isn't
-   * resumed yet couldn't acquire it on its first back stack update.
+   * as the owner's host. Pausing the owner would then unpublish it, and an owner that isn't resumed
+   * yet couldn't acquire it on its first back stack update.
    */
   @Composable
   private fun WithoutHostActivity(owner: LifecycleOwner, content: @Composable () -> Unit) {
@@ -1178,7 +1178,7 @@ private class NavTestFixture {
   val scope = Scope(options)
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
-  val coordinator = NavLeaseCoordinator()
+  val coordinator = NavForegroundCoordinator()
 
   init {
     val client = mock<ISentryClient>()

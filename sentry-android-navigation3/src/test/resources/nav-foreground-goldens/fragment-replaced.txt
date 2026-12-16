@@ -1,0 +1,47 @@
+# A Fragment with a nav root replaces another in the same Activity, then is popped. The replaced Fragment's view is destroyed, so popping back creates a new one.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity
+    saw ListFragment#1 ready; front: ListFragment#1 in HomeActivity
+      publish ListFragment#1
+    saw ListFragment#1 resumed; front: ListFragment#1 in HomeActivity
+    = published: ListFragment#1
+▶ Android pauses ListFragment
+    saw ListFragment#1 paused; front: no nav root in HomeActivity
+      unpublish ListFragment#1
+    = published: none
+▶ Android stops ListFragment
+▶ Android creates DetailFragment
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#1 registered (CREATED, in HomeActivity); front: no nav root in HomeActivity
+    saw DetailFragment#1 ready; front: no nav root in HomeActivity
+▶ Android starts DetailFragment
+▶ Android resumes DetailFragment
+    saw DetailFragment#1 resumed; front: DetailFragment#1 in HomeActivity
+      publish DetailFragment#1
+    = published: DetailFragment#1
+▶ Android destroys ListFragment
+    saw ListFragment#1 left; front: DetailFragment#1 in HomeActivity
+▶ Android pauses DetailFragment
+    saw DetailFragment#1 paused; front: no nav root in HomeActivity
+      unpublish DetailFragment#1
+    = published: none
+▶ Android stops DetailFragment
+▶ Android creates ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#2 registered (CREATED, in HomeActivity); front: no nav root in HomeActivity
+    saw ListFragment#2 ready; front: no nav root in HomeActivity
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+    saw ListFragment#2 resumed; front: ListFragment#2 in HomeActivity
+      publish ListFragment#2
+    = published: ListFragment#2
+▶ Android destroys DetailFragment
+    saw DetailFragment#1 left; front: ListFragment#2 in HomeActivity

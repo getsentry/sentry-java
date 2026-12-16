@@ -13,8 +13,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.backstack.defaultNavForegroundCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
@@ -98,7 +98,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    coordinator = defaultNavLeaseCoordinator,
+    coordinator = defaultNavForegroundCoordinator,
   )
 }
 
@@ -108,7 +108,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  coordinator: NavLeaseCoordinator,
+  coordinator: NavForegroundCoordinator,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -128,9 +128,10 @@ internal fun <T : Any> SentryNavEffect(
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav root, which can't change without the lifecycle changing too, and that
-  // replaces the observer. The context's identity can change more often (e.g., if the host app
-  // provides a new ContextThemeWrapper on every recomposition), and re-attaching for those changes
-  // would needlessly finish the nav transaction.
+  // replaces the observer.
+  // The context's identity can change more often (e.g., if the host app provides a new
+  // ContextThemeWrapper on every recomposition), and re-attaching for those changes would
+  // needlessly finish the nav transaction.
   DisposableEffect(observer) {
     val activity = context.findActivity()
     observer.attach(

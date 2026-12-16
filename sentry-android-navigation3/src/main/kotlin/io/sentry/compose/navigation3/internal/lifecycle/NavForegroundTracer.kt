@@ -4,30 +4,31 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * Receives a line of text for each lease event a [NavLeaseCoordinator] handles, followed by
- * indented lines for the decisions it made, including those to leave the lease where it is.
+ * Receives a line of text for each event a [NavForegroundCoordinator] handles, which names the nav
+ * root the user is on after it, followed by indented lines for what it changed in the scope, if
+ * anything.
  *
  * Must be cheap when it doesn't record: [line] should be called only to record its result.
  */
-internal fun interface NavLeaseTracer {
+internal fun interface NavForegroundTracer {
 
   fun trace(options: SentryOptions, line: () -> String)
 }
 
-/** Message template of the lines [LoggerNavLeaseTracer] logs. */
-internal const val NAV_LEASE_TRACE_MESSAGE: String = "Nav3 lease: %s"
+/** Message template of the lines [LoggerNavForegroundTracer] logs. */
+internal const val NAV_FOREGROUND_TRACE_MESSAGE: String = "Nav3 foreground: %s"
 
 /**
  * Logs each line through [SentryOptions.getLogger] at [SentryLevel.DEBUG], formatted with
- * [NAV_LEASE_TRACE_MESSAGE], so the lease's decisions are visible when the SDK's debug logging is
- * on.
+ * [NAV_FOREGROUND_TRACE_MESSAGE], so the coordinator's decisions are visible when the SDK's debug
+ * logging is on.
  */
-internal object LoggerNavLeaseTracer : NavLeaseTracer {
+internal object LoggerNavForegroundTracer : NavForegroundTracer {
 
   override fun trace(options: SentryOptions, line: () -> String) {
     val logger = options.logger
     if (logger.isEnabled(SentryLevel.DEBUG)) {
-      logger.log(SentryLevel.DEBUG, NAV_LEASE_TRACE_MESSAGE, line())
+      logger.log(SentryLevel.DEBUG, NAV_FOREGROUND_TRACE_MESSAGE, line())
     }
   }
 }

@@ -31,8 +31,9 @@ internal const val UI_LOAD_RETRY_WINDOW_SECONDS: Long = 10
  * Holds a nav transaction staged for publication to a shared [IScope].
  *
  * A [staged][stage] request starts a transaction when it's next [published][publishTo], which
- * happens right away if the caller holds the nav lease. An [unpublished][unpublishFrom] transaction
- * keeps running and can be rebound. [finish] forgets both the transaction and its request.
+ * happens right away if the caller's nav root is published. An [unpublished][unpublishFrom]
+ * transaction keeps running and can be rebound. [finish] forgets both the transaction and its
+ * request.
  *
  * If a transaction ends on its own, cannot start, or is discarded, its request remains available to
  * start a new transaction when the nav root returns.
