@@ -221,6 +221,10 @@ private constructor(
     this.recorder = recorder
   }
 
+  @Deprecated(
+    "The SDK registers this integration with its internal services; " +
+      "registering it without them will stop working in 9.0.",
+  )
   override fun register(scopes: IScopes, options: SentryOptions) {
     register(scopes, options, LegacyOptionsBridge.servicesOf(options))
   }
