@@ -1,4 +1,4 @@
-# nav3-built-in-back-stack-mappers-r8-check
+# nav3-built-in-mappers-r8-app
 
 Checks that `BackStackEntryMapper.SerialName` and `BackStackEntryMapper.SerialNameAndProperties` work after R8 obfuscation:
 
@@ -9,7 +9,7 @@ Checks that `BackStackEntryMapper.SerialName` and `BackStackEntryMapper.SerialNa
 The app uses kotlinx.serialization's consumer rules and its own `proguard-rules.pro`; the SDK supplies no keep rules for app serialization
 classes.
 
-The tests are in `nav3-built-in-back-stack-mappers-r8-check-tests`. They run in their own app and process, so they need no keep rules here,
+The tests are in `nav3-built-in-mappers-r8-tests`. They run in their own app and process, so they need no keep rules here,
 which could hide what R8 removes from a real app.
 
 ## Run
@@ -17,7 +17,7 @@ which could hide what R8 removes from a real app.
 Boot an emulator or device, then run:
 
 ```bash
-./gradlew -p sentry-android-integration-tests :nav3-built-in-back-stack-mappers-r8-check-tests:connectedCheck
+./gradlew -p sentry-android-integration-tests :nav3-built-in-mappers-r8-tests:connectedCheck
 ```
 
 This installs the app on every connected device. To pick one, set `ANDROID_SERIAL`.

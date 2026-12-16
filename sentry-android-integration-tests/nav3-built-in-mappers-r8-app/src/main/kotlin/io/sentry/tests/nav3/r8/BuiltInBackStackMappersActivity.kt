@@ -19,8 +19,8 @@ import kotlinx.coroutines.delay
  *
  * Only one `SentryNavEffect` records an Activity's back stack, so each mapper needs its own launch.
  *
- * An exception crashes the Activity, so the tests in
- * nav3-built-in-back-stack-mappers-r8-check-tests fail for lack of a report.
+ * An exception crashes the Activity, so the tests in nav3-built-in-mappers-r8-tests fail for lack
+ * of a report.
  */
 class BuiltInBackStackMappersActivity : ComponentActivity() {
 

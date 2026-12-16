@@ -30,7 +30,7 @@ CI runs all of `sentry-android-navigation3`'s unit tests against:
 1. the `kotlinxSerialization-floor`, and
 2. the latest stable release (bumped by Dependabot).
 
-For failure handling, see "When a kotlinx.serialization bump fails" in the `nav3-built-in-back-stack-mappers-r8-check` README.
+For failure handling, see "When a kotlinx.serialization bump fails" in the `nav3-built-in-mappers-r8-app` README.
 
 Recommended rules for raising the floor:
 
@@ -46,7 +46,7 @@ Recommended rules for raising the floor:
 
 ## Minification
 
-The `nav3-built-in-back-stack-mappers-r8-check` verifies the behavior of our built-in mappers after minification.
+The `nav3-built-in-mappers-r8-tests` module verifies the behavior of our built-in mappers after minification.
 
 See the `proguard-rules.pro` file in `sentry-android-navigation3` for info about the minification rules applied by kotlinx.serialization.
 

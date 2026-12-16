@@ -7,7 +7,7 @@ name: Nav3 Built-in Back Stack Mappers R8 Check
 #    release; and
 #  - R8 compat mode against the compile floor.
 #
-# See sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check/README.md.
+# See sentry-android-integration-tests/nav3-built-in-mappers-r8-app/README.md.
 
 # Only runs for the paths below. Not a required check, so skipped runs don't block PRs. Catalog
 # filters match whole files, including changes to unrelated dependencies.
@@ -17,8 +17,8 @@ on:
       - main
     paths: &nav3-r8-paths
       - 'sentry-android-navigation3/**'
-      - 'sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check/**'
-      - 'sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check-tests/**'
+      - 'sentry-android-integration-tests/nav3-built-in-mappers-r8-app/**'
+      - 'sentry-android-integration-tests/nav3-built-in-mappers-r8-tests/**'
       # The settings, build script, and properties of the build that produces the check's APKs.
       - 'sentry-android-integration-tests/*.gradle.kts'
       - 'sentry-android-integration-tests/*.properties'
@@ -66,7 +66,8 @@ jobs:
           - r8-mode: compat
             kotlinx: floor
     env:
-      MODULE: nav3-built-in-back-stack-mappers-r8-check
+      APP_MODULE: nav3-built-in-mappers-r8-app
+      TESTS_MODULE: nav3-built-in-mappers-r8-tests
       R8_FULL_MODE: ${{ matrix.r8-mode == 'full' }}
       KOTLINX: ${{ matrix.kotlinx }}
 
@@ -91,7 +92,7 @@ jobs:
 
       # Built before the emulator starts, so that they don't compete for the runner.
       - name: Build APKs
-        run: ./gradlew -p sentry-android-integration-tests ":$MODULE:assembleRelease" ":$MODULE-tests:assembleRelease" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
+        run: ./gradlew -p sentry-android-integration-tests ":$APP_MODULE:assembleRelease" ":$TESTS_MODULE:assembleRelease" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
 
       - name: Run check
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # pin@v2.38.0
@@ -105,7 +106,7 @@ jobs:
           # restarts Android, which can interrupt a launch.
           # More than 3072 MB puts memory above the 4 GB address, where this image's kernel corrupts it.
           emulator-options: -memory 3072 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
-          script: ./gradlew -p sentry-android-integration-tests ":$MODULE-tests:connectedCheck" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
+          script: ./gradlew -p sentry-android-integration-tests ":$TESTS_MODULE:connectedCheck" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
 
       - name: Upload test results
         if: always()
@@ -113,6 +114,6 @@ jobs:
         with:
           name: test-results-nav3-r8-${{ matrix.r8-mode }}-${{ matrix.kotlinx }}
           path: |
-            sentry-android-integration-tests/${{ env.MODULE }}-tests/build/reports/androidTests/*
-            sentry-android-integration-tests/${{ env.MODULE }}-tests/build/outputs/androidTest-results/*
+            sentry-android-integration-tests/${{ env.TESTS_MODULE }}/build/reports/androidTests/*
+            sentry-android-integration-tests/${{ env.TESTS_MODULE }}/build/outputs/androidTest-results/*
           if-no-files-found: ignore

@@ -1,4 +1,4 @@
-// Runs nav3-built-in-back-stack-mappers-r8-check on a device. See its README.md.
+// Runs nav3-built-in-mappers-r8-app on a device. See its README.md.
 plugins {
   id("com.android.test")
   id("io.sentry.spotless")
@@ -24,7 +24,7 @@ android {
     }
   }
 
-  targetProjectPath = ":nav3-built-in-back-stack-mappers-r8-check"
+  targetProjectPath = ":nav3-built-in-mappers-r8-app"
   // Keeps the tests out of the checked app's process. Otherwise they'd share its classes and need
   // keep rules, which could hide what R8 removes from a real app.
   experimentalProperties["android.experimental.self-instrumenting"] = true
@@ -36,7 +36,7 @@ androidComponents.beforeVariants { it.enable = it.buildType == "release" }
 // fail without failing the build, and the tests would then check the old app.
 tasks
   .matching { it.name == "connectedReleaseAndroidTest" }
-  .configureEach { dependsOn(":nav3-built-in-back-stack-mappers-r8-check:uninstallRelease") }
+  .configureEach { dependsOn(":nav3-built-in-mappers-r8-app:uninstallRelease") }
 
 dependencies {
   implementation(libs.androidx.test.ext.junit)
