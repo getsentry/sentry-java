@@ -183,9 +183,8 @@ public final class JsonObjectDeserializer {
    * exponent (e.g., {@code 1e10}).
    */
   private @NotNull Number nextNumber(@NotNull JsonObjectReader reader) throws IOException {
-    // Reading integers as doubles would round those beyond 2^53, such as large IDs. JSON has no
-    // int/double token distinction, and probing with nextInt() or nextLong() is slow because they
-    // throw for numbers that don't fit, so we go by how the number is written.
+    // nextDouble() rounds integers beyond 2^53, and probing with nextInt() or nextLong() is slow
+    // because they throw for numbers that don't fit.
     final @NotNull String literal = reader.nextString();
     if (isWrittenAsInteger(literal)) {
       return parseInteger(literal);
