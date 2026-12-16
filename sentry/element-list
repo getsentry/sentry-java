@@ -12,6 +12,7 @@ io.sentry.internal
 io.sentry.internal.debugmeta
 io.sentry.internal.eventprocessor
 io.sentry.internal.gestures
+io.sentry.internal.hints
 io.sentry.internal.modules
 io.sentry.internal.viewhierarchy
 io.sentry.logger
