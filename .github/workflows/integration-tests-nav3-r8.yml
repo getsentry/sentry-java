@@ -18,10 +18,10 @@ on:
     paths: &nav3-r8-paths
       - 'sentry-android-navigation3/**'
       - 'sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check/**'
+      - 'sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check-tests/**'
       # The settings, build script, and properties of the build that produces the check's APKs.
       - 'sentry-android-integration-tests/*.gradle.kts'
       - 'sentry-android-integration-tests/*.properties'
-      - 'scripts/test-nav3-built-in-back-stack-mappers-r8.sh'
       - '.github/workflows/integration-tests-nav3-r8.yml'
       # Build settings, R8 flags, build logic, the Gradle version, and the version catalogs
       # (Kotlin, AGP and its R8, Compose, Nav3, and the kotlinx.serialization matrix).
@@ -45,15 +45,30 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  APK_DIR: "nav3-r8-check-apks"
-  APK_ARTIFACT_NAME: "nav3-r8-check-apks"
-
 jobs:
-  build:
-    name: Build
+  # Runs on API 23, Nav3's minSdk, to verify that the minified app and its dependencies work on the
+  # oldest supported runtime.
+  check:
+    name: API 23, R8 ${{ matrix.r8-mode }} mode, kotlinx.serialization ${{ matrix.kotlinx }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - r8-mode: full
+            kotlinx: floor
+          - r8-mode: full
+            kotlinx: latestStable
+          # Compat mode keeps more than full mode, so it's only tested with the floor, where it
+          # changes the outcome for named companion objects (kotlinx.serialization's own R8 rules
+          # only cover them from 1.10.0 on).
+          - r8-mode: compat
+            kotlinx: floor
+    env:
+      MODULE: nav3-built-in-back-stack-mappers-r8-check
+      R8_FULL_MODE: ${{ matrix.r8-mode == 'full' }}
+      KOTLINX: ${{ matrix.kotlinx }}
 
     steps:
       - name: Checkout code
@@ -68,38 +83,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Build APKs
-        run: ./scripts/test-nav3-built-in-back-stack-mappers-r8.sh build "${{ env.APK_DIR }}"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ${{ env.APK_ARTIFACT_NAME }}
-          path: ${{ env.APK_DIR }}
-          retention-days: 1
-
-  # Run on API 23, Nav3's minSdk, to verify that the minified app and its dependencies work on the
-  # oldest supported runtime.
-  run:
-    name: Run on API Level 23
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Download APK artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: ${{ env.APK_ARTIFACT_NAME }}
-          path: ${{ env.APK_DIR }}
+      # Built before the emulator starts, so that they don't compete for the runner.
+      - name: Build APKs
+        run: ./gradlew -p sentry-android-integration-tests ":$MODULE:assembleRelease" ":$MODULE-tests:assembleRelease" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
 
       - name: Run check
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # pin@v2.38.0
@@ -113,12 +105,14 @@ jobs:
           # restarts Android, which can interrupt a launch.
           # More than 3072 MB puts memory above the 4 GB address, where this image's kernel corrupts it.
           emulator-options: -memory 3072 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
-          script: ./scripts/test-nav3-built-in-back-stack-mappers-r8.sh run "${{ env.APK_DIR }}"
+          script: ./gradlew -p sentry-android-integration-tests ":$MODULE-tests:connectedCheck" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
 
-      - name: Upload diagnostics
-        if: failure() || cancelled()
+      - name: Upload test results
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: nav3-r8-check-diagnostics
-          path: ${{ env.APK_DIR }}/*/diagnostics
+          name: test-results-nav3-r8-${{ matrix.r8-mode }}-${{ matrix.kotlinx }}
+          path: |
+            sentry-android-integration-tests/${{ env.MODULE }}-tests/build/reports/androidTests/*
+            sentry-android-integration-tests/${{ env.MODULE }}-tests/build/outputs/androidTest-results/*
           if-no-files-found: ignore
