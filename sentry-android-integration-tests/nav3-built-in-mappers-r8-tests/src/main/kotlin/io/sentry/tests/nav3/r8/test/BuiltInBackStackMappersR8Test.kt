@@ -37,7 +37,10 @@ class BuiltInBackStackMappersR8Test {
     val report = device.wait(Until.findObject(By.pkg(APP_ID).textStartsWith("MAPPER=")), TIMEOUT_MS)
 
     val lines =
-      checkNotNull(report) { "The app showed no report. It may have crashed. Launch: $launch" }
+      checkNotNull(report) {
+          "The app showed no report. If it crashed, the stack trace is in this test's logcat file " +
+            "in build/outputs/androidTest-results. Launch: $launch"
+        }
         .text
         .lines()
     // The app checks SerialName if the extra is missing.

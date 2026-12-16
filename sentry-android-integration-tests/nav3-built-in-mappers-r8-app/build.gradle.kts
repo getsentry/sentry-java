@@ -10,8 +10,8 @@ plugins {
 
 val sentryVersion = libs.versions.sentry.get()
 
-// Defaults to the oldest supported version, which has the fewest R8 rules. The test script also
-// runs with -Pnav3CheckKotlinx=latestStable.
+// Defaults to the oldest supported version, which has the fewest R8 rules. CI also runs the
+// check with -Pnav3CheckKotlinx=latestStable.
 val kotlinxVersion =
   when (val role = providers.gradleProperty("nav3CheckKotlinx").getOrElse("floor")) {
     "floor" -> matrixLibs.versions.kotlinxSerialization.floor.get()

@@ -22,6 +22,8 @@ Boot an emulator or device, then run:
 
 This installs the app on every connected device. To pick one, set `ANDROID_SERIAL`.
 
+Keep the device awake and unlocked. The tests read the report from the screen, so they can time out otherwise.
+
 | Property                      | Values                                                                             |
 |-------------------------------|------------------------------------------------------------------------------------|
 | `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                       |
