@@ -214,7 +214,7 @@ public open class DefaultReplayBreadcrumbConverter() : ReplayBreadcrumbConverter
       op = "resource.http"
       description = breadcrumb.data["url"] as String
 
-      // Hybrid SDKs can pass these as doubles
+      // Callers can set these as doubles
       startTimestamp =
         if (httpStartTimestamp is Double) {
           httpStartTimestamp / 1000.0
