@@ -162,6 +162,14 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
+  fun `deserialize keeps literal overflowing to infinity when reader is lenient`() {
+    val reader = JsonObjectReader(StringReader("[1e400,-1e400]")).apply { setLenient(true) }
+
+    assertThat(fixture.getSut().deserialize(reader))
+      .isEqualTo(listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY))
+  }
+
+  @Test
   fun `deserialize array`() {
     val json = "[\"a\",\"b\"]"
     val actual = deserialize(json)

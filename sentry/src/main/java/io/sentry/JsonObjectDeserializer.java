@@ -192,7 +192,7 @@ public final class JsonObjectDeserializer {
     }
 
     final double value = Double.parseDouble(literal);
-    if (Double.isInfinite(value)) {
+    if (!reader.isLenient() && Double.isInfinite(value)) {
       throw new MalformedJsonException("JSON forbids infinities: " + value);
     }
     final int intValue = (int) value;

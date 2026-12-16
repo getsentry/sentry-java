@@ -347,6 +347,10 @@ public final class JsonObjectReader implements ObjectReader {
     jsonReader.setLenient(lenient);
   }
 
+  boolean isLenient() {
+    return jsonReader.isLenient();
+  }
+
   @Override
   public void skipValue() throws IOException {
     jsonReader.skipValue();
