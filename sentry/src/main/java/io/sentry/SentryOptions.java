@@ -636,8 +636,6 @@ public class SentryOptions implements RateLimiterConfig {
 
   private @Nullable Cron cron = null;
 
-  private final @NotNull ExperimentalOptions experimental;
-
   private @NotNull ReplayController replayController = NoOpReplayController.getInstance();
 
   private @NotNull IDistributionApi distributionController = NoOpDistributionApi.getInstance();
@@ -3408,11 +3406,6 @@ public class SentryOptions implements RateLimiterConfig {
     this.cron = cron;
   }
 
-  @NotNull
-  public ExperimentalOptions getExperimental() {
-    return experimental;
-  }
-
   @HybridSdkApi
   public @NotNull ReplayController getReplayController() {
     return replayController;
@@ -3746,7 +3739,6 @@ public class SentryOptions implements RateLimiterConfig {
    */
   private SentryOptions(final boolean empty) {
     final @NotNull SdkVersion sdkVersion = createSdkVersion();
-    experimental = new ExperimentalOptions(empty, sdkVersion);
     sessionReplay = new SentryReplayOptions(empty, sdkVersion);
     feedbackOptions =
         new SentryFeedbackOptions(
