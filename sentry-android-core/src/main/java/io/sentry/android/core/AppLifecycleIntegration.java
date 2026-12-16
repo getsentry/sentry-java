@@ -13,10 +13,12 @@ import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
 import java.io.Closeable;
 import java.io.IOException;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
+@ApiStatus.Internal
 public final class AppLifecycleIntegration implements InternalIntegration, Closeable {
 
   private final @NotNull AutoClosableReentrantLock lock = new AutoClosableReentrantLock();
