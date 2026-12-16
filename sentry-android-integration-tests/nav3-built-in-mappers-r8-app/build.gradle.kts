@@ -19,7 +19,12 @@ val kotlinxVersions =
       layout.settingsDirectory.file("../gradle/kotlinx-serialization-versions.json"),
     )
     .asText
-    .map { json -> (JsonSlurper().parseText(json) as List<*>).map { it as String } }
+    .map { json ->
+      // An entry with pins is an object. The pins are for the unit tests' dependencies.
+      (JsonSlurper().parseText(json) as List<*>).map { entry ->
+        (if (entry is Map<*, *>) entry["version"] else entry) as String
+      }
+    }
     .get()
 
 // Defaults to the oldest supported version, which has the fewest R8 rules. CI also runs the

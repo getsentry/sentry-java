@@ -11,6 +11,7 @@ import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
@@ -39,13 +40,23 @@ class DependencyMatrixPlugin : Plugin<Project> {
  * An entry in the file is either a version string or an object such as `{"version": "1.8.3", "pin":
  * {"androidx.compose.material3": "1.3.2"}}`. The version applies to every group or module of the
  * matrix, and `pin` forces each of its groups or modules to its own version, for test dependencies
- * whose current version needs a newer version of the matrix's dependencies.
+ * whose current version needs a newer version of the matrix's dependencies. A pin can't be for one
+ * of the matrix's own dependencies, which are all tested at the same version.
  */
 internal class MatrixVersion(
   val version: String,
   val groups: List<String>,
   pinned: Map<String, String>,
 ) {
+  init {
+    pinned.keys.forEach { pin ->
+      val group = groups.find { it.matches(pin.substringBefore(':'), pin.substringAfter(':', "")) }
+      check(group == null) {
+        "The dependency matrix can't pin $pin, because it tests $group at $version"
+      }
+    }
+  }
+
   val forced = groups.associateWith { version } + pinned
   val suffix = version.replace('.', '_').replace('-', '_')
 }
@@ -282,6 +293,10 @@ private fun Configuration.force(versions: Map<String, String>) {
 private fun Configuration.checkResolvesTo(version: MatrixVersion) {
   val configuration = name
   incoming.afterResolve {
+    // Gradle's own error says what it couldn't find and where it looked.
+    if (resolutionResult.allDependencies.any { it is UnresolvedDependencyResult }) {
+      return@afterResolve
+    }
     val resolved = resolutionResult.allComponents.mapNotNull { it.id as? ModuleComponentIdentifier }
     version.groups.forEach { group ->
       val versions =
