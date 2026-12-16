@@ -37,6 +37,8 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
   private final @Nullable ISentryExecutorService timerExecutorService;
   private final @NotNull AtomicBoolean isStarted = new AtomicBoolean(false);
 
+  // TODO [v9]: Remove this constructor and require the timer executor, so null no longer means
+  //  "read it from the options" (JAVA-886).
   public DefaultCompositePerformanceCollector(final @NotNull SentryOptions options) {
     this(options, null);
   }
