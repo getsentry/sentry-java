@@ -16,7 +16,6 @@ import io.sentry.internal.LegacyOptionsBridge
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.Future
-import org.jetbrains.annotations.ApiStatus
 
 /**
  * The public Android SDK for Sentry Build Distribution.
@@ -24,7 +23,6 @@ import org.jetbrains.annotations.ApiStatus
  * Provides functionality to check for app updates and download new versions from Sentry's preprod
  * artifacts system.
  */
-@ApiStatus.Experimental
 public class DistributionIntegration(context: Context) : Integration, IDistributionApi {
 
   private lateinit var scopes: IScopes
