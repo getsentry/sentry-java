@@ -7,7 +7,6 @@ import io.sentry.Hint;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.SentryStackFrame;
 import io.sentry.protocol.SentryStackTrace;
@@ -110,8 +109,7 @@ public final class EventSizeLimitingUtils {
   private static boolean isSizeOk(
       final @NotNull SentryEvent event, final @NotNull SentryOptions options) {
     final long size =
-        JsonSerializationUtils.byteSizeOf(
-            LegacyOptionsBridge.serializerOf(options), options.getLogger(), event);
+        JsonSerializationUtils.byteSizeOf(options.getSerializer(), options.getLogger(), event);
     return size <= MAX_EVENT_SIZE_BYTES;
   }
 

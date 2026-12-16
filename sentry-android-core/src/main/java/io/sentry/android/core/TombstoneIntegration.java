@@ -101,7 +101,7 @@ public final class TombstoneIntegration implements InternalIntegration, Closeabl
                     context,
                     scopes,
                     this.options,
-                    services.getEnvelopeDiskCache(),
+                    options.getEnvelopeDiskCache(),
                     new TombstonePolicy(this.options, this.context)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start tombstone processor.", e);

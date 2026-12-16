@@ -5,7 +5,6 @@ import android.content.pm.ProviderInfo
 import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.sentry.Sentry
-import io.sentry.internal.InternalServices
 import io.sentry.test.callMethod
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -167,7 +166,6 @@ class SentryInitProviderTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       sentryOptions,
       sentryOptions.executorService,
-      InternalServices.builder(),
       mockContext,
       BuildInfoProvider(AndroidLogger()),
       loadClass,

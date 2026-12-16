@@ -130,6 +130,51 @@ class NavForegroundTest {
   }
 
   @Test
+  fun `a nav root that resumes beneath a dialog window doesn't come to the front until it closes`() {
+    foreground.onActivityResumed(home)
+    val dialog = root(home, isInDialogWindow = true)
+    val beneath = root(home, isResumed = false)
+
+    foreground.onRootResumed(beneath)
+    assertThat(foreground.frontRoot).isSameInstanceAs(dialog)
+
+    foreground.onRootRemoved(dialog)
+    assertThat(foreground.frontRoot).isSameInstanceAs(beneath)
+  }
+
+  @Test
+  fun `a nav root in a dialog window comes in front of the one beneath it`() {
+    foreground.onActivityResumed(home)
+    root(home)
+
+    val dialog = root(home, isInDialogWindow = true)
+
+    assertThat(foreground.frontRoot).isSameInstanceAs(dialog)
+  }
+
+  @Test
+  fun `a nav root comes in front of one in a dialog window that was left`() {
+    foreground.onActivityResumed(home)
+    val dialog = root(home, isInDialogWindow = true)
+    foreground.onRootPaused(dialog)
+
+    val root = root(home)
+
+    assertThat(foreground.frontRoot).isSameInstanceAs(root)
+  }
+
+  @Test
+  fun `a nav root in another activity comes in front of one in a dialog window`() {
+    foreground.onActivityResumed(home)
+    root(home, isInDialogWindow = true)
+    foreground.onActivityResumed(detail)
+
+    val detailRoot = root(detail, isActivity = true)
+
+    assertThat(foreground.frontRoot).isSameInstanceAs(detailRoot)
+  }
+
+  @Test
   fun `a nav root that isn't resumed is in front only if its activity isn't resumed either`() {
     foreground.onActivityCreated(home)
     val early = root(home, isResumed = false)

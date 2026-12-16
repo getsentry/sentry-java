@@ -305,7 +305,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
     thread {
       Thread.sleep(200L)
       val sessionHint = HintUtils.createWithTypeCheckHint(SessionStartHint())
-      fixture.services.envelopeDiskCache.storeEnvelope(
+      fixture.options.envelopeDiskCache.storeEnvelope(
         SentryEnvelope(SentryId.EMPTY_ID, null, emptyList()),
         sessionHint,
       )
@@ -354,7 +354,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
         any(),
         argThat { startsWith("Timed out waiting to flush previous session to its own file.") },
       )
-    assertTrue((fixture.services.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush())
+    assertTrue((fixture.options.envelopeDiskCache as EnvelopeCache).waitPreviousSessionFlush())
   }
 
   @Test
@@ -449,13 +449,13 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
         config.setReportHistoricalFlag(this, reportHistorical)
         addInAppInclude("io.sentry.samples")
         extraOptions(this)
+        setEnvelopeDiskCache(EnvelopeCache.create(this))
       }
       services =
         InternalServices.builder()
           .executorService(
             if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
           )
-          .envelopeDiskCache(EnvelopeCache.create(options))
           .buildForTest()
       options.cacheDirPath?.let { cacheDir ->
         File(cacheDir).mkdirs()
