@@ -14,9 +14,11 @@ import io.sentry.util.thread.NoOpThreadChecker
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.Date
+import java.util.concurrent.Callable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +50,7 @@ class OutboxSenderTest {
       whenever(options.dateProvider).thenReturn(SentryNanotimeDateProvider())
       whenever(options.threadChecker).thenReturn(NoOpThreadChecker.getInstance())
       whenever(options.continuousProfiler).thenReturn(NoOpContinuousProfiler.getInstance())
+      whenever(options.maxAttachmentSize).thenReturn(SentryOptions().maxAttachmentSize)
       whenever(scopes.options).thenReturn(this.options)
     }
 
@@ -65,8 +68,7 @@ class OutboxSenderTest {
       val options =
         SentryOptions().apply {
           dsn = "https://key@sentry.io/proj"
-          // raw items are forwarded unchanged, like on the per-item path, so no size check applies
-          maxAttachmentSize = 1
+          maxAttachmentSize = 1024
           setTransportFactory { _, _ -> transport }
         }
       val serializer = JsonSerializer(options)
@@ -171,6 +173,104 @@ class OutboxSenderTest {
       assertThat(file.exists()).isFalse()
       client.close()
     }
+  }
+
+  @Test
+  fun `oversized and unreadable grouped attachments are dropped while valid items remain`() {
+    val transport = mock<ITransport>()
+    val options =
+      SentryOptions().apply {
+        dsn = "https://key@sentry.io/proj"
+        maxAttachmentSize = 4
+        setTransportFactory { _, _ -> transport }
+      }
+    whenever(fixture.options.maxAttachmentSize).thenReturn(options.maxAttachmentSize)
+    val serializer = JsonSerializer(options)
+    val event = SentryEvent()
+    val attachments =
+      listOf(4, 5, 4).mapIndexed { index, size ->
+        SentryEnvelopeItem(
+          SentryEnvelopeItemHeader(SentryItemType.Attachment, { size }, "text/plain", "$index.txt"),
+          ByteArray(size) { index.toByte() },
+        )
+      }
+    val broken =
+      SentryEnvelopeItem(
+        SentryEnvelopeItemHeader(SentryItemType.Attachment, { 1 }, null, "broken"),
+        Callable<ByteArray> { throw IOException("unreadable attachment") },
+      )
+    whenever(fixture.envelopeReader.read(any()))
+      .thenReturn(
+        SentryEnvelope(
+          event.eventId,
+          null,
+          attachments + broken + SentryEnvelopeItem.fromEvent(serializer, event),
+        ),
+      )
+    val client = SentryClient(options)
+    whenever(fixture.scopes.captureEvent(any(), any<Hint>())).thenAnswer {
+      client.captureEvent(it.getArgument<SentryEvent>(0), null, it.getArgument<Hint>(1))
+    }
+    OutboxSender(fixture.scopes, fixture.envelopeReader, serializer, fixture.logger, 15000, 30)
+      .processEnvelopeFile(getTempEnvelope(), HintUtils.createWithTypeCheckHint(mock<Retryable>()))
+
+    val sent = argumentCaptor<SentryEnvelope>()
+    verify(transport).send(sent.capture(), any())
+    val bytes = ByteArrayOutputStream()
+    serializer.serialize(sent.firstValue, bytes)
+    val parsed = EnvelopeReader(serializer).read(bytes.toByteArray().inputStream())!!
+    assertThat(parsed.header.eventId).isEqualTo(event.eventId)
+    assertThat(parsed.items.map { it.header.type })
+      .containsExactly(SentryItemType.Event, SentryItemType.Attachment, SentryItemType.Attachment)
+      .inOrder()
+    assertThat(parsed.items.drop(1).map { it.header.fileName })
+      .containsExactly("0.txt", "2.txt")
+      .inOrder()
+    assertThat(parsed.items.drop(1).map { it.data.size }).containsExactly(4, 4)
+    verify(fixture.scopes, never()).captureEnvelope(any(), any())
+    verify(fixture.logger)
+      .log(
+        eq(SentryLevel.ERROR),
+        eq(
+          "Dropping attachment with filename '%s', because the size of the passed bytes" +
+            " with %d bytes is bigger than the maximum allowed attachment size of %d bytes.",
+        ),
+        eq("1.txt"),
+        eq(5),
+        eq(4L),
+      )
+    client.close()
+  }
+
+  @Test
+  fun `oversized grouped attachments are not sent standalone when all attachments are dropped`() {
+    whenever(fixture.options.maxAttachmentSize).thenReturn(4L)
+    val event = SentryEvent()
+    whenever(fixture.serializer.deserialize(any(), eq(SentryEvent::class.java))).thenReturn(event)
+    val oversized =
+      SentryEnvelopeItem(
+        SentryEnvelopeItemHeader(SentryItemType.Attachment, { 5 }, "text/plain", "huge.dmp"),
+        ByteArray(5),
+      )
+    val parent =
+      SentryEnvelopeItem(
+        SentryEnvelopeItemHeader(SentryItemType.Event, { 2 }, "application/json", null),
+        "{}".toByteArray(),
+      )
+    whenever(fixture.envelopeReader.read(any()))
+      .thenReturn(SentryEnvelope(event.eventId, null, listOf(oversized, parent)))
+    val hint = HintUtils.createWithTypeCheckHint(mock<Retryable>())
+    val snapshots = mutableListOf<List<SentryEnvelopeItem>?>()
+    whenever(fixture.scopes.captureEvent(any(), any<Hint>())).thenAnswer {
+      snapshots.add(it.getArgument<Hint>(1).envelopeItems)
+      event.eventId
+    }
+
+    fixture.getSut().processEnvelopeFile(getTempEnvelope(), hint)
+
+    verify(fixture.scopes).captureEvent(eq(event), eq(hint))
+    assertThat(snapshots).containsExactly(null)
+    verify(fixture.scopes, never()).captureEnvelope(any(), any())
   }
 
   @Test

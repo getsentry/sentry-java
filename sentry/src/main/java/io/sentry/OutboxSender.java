@@ -27,6 +27,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -141,7 +142,12 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
         attachmentItems.add(item);
       }
     }
-    final boolean groupAttachments = parentCount == 1 && !attachmentItems.isEmpty();
+    final boolean hasSingleParent = parentCount == 1;
+    if (hasSingleParent) {
+      dropOversizedAttachments(attachmentItems);
+    }
+    final @Nullable List<SentryEnvelopeItem> groupedAttachments =
+        hasSingleParent && !attachmentItems.isEmpty() ? attachmentItems : null;
 
     for (final SentryEnvelopeItem item : envelope.getItems()) {
       currentItem++;
@@ -150,8 +156,9 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
         logger.log(SentryLevel.ERROR, "Item %d has no header", currentItem);
         continue;
       }
-      if (groupAttachments && SentryItemType.Attachment.equals(item.getHeader().getType())) {
-        // Even an invalid or filtered parent owns these attachments. Never send them on their own.
+      if (hasSingleParent && SentryItemType.Attachment.equals(item.getHeader().getType())) {
+        // Even an invalid, filtered, or oversized-attachment parent owns these attachments. Never
+        // send them on their own.
         continue;
       }
       if (SentryItemType.Event.equals(item.getHeader().getType())) {
@@ -171,7 +178,7 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
               continue;
             }
             try {
-              hint.setEnvelopeItems(groupAttachments ? attachmentItems : null);
+              hint.setEnvelopeItems(groupedAttachments);
               scopes.captureEvent(event, hint);
             } finally {
               hint.setEnvelopeItems(null);
@@ -213,7 +220,7 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
                   .setSamplingDecision(extractSamplingDecision(traceContext));
             }
             try {
-              hint.setEnvelopeItems(groupAttachments ? attachmentItems : null);
+              hint.setEnvelopeItems(groupedAttachments);
               scopes.captureTransaction(transaction, traceContext, hint);
             } finally {
               hint.setEnvelopeItems(null);
@@ -233,8 +240,9 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
         // attachments simply join it in the same envelope.
         final List<SentryEnvelopeItem> items = new ArrayList<>();
         items.add(item);
-        if (groupAttachments && SentryItemType.Feedback.equals(item.getHeader().getType())) {
-          items.addAll(attachmentItems);
+        if (groupedAttachments != null
+            && SentryItemType.Feedback.equals(item.getHeader().getType())) {
+          items.addAll(groupedAttachments);
         }
         final SentryEnvelope newEnvelope =
             new SentryEnvelope(
@@ -307,6 +315,33 @@ public final class OutboxSender extends DirectoryProcessor implements IEnvelopeS
     }
 
     return new TracesSamplingDecision(true);
+  }
+
+  private void dropOversizedAttachments(final @NotNull List<SentryEnvelopeItem> attachmentItems) {
+    if (attachmentItems.isEmpty()) {
+      return;
+    }
+    final @Nullable SentryOptions options = scopes.getOptions();
+    if (options == null) {
+      return;
+    }
+    final long maxAttachmentSize = options.getMaxAttachmentSize();
+    final Iterator<SentryEnvelopeItem> iterator = attachmentItems.iterator();
+    while (iterator.hasNext()) {
+      final SentryEnvelopeItemHeader header = iterator.next().getHeader();
+      final int size = header.getLength();
+      if (size > maxAttachmentSize) {
+        logger.log(
+            SentryLevel.ERROR,
+            "Dropping attachment with filename '%s', because the size of the passed bytes"
+                + " with %d bytes is bigger than the maximum allowed attachment size of"
+                + " %d bytes.",
+            header.getFileName(),
+            size,
+            maxAttachmentSize);
+        iterator.remove();
+      }
+    }
   }
 
   private void logEnvelopeItemNull(final @NotNull SentryEnvelopeItem item, int itemIndex) {
