@@ -5,12 +5,12 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-@ApiStatus.Experimental
 public final class BaggageHeader {
   public static final @NotNull String BAGGAGE_HEADER = "baggage";
 
   private final @NotNull String value;
 
+  @ApiStatus.Internal
   @Nullable
   public static BaggageHeader fromBaggageAndOutgoingHeader(
       final @NotNull Baggage baggage, final @Nullable List<String> outgoingBaggageHeaders) {
