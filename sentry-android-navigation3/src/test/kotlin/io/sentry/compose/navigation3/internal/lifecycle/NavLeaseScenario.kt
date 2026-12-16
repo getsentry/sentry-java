@@ -20,7 +20,6 @@ import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
 import java.io.File
 import kotlin.reflect.KClass
-import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -28,12 +27,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Runs [block] as a scenario against a new [NavLeaseCoordinator] and checks its transcript against
- * the golden file named [name].
+ * Runs [block] as a scenario against a new [NavForegroundCoordinator] and checks its transcript
+ * against the golden file named [name].
  *
- * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`), with
- * the decisions it made about the lease nested under that (see [NavLeaseTracer]), and the
- * leaseholder and published nav state whenever they change (`=`).
+ * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`) and
+ * the nav root it then took the user to be on, with what it did about that nested under it (see
+ * [NavLeaseTracer]), and whose nav state is published whenever that changes (`=`).
  *
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.
@@ -42,8 +41,8 @@ import org.mockito.kotlin.whenever
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
 internal fun leaseScenario(name: String, description: String, block: NavLeaseScenario.() -> Unit) {
-  collectedScenarios.get()?.let {
-    it += CollectedScenario(name, block)
+  collectedScenarioNames.get()?.let {
+    it += name
     return
   }
 
@@ -60,11 +59,6 @@ internal fun leaseScenario(name: String, description: String, block: NavLeaseSce
     }
   val file = File(GOLDEN_DIRECTORY, "$name.txt")
 
-  checkGolden(file, transcript)
-}
-
-/** Checks that [file] holds [transcript], or writes it there when updating the golden files. */
-internal fun checkGolden(file: File, transcript: String) {
   if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
     check(System.getenv("CI") == null) {
       "-P$UPDATE_GOLDENS_PROPERTY rewrites the golden files instead of checking them, so CI " +
@@ -93,26 +87,19 @@ private const val GOLDEN_DIRECTORY = "src/test/resources/nav-lease-goldens"
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-internal class CollectedScenario(val name: String, val block: NavLeaseScenario.() -> Unit)
+/** While set, [leaseScenario] adds its scenario's name here instead of running the scenario. */
+private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
 
-/** While set, [leaseScenario] adds its scenario here instead of running it. */
-private val collectedScenarios = ThreadLocal<MutableList<CollectedScenario>?>()
-
-/** Returns the scenarios [NavLeaseGoldenTest] defines, without running them. */
-internal fun collectScenarios(): List<CollectedScenario> {
-  val scenarios = mutableListOf<CollectedScenario>()
-  collectedScenarios.set(scenarios)
+/** Runs [block] and returns the names of the scenarios it defines, without running them. */
+internal fun collectScenarioNames(block: () -> Unit): List<String> {
+  val names = mutableListOf<String>()
+  collectedScenarioNames.set(names)
   try {
-    val tests = NavLeaseGoldenTest()
-    NavLeaseGoldenTest::class
-      .java
-      .declaredMethods
-      .filter { it.isAnnotationPresent(Test::class.java) }
-      .forEach { it.invoke(tests) }
+    block()
   } finally {
-    collectedScenarios.remove()
+    collectedScenarioNames.remove()
   }
-  return scenarios
+  return names
 }
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
@@ -121,10 +108,10 @@ private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
 private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 
 /** The API levels each scenario runs at. */
-internal val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
+private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav root events run against a [NavLeaseCoordinator].
+ * A sequence of Activity, Fragment, and nav root events run against a [NavForegroundCoordinator].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
  * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
@@ -143,10 +130,7 @@ internal val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
  * API 29+, after.
  */
-internal class NavLeaseScenario(
-  private val apiLevel: Int,
-  newCoordinator: (NavLeaseTracer, apiLevel: Int) -> INavCoordinator = ::NavLeaseCoordinator,
-) {
+internal class NavLeaseScenario(private val apiLevel: Int) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -173,13 +157,13 @@ internal class NavLeaseScenario(
     }
 
   private val coordinator =
-    newCoordinator(
-      NavLeaseTracer { _, line ->
+    NavForegroundCoordinator(
+      apiLevel = apiLevel,
+      tracer = { _, line ->
         val traced = line()
         // The coordinator indents its decisions under the event they respond to.
         lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
       },
-      apiLevel,
     )
 
   private val application = mock<Application>()
@@ -188,12 +172,6 @@ internal class NavLeaseScenario(
   /** Labels of the nav roots whose nav state is published, in publication order. */
   private val published = linkedSetOf<String>()
 
-  /** What each step did to the scope, for comparing coordinators. */
-  val outcomes = mutableListOf<StepOutcome>()
-
-  private val publisherCalls = mutableListOf<String>()
-
-  private val roots = mutableListOf<NavRoot>()
   private val registrationsByName = mutableMapOf<String, Int>()
   private var lastState = describeState()
 
@@ -224,9 +202,7 @@ internal class NavLeaseScenario(
 
   private fun step(description: String, action: () -> Unit) {
     lines += "▶ $description"
-    publisherCalls.clear()
     action()
-    outcomes += StepOutcome(description, publisherCalls.toList(), published.toList())
     val state = describeState()
     if (state != lastState) {
       lines += "    = $state"
@@ -234,11 +210,7 @@ internal class NavLeaseScenario(
     }
   }
 
-  private fun describeState(): String {
-    val holder = roots.firstOrNull { it.hasLease }?.label ?: "none"
-    val publishedLabels = published.joinToString().ifEmpty { "none" }
-    return "lease: $holder; published: $publishedLabels"
-  }
+  private fun describeState(): String = "published: ${published.joinToString().ifEmpty { "none" }}"
 
   /** Something with a lifecycle that a scenario moves through states one step at a time. */
   abstract inner class LifecycleHandle(val name: String) {
@@ -394,14 +366,10 @@ internal class NavLeaseScenario(
 
     private var registration: NavLeaseRegistration? = null
 
-    val hasLease: Boolean
-      get() = registration?.hasLease == true
-
     init {
       val number = (registrationsByName[name] ?: 0) + 1
       registrationsByName[name] = number
       label = "$name#$number"
-      roots += this
     }
 
     /**
@@ -435,28 +403,17 @@ internal class NavLeaseScenario(
 
     override fun publishTo(scope: IScope) {
       published += label
-      publisherCalls += "publish $label"
     }
 
-    override fun retryTransactionPublication(scope: IScope) {
-      publisherCalls += "retry $label"
-    }
+    override fun retryTransactionPublication(scope: IScope) = Unit
 
     override fun unpublishFrom(scope: IScope) {
       published -= label
-      publisherCalls += "unpublish $label"
     }
 
     override fun onUnregistered(scope: IScope?) = Unit
   }
 }
-
-/** What [step] of a scenario did: the [calls] to publishers, and what was [published] after it. */
-internal data class StepOutcome(
-  val step: String,
-  val calls: List<String>,
-  val published: List<String>,
-)
 
 /**
  * Base class of the Activities scenarios mock, named after their class in traces. Its lifecycle is

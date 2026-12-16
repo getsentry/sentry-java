@@ -9,24 +9,21 @@
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
-      lease: none → HomeActivity#1
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity
+    saw HomeActivity#1 ready; front: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
-    saw HomeActivity#1 started
-    saw HomeActivity#1 resumed
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android stops SettingsActivity
 ▶ Android pauses HomeActivity
-    saw HomeActivity#1 paused
-      lease kept: HomeActivity#1 (no other nav root is resumed)
+    saw HomeActivity#1 paused; front: HomeActivity#1 in HomeActivity
+    saw HomeActivity paused; front: HomeActivity#1 in HomeActivity
 ▶ Android starts SettingsActivity
 ▶ Android resumes SettingsActivity
-    saw SettingsActivity resumed
-      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and SettingsActivity is taken to cover it)
+    saw SettingsActivity resumed; front: no nav root in SettingsActivity
       unpublish HomeActivity#1
-    = lease: none; published: none
+    = published: none
 ▶ Android stops HomeActivity
-    saw HomeActivity#1 stopped
 ▶ Android destroys HomeActivity
-    saw HomeActivity#1 destroyed
+    saw HomeActivity#1 left; front: no nav root in SettingsActivity
+    saw HomeActivity destroyed; front: no nav root in SettingsActivity

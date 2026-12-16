@@ -6,47 +6,36 @@
 ▶ Android resumes PagerActivity
 ▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
-    saw FirstPage#1 registered (CREATED, in PagerActivity)
-    saw FirstPage#1 applied its first back stack update
-      no lease for FirstPage#1 (it isn't resumed, while PagerActivity is; it takes the lease when it resumes)
+    saw FirstPage#1 registered (CREATED, in PagerActivity); front: no nav root in PagerActivity
+    saw FirstPage#1 ready; front: no nav root in PagerActivity
 ▶ Android starts FirstPage
-    saw FirstPage#1 started
 ▶ Android resumes FirstPage
-    saw FirstPage#1 resumed
-      lease: none → FirstPage#1
+    saw FirstPage#1 resumed; front: FirstPage#1 in PagerActivity
       publish FirstPage#1
-    = lease: FirstPage#1; published: FirstPage#1
+    = published: FirstPage#1
 ▶ Android creates SecondPage
 ▶ SecondPage's content composes, showing Second
-    saw SecondPage#1 registered (CREATED, in PagerActivity)
-    saw SecondPage#1 applied its first back stack update
-      no lease for SecondPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+    saw SecondPage#1 registered (CREATED, in PagerActivity); front: FirstPage#1 in PagerActivity
+    saw SecondPage#1 ready; front: FirstPage#1 in PagerActivity
 ▶ Android starts SecondPage
-    saw SecondPage#1 started
 ▶ Android creates ThirdPage
 ▶ ThirdPage's content composes, showing Third
-    saw ThirdPage#1 registered (CREATED, in PagerActivity)
-    saw ThirdPage#1 applied its first back stack update
-      no lease for ThirdPage#1 (it isn't resumed, while the leaseholder, FirstPage#1, is; it takes the lease when it resumes)
+    saw ThirdPage#1 registered (CREATED, in PagerActivity); front: FirstPage#1 in PagerActivity
+    saw ThirdPage#1 ready; front: FirstPage#1 in PagerActivity
 ▶ Android starts ThirdPage
-    saw ThirdPage#1 started
 ▶ Android pauses FirstPage
-    saw FirstPage#1 paused
-      lease: FirstPage#1 → none (FirstPage#1 paused while PagerActivity stays resumed)
+    saw FirstPage#1 paused; front: no nav root in PagerActivity
       unpublish FirstPage#1
-    = lease: none; published: none
+    = published: none
 ▶ Android resumes SecondPage
-    saw SecondPage#1 resumed
-      lease: none → SecondPage#1
+    saw SecondPage#1 resumed; front: SecondPage#1 in PagerActivity
       publish SecondPage#1
-    = lease: SecondPage#1; published: SecondPage#1
+    = published: SecondPage#1
 ▶ Android pauses SecondPage
-    saw SecondPage#1 paused
-      lease: SecondPage#1 → none (SecondPage#1 paused while PagerActivity stays resumed)
+    saw SecondPage#1 paused; front: no nav root in PagerActivity
       unpublish SecondPage#1
-    = lease: none; published: none
+    = published: none
 ▶ Android resumes FirstPage
-    saw FirstPage#1 resumed
-      lease: none → FirstPage#1
+    saw FirstPage#1 resumed; front: FirstPage#1 in PagerActivity
       publish FirstPage#1
-    = lease: FirstPage#1; published: FirstPage#1
+    = published: FirstPage#1

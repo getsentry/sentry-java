@@ -5,45 +5,38 @@
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
-      lease: none → HomeActivity#1
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity
+    saw HomeActivity#1 ready; front: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
-    saw HomeActivity#1 started
-    saw HomeActivity#1 resumed
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android pauses HomeActivity
-    saw HomeActivity#1 paused
-      lease kept: HomeActivity#1 (no other nav root is resumed)
+    saw HomeActivity#1 paused; front: HomeActivity#1 in HomeActivity
+    saw HomeActivity paused; front: HomeActivity#1 in HomeActivity
 ▶ Android creates DetailActivity
-    saw DetailActivity created
-      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
+    saw DetailActivity created; front: no nav root in DetailActivity
       unpublish HomeActivity#1
-    = lease: none; published: none
+    = published: none
 ▶ Android starts DetailActivity
 ▶ Android resumes DetailActivity
+    saw DetailActivity resumed; front: no nav root in DetailActivity
 ▶ DetailActivity's content composes, showing Detail
-    saw DetailActivity#1 registered (RESUMED, in DetailActivity)
-    saw DetailActivity#1 applied its first back stack update
-      lease: none → DetailActivity#1
+    saw DetailActivity#1 registered (RESUMED, in DetailActivity); front: no nav root in DetailActivity
+    saw DetailActivity#1 ready; front: DetailActivity#1 in DetailActivity
       publish DetailActivity#1
-    saw DetailActivity#1 started
-    saw DetailActivity#1 resumed
-    = lease: DetailActivity#1; published: DetailActivity#1
+    saw DetailActivity#1 resumed; front: DetailActivity#1 in DetailActivity
+    = published: DetailActivity#1
 ▶ Android pauses DetailActivity
-    saw DetailActivity#1 paused
-      lease kept: DetailActivity#1 (no other nav root is resumed)
+    saw DetailActivity#1 paused; front: DetailActivity#1 in DetailActivity
+    saw DetailActivity paused; front: DetailActivity#1 in DetailActivity
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed
-      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
-    saw HomeActivity#1 resumed
-      lease: DetailActivity#1 → HomeActivity#1
+    saw HomeActivity resumed; front: HomeActivity#1 in HomeActivity
       unpublish DetailActivity#1
       publish HomeActivity#1
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android stops DetailActivity
-    saw DetailActivity#1 stopped
 ▶ Android destroys DetailActivity
-    saw DetailActivity#1 destroyed
-    saw DetailActivity destroyed
-      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
+    saw DetailActivity#1 left; front: HomeActivity#1 in HomeActivity
+    saw DetailActivity destroyed; front: HomeActivity#1 in HomeActivity
+      retry the nav transaction of HomeActivity#1 if the ui.load of DetailActivity blocked it

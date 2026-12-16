@@ -26,7 +26,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
  *               ↓
- *        NavLeaseCoordinator — arbitrates ownership across all observers
+ *        NavForegroundCoordinator — picks the nav root the user is on
  *               ↓
  *          shared IScope
  * ```
@@ -35,7 +35,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * This class works by only allowing `NavScopes` instances holding a lease to start nav transactions
  * and publish their navigation data to the shared `IScope`. (The lease policy is implemented by
- * [NavLeaseCoordinator].)
+ * [NavForegroundCoordinator].)
  *
  * `NavScopes` instances without a lease write to their own copy of [stagedNavTransaction] and
  * [stagedNavData], which lets them preserve their latest updates without overwriting another
@@ -47,7 +47,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * 1. Create a `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavLeaseCoordinator] instance to all `NavScopes` whose effects must be
+ * 2. Pass the same [NavForegroundCoordinator] instance to all `NavScopes` whose effects must be
  *    coordinated (i.e., that target the same `IScope`).
  *
  * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
@@ -63,7 +63,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val coordinator: INavCoordinator,
+  private val coordinator: NavForegroundCoordinator,
 ) : INavScopes {
 
   override val options: SentryOptions

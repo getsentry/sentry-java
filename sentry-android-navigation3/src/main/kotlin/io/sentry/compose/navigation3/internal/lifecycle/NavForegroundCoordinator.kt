@@ -16,11 +16,11 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * PROTOTYPE of an alternative to [NavLeaseCoordinator], to be compared with it.
+ * Keeps the nav state of the nav root the user is on in the scope it shares with other nav roots.
  *
- * Keeps the nav state of the nav root the user is on in the scope. Every callback is handled the
- * same way: record what changed in [NavForeground], then make the scope match
- * [NavForeground.frontRoot].
+ * Every callback is handled the same way: record what changed in [NavForeground], then make the
+ * scope match [NavForeground.frontRoot], which holds the policy. See the package README for what it
+ * is and why.
  *
  * **Exceptions**
  *
@@ -37,7 +37,7 @@ internal class NavForegroundCoordinator(
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
    */
   apiLevel: Int = Build.VERSION.SDK_INT,
-) : INavCoordinator {
+) {
 
   private val foreground = NavForeground()
   private val registrations = mutableListOf<Registration>()
@@ -56,14 +56,14 @@ internal class NavForegroundCoordinator(
 
   private val activityWatcher =
     NavActivityWatcher(
-      onActivityCreatedOrResumed = { activity, event ->
-        update("${activity.debugName} ${event.description}") {
-          when (event) {
-            NavActivityWatcher.ActivityEvent.CREATED ->
-              foreground.onActivityCreated(activity.asNavActivity())
-            NavActivityWatcher.ActivityEvent.RESUMED ->
-              foreground.onActivityResumed(activity.asNavActivity())
-          }
+      onActivityCreated = { activity ->
+        update("${activity.debugName} created") {
+          foreground.onActivityCreated(activity.asNavActivity())
+        }
+      },
+      onActivityResumed = { activity ->
+        update("${activity.debugName} resumed") {
+          foreground.onActivityResumed(activity.asNavActivity())
         }
       },
       // An Activity not in [activities] opened before the watcher started watching, and isn't in
@@ -81,7 +81,12 @@ internal class NavForegroundCoordinator(
       apiLevel = apiLevel,
     )
 
-  override fun register(
+  /**
+   * Registers the nav root [rootInfo] describes until it's disposed or its lifecycle is destroyed.
+   *
+   * Returns `null` if the lifecycle is already destroyed.
+   */
+  fun register(
     scopes: IScopes,
     rootInfo: NavRootInfo,
     publisher: INavStatePublisher,
@@ -176,7 +181,13 @@ internal class NavForegroundCoordinator(
   private fun retryNavTransactionAfter(activity: Activity) {
     val published = published ?: return
     if (published.root.activity !== activities[activity]) {
-      published.withScope { scope -> published.publisher.retryTransactionPublication(scope) }
+      published.withScope { scope ->
+        trace(published.options) {
+          "  retry the nav transaction of ${published.root} if the ui.load of " +
+            "${activity.debugName} blocked it"
+        }
+        published.publisher.retryTransactionPublication(scope)
+      }
     }
   }
 
@@ -232,6 +243,11 @@ internal class NavForegroundCoordinator(
     private var isDisposed = false
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+      // While addObserver() replays earlier events, register() is still running, and records the
+      // lifecycle's state itself. (If publishing threw here, its caller couldn't dispose this.)
+      if (this !in registrations) {
+        return
+      }
       when (event) {
         ON_RESUME -> record("$root resumed") { recordResumed() }
         ON_PAUSE ->
@@ -247,12 +263,7 @@ internal class NavForegroundCoordinator(
         }
         else -> Unit
       }
-
-      // Not while addObserver() replays earlier events: if publishing threw, register() would leave
-      // behind a registration its caller can't dispose.
-      if (this in registrations) {
-        publishFrontRoot()
-      }
+      publishFrontRoot()
     }
 
     fun recordResumed() {
@@ -320,4 +331,43 @@ internal class NavForegroundCoordinator(
       return hasScope
     }
   }
+}
+
+/**
+ * A nav root's registration with a [NavForegroundCoordinator], from
+ * [NavForegroundCoordinator.register] until it's [disposed][dispose] or the nav root's lifecycle is
+ * destroyed.
+ */
+internal interface NavLeaseRegistration {
+
+  /** Whether the nav root's nav state is in the scope. */
+  val hasLease: Boolean
+
+  /** Must be called before each back stack update. The first one gives the nav root nav state. */
+  fun onBackStackUpdate()
+
+  /**
+   * Unregisters the nav root and unpublishes its nav state. Calls
+   * [INavStatePublisher.onUnregistered] even if unpublishing throws. Repeated calls do nothing.
+   */
+  fun dispose()
+}
+
+/** Publishes a nav root's nav state to the [IScope] it shares with other nav roots. */
+internal interface INavStatePublisher {
+
+  /** Publishes the nav root's staged nav state to [scope]. */
+  fun publishTo(scope: IScope)
+
+  /**
+   * Retries a nav transaction blocked by an Activity's `ui.load`, subject to
+   * [StagedNavTransaction.retryPublishIfBlocked]. Leaves other published nav state alone.
+   */
+  fun retryTransactionPublication(scope: IScope)
+
+  /** Removes published nav state from [scope], keeping it to be published again later. */
+  fun unpublishFrom(scope: IScope)
+
+  /** Called after unregistering, with the affected [scope] or `null` if none was available. */
+  fun onUnregistered(scope: IScope?)
 }

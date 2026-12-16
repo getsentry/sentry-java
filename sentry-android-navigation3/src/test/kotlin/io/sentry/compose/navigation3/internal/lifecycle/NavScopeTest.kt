@@ -392,7 +392,7 @@ class NavScopeTest {
 
   private class Fixture private constructor() {
     val scope = Scope(SentryOptions())
-    val coordinator = NavLeaseCoordinator()
+    val coordinator = NavForegroundCoordinator()
     val startedTransactions = mutableListOf<ITransaction>()
 
     /**

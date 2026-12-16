@@ -69,7 +69,7 @@ class NavScopesIntegrationTest {
       }
     val scope = Scope(options)
     private val scopes = Scopes(scope, Scope(options), Scope(options), "navigation sampling test")
-    private val coordinator = NavLeaseCoordinator()
+    private val coordinator = NavForegroundCoordinator()
 
     init {
       val client = mock<ISentryClient>()

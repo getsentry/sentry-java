@@ -13,8 +13,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
-import io.sentry.compose.navigation3.internal.lifecycle.INavCoordinator
+import io.sentry.compose.navigation3.internal.backstack.defaultNavForegroundCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
@@ -98,7 +98,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    coordinator = defaultNavLeaseCoordinator,
+    coordinator = defaultNavForegroundCoordinator,
   )
 }
 
@@ -108,7 +108,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  coordinator: INavCoordinator,
+  coordinator: NavForegroundCoordinator,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current

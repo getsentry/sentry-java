@@ -21,7 +21,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.INavStatePublisher
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
@@ -442,7 +442,7 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val coordinator = NavLeaseCoordinator()
+    val coordinator = NavForegroundCoordinator()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =

@@ -9,7 +9,14 @@ class NavLeaseGoldenFilesTest {
 
   @Test
   fun `every golden file belongs to a scenario, and every scenario has its own name`() {
-    val scenarioNames = collectScenarios().map { it.name }
+    val scenarioNames = collectScenarioNames {
+      val tests = NavLeaseGoldenTest()
+      NavLeaseGoldenTest::class
+        .java
+        .declaredMethods
+        .filter { it.isAnnotationPresent(Test::class.java) }
+        .forEach { it.invoke(tests) }
+    }
 
     assertWithMessage("Scenario names used more than once")
       .that(scenarioNames)

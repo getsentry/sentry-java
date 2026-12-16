@@ -5,34 +5,31 @@
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
-      lease: none → HomeActivity#1
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity
+    saw HomeActivity#1 ready; front: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
-    saw HomeActivity#1 started
-    saw HomeActivity#1 resumed
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android pauses HomeActivity
-    saw HomeActivity#1 paused
-      lease kept: HomeActivity#1 (no other nav root is resumed)
+    saw HomeActivity#1 paused; front: HomeActivity#1 in HomeActivity
+    saw HomeActivity paused; front: HomeActivity#1 in HomeActivity
 ▶ Android creates SettingsActivity
-    saw SettingsActivity created
-      lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and SettingsActivity is taken to cover it)
+    saw SettingsActivity created; front: no nav root in SettingsActivity
       unpublish HomeActivity#1
-    = lease: none; published: none
+    = published: none
 ▶ Android starts SettingsActivity
 ▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed; front: no nav root in SettingsActivity
 ▶ Android stops HomeActivity
-    saw HomeActivity#1 stopped
 ▶ Android pauses SettingsActivity
+    saw SettingsActivity paused; front: no nav root in SettingsActivity
 ▶ Android starts HomeActivity
-    saw HomeActivity#1 started
 ▶ Android resumes HomeActivity
-    saw HomeActivity#1 resumed
-      lease: none → HomeActivity#1
+    saw HomeActivity resumed; front: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android stops SettingsActivity
 ▶ Android destroys SettingsActivity
-    saw SettingsActivity destroyed
-      HomeActivity#1 may retry its nav transaction, in case a ui.load blocked it
+    saw SettingsActivity destroyed; front: HomeActivity#1 in HomeActivity
+      retry the nav transaction of HomeActivity#1 if the ui.load of SettingsActivity blocked it

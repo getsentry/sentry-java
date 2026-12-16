@@ -797,7 +797,7 @@ class NavScopesTest {
   private class Fixture private constructor() {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val coordinator = NavLeaseCoordinator()
+    val coordinator = NavForegroundCoordinator()
     val logger = mock<ILogger>()
     val scopes =
       mock<IScopes>().also { scopes ->

@@ -5,43 +5,43 @@
 ▶ Android starts DetailActivity
 ▶ Android resumes DetailActivity
 ▶ DetailActivity's content composes, showing Detail
-    saw DetailActivity#1 registered (RESUMED, in DetailActivity)
-    saw DetailActivity#1 applied its first back stack update
-      lease: none → DetailActivity#1
+    saw DetailActivity#1 registered (RESUMED, in DetailActivity); front: no nav root in DetailActivity
+    saw DetailActivity#1 ready; front: DetailActivity#1 in DetailActivity
       publish DetailActivity#1
-    saw DetailActivity#1 started
-    saw DetailActivity#1 resumed
-    = lease: DetailActivity#1; published: DetailActivity#1
+    saw DetailActivity#1 resumed; front: DetailActivity#1 in DetailActivity
+    = published: DetailActivity#1
 ▶ Android creates HomeActivity
+    saw HomeActivity created; front: DetailActivity#1 in DetailActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
+    saw HomeActivity resumed; front: DetailActivity#1 in DetailActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#1 registered (RESUMED, in HomeActivity)
-    saw HomeActivity#1 applied its first back stack update
-      lease: DetailActivity#1 → HomeActivity#1
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); front: DetailActivity#1 in DetailActivity
+    saw HomeActivity#1 ready; front: HomeActivity#1 in HomeActivity
       unpublish DetailActivity#1
       publish HomeActivity#1
-    saw HomeActivity#1 started
-    saw HomeActivity#1 resumed
-    = lease: HomeActivity#1; published: HomeActivity#1
+    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
 ▶ Android pauses DetailActivity
-    saw DetailActivity#1 paused
+    saw DetailActivity#1 paused; front: HomeActivity#1 in HomeActivity
+    saw DetailActivity paused; front: HomeActivity#1 in HomeActivity
 ▶ Android creates SettingsActivity
+    saw SettingsActivity created; front: HomeActivity#1 in HomeActivity
 ▶ Android starts SettingsActivity
 ▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed; front: HomeActivity#1 in HomeActivity
 ▶ Android stops DetailActivity
-    saw DetailActivity#1 stopped
 ▶ HomeActivity#1 navigates to List
 ▶ Android pauses SettingsActivity
+    saw SettingsActivity paused; front: HomeActivity#1 in HomeActivity
 ▶ Android starts DetailActivity
-    saw DetailActivity#1 started
 ▶ Android resumes DetailActivity
-    saw DetailActivity#1 resumed
-      lease: HomeActivity#1 → DetailActivity#1
+    saw DetailActivity resumed; front: DetailActivity#1 in DetailActivity
       unpublish HomeActivity#1
       publish DetailActivity#1
-    = lease: DetailActivity#1; published: DetailActivity#1
+    saw DetailActivity#1 resumed; front: DetailActivity#1 in DetailActivity
+    = published: DetailActivity#1
 ▶ Android stops SettingsActivity
 ▶ Android destroys SettingsActivity
-    saw SettingsActivity destroyed
-      DetailActivity#1 may retry its nav transaction, in case a ui.load blocked it
+    saw SettingsActivity destroyed; front: DetailActivity#1 in DetailActivity
+      retry the nav transaction of DetailActivity#1 if the ui.load of SettingsActivity blocked it
