@@ -24,19 +24,21 @@ This installs the app on every connected device. To pick one, set `ANDROID_SERIA
 
 Keep the device awake and unlocked. The tests read the report from the screen, so they can time out otherwise.
 
-| Property                      | Values                                                                                                           |
-|-------------------------------|------------------------------------------------------------------------------------------------------------------|
-| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                                                     |
-| `-Pnav3CheckKotlinx`          | `floor` (default) or `latestStable`, the first and last versions in `gradle/kotlinx-serialization-versions.json` |
+| Property                      | Values                                                                                                                  |
+|-------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `-Pandroid.enableR8.fullMode` | `true` (default) or `false`, for compat mode                                                                            |
+| `-Pnav3CheckKotlinx`          | `floor` (default) or `latestStable`, the first and last stable versions in `gradle/kotlinx-serialization-versions.json` |
 
 CI runs both the floor and latestStable in R8 full mode – and also the floor in compat mode – in order to cover older named-companion rules.
 Each test launches the app with one mapper and fails unless the report it shows ends in `RESULT=PASS`.
 
-CI also runs `sentry-android-navigation3`'s unit tests against every version in that file.
+CI also runs `sentry-android-navigation3`'s unit tests against every version in that file, including the latest release candidate. This check
+doesn't run against the release candidate.
 
 ## Handle a failing update
 
-The last version in `gradle/kotlinx-serialization-versions.json` is the latest stable release. Jr. updates it via a periodic task.
+`gradle/kotlinx-serialization-versions.json` lists the floor, the latest stable release, and the latest release candidate, if there's one
+newer than the latest stable release. Jr. updates the last two via a periodic task.
 
 **Compilation failure:** if the release requires newer Kotlin, leave the PR open, file a linked Kotlin upgrade issue, and merge after the
 upgrade and passing checks. The release remains untested here; apps with newer compilers may still work.

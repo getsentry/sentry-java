@@ -107,7 +107,8 @@ dependencies {
 }
 
 // Apps may ship a newer kotlinx.serialization than the one this module compiles against.
-// .github/workflows/android-integration-matrix.yml runs the unit tests on each version.
+// .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the floor,
+// the latest stable release, and the latest release candidate, if there's a newer one.
 dependencyMatrix {
   androidUnitTests(
     name = "kotlinxSerialization",

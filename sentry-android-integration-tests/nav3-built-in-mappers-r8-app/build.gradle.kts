@@ -32,7 +32,7 @@ val kotlinxVersions =
 val kotlinxVersion =
   when (val role = providers.gradleProperty("nav3CheckKotlinx").getOrElse("floor")) {
     "floor" -> kotlinxVersions.first()
-    "latestStable" -> kotlinxVersions.last()
+    "latestStable" -> kotlinxVersions.last { '-' !in it }
     else -> error("nav3CheckKotlinx must be floor or latestStable, but was $role.")
   }
 

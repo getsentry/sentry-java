@@ -43,6 +43,18 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
  *
  * Once a matrix has been added, you can update the versions you test against by adding or removing
  * them from the matrix's version file, `gradle/<name>-versions.json`.
+ *
+ * **Automatic updates (optional)**
+ *
+ * Dependabot can't update `gradle/<name>-versions.json` files, but
+ * [Junior](https://github.com/getsentry/junior) can. Ask it for a scheduled automation that opens a
+ * PR against `gradle/<name>-versions.json` to:
+ *
+ * - replace the latest stable version when there's a new one;
+ *
+ * - add or replace the latest pre-release, and remove it once a newer stable version is out; and
+ *
+ * - leave the oldest version alone, as raising it can change what we support.
  */
 class DependencyMatrixPlugin : Plugin<Project> {
   override fun apply(project: Project) {
@@ -312,8 +324,8 @@ private fun Configuration.force(versions: Map<String, String>) {
  * Fails the build unless every dependency in the matrix's `groups` resolves to [version]. Without
  * this, a typo in `groups` would go unnoticed, and the tests would pass on the wrong version.
  *
- * Pins aren't checked: modules can share a versions file, so a pin may be for a dependency that this
- * module doesn't use.
+ * Pins aren't checked: modules can share a versions file, so a pin may be for a dependency that
+ * this module doesn't use.
  */
 private fun Configuration.checkResolvesTo(version: MatrixVersion) {
   val configuration = name

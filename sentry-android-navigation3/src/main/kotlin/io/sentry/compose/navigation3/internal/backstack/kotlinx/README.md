@@ -25,8 +25,13 @@ built-in mappers support. It matches the oldest supported Nav3 release's depende
 
 Support behavior that only newer `kotlinx-serialization-core` versions need with guarded, version-specific code paths.
 
-CI runs all of `sentry-android-navigation3`'s unit tests against every version in that file. To run them locally, use
-`./gradlew :sentry-android-navigation3:kotlinxSerializationTest`.
+CI runs all of `sentry-android-navigation3`'s unit tests against every version in that file:
+
+1. the floor;
+2. the latest stable release; and
+3. the latest release candidate, if there's one newer than the latest stable release.
+
+To run them locally, use `./gradlew :sentry-android-navigation3:kotlinxSerializationTest`.
 
 For failure handling, see "Handle a failing update" in the `nav3-built-in-mappers-r8-app` README.
 
