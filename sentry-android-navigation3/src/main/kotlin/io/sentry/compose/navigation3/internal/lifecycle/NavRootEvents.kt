@@ -30,7 +30,10 @@ import java.util.WeakHashMap
  *
  * Under the hood, `NavScopes` ensures that simultaneously active `SentryNavEffect`s don't interfere
  * with one another by allowing at most one effect to publish to the globally shared `IScope` at a
- * time. Which one, and when, is decided by a chain of three classes:
+ * time. The nav publishing subsystem owns most of that coordinating logic, including the rules for
+ * deciding which effect can publish and when.
+ *
+ * Here are the moving parts:
  * ```text
  *  Activity callbacks      Nav root's            SentryNavEffect
  *   (every Activity)        lifecycle            (via NavScopes)
@@ -40,51 +43,46 @@ import java.util.WeakHashMap
  * │ NavActivityWatcher │        │ ON_DESTROY            │ dispose()
  * │                    │        │                       │
  * │  hides API level   │        │                       │
- * │  differences       │        │                       │
+ * │    differences     │        │                       │
  * └─────────┬──────────┘        │                       │
  *           └───────────────────┼───────────────────────┘
+ *                               │
+ *                           raw signal
+ *                               │
  *                               ▼
  *               ┌──────────────────────────────┐
  *               │        NavRootEvents         │
  *               │                              │
  *               │ turns Android's signals into │
- *               │ plain NavEvents              │
+ *               │       plain NavEvents        │
  *               └───────────────┬──────────────┘
  *                               │
- *                        handle(NavEvent)
+ *                           NavEvent
  *                               │
  *                               ▼
  *               ┌──────────────────────────────┐
  *               │       NavRootSelector        │
  *               │                              │
- *               │ interprets each event and    │
- *               │ derives selectedRoot         │─ traces event ──┐
+ *               │    interprets events and     │
+ *               │    derives selectedRoot      │─ trace events ──┐
  *               └───────────────┬──────────────┘                 │
  *                               │                                ▼
- *                handle(NavEvent, selectedRoot)          ┌───────────────┐
+ *                      NavEvent + selectedRoot           ┌───────────────┐
  *                               │                        │ NavRootTracer │
  *                               ▼                        └───────────────┘
  *               ┌──────────────────────────────┐                 ▲
  *               │       NavRootPublisher       │                 │
  *               │                              │                 │
- *               │ unpublishes the old nav      │─ traces change ─┘
- *               │ root's nav state and         │
- *               │ publishes the new one's      │
+ *               │   unpublishes the old nav    │─ trace updates ─┘
+ *               │  root's state and publishes  │
+ *               │   the new nav root's state   │
  *               └───────────────┬──────────────┘
- *                               │ publishTo, unpublishFrom,
- *                               │ retryTransactionPublication,
- *                               │ onUnregistered
- *                               ▼
- *               ┌──────────────────────────────┐
- *               │ IStagedNavState, one per nav │
- *               │ root, inside NavScopes       │
- *               └───────────────┬──────────────┘
+ *                               │
  *                               ▼
  *                         shared IScope
  * ```
  *
- * Each class depends only on the next. See the package README for details about the selection
- * policy and its rationales.
+ * See the package README for details about the selection policy and its rationales.
  *
  * **Thread safety**
  *
