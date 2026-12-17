@@ -402,6 +402,17 @@ class SentryAutoConfigurationTest {
   }
 
   @Test
+  fun `legacy hostname opt out applies when the new property is absent`() {
+    contextRunner
+      .withPropertyValues("sentry.dsn=http://key@localhost/proj", "sentry.attach-server-name=false")
+      .run {
+        val options = it.getBean(SentryProperties::class.java)
+        assertThat(options.dataCollection.hostName).isNull()
+        assertThat(options.dataCollectionResolver.isHostName).isFalse()
+      }
+  }
+
+  @Test
   fun `data collection properties are applied to SentryOptions`() {
     contextRunner
       .withPropertyValues(
@@ -414,6 +425,7 @@ class SentryAutoConfigurationTest {
         "sentry.data-collection.http-headers.response.mode=allow-list",
         "sentry.data-collection.http-headers.response.terms=content-type,x-request-id",
         "sentry.data-collection.file-paths=false",
+        "sentry.attach-server-name=true",
         "sentry.data-collection.host-name=false",
       )
       .run {

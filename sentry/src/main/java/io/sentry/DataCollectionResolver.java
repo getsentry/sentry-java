@@ -36,9 +36,12 @@ public final class DataCollectionResolver {
 
   public boolean isHostName() {
     final @Nullable Boolean hostName = options.getDataCollection().getHostName();
-    return hostName != null
-        ? hostName
-        : options.getDataCollectionProfile() == DataCollectionProfile.CORE;
+    if (hostName != null) {
+      return hostName;
+    }
+    return explicitOrDefault(
+        options.getLegacyAttachServerName(),
+        options.getDataCollectionProfile() == DataCollectionProfile.CORE);
   }
 
   public boolean isGraphqlDocument() {

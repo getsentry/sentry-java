@@ -318,6 +318,8 @@ public class SentryOptions implements RateLimiterConfig {
   /** The server name used in the Sentry messages. */
   private @Nullable String serverName;
 
+  private @Nullable Boolean legacyAttachServerName;
+
   /** When enabled, Sentry installs UncaughtExceptionHandlerIntegration. */
   private boolean enableUncaughtExceptionHandler = true;
 
@@ -1504,6 +1506,32 @@ public class SentryOptions implements RateLimiterConfig {
    */
   public void setServerName(@Nullable String serverName) {
     this.serverName = serverName;
+  }
+
+  /**
+   * Returns whether automatic hostname collection is enabled, after applying both options and the
+   * platform default.
+   *
+   * @deprecated Configure hostname collection through {@link #getDataCollection()} instead.
+   */
+  @Deprecated
+  public boolean isAttachServerName() {
+    return dataCollectionResolver.isHostName();
+  }
+
+  /**
+   * Sets whether to collect the local hostname when {@link DataCollection#getHostName()} is unset.
+   *
+   * @deprecated Use {@link DataCollection#setHostName(Boolean)} instead.
+   */
+  @Deprecated
+  public void setAttachServerName(final boolean attachServerName) {
+    legacyAttachServerName = attachServerName;
+  }
+
+  @Nullable
+  Boolean getLegacyAttachServerName() {
+    return legacyAttachServerName;
   }
 
   /**

@@ -135,6 +135,15 @@ class SentryAndroidOptionsTest {
   }
 
   @Test
+  @Suppress("DEPRECATION")
+  fun `legacy hostname opt in overrides the Android default`() {
+    val options = SentryAndroidOptions().apply { isAttachServerName = true }
+
+    assertThat(options.dataCollection.hostName).isNull()
+    assertThat(options.dataCollectionResolver.isHostName).isTrue()
+  }
+
+  @Test
   fun `attach screenshots disabled by default for Android`() {
     val sentryOptions = SentryAndroidOptions()
 

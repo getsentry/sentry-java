@@ -76,16 +76,17 @@ public final class DataCollection {
   }
 
   /**
-   * Returns whether to collect the local hostname automatically, or {@code null} to use the
-   * platform default (enabled on JVM, disabled on Android).
+   * Returns the explicit hostname collection setting, or {@code null} if unset. When unset, the SDK
+   * uses the deprecated {@code attachServerName} option if configured, otherwise the platform
+   * default (enabled on JVM, disabled on Android).
    */
   public @Nullable Boolean getHostName() {
     return hostName;
   }
 
   /**
-   * Sets whether to collect the local hostname automatically. Pass {@code null} to use the platform
-   * default. This does not affect explicitly set server names.
+   * Sets whether to collect the local hostname automatically. Pass {@code null} to clear the
+   * override. This does not affect explicitly set server names.
    */
   public void setHostName(final @Nullable Boolean hostName) {
     this.hostName = hostName;
