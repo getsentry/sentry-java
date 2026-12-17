@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Avoid serializing and deserializing discarded transactions when recording client report span counts ([#6935](https://github.com/getsentry/sentry-java/pull/6935))
+
 ### Fixes
 
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
