@@ -14,7 +14,6 @@ import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -334,11 +333,11 @@ class NavScopeTest {
       },
     )
 
-    assertThrows(ThrowingScopeObserverException::class.java) {
-      navScopes.withNavScope { it.finishNavTransaction() }
-    }
-    navScopes.withNavScope { it.finishNavTransaction() }
+    navScopes.configureScope { it.finishNavTransaction() }
+    navScopes.configureScope { it.finishNavTransaction() }
 
+    assertThat(fixture.scopeFailures.single())
+      .isInstanceOf(ThrowingScopeObserverException::class.java)
     // Finished once: the second call has no nav transaction left to finish.
     verify(started).finish(SpanStatus.OK)
   }
@@ -401,11 +400,19 @@ class NavScopeTest {
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
+    /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
+    val scopeFailures = mutableListOf<Throwable>()
+
+    /** Runs `configureScope` callbacks and catches what they throw, as `Scopes` does. */
     private val scopes =
       mock<IScopes>().also { scopes ->
         whenever(scopes.options).thenReturn(SentryOptions())
         doAnswer {
-            (it.arguments[0] as ScopeCallback).run(scope)
+            try {
+              (it.arguments[0] as ScopeCallback).run(scope)
+            } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+              scopeFailures += t
+            }
             null
           }
           .whenever(scopes)

@@ -21,7 +21,6 @@ import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
 import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
@@ -190,9 +189,9 @@ class NavScopesTest {
       },
     )
 
-    val thrown = assertThrows(IllegalStateException::class.java) { fixture.incoming.dispose() }
+    fixture.incoming.dispose()
 
-    assertThat(thrown).isSameInstanceAs(failure)
+    assertThat(fixture.scopeFailures).containsExactly(failure)
     verify(incomingTransaction).finish(SpanStatus.OK)
   }
 
@@ -723,8 +722,8 @@ class NavScopesTest {
         }
       },
     )
-    val thrown = assertThrows(IllegalStateException::class.java) { fixture.incoming.dispose() }
-    assertThat(thrown).isSameInstanceAs(failure)
+    fixture.incoming.dispose()
+    check(fixture.scopeFailures == listOf(failure))
     check(fixture.startedTransactions.isEmpty())
     observerThrows = false
     val nextIncoming = fixture.navScopes()
@@ -799,6 +798,11 @@ class NavScopesTest {
     val scope = Scope(SentryOptions())
     val publisher = NavRootPublisher()
     val logger = mock<ILogger>()
+
+    /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
+    val scopeFailures = mutableListOf<Throwable>()
+
+    /** Runs `configureScope` callbacks and catches what they throw, as `Scopes` does. */
     val scopes =
       mock<IScopes>().also { scopes ->
         whenever(scopes.options)
@@ -810,7 +814,11 @@ class NavScopesTest {
           )
         doAnswer {
             if (isEnabled) {
-              (it.arguments[0] as ScopeCallback).run(scope)
+              try {
+                (it.arguments[0] as ScopeCallback).run(scope)
+              } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+                scopeFailures += t
+              }
             }
             null
           }

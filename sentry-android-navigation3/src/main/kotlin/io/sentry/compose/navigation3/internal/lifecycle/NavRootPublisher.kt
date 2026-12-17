@@ -166,6 +166,7 @@ internal class NavRootPublisher(
     // that never observes its nav root's lifecycle.
     lifecycle.addObserver(registration)
     registrations += registration
+
     record("$root registered (${lifecycle.currentState}, in ${root.activity})") {
       if (activity == null) {
         selector.onActivityCreated(root.activity)
@@ -175,6 +176,7 @@ internal class NavRootPublisher(
         registration.recordResumed()
       }
     }
+
     return registration
   }
 
