@@ -1,8 +1,10 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 /**
- * Interprets the [NavEvent]s [NavRootEvents] reports into facts about the host app's Activities and
- * nav roots, and derives from them the nav root the user is on: [selectedRoot].
+ * Interprets the [NavEvent]s reported by [NavRootEvents] into facts about the host app's Activities
+ * and nav roots. It derives the [selectedRoot] from those facts, i.e., the nav root eligible to
+ * publish its data to the globally shared `IScope` (roughly, the nav root the user is currently
+ * on).
  *
  * [handle] records what each event says, in any order Android produces, then traces the event with
  * the resulting selection and passes both on to [next]. Recording decides nothing, so
@@ -31,6 +33,8 @@ internal class NavRootSelector(
    */
   var selectedActivity: NavActivity? = null
     private set
+
+  // TODO ADAM: Make the algorithm for selecting the current root more obvious / apparent.
 
   /**
    * The nav root the user is on, or `null` if they're on content without one.

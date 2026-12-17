@@ -24,10 +24,9 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
+ *               │               (see the NavRootEvents KDoc for more details)
  *               ↓
- *        NavRootEvents    — publishes the nav state of the nav root the user is on
- *               ↓
- *          shared IScope
+ *         shared IScope
  * ```
  *
  * **Only the published instance starts nav transactions or writes nav data to the scope**

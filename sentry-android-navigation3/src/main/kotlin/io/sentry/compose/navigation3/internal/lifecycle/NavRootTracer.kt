@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
+// TODO ADAM: Expand this KDoc to explain the tracer's role in our system (regression tests, etc.).
 /**
  * Receives a line of text for each event [NavRootSelector] handles, which names the nav root the
  * user is on after it, followed by indented lines for what it changed in the scope, if anything.

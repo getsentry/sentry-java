@@ -36,7 +36,7 @@ internal class NavRootPublisher(
   /** The nav root selected after the last event. */
   private var selected: NavRoot? = null
 
-  /** The entry whose nav state is in the scope. */
+  /** The entry whose nav state is in the globally shared [IScope]. */
   private var published: Entry? = null
 
   fun handle(event: NavEvent, selectedRoot: NavRoot?) {

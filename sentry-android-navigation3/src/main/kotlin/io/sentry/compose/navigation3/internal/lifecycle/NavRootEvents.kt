@@ -2,6 +2,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 
 import android.app.Activity
 import android.os.Build
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.Event.ON_CREATE
 import androidx.lifecycle.Lifecycle.Event.ON_DESTROY
@@ -18,9 +19,12 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Turns what the host app's Activities, nav roots, and `SentryNavEffect`s report into [NavEvent]s,
- * which publish the nav state of the nav root the user is on to the Android SDK's globally shared
- * [IScope].
+ * Converts signals from host app Activities, [nav roots][NavRootInfo], and `SentryNavEffect` into
+ * [NavEvent]s.
+ *
+ * Those events can be used to designate a single nav root as "selected", and to update which root
+ * is selected as new events arrive. The selected root is the only root authorized to publish its
+ * nav data to the Android SDK's globally shared [IScope].
  *
  * **The nav state publishing subsystem**
  *
@@ -28,10 +32,10 @@ import java.util.WeakHashMap
  * `SentryNavEffect` in the host app's process. In reality, however, a host app might have multiple
  * `SentryNavEffects` active at the same time.
  *
- * Under the hood, `NavScopes` ensures that simultaneously active `SentryNavEffect`s don't interfere
- * with one another by allowing at most one effect to publish to the globally shared `IScope` at a
- * time. The nav publishing subsystem owns most of that coordinating logic, including the rules for
- * deciding which effect can publish and when.
+ * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
+ * interfere with one another by allowing at most one effect to publish to the globally shared
+ * `IScope` at a time. The nav publishing subsystem implements the actual coordinating logic,
+ * including the rules for deciding which effect can publish and when.
  *
  * Here are the moving parts:
  * ```text
@@ -90,18 +94,19 @@ import java.util.WeakHashMap
  */
 internal class NavRootEvents(
   private val tracer: NavRootTracer = LoggerNavRootTracer,
-  /**
-   * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
-   */
-  apiLevel: Int = Build.VERSION.SDK_INT,
+  /** The API level that decides which Activity lifecycle callbacks we should expect. */
+  @VisibleForTesting apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
   private val selector = NavRootSelector(::trace, NavRootPublisher(::trace)::handle)
 
-  /** Weak, as this outlives the Activities. */
+  /** Weak, as `NavRootEvents` outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
-  /** The scopes last registered with, whose options say where to trace. */
+  /**
+   * An [IScopes] used by [NavRootTracer] for logging. We retain a reference so we can continue to
+   * trace even if no nav root is registered.
+   */
   private var tracingScopes: IScopes? = null
 
   /** How many nav roots have registered under each name, to number them in traces. */
@@ -156,6 +161,7 @@ internal class NavRootEvents(
     val number = (registrationsByName[name] ?: 0) + 1
     registrationsByName[name] = number
     val isActivityNew = activity == null || activity !in activities
+
     val root =
       NavRoot(
         name = "$name#$number",
@@ -165,14 +171,15 @@ internal class NavRootEvents(
         isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
         isInDialogWindow = rootInfo.isInDialogWindow,
       )
-    val registration = Registration(root, activity, lifecycle)
 
     // Only report the nav root once addObserver() succeeds, so a failure can't leave behind one
     // that never observes its nav root's lifecycle.
+    val registration = Registration(root, activity, lifecycle)
     lifecycle.addObserver(registration)
     registration.isObserving = true
 
     val state = lifecycle.currentState
+
     selector.handle(
       NavEvent.RootAdded(
         root = root,
@@ -189,6 +196,7 @@ internal class NavRootEvents(
         scopes = scopes,
       ),
     )
+
     return registration
   }
 
