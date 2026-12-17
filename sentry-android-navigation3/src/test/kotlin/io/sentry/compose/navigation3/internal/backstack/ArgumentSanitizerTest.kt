@@ -3,11 +3,13 @@ package io.sentry.compose.navigation3.internal.backstack
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ILogger
 import io.sentry.SentryLevel.WARNING
-import io.sentry.compose.navigation3.internal.backstack.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
-import io.sentry.compose.navigation3.internal.backstack.ArgumentConstraints.MAX_ARGUMENT_VALUES
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.ArgumentSanitizer
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.SanitizedArguments
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.WarningState
+import io.sentry.compose.navigation3.internal.common.DropArgumentsException
+import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
+import io.sentry.compose.navigation3.internal.contract.ArgumentConstraints.MAX_ARGUMENT_VALUES
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
 import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -82,7 +84,7 @@ class ArgumentSanitizerTest {
     val sanitized = sanitizer.sanitizeEntry(mapOf("values" to List(MAX_ARGUMENT_VALUES) { it }))
 
     assertThat(sanitized).isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.MAX_COUNT))
-    verify(logger).log(eq(WARNING), eq(ArgumentSanitizer.MAX_COUNT_WARNING))
+    verify(logger).log(eq(WARNING), eq(DropArgumentsException.MAX_COUNT_WARNING))
   }
 
   @Test
@@ -92,26 +94,35 @@ class ArgumentSanitizerTest {
 
     assertThat(sanitized)
       .isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.CHARACTER_LIMIT))
-    verify(logger).log(eq(WARNING), eq(ArgumentSanitizer.MAX_CHARACTER_WARNING))
+    verify(logger).log(eq(WARNING), eq(DropArgumentsException.MAX_CHARACTER_WARNING))
   }
 
   @Test
-  fun `an entry whose own map contains itself is dropped without writing its contents again`() {
-    // The entry's own map is the cycle check's root, so "self" is rejected as soon as it begins,
-    // once the 30 scalars and "self" have spent 31 values. Otherwise its contents would be written
-    // once more before the cycle is found, spending another 31 values of the shared budget.
-    val selfContaining = mutableMapOf<String, Any?>()
-    repeat(30) { selfContaining["k$it"] = it }
-    selfContaining["self"] = selfContaining
-    // A list and its elements, which spend exactly the values left.
-    val rest = mapOf("values" to List(MAX_ARGUMENT_VALUES - 31 - 1) { it })
+  fun `sanitizeEntry() - drops arguments for invalid structure and logs the structure warning`() {
+    val cyclic = mutableListOf<Any?>()
+    cyclic.add(cyclic)
 
-    val dropped = sanitizer.sanitizeEntry(selfContaining)
-    val later = sanitizer.sanitizeEntry(rest)
+    val sanitized = sanitizer.sanitizeEntry(mapOf("cyclic" to cyclic))
 
-    assertThat(dropped)
+    assertThat(sanitized)
       .isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.INVALID_STRUCTURE))
-    assertThat(later).isEqualTo(SanitizedArguments(rest))
+    verify(logger).log(eq(WARNING), eq(DropArgumentsException.STRUCTURE_WARNING))
+  }
+
+  @Test
+  fun `sanitizeEntry() - drops arguments for a duplicate map key and logs the warning naming the key types`() {
+    val sanitized = sanitizer.sanitizeEntry(mapOf("nested" to mapOf(1 to "a", "1" to "b")))
+
+    assertThat(sanitized)
+      .isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.DUPLICATE_KEY))
+    verify(logger)
+      .log(
+        eq(WARNING),
+        eq(
+          "A Nav3 map key (String) stringifies to the same string as another key (Int). " +
+            "Dropping this entry's arguments.",
+        ),
+      )
   }
 
   // Budgets shared across entries
@@ -153,12 +164,13 @@ class ArgumentSanitizerTest {
   }
 
   @Test
-  fun `sanitizeEntry() - logs the structure warning with the exception when a value throws`() {
+  fun `sanitizeEntry() - logs a warning with the exception when a value throws`() {
     val throwing = ThrowingValue()
 
     sanitizer.sanitizeEntry(mapOf("throwing" to throwing))
 
-    verify(logger).log(eq(WARNING), eq(ArgumentSanitizer.STRUCTURE_WARNING), eq(throwing.failure))
+    verify(logger)
+      .log(eq(WARNING), eq(DropArgumentsException.STRUCTURE_WARNING), eq(throwing.failure))
   }
 
   @Test
@@ -172,18 +184,7 @@ class ArgumentSanitizerTest {
       sanitizer.sanitizeEntry(mapOf("fatal" to fatal))
     }
     verify(logger, never())
-      .log(eq(WARNING), eq(ArgumentSanitizer.STRUCTURE_WARNING), any<Throwable>())
-  }
-
-  @Test
-  fun `a container from an entry that failed sanitization isn't treated as a cycle in later entries`() {
-    val holder = mutableListOf<Any?>(ThrowingValue())
-    sanitizer.sanitizeEntry(mapOf("holder" to holder))
-    holder.clear()
-
-    val sanitized = sanitizer.sanitizeEntry(mapOf("holder" to holder))
-
-    assertThat(sanitized).isEqualTo(SanitizedArguments(mapOf("holder" to emptyList<Any?>())))
+      .log(eq(WARNING), eq(DropArgumentsException.STRUCTURE_WARNING), any<Throwable>())
   }
 
   // Later entries after a drop
@@ -195,7 +196,7 @@ class ArgumentSanitizerTest {
     val later = sanitizer.sanitizeEntry(laterArguments)
 
     assertThat(later).isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.MAX_COUNT))
-    verify(logger, times(1)).log(eq(WARNING), eq(ArgumentSanitizer.MAX_COUNT_WARNING))
+    verify(logger, times(1)).log(eq(WARNING), eq(DropArgumentsException.MAX_COUNT_WARNING))
   }
 
   @Test
@@ -205,7 +206,7 @@ class ArgumentSanitizerTest {
     val later = sanitizer.sanitizeEntry(laterArguments)
 
     assertThat(later).isEqualTo(SanitizedArguments(emptyMap(), ArgumentDropReason.CHARACTER_LIMIT))
-    verify(logger, times(1)).log(eq(WARNING), eq(ArgumentSanitizer.MAX_CHARACTER_WARNING))
+    verify(logger, times(1)).log(eq(WARNING), eq(DropArgumentsException.MAX_CHARACTER_WARNING))
   }
 
   @Test

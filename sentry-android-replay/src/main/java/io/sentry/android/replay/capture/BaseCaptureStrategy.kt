@@ -37,10 +37,9 @@ import io.sentry.protocol.SentryId
 import io.sentry.rrweb.RRWebEvent
 import io.sentry.time.AnchoredClock
 import io.sentry.time.Deadline
+import io.sentry.time.EpochClock
 import io.sentry.time.MonotonicTicker
 import io.sentry.time.Stopwatch
-import io.sentry.time.Timestamp
-import io.sentry.transport.ICurrentDateProvider
 import io.sentry.util.AutoClosableReentrantLock
 import java.io.File
 import java.util.Date
@@ -60,8 +59,7 @@ internal abstract class BaseCaptureStrategy
 constructor(
   private val options: SentryOptions,
   private val scopes: IScopes?,
-  // TODO [v9]: Remove ICurrentDateProvider and anchor on options.epochClock (JAVA-827).
-  dateProvider: ICurrentDateProvider,
+  epochClock: EpochClock,
   private val ticker: MonotonicTicker,
   protected val replayExecutor: ScheduledExecutorService,
   protected val persistingExecutor: ScheduledExecutorService,
@@ -75,12 +73,7 @@ constructor(
     private const val MAX_CONTEXT_VALUES = 100
   }
 
-  protected val clock =
-    ReplayClock(
-      { Timestamp.ofEpochNanos(DateUtils.millisToNanos(dateProvider.currentTimeMillis)) },
-      ticker,
-      continuedTimeline,
-    )
+  protected val clock = ReplayClock(epochClock, ticker, continuedTimeline)
 
   /**
    * Screenshots arrive on more than one thread, so checking for a jump and restarting the clock

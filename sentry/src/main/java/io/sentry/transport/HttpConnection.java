@@ -7,7 +7,6 @@ import static java.net.HttpURLConnection.HTTP_OK;
 import io.sentry.RequestDetails;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryOptions;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.ExceptionUtils;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -157,7 +156,7 @@ final class HttpConnection {
 
     try (final OutputStream outputStream = connection.getOutputStream();
         final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-      LegacyOptionsBridge.serializerOf(options).serialize(envelope, gzip);
+      options.getSerializer().serialize(envelope, gzip);
     } catch (Throwable e) {
       // Besides network failures, serializing runs the items' data factories, e.g. an
       // attachment's byte provider, so we can't know what this throws. The server's response to

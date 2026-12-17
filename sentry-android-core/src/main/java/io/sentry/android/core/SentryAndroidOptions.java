@@ -33,6 +33,8 @@ import org.jetbrains.annotations.TestOnly;
 /** Sentry SDK options for Android */
 public final class SentryAndroidOptions extends SentryOptions {
 
+  private static final int DEFAULT_MAX_CACHE_ITEMS = 100;
+
   /**
    * Enable or disable ANR (Application Not Responding) Default is enabled Used by AnrIntegration
    */
@@ -71,6 +73,12 @@ public final class SentryAndroidOptions extends SentryOptions {
 
   /** Enable or disable automatic breadcrumbs for SystemEvents Registering a BroadcastReceiver */
   private boolean enableSystemEventBreadcrumbs = true;
+
+  /**
+   * Enable or disable automatic {@code app.anr} breadcrumbs for the ANR warnings that the system
+   * reports on Android 17 (API 37) and above, before the app is declared unresponsive.
+   */
+  private boolean enableAnrWarningBreadcrumbs = true;
 
   /** Enable or disable automatic breadcrumbs for App Components Using ComponentCallbacks */
   private boolean enableAppComponentBreadcrumbs = true;
@@ -339,6 +347,10 @@ public final class SentryAndroidOptions extends SentryOptions {
     setSentryClientName(BuildConfig.SENTRY_ANDROID_SDK_NAME + "/" + BuildConfig.VERSION_NAME);
     setSdkVersion(createSdkVersion());
     setAttachServerName(false);
+    // devices are offline more often than servers, so keep more envelopes on disk. The queue size
+    // matches it, so the transport queue and the dedupe of in-flight cached files fit the cache
+    setMaxCacheItems(DEFAULT_MAX_CACHE_ITEMS);
+    setMaxQueueSize(DEFAULT_MAX_CACHE_ITEMS);
   }
 
   private @NotNull SdkVersion createSdkVersion() {
@@ -491,6 +503,14 @@ public final class SentryAndroidOptions extends SentryOptions {
     this.enableAppLifecycleBreadcrumbs = enableAppLifecycleBreadcrumbs;
   }
 
+  public boolean isEnableAnrWarningBreadcrumbs() {
+    return enableAnrWarningBreadcrumbs;
+  }
+
+  public void setEnableAnrWarningBreadcrumbs(boolean enableAnrWarningBreadcrumbs) {
+    this.enableAnrWarningBreadcrumbs = enableAnrWarningBreadcrumbs;
+  }
+
   public boolean isEnableSystemEventBreadcrumbs() {
     return enableSystemEventBreadcrumbs;
   }
@@ -541,6 +561,7 @@ public final class SentryAndroidOptions extends SentryOptions {
     enableAppComponentBreadcrumbs = enable;
     enableSystemEventBreadcrumbs = enable;
     enableAppLifecycleBreadcrumbs = enable;
+    enableAnrWarningBreadcrumbs = enable;
     enableNetworkEventBreadcrumbs = enable;
     setEnableUserInteractionBreadcrumbs(enable);
   }

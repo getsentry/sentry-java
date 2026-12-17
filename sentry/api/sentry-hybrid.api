@@ -457,6 +457,7 @@ public class io/sentry/cache/EnvelopeCache : io/sentry/cache/IEnvelopeCache {
 	public fun discard (Lio/sentry/SentryEnvelope;)V
 	public fun flushPreviousSession ()V
 	public static fun getCurrentSessionFile (Ljava/lang/String;)Ljava/io/File;
+	protected fun getEnvelopeFile (Lio/sentry/SentryEnvelope;)Ljava/io/File;
 	public static fun getPreviousSessionFile (Ljava/lang/String;)Ljava/io/File;
 	public fun iterator ()Ljava/util/Iterator;
 	public fun movePreviousSession (Ljava/io/File;Ljava/io/File;)V
@@ -489,15 +490,6 @@ public final class io/sentry/exception/ExceptionMechanismException : java/lang/R
 	public fun getThread ()Ljava/lang/Thread;
 	public fun getThrowable ()Ljava/lang/Throwable;
 	public fun isSnapshot ()Z
-}
-
-public final class io/sentry/internal/InternalServices {
-	public static fun getCurrent ()Lio/sentry/internal/InternalServices;
-	public fun getSerializer ()Lio/sentry/ISerializer;
-}
-
-public abstract interface class io/sentry/internal/InternalServices$HybridSdkServices {
-	public abstract fun envelopeDiskCache (Lio/sentry/cache/IEnvelopeCache;)Lio/sentry/internal/InternalServices$HybridSdkServices;
 }
 
 public final class io/sentry/profilemeasurements/ProfileMeasurement : io/sentry/JsonSerializable, io/sentry/JsonUnknown {

@@ -5,7 +5,11 @@ import org.jetbrains.annotations.ApiStatus
 
 // Keep the default low, as every captured entry may require argument extraction and recursive
 // sanitization when navigation changes are observed.
-private const val DEFAULT_MAX_CAPTURED_BACK_STACK_ENTRIES = 5
+internal const val DEFAULT_MAX_CAPTURED_BACK_STACK_ENTRIES = 5
+
+// Bounds the work done per back stack change to help ensure performance while still providing (more
+// than) enough entries for host app's needs.
+internal const val MAX_CAPTURED_BACK_STACK_ENTRIES = 25
 
 /**
  * Configuration info for a [SentryNavEffect].
@@ -64,7 +68,7 @@ private constructor(
 
     /**
      * Maximum number of entries Sentry should record per captured back stack (starting with the
-     * most recent). Set to `0` to capture no back stack entries.
+     * most recent). Capped at 25. Set it to 0 to capture no back stack entries.
      *
      * Note: Sentry resolves and sanitizes up to [maxCapturedBackStackEntries] names + argument maps
      * whenever your back stack changes. Keep the back stack mapper lightweight, and reduce the max
@@ -77,7 +81,8 @@ private constructor(
         enableNavigationBreadcrumbs = enableNavigationBreadcrumbs,
         enableNavigationTransactions = enableNavigationTransactions,
         captureBackStack = captureBackStack,
-        maxCapturedBackStackEntries = maxCapturedBackStackEntries,
+        maxCapturedBackStackEntries =
+          maxCapturedBackStackEntries.coerceAtMost(MAX_CAPTURED_BACK_STACK_ENTRIES),
       )
   }
 

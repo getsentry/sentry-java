@@ -10,7 +10,6 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.Session;
 import io.sentry.clientreport.DiscardReason;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.LazyDirectory;
 import io.sentry.util.LazyEvaluator;
@@ -41,7 +40,7 @@ abstract class CacheStrategy {
 
   protected @NotNull SentryOptions options;
   protected final @NotNull LazyEvaluator<ISerializer> serializer =
-      new LazyEvaluator<>(() -> LegacyOptionsBridge.serializerOf(options));
+      new LazyEvaluator<>(() -> options.getSerializer());
   protected final @NotNull LazyDirectory directory;
   private final int maxSize;
 

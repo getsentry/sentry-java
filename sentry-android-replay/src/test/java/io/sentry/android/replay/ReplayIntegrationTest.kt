@@ -16,6 +16,7 @@ import io.sentry.Hint
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.CONNECTED
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryEvent
@@ -46,6 +47,7 @@ import io.sentry.android.replay.util.MainLooperHandler
 import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
@@ -54,7 +56,9 @@ import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
-import io.sentry.transport.CurrentDateProvider
+import io.sentry.time.EpochClock
+import io.sentry.time.SystemEpochClock
+import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
 import io.sentry.util.thread.IThreadChecker
@@ -68,6 +72,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.junit.Rule
@@ -149,7 +154,7 @@ class ReplayIntegrationTest {
       recorderProvider: (() -> Recorder)? = null,
       replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
       gestureRecorderProvider: (() -> GestureRecorder)? = null,
-      dateProvider: ICurrentDateProvider = CurrentDateProvider.getInstance(),
+      epochClock: EpochClock? = null,
       mainLooperHandler: MainLooperHandler = mock {
         doAnswer {
             (it.arguments[0] as Runnable).run()
@@ -168,7 +173,7 @@ class ReplayIntegrationTest {
       }
       return ReplayIntegration(
         context,
-        dateProvider,
+        epochClock,
         recorderProvider,
         replayCacheProvider = { _ -> replayCache },
         replayCaptureStrategyProvider = replayCaptureStrategyProvider,
@@ -253,6 +258,53 @@ class ReplayIntegrationTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertThat(replay.isRecording).isTrue()
+  }
+
+  @Test
+  fun `reads the wall clock from the internal services without a date provider`() {
+    var clockReads = 0
+    val epochClock = EpochClock {
+      clockReads++
+      Timestamp.ofEpochNanos(1_000_000_000L)
+    }
+    val services =
+      InternalServices.builder()
+        .epochClock(epochClock)
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .executorService(mock())
+        .buildForTest()
+    val replay = fixture.getSut(context)
+
+    replay.register(fixture.scopes, fixture.options, services)
+    replay.start()
+
+    assertTrue(replay.isRecording)
+    assertNotEquals(SentryId.EMPTY_ID, fixture.scope.replayId)
+    assertTrue(clockReads > 0)
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `reads the wall clock from the date provider passed to the deprecated constructor`() {
+    var providerReads = 0
+    val dateProvider = ICurrentDateProvider {
+      providerReads++
+      1_000L
+    }
+    val replay =
+      ReplayIntegration(
+        context,
+        dateProvider,
+        recorderProvider = { mock<Recorder>() },
+        replayCacheProvider = { _ -> fixture.replayCache },
+      )
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertTrue(replay.isRecording)
+    assertTrue(providerReads > 0)
   }
 
   @Test
@@ -1044,6 +1096,22 @@ class ReplayIntegrationTest {
   }
 
   @Test
+  fun `register finalizes the previous replay on the services' executor`() {
+    val executor = mock<ISentryExecutorService>()
+    val services =
+      InternalServices.builder()
+        .executorService(executor)
+        .epochClock(SystemEpochClock.getInstance())
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .buildForTest()
+    val replay = fixture.getSut(context)
+
+    replay.register(fixture.scopes, fixture.options, services)
+
+    verify(executor).submit(any<Runnable>())
+  }
+
+  @Test
   fun `register finalizes previous replay`() {
     val oldReplayId = SentryId()
 
@@ -1509,7 +1577,7 @@ class ReplayIntegrationTest {
           BufferCaptureStrategy(
             fixture.options,
             fixture.scopes,
-            CurrentDateProvider.getInstance(),
+            SystemEpochClock.getInstance(),
             fixture.options.monotonicTicker,
             // run tasks synchronously in tests
             mock {
@@ -2159,7 +2227,7 @@ class ReplayIntegrationTest {
     SessionCaptureStrategy(
       options,
       null,
-      CurrentDateProvider.getInstance(),
+      SystemEpochClock.getInstance(),
       options.monotonicTicker,
       executor =
         mock {

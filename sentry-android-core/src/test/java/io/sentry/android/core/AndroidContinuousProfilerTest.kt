@@ -16,7 +16,6 @@ import io.sentry.SentryTracer
 import io.sentry.TracesSampler
 import io.sentry.TransactionContext
 import io.sentry.android.core.internal.util.SentryFrameMetricsCollector
-import io.sentry.internal.InternalServices
 import io.sentry.profilemeasurements.ProfileMeasurement
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.getProperty
@@ -129,7 +128,6 @@ class AndroidContinuousProfilerTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
       fixture.options.executorService,
-      InternalServices.builder(),
       context,
       buildInfoProvider,
       loadClass,

@@ -5,13 +5,20 @@ import io.sentry.ILogger
 import io.sentry.SentryLevel.WARNING
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
-import io.sentry.compose.navigation3.internal.backstack.ArgumentConstraints.MAX_ARGUMENT_CHARACTERS
-import io.sentry.compose.navigation3.internal.backstack.ArgumentConstraints.MAX_ARGUMENT_DEPTH
-import io.sentry.compose.navigation3.internal.backstack.ArgumentConstraints.MAX_ARGUMENT_VALUES
-import io.sentry.compose.navigation3.internal.backstack.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
-import io.sentry.compose.navigation3.internal.backstack.NormalizedSentryBackStackEntry.Companion.UNKNOWN_ENTRY_NAME
+import io.sentry.compose.navigation3.internal.common.ArgumentBudget
+import io.sentry.compose.navigation3.internal.common.ArgumentWriteResult
+import io.sentry.compose.navigation3.internal.common.DropArgumentsException
+import io.sentry.compose.navigation3.internal.common.HostArgumentSource
+import io.sentry.compose.navigation3.internal.common.TreeArgumentSink
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason
+import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
+import io.sentry.compose.navigation3.internal.contract.BACK_STACK_ENTRY_ARGUMENTS_KEY
+import io.sentry.compose.navigation3.internal.contract.BACK_STACK_ENTRY_KEY
+import io.sentry.compose.navigation3.internal.contract.TRANSACTION_ARGUMENTS_KEY
+import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
+import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason.Companion.UNKNOWN_ENTRY_REASON_KEY
 import io.sentry.util.ExceptionUtils
-import java.util.IdentityHashMap
 
 /**
  * Converts the host app back stack into a list of [NormalizedSentryBackStackEntry]s.
@@ -69,36 +76,42 @@ internal class BackStackConverter<T : Any>(
     sanitizer: ArgumentSanitizer,
     warningState: WarningState,
   ): NormalizedSentryBackStackEntry {
-    val info =
+    val result =
       try {
         entryMapper.map(backStackEntry)
       } catch (t: Throwable) {
-        // Back stack entry mappers are host app callbacks.
+        // Broad catch because back stack entry mappers execute host app code.
         ExceptionUtils.rethrowIfFatal(t)
         warningState.logMapperFailureWarning(logger, t)
-        return NormalizedSentryBackStackEntry(
-          name = UNKNOWN_ENTRY_NAME,
-          argumentDropReason = ArgumentDropReason.MAPPING_FAILED,
-        )
+        return unknownEntry(reason = UnknownEntryReason.MAPPING_FAILED)
       }
 
-    if (info == null) {
-      return NormalizedSentryBackStackEntry(name = UNKNOWN_ENTRY_NAME)
+    return when (result) {
+      is MappingResult.Present -> normalize(result.entry, sanitizer, warningState)
+      // We don't log b/c the built-in mapper will have already done so, and custom mappers are
+      // allowed to return absent results (i.e., null).
+      is MappingResult.Absent -> unknownEntry(reason = result.reason)
     }
+  }
 
+  private fun normalize(
+    entry: SentryBackStackEntry,
+    sanitizer: ArgumentSanitizer,
+    warningState: WarningState,
+  ): NormalizedSentryBackStackEntry {
     val sanitizedArguments =
-      info.arguments?.let { arguments ->
-        // Argument conversion may read Compose state through host app code. Suppress read
-        // observation so changes to that state don't trigger recomposition solely b/c our
-        // telemetry code read it.
+      entry.arguments?.let { arguments ->
+        // Argument conversion may read Compose state through host app code. Suppress
+        // observation so our reads don't cause unnecessary recompositions.
         Snapshot.withoutReadObservation { sanitizer.sanitizeEntry(arguments) }
       } ?: SanitizedArguments(emptyMap())
-    val formattedName = NormalizedSentryBackStackEntry.formatName(info.name)
+    val formattedName = NormalizedSentryBackStackEntry.formatName(entry.name)
 
     return if (formattedName.isBlank()) {
       warningState.logInvalidNameWarning(logger)
       NormalizedSentryBackStackEntry(
         name = UNKNOWN_ENTRY_NAME,
+        unknownEntryReason = UnknownEntryReason.BLANK_NAME,
         arguments = sanitizedArguments.values,
         argumentDropReason = sanitizedArguments.dropReason,
       )
@@ -110,6 +123,9 @@ internal class BackStackConverter<T : Any>(
       )
     }
   }
+
+  private fun unknownEntry(reason: UnknownEntryReason): NormalizedSentryBackStackEntry =
+    NormalizedSentryBackStackEntry(name = UNKNOWN_ENTRY_NAME, unknownEntryReason = reason)
 
   /**
    * Specifies whether entry info starting at the initial or final element of a back stack list
@@ -139,189 +155,58 @@ internal class BackStackConverter<T : Any>(
   )
 
   /**
-   * Sanitizes a back stack entry's arguments and writes them in a serializable form. It bounds
-   * depth and total value count, and it rejects cyclic structures.
+   * Sanitizes the arguments the [entryMapper] returns for back stack entries and returns them in a
+   * [serializable form][SanitizedArguments.values].
    *
-   * One instance is shared across every entry in a single [convert] call, so the value budget is
-   * enforced across the whole update. Once the budget is spent, the overflowing entry and every
-   * older entry are dropped, while newer (already-processed) entries are preserved.
+   * Each entry's arguments are written by a [HostArgumentSource] into a [TreeArgumentSink], which
+   * bounds depth and total value count, and rejects cyclic structures.
+   *
+   * One instance is shared across every entry in a single [convert] call, so the value and
+   * character budgets span the whole update.
    */
   internal class ArgumentSanitizer(
     private val logger: ILogger,
     private val warningState: WarningState,
   ) {
 
-    private val activeContainers = IdentityHashMap<Any, Unit>()
-    private var remainingValues = MAX_ARGUMENT_VALUES
-    private var remainingCharacters = MAX_ARGUMENT_CHARACTERS
+    private val budget = ArgumentBudget()
     private var dropReason: ArgumentDropReason? = null
 
     /**
-     * Sanitizes one entry's arguments, or returns an empty map to drop them, either because the
-     * structure is cyclic or too deeply nested (this entry only), or because the shared per-update
-     * value budget is spent (this entry and every older one).
+     * Sanitizes one entry's raw argument inputs and returns the result.
+     *
+     * [SanitizedArguments.values] will be empty if [raw] is empty or if the arguments were dropped.
+     * Arguments can be dropped if:
+     *
+     * - a previously processed entry exceeded the shared value or character budget;
+     * - an argument constraint is violated; or
+     * - conversion fails.
+     *
+     * [SanitizedArguments.dropReason] will be non-null if and only if arguments are dropped.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun sanitizeEntry(raw: Map<String, Any?>): SanitizedArguments {
       dropReason?.let { reason ->
         return SanitizedArguments(emptyMap(), reason)
       }
 
-      return try {
-        SanitizedArguments(sanitizeMap(raw, depth = 0))
-      } catch (drop: DropSubtree) {
-        if (drop.reason.exhaustsUpdateBudget) {
-          dropReason = drop.reason
-        }
-        logger.log(WARNING, drop.warning)
-        SanitizedArguments(emptyMap(), drop.reason)
-      } catch (t: Throwable) {
-        // Extracted maps may invoke host app code while iterating or stringifying values.
-        ExceptionUtils.rethrowIfFatal(t)
-        logger.log(WARNING, STRUCTURE_WARNING, t)
-        SanitizedArguments(emptyMap(), ArgumentDropReason.SANITIZATION_FAILED)
-      }
-    }
+      val source = HostArgumentSource(raw) { warningState.logUnsupportedValueWarning(it, logger) }
 
-    private fun sanitizeMap(value: Map<*, *>, depth: Int): Map<String, Any?> {
-      enter(value)
-      try {
-        val sanitized = mutableMapOf<String, Any?>()
-        for ((key, childValue) in value) {
-          val keyString = key.toString()
-          consumeCharacters(keyString.length)
-          if (sanitized.containsKey(keyString)) {
-            // Types only b/c key strings may contain host data. Collisions are rare, so we re-scan
-            // instead of tracking original keys for every map.
-            val otherKey = value.keys.firstOrNull { it !== key && it.toString() == keyString }
-            throw DropSubtree(
-              "A Nav3 map key (${key?.let { it::class.simpleName }}) stringifies to the same " +
-                "string as another key (${otherKey?.let { it::class.simpleName }}). " +
-                "Dropping this entry's arguments.",
-              ArgumentDropReason.DUPLICATE_KEY,
-            )
-          }
-          sanitized[keyString] = sanitizeValue(childValue, depth + 1)
-        }
-        return sanitized
-      } finally {
-        exit(value)
-      }
-    }
-
-    private fun sanitizeCollection(value: Collection<*>, depth: Int): List<Any?> {
-      enter(value)
-      try {
-        // The value budget bounds allocation instead of the caller-provided collection size.
-        val sanitized = mutableListOf<Any?>()
-        for (childValue in value) {
-          sanitized += sanitizeValue(childValue, depth + 1)
-        }
-        return sanitized
-      } finally {
-        exit(value)
-      }
-    }
-
-    private fun sanitizeValue(value: Any?, depth: Int): Any? {
-      visit(depth)
-      val collection = value?.asSanitizableCollectionOrNull()
-
-      return when {
-        value is Map<*, *> -> sanitizeMap(value, depth)
-        collection != null -> sanitizeCollection(collection, depth)
-        else -> sanitizeScalar(value)
-      }
-    }
-
-    private fun sanitizeScalar(value: Any?): Any? =
-      when (value) {
-        null,
-        is Boolean -> value
-        is Number ->
-          if (value.isNonFinite()) {
-            value.toString().also { consumeCharacters(it.length) }
-          } else value
-        is String -> value.also { consumeCharacters(it.length) }
-        is CharSequence,
-        is Char -> value.toString().also { consumeCharacters(it.length) }
-        is Enum<*> -> value.name.also { consumeCharacters(it.length) }
-        else -> {
-          warningState.logUnsupportedValueWarning(value::class.simpleName, logger)
-          value.toString().also { consumeCharacters(it.length) }
+      return when (val result = TreeArgumentSink(budget).write(source)) {
+        is ArgumentWriteResult.Written -> SanitizedArguments(result.arguments)
+        is ArgumentWriteResult.Dropped -> drop(result.drop)
+        is ArgumentWriteResult.Failed -> {
+          logger.log(WARNING, DropArgumentsException.STRUCTURE_WARNING, result.cause)
+          SanitizedArguments(emptyMap(), ArgumentDropReason.SANITIZATION_FAILED)
         }
       }
-
-    private fun Any.asSanitizableCollectionOrNull(): Collection<*>? =
-      when (this) {
-        is Collection<*> -> this
-        is Array<*> -> asList()
-        is BooleanArray -> asList()
-        is ByteArray -> asList()
-        is ShortArray -> asList()
-        is IntArray -> asList()
-        is LongArray -> asList()
-        is FloatArray -> asList()
-        is DoubleArray -> asList()
-        is CharArray -> asList()
-        else -> null
-      }
-
-    /**
-     * Records a visit to one value, enforcing the per-entry depth cap and the shared per-update
-     * value budget. Throws [DropSubtree] to abort the current subtree when either is exceeded.
-     */
-    private fun visit(depth: Int) {
-      if (depth > MAX_ARGUMENT_DEPTH) {
-        throw DropSubtree(STRUCTURE_WARNING, ArgumentDropReason.INVALID_STRUCTURE)
-      }
-      if (--remainingValues < 0) {
-        throw DropSubtree(MAX_COUNT_WARNING, ArgumentDropReason.MAX_COUNT)
-      }
     }
 
-    private fun consumeCharacters(count: Int) {
-      if (count > remainingCharacters) {
-        throw DropSubtree(MAX_CHARACTER_WARNING, ArgumentDropReason.CHARACTER_LIMIT)
+    private fun drop(drop: DropArgumentsException): SanitizedArguments {
+      if (drop.reason.exhaustsUpdateBudget) {
+        dropReason = drop.reason
       }
-      remainingCharacters -= count
-    }
-
-    private fun enter(container: Any) {
-      if (activeContainers.put(container, Unit) != null) {
-        throw DropSubtree(STRUCTURE_WARNING, ArgumentDropReason.INVALID_STRUCTURE)
-      }
-    }
-
-    private fun exit(container: Any) {
-      activeContainers.remove(container)
-    }
-
-    /**
-     * Control-flow signal to abort sanitization of the current subtree. Internal to
-     * [ArgumentSanitizer].
-     *
-     * [reason] distinguishes entry-local drops from update-wide budget exhaustion. Overrides
-     * [fillInStackTrace] to skip stack-trace capture.
-     */
-    private class DropSubtree(val warning: String, val reason: ArgumentDropReason) :
-      RuntimeException() {
-      override fun fillInStackTrace(): Throwable = this
-    }
-
-    companion object {
-
-      const val MAX_CHARACTER_WARNING =
-        "Nav3 back stack update exceeded the argument character limit. Dropping arguments for " +
-          "this and older entries."
-
-      const val MAX_COUNT_WARNING =
-        "Nav3 back stack update exceeded the argument value limit. Dropping arguments for this " +
-          "and older entries."
-
-      const val STRUCTURE_WARNING =
-        "Nav3 argument sanitization failed (possibly cyclic or too deeply nested). Dropping this " +
-          "entry's arguments."
+      logger.log(WARNING, drop.warning)
+      return SanitizedArguments(emptyMap(), drop.reason)
     }
   }
 
@@ -377,17 +262,15 @@ internal class BackStackConverter<T : Any>(
 internal data class NormalizedSentryBackStackEntry(
   /** A [SentryBackStackEntry.name] trimmed and formatted to include a leading "/". */
   val name: String,
+  /** Why the entry was recorded as [UNKNOWN_ENTRY_NAME]. `null` if the entry has a name. */
+  val unknownEntryReason: UnknownEntryReason? = null,
   /** Sanitized [SentryBackStackEntry.arguments] (i.e., bounded in size and depth). */
   val arguments: Map<String, Any?> = emptyMap(),
-  /**
-   * The reason why the SDK dropped host-provided arguments, or null if no arguments were dropped.
-   */
+  /** The reason why the SDK dropped the entry's arguments, or null if no arguments were dropped. */
   val argumentDropReason: ArgumentDropReason? = null,
 ) {
 
   companion object {
-
-    const val UNKNOWN_ENTRY_NAME = "/unknown"
 
     /**
      * Trims [name] and adds a "/" prefix if one isn't already present.
@@ -424,34 +307,29 @@ internal data class NormalizedSentryBackStackEntry(
    *    }
    *  }
    * ```
+   *
+   * An unnamed entry also has its [unknownEntryReason], e.g.:
+   * ```
+   *  {
+   *    "entry": "/unknown"
+   *    "unknown_entry_reason": "entry_not_annotated"
+   *  }
+   * ```
    */
   fun serialize(): Map<String, Any?> = buildMap {
-    put("entry", name)
-    argumentsWithMetadata().takeIf { it.isNotEmpty() }?.let { put("entry_arguments", it) }
+    put(BACK_STACK_ENTRY_KEY, name)
+    unknownEntryReason?.let { put(UNKNOWN_ENTRY_REASON_KEY, it.serializedValue) }
+    argumentsWithMetadata()
+      .takeIf { it.isNotEmpty() }
+      ?.let { put(BACK_STACK_ENTRY_ARGUMENTS_KEY, it) }
   }
+}
+
+/** Returns the data to set on the nav transaction of a destination this entry is the top of. */
+internal fun NormalizedSentryBackStackEntry.transactionData(): Map<String, Any> = buildMap {
+  argumentsWithMetadata().takeIf { it.isNotEmpty() }?.let { put(TRANSACTION_ARGUMENTS_KEY, it) }
+  unknownEntryReason?.let { put(UNKNOWN_ENTRY_REASON_KEY, it.serializedValue) }
 }
 
 internal fun List<NormalizedSentryBackStackEntry>.serialize(): List<Map<String, Any?>> =
   map(NormalizedSentryBackStackEntry::serialize)
-
-/** Why host-provided arguments were unavailable in emitted nav state. */
-internal enum class ArgumentDropReason(
-  val serializedValue: String,
-  val exhaustsUpdateBudget: Boolean = false,
-) {
-
-  CHARACTER_LIMIT("max_character_limit_exceeded", exhaustsUpdateBudget = true),
-  DUPLICATE_KEY("duplicate_key"),
-  INVALID_STRUCTURE("invalid_structure"),
-  MAPPING_FAILED("mapping_failed"),
-  MAX_COUNT("max_argument_count_exceeded", exhaustsUpdateBudget = true),
-  SANITIZATION_FAILED("sanitization_failed");
-
-  companion object {
-    const val ARGUMENT_DROP_REASON_KEY = "dropped_by_sentry"
-  }
-}
-
-/** Whether this is a NaN or infinite Double or Float. */
-private fun Number.isNonFinite(): Boolean =
-  (this is Double && !isFinite()) || (this is Float && !isFinite())

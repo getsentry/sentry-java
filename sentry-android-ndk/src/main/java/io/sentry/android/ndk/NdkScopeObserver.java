@@ -93,7 +93,7 @@ public final class NdkScopeObserver extends ScopeObserverAdapter {
         try {
           final Map<String, Object> dataRef = crumb.getData();
           if (!dataRef.isEmpty()) {
-            data = LegacyOptionsBridge.serializerOf(options).serialize(dataRef);
+            data = options.getSerializer().serialize(dataRef);
           }
         } catch (Throwable e) {
           // The data can hold any object the app put there, and the serializer reads it
