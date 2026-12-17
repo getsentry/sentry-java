@@ -353,6 +353,12 @@ public final class SentryAndroidOptions extends SentryOptions {
     return sdkVersion;
   }
 
+  @Override
+  @ApiStatus.Internal
+  protected @NotNull DataCollectionProfile getDataCollectionProfile() {
+    return DataCollectionProfile.ANDROID;
+  }
+
   /**
    * Checks if ANR (Application Not Responding) is enabled or disabled Default is enabled
    *

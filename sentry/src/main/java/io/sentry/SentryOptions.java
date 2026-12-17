@@ -1818,6 +1818,18 @@ public class SentryOptions implements RateLimiterConfig {
     return dataCollectionResolver;
   }
 
+  /** Identifies the SDK whose Data Collection defaults apply. */
+  @ApiStatus.Internal
+  protected enum DataCollectionProfile {
+    CORE,
+    ANDROID
+  }
+
+  @ApiStatus.Internal
+  protected @NotNull DataCollectionProfile getDataCollectionProfile() {
+    return DataCollectionProfile.CORE;
+  }
+
   /**
    * Adds a Scope observer
    *
