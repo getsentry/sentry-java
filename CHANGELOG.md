@@ -19,7 +19,7 @@
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
 - Core: Move `attachServerName` to `dataCollection.hostName` ([#6962](https://github.com/getsentry/sentry-java/pull/6962))
   - Use `options.getDataCollection().setHostName(...)` in Java or `options.dataCollection.hostName` in Kotlin. For Spring Boot, rename `sentry.attach-server-name` to `sentry.data-collection.host-name`.
-  - Use `data-collection.host-name` in `sentry.properties`, `SENTRY_DATA_COLLECTION_HOST_NAME` in the environment, or `io.sentry.data-collection.host-name` in Android manifest metadata.
+  - Use `data-collection.host-name` in `sentry.properties` or `SENTRY_DATA_COLLECTION_HOST_NAME` in the environment.
   - Automatic hostname collection stays enabled by default on JVM and disabled on Android. Explicitly set server names are unaffected.
 
 ## 9.0.0-alpha.1

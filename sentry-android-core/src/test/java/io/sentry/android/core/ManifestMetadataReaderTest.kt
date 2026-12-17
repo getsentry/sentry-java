@@ -1488,8 +1488,6 @@ class ManifestMetadataReaderTest {
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
     assertThat(fixture.options.dataCollectionResolver.isUserInfo).isTrue()
-    assertThat(fixture.options.dataCollection.hostName).isNull()
-    assertThat(fixture.options.dataCollectionResolver.isHostName).isFalse()
     assertThat(fixture.options.dataCollectionResolver.cookies)
       .isEqualTo(KeyValueCollectionBehavior.denyList())
   }
@@ -1511,7 +1509,6 @@ class ManifestMetadataReaderTest {
         ManifestMetadataReader.DATA_COLLECTION_GRAPHQL_VARIABLES to true,
         ManifestMetadataReader.DATA_COLLECTION_DATABASE_QUERY_DATA to false,
         ManifestMetadataReader.DATA_COLLECTION_FILE_PATHS to false,
-        ManifestMetadataReader.DATA_COLLECTION_HOST_NAME to true,
       )
     val context = fixture.getContext(metaData = bundle)
 
@@ -1532,7 +1529,6 @@ class ManifestMetadataReaderTest {
     assertThat(dataCollection.graphql.variables).isTrue()
     assertThat(dataCollection.databaseQueryData).isFalse()
     assertThat(dataCollection.filePaths).isFalse()
-    assertThat(fixture.options.dataCollectionResolver.isHostName).isTrue()
   }
 
   @Test
@@ -1549,7 +1545,6 @@ class ManifestMetadataReaderTest {
         graphql.setVariables(false)
         setDatabaseQueryData(true)
         setFilePaths(true)
-        hostName = true
       }
     val bundle =
       bundleOf(
@@ -1575,19 +1570,6 @@ class ManifestMetadataReaderTest {
     assertThat(dataCollection.graphql.variables).isFalse()
     assertThat(dataCollection.databaseQueryData).isTrue()
     assertThat(dataCollection.filePaths).isTrue()
-    assertThat(fixture.options.dataCollectionResolver.isHostName).isTrue()
-  }
-
-  @Test
-  fun `applyMetadata can disable a previously enabled hostname override`() {
-    fixture.options.dataCollection.hostName = true
-    val bundle = bundleOf(ManifestMetadataReader.DATA_COLLECTION_HOST_NAME to false)
-    val context = fixture.getContext(metaData = bundle)
-
-    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
-
-    assertThat(fixture.options.dataCollection.hostName).isFalse()
-    assertThat(fixture.options.dataCollectionResolver.isHostName).isFalse()
   }
 
   @Test
