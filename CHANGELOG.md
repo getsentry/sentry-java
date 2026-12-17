@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Timber: Skip redundant string formatting, stack trace printing, and allocations in `SentryTimberTree` for dropped and kept logs ([#6934](https://github.com/getsentry/sentry-java/pull/6934))
+
 ### Fixes
 
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
