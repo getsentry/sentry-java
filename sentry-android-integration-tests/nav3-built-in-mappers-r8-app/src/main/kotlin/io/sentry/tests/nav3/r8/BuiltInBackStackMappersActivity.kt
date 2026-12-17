@@ -2,6 +2,7 @@ package io.sentry.tests.nav3.r8
 
 import android.os.Bundle
 import android.util.Log
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
@@ -14,11 +15,12 @@ import kotlinx.coroutines.delay
 /**
  * Shows every [Expectation]'s key as one back stack to `SentryNavEffect` with the built-in mapper
  * named by the [MAPPER_EXTRA] intent extra (`BackStackEntryMapper.SerialName` by default), and
- * reports the names, reasons, and arguments it records.
+ * shows a report of the names, reasons, and arguments it records.
  *
  * Only one `SentryNavEffect` records an Activity's back stack, so each mapper needs its own launch.
  *
- * An exception crashes the Activity, which the runner script reports as a failure.
+ * An exception crashes the Activity, so the tests in nav3-built-in-mappers-r8-tests fail for lack
+ * of a report.
  */
 class BuiltInBackStackMappersActivity : ComponentActivity() {
 
@@ -146,6 +148,7 @@ class BuiltInBackStackMappersActivity : ComponentActivity() {
 
     lines += "RESULT=${if (failures == 0) "PASS" else "FAIL ($failures)"}"
     lines.forEach { Log.i(TAG, it) }
+    setContentView(TextView(this).apply { text = lines.joinToString("\n") })
   }
 
   companion object {
