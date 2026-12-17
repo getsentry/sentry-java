@@ -16,7 +16,8 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Publishes the nav state of the nav root the user is on to the scope that nav roots share.
+ * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the [IScope]
+ * shared by default across the entire Sentry Android SDK.
  *
  * Every callback is handled the same way: record what changed in [NavRootSelector], then make the
  * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
