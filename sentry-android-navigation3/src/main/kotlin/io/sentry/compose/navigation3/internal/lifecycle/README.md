@@ -33,7 +33,7 @@ overlays are shown. An effect called inside a `NavDisplay` would therefore (wron
 ## Policy: whose nav state is published
 
 A nav root's "nav state" is its screen name, nav context, and nav transaction. At most one nav root's nav state is in the shared `IScope` at
-a time, i.e., is "published". The others keep theirs to themselves until it's their turn (see `NavScopes`). See the `NavRootInfo` KDoc for a
+a time, i.e., is "published". The others keep theirs to themselves until it's their turn (see `StagedNavState`). See the `NavRootInfo` KDoc for a
 definition of "nav root".
 
 The policy is to publish the nav root the user is on. Three classes implement it:
