@@ -1791,11 +1791,6 @@ public class SentryOptions implements RateLimiterConfig {
     }
   }
 
-  @ApiStatus.Internal
-  protected boolean isHostNameCollectionEnabledByDefault() {
-    return true;
-  }
-
   /** Returns the Data Collection policy resolver used by SDK integrations. */
   @ApiStatus.Internal
   public @NotNull DataCollectionResolver getDataCollectionResolver() {

@@ -29,7 +29,9 @@ public final class DataCollectionResolver {
 
   public boolean isHostName() {
     final @Nullable Boolean hostName = options.getDataCollection().getHostName();
-    return hostName != null ? hostName : options.isHostNameCollectionEnabledByDefault();
+    return hostName != null
+        ? hostName
+        : options.getDataCollectionProfile() == SentryOptions.DataCollectionProfile.CORE;
   }
 
   public boolean isGraphqlDocument() {

@@ -340,12 +340,6 @@ public final class SentryAndroidOptions extends SentryOptions {
     setSdkVersion(createSdkVersion());
   }
 
-  @Override
-  @ApiStatus.Internal
-  protected boolean isHostNameCollectionEnabledByDefault() {
-    return false;
-  }
-
   private @NotNull SdkVersion createSdkVersion() {
     SdkVersion sdkVersion = getSdkVersion();
 
