@@ -9,8 +9,16 @@
 
 ## Unreleased
 
+### Behavioral Changes
+
+- Android: Integers that don't fit in an `Int` are now a `Long` or `BigInteger` instead of a `Double` when the SDK reads them from disk: in the contexts, extras, and breadcrumbs of events and transactions, and in the breadcrumbs of the replay of the previous app run ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
+  - This affects ANRs, tombstones, native crashes, events that hybrid SDKs hand to the Android SDK through its outbox, and the replay of the previous app run
+  - `beforeSend`, `beforeSendTransaction`, `beforeSendReplay`, and event processors see the new types. If one of them casts these values to `Double`, the cast throws and the event, transaction, or replay is dropped. Read them as a `Number` instead
+
 ### Fixes
 
+- Android: Keep integers beyond 2^53, such as large IDs, exact in the contexts, extras, and breadcrumbs of events and transactions read from disk, such as ANRs, tombstones, and native crashes, and in the breadcrumbs of the replay of the previous app run, instead of rounding them ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
+- Apollo: Keep integers beyond 2^53 exact in the variables of failed GraphQL requests when `dataCollection` excludes the document, instead of rounding them ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
 - Core: Send outbox attachments, such as NDK minidumps and feedback screenshots, in the same envelope as their event, transaction or feedback, so `beforeSend`, event processors and sampling drop them together with it. Grouped attachments now respect `maxAttachmentSize`, and Sentry now processes a minidump together with its event, so the exceptions and grouping of these native crashes can change ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
 
 ## 8.69.0

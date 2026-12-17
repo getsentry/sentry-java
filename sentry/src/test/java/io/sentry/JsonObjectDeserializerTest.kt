@@ -1,8 +1,11 @@
 package io.sentry
 
+import com.google.common.truth.Truth.assertThat
 import java.io.IOException
 import java.io.StringReader
+import java.io.StringWriter
 import java.lang.Exception
+import java.math.BigInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -44,13 +47,17 @@ class JsonObjectDeserializerTest {
     assertEquals(1.1, actual)
   }
 
-  // A value that is integral and fits an int is typed as Integer (regardless of how it was
-  // written); anything else is a Double. This matches the behavior prior to removing the
-  // exception-based number typing.
-
   @Test
   fun `deserialize negative int`() {
     assertEquals(-5, deserialize("-5"))
+  }
+
+  @Test
+  fun `deserialize negative zero as int`() {
+    val actual = deserialize("-0")
+
+    assertThat(actual).isInstanceOf(Int::class.javaObjectType)
+    assertThat(actual).isEqualTo(0)
   }
 
   @Test
@@ -75,14 +82,86 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
-  fun `deserialize integer larger than int range as double`() {
-    assertEquals(1.0e10, deserialize("10000000000"))
-    assertEquals(2147483648.0, deserialize("2147483648"))
+  fun `deserialize max int as int`() {
+    assertEquals(Int.MAX_VALUE, deserialize("2147483647"))
   }
 
   @Test
-  fun `deserialize max int as int`() {
-    assertEquals(Int.MAX_VALUE, deserialize("2147483647"))
+  fun `deserialize min int as int`() {
+    val actual = deserialize("-2147483648")
+
+    assertThat(actual).isInstanceOf(Int::class.javaObjectType)
+    assertThat(actual).isEqualTo(Int.MIN_VALUE)
+  }
+
+  @Test
+  fun `deserialize whole-valued decimal at int limits as int`() {
+    val max = deserialize("2147483647.0")
+    val min = deserialize("-2147483648.0")
+
+    assertThat(max).isInstanceOf(Int::class.javaObjectType)
+    assertThat(max).isEqualTo(Int.MAX_VALUE)
+    assertThat(min).isInstanceOf(Int::class.javaObjectType)
+    assertThat(min).isEqualTo(Int.MIN_VALUE)
+  }
+
+  @Test
+  fun `deserialize integer just outside int range as long`() {
+    assertThat(deserialize("2147483648")).isEqualTo(2147483648L)
+    assertThat(deserialize("-2147483649")).isEqualTo(-2147483649L)
+  }
+
+  @Test
+  fun `deserialize integer too large for a double to represent as exact long`() {
+    assertThat(deserialize("9007199254740993")).isEqualTo(9007199254740993L)
+    assertThat(deserialize("-1234567890123456789")).isEqualTo(-1234567890123456789L)
+  }
+
+  @Test
+  fun `deserialize 18 and 19 digit integers as exact long`() {
+    assertThat(deserialize("999999999999999999")).isEqualTo(999999999999999999L)
+    assertThat(deserialize("-999999999999999999")).isEqualTo(-999999999999999999L)
+    assertThat(deserialize("1000000000000000001")).isEqualTo(1000000000000000001L)
+  }
+
+  @Test
+  fun `deserialize max and min long as long`() {
+    assertThat(deserialize("9223372036854775807")).isEqualTo(Long.MAX_VALUE)
+    assertThat(deserialize("-9223372036854775808")).isEqualTo(Long.MIN_VALUE)
+  }
+
+  @Test
+  fun `deserialize integer just outside long range as exact big integer`() {
+    assertThat(deserialize("9223372036854775808")).isEqualTo(BigInteger("9223372036854775808"))
+    assertThat(deserialize("-9223372036854775809")).isEqualTo(BigInteger("-9223372036854775809"))
+  }
+
+  @Test
+  fun `deserialize max unsigned long as exact big integer`() {
+    assertThat(deserialize("18446744073709551615")).isEqualTo(BigInteger("18446744073709551615"))
+  }
+
+  @Test
+  fun `deserialize whole-valued decimal just outside int range as double`() {
+    assertThat(deserialize("2147483648.0")).isEqualTo(2147483648.0)
+    assertThat(deserialize("-2147483649.0")).isEqualTo(-2147483649.0)
+  }
+
+  @Test
+  fun `deserialize integral exponent notation outside int range as double`() {
+    assertThat(deserialize("1e10")).isEqualTo(1.0e10)
+    assertThat(deserialize("-1E10")).isEqualTo(-1.0e10)
+  }
+
+  @Test
+  fun `deserialized integers are serialized with the same digits`() {
+    val json =
+      "[5,2147483648,9007199254740993,-1234567890123456789,18446744073709551615,-9223372036854775809]"
+    val writer = StringWriter()
+
+    JsonObjectWriter(writer, 100).value(NoOpLogger.getInstance(), deserialize(json))
+
+    assertThat(writer.toString()).isEqualTo(json)
   }
 
   @Test
@@ -90,6 +169,57 @@ class JsonObjectDeserializerTest {
     // Strict JSON forbids non-finite numbers, so an out-of-range literal must fail rather than be
     // stored as Infinity.
     assertFailsWith<IOException> { deserialize("1e400") }
+  }
+
+  @Test
+  fun `deserialize rejects literal overflowing to negative infinity`() {
+    assertFailsWith<IOException> { deserialize("-1e400") }
+  }
+
+  @Test
+  fun `deserialize names the path of a number too large for a double`() {
+    val inObject = assertFailsWith<IOException> { deserialize("""{"a":{"b":1e400}}""") }
+    val inArray = assertFailsWith<IOException> { deserialize("""{"a":[1,1e400,2]}""") }
+
+    assertThat(inObject)
+      .hasMessageThat()
+      .isEqualTo("Number is too large for a double: 1e400 at path $.a.b")
+    assertThat(inArray)
+      .hasMessageThat()
+      .isEqualTo("Number is too large for a double: 1e400 at path $.a[1]")
+  }
+
+  @Test
+  fun `deserialize 308 digit integer as exact big integer`() {
+    val integer = "9".repeat(308)
+
+    assertThat(deserialize(integer)).isEqualTo(BigInteger(integer))
+    assertThat(deserialize("-$integer")).isEqualTo(BigInteger("-$integer"))
+  }
+
+  @Test
+  fun `deserialize rejects integer too large for a double`() {
+    val integer = "9".repeat(309)
+
+    assertFailsWith<IOException> { deserialize(integer) }
+    assertFailsWith<IOException> { deserialize("-$integer") }
+  }
+
+  @Test
+  fun `deserialize keeps literal overflowing to infinity when reader is lenient`() {
+    val reader = JsonObjectReader(StringReader("[1e400,-1e400]")).apply { setLenient(true) }
+
+    assertThat(fixture.getSut().deserialize(reader))
+      .isEqualTo(listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY))
+  }
+
+  @Test
+  fun `deserialize reads integer too large for a double as infinity when reader is lenient`() {
+    val integer = "9".repeat(309)
+    val reader = JsonObjectReader(StringReader("[$integer,-$integer]")).apply { setLenient(true) }
+
+    assertThat(fixture.getSut().deserialize(reader))
+      .isEqualTo(listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY))
   }
 
   @Test

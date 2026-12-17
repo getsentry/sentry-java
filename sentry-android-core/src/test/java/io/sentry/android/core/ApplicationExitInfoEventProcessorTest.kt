@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScopes
@@ -352,6 +353,29 @@ class ApplicationExitInfoEventProcessorTest {
     // contexts
     assertEquals(1024, processed.contexts.response!!.bodySize)
     assertEquals("Google Chrome", processed.contexts.browser!!.name)
+  }
+
+  @Test
+  fun `when ANR event is enrichable, backfills large integers in contexts and breadcrumb data exactly`() {
+    val navigationContext =
+      mapOf(
+        "back_stack" to
+          listOf(mapOf("name" to "Profile", "args" to mapOf("userId" to 9007199254740993L))),
+      )
+    val processor = fixture.getSut(tmpDir)
+    fixture.persistScope(
+      CONTEXTS_FILENAME,
+      Contexts().apply { set("android_navigation", navigationContext) },
+    )
+    fixture.persistScope(
+      BREADCRUMBS_FILENAME,
+      listOf(Breadcrumb().apply { setData("orderId", -1234567890123456789L) }),
+    )
+
+    val processed = processor.process(SentryEvent(), anrHint())!!
+
+    assertThat(processed.contexts["android_navigation"]).isEqualTo(navigationContext)
+    assertThat(processed.breadcrumbs!!.single().getData("orderId")).isEqualTo(-1234567890123456789L)
   }
 
   @Test

@@ -934,6 +934,19 @@ public class JsonReader implements Closeable {
    * @throws NumberFormatException if the next literal value cannot be parsed
    *     as a number, or exactly represented as a long.
    */
+  /**
+   * Returns true if the next token is an integer that {@link #nextLong()} returns without parsing
+   * its text again: one written without a fraction or exponent that fits in a long, except
+   * {@code -0}. Added by Sentry.
+   */
+  public boolean isNextLong() throws IOException {
+    int p = peeked;
+    if (p == PEEKED_NONE) {
+      p = doPeek();
+    }
+    return p == PEEKED_LONG;
+  }
+
   public long nextLong() throws IOException {
     int p = peeked;
     if (p == PEEKED_NONE) {
@@ -1467,12 +1480,30 @@ public class JsonReader implements Closeable {
    * the current location in the JSON value.
    */
   public String getPath() {
+    return getPath(false);
+  }
+
+  /**
+   * Returns a <a href="http://goessner.net/articles/JsonPath/">JsonPath</a> to
+   * the last value consumed, or to the current location if none was consumed yet.
+   * Backported from Gson 2.9.0.
+   */
+  public String getPreviousPath() {
+    return getPath(true);
+  }
+
+  private String getPath(boolean usePreviousPath) {
     StringBuilder result = new StringBuilder().append('$');
     for (int i = 0, size = stackSize; i < size; i++) {
       switch (stack[i]) {
         case JsonScope.EMPTY_ARRAY:
         case JsonScope.NONEMPTY_ARRAY:
-          result.append('[').append(pathIndices[i]).append(']');
+          int pathIndex = pathIndices[i];
+          // If index is last path element it points to next array element; have to decrement
+          if (usePreviousPath && pathIndex > 0 && i == size - 1) {
+            pathIndex--;
+          }
+          result.append('[').append(pathIndex).append(']');
           break;
 
         case JsonScope.EMPTY_OBJECT:

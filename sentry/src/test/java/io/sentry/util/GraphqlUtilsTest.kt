@@ -22,6 +22,19 @@ class GraphqlUtilsTest {
   }
 
   @Test
+  fun `keeps large integers in variables exact when filtering the document`() {
+    val options = SentryOptions().also { it.dataCollection.graphql.setDocument(false) }
+
+    val result =
+      GraphqlUtils.filterRequestBody(
+        """{"variables":{"id":9007199254740993},"query":"query { viewer { name } }"}""",
+        options,
+      )
+
+    assertThat(result).isEqualTo("""{"variables":{"id":9007199254740993}}""")
+  }
+
+  @Test
   fun `filters variables from a GraphQL request body`() {
     val options = SentryOptions().also { it.dataCollection.graphql.setVariables(false) }
 
