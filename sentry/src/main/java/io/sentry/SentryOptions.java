@@ -1,6 +1,7 @@
 package io.sentry;
 
 import com.jakewharton.nopen.annotation.Open;
+import io.sentry.DataCollectionResolver.DataCollectionProfile;
 import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
 import io.sentry.cache.IEnvelopeCache;
@@ -1795,13 +1796,6 @@ public class SentryOptions implements RateLimiterConfig {
   @ApiStatus.Internal
   public @NotNull DataCollectionResolver getDataCollectionResolver() {
     return dataCollectionResolver;
-  }
-
-  /** Identifies the SDK whose Data Collection defaults apply. */
-  @ApiStatus.Internal
-  protected enum DataCollectionProfile {
-    CORE,
-    ANDROID
   }
 
   @ApiStatus.Internal

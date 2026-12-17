@@ -9,6 +9,13 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class DataCollectionResolver {
 
+  /** Identifies the SDK whose Data Collection defaults apply. */
+  @ApiStatus.Internal
+  public enum DataCollectionProfile {
+    CORE,
+    ANDROID
+  }
+
   private final @NotNull SentryOptions options;
 
   DataCollectionResolver(final @NotNull SentryOptions options) {
@@ -31,7 +38,7 @@ public final class DataCollectionResolver {
     final @Nullable Boolean hostName = options.getDataCollection().getHostName();
     return hostName != null
         ? hostName
-        : options.getDataCollectionProfile() == SentryOptions.DataCollectionProfile.CORE;
+        : options.getDataCollectionProfile() == DataCollectionProfile.CORE;
   }
 
   public boolean isGraphqlDocument() {
