@@ -19,7 +19,6 @@ import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
 import kotlin.reflect.KClass
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
@@ -1069,17 +1068,19 @@ class NavRootPublisherTest {
   // region exceptions
 
   @Test
-  fun `register() - doesn't throw what unpublishing the nav root beneath throws`() {
+  fun `if unpublishing a nav root throws, the next nav root is still published`() {
     val fixture = Fixture.create()
+    val failure = IllegalStateException("unpublish failed")
     val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home, onUnpublish = { error("unpublish failed") })
+    fixture.registerReady("home", home, onUnpublish = { throw failure })
     home.pause()
     val detail = fixture.activity(STARTED, reportsCallbacks = false)
 
-    val registration = fixture.register("detail", detail)
+    val registration = fixture.registerReady("detail", detail)
 
-    assertThrows(IllegalStateException::class.java) { registration.onBackStackUpdate() }
     assertThat(registration.isPublished).isTrue()
+    assertThat(fixture.calls).containsExactly("publish home", "publish detail").inOrder()
+    assertThat(fixture.scopeFailures).containsExactly(failure)
   }
 
   /**
@@ -1095,14 +1096,13 @@ class NavRootPublisherTest {
       fixture.activity(RESUMED),
       onUnpublish = { error("unpublish failed") },
     )
-    val second = fixture.register("second", fixture.activity(RESUMED))
-    assertThrows(IllegalStateException::class.java) { second.onBackStackUpdate() }
+    val second = fixture.registerReady("second", fixture.activity(RESUMED))
     assertThat(second.isPublished).isTrue()
 
     fixture.registerReady("third", fixture.activity(RESUMED))
 
     assertThat(fixture.calls)
-      .containsExactly("publish first", "unpublish second", "publish third")
+      .containsExactly("publish first", "publish second", "unpublish second", "publish third")
       .inOrder()
   }
 
@@ -1123,7 +1123,7 @@ class NavRootPublisherTest {
     home.pause()
     val detail = fixture.activity(INITIALIZED)
 
-    assertThrows(IllegalStateException::class.java) { detail.create() }
+    detail.create()
     assertThat(homeRoot.isPublished).isFalse()
 
     val detailRoot = fixture.registerReady("detail", detail)
@@ -1139,9 +1139,9 @@ class NavRootPublisherTest {
     val home = fixture.activity(RESUMED)
     val registration = fixture.registerReady("list", home, list, onUnpublish = { throw failure })
 
-    val thrown = assertThrows(IllegalStateException::class.java) { registration.dispose() }
+    registration.dispose()
 
-    assertThat(thrown).isSameInstanceAs(failure)
+    assertThat(fixture.scopeFailures).containsExactly(failure)
     assertThat(registration.isPublished).isFalse()
     assertThat(list.lifecycle.observerCount).isEqualTo(0)
     assertThat(fixture.unregistered).containsExactly("list" to fixture.scope)
@@ -1334,12 +1334,20 @@ class NavRootPublisherTest {
 
     private var providesScope = true
 
+    /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
+    val scopeFailures = mutableListOf<Throwable>()
+
+    /** Runs `configureScope` callbacks and catches what they throw, as `Scopes` does. */
     val scopes =
       mock<IScopes>().also { scopes ->
         whenever(scopes.options).thenReturn(options)
         doAnswer {
             if (providesScope) {
-              (it.arguments[0] as ScopeCallback).run(scope)
+              try {
+                (it.arguments[0] as ScopeCallback).run(scope)
+              } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+                scopeFailures += t
+              }
             }
             null
           }

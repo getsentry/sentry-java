@@ -205,17 +205,23 @@ internal class NavRootPublisher(
       return
     }
 
-    (next ?: previous)?.withScope { scope ->
-      // Record the switch before calling into the scope. If unpublishing then throws, the next
-      // switch still unpublishes the next nav root's state, rather than never unpublishing it.
-      published = next
-      previous?.let {
-        trace(it.options) { "  unpublish ${it.root}" }
-        it.navState.unpublishFrom(scope)
-      }
-      next?.let {
-        trace(it.options) { "  publish ${it.root}" }
-        it.navState.publishTo(scope)
+    // Unpublishes and publishes in separate configureScope calls, each of which catches what the
+    // host app's scope observers throw, so a failure to unpublish can't keep the next nav root's
+    // nav state out of the scope.
+    val hasScope =
+      (next ?: previous)?.withScope { scope ->
+        // Record the switch before calling into the scope. If unpublishing then throws, the next
+        // switch still unpublishes the next nav root's state, rather than never unpublishing it.
+        published = next
+        previous?.let {
+          trace(it.options) { "  unpublish ${it.root}" }
+          it.navState.unpublishFrom(scope)
+        }
+      } == true
+    if (hasScope) {
+      next?.withScope { scope ->
+        trace(next.options) { "  publish ${next.root}" }
+        next.navState.publishTo(scope)
       }
     }
   }
