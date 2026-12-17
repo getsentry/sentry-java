@@ -12,9 +12,6 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class JsonObjectDeserializer {
 
-  /** {@link Long#MAX_VALUE} has 19 digits, so any integer of up to 18 characters fits in a long. */
-  private static final int MAX_LENGTH_ALWAYS_FITS_LONG = 18;
-
   private interface NextValue {
     @Nullable
     Object nextValue() throws IOException;
@@ -186,8 +183,11 @@ public final class JsonObjectDeserializer {
    * infinity if the reader is lenient.
    */
   private @NotNull Number nextNumber(@NotNull JsonObjectReader reader) throws IOException {
-    // nextDouble() rounds integers beyond 2^53, and probing with nextInt() or nextLong() is slow
-    // because they throw for numbers that don't fit.
+    // The reader already parsed an integer that fits in a long when it peeked it, so reading it as
+    // a long allocates nothing. For other numbers, nextDouble() would round integers beyond 2^53.
+    if (reader.isNextLong()) {
+      return narrow(reader.nextLong());
+    }
     final @NotNull String literal = reader.nextString();
     if (isWrittenAsInteger(literal)) {
       final @NotNull Number integer = parseInteger(literal);
@@ -218,18 +218,16 @@ public final class JsonObjectDeserializer {
     return true;
   }
 
+  /** Only integers beyond the range of a long, and {@code -0}, get here. */
   private static @NotNull Number parseInteger(final @NotNull String literal) {
-    final long value;
-    if (literal.length() <= MAX_LENGTH_ALWAYS_FITS_LONG) {
-      value = Long.parseLong(literal);
-    } else {
-      final @NotNull BigInteger bigValue = new BigInteger(literal);
-      if (bigValue.bitLength() >= Long.SIZE) {
-        return bigValue;
-      }
-      value = bigValue.longValue();
+    final @NotNull BigInteger value = new BigInteger(literal);
+    if (value.bitLength() >= Long.SIZE) {
+      return value;
     }
+    return narrow(value.longValue());
+  }
 
+  private static @NotNull Number narrow(final long value) {
     final int intValue = (int) value;
     if (intValue == value) {
       return intValue;

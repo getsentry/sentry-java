@@ -351,6 +351,10 @@ public final class JsonObjectReader implements ObjectReader {
     return jsonReader.isLenient();
   }
 
+  boolean isNextLong() throws IOException {
+    return jsonReader.isNextLong();
+  }
+
   @NotNull
   String getPreviousPath() {
     return jsonReader.getPreviousPath();

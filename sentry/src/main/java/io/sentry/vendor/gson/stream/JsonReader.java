@@ -934,6 +934,19 @@ public class JsonReader implements Closeable {
    * @throws NumberFormatException if the next literal value cannot be parsed
    *     as a number, or exactly represented as a long.
    */
+  /**
+   * Returns true if the next token is an integer that {@link #nextLong()} returns without parsing
+   * its text again: one written without a fraction or exponent that fits in a long, except
+   * {@code -0}. Added by Sentry.
+   */
+  public boolean isNextLong() throws IOException {
+    int p = peeked;
+    if (p == PEEKED_NONE) {
+      p = doPeek();
+    }
+    return p == PEEKED_LONG;
+  }
+
   public long nextLong() throws IOException {
     int p = peeked;
     if (p == PEEKED_NONE) {

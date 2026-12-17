@@ -543,6 +543,25 @@ public final class JsonReaderTest extends TestCase {
     assertEquals(9223372036854775807L, reader.nextLong());
   }
 
+  public void testIsNextLong() throws IOException {
+    JsonReader reader = new JsonReader(reader(
+        "[0,-9223372036854775808,9223372036854775807,9223372036854775808,-0,1.0,1e2,\"1\"]"));
+    reader.beginArray();
+    assertTrue(reader.isNextLong());
+    assertTrue(reader.isNextLong());
+    assertEquals(0L, reader.nextLong());
+    assertTrue(reader.isNextLong());
+    assertEquals(-9223372036854775808L, reader.nextLong());
+    assertTrue(reader.isNextLong());
+    assertEquals(9223372036854775807L, reader.nextLong());
+    for (String notLong : Arrays.asList("9223372036854775808", "-0", "1.0", "1e2", "1")) {
+      assertFalse(reader.isNextLong());
+      assertEquals(notLong, reader.nextString());
+    }
+    assertFalse(reader.isNextLong());
+    reader.endArray();
+  }
+
   public void testLongLargerThanMaxLongThatWrapsAround() throws IOException {
     JsonReader reader = new JsonReader(reader("[22233720368547758070]"));
     reader.setLenient(true);

@@ -53,6 +53,14 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
+  fun `deserialize negative zero as int`() {
+    val actual = deserialize("-0")
+
+    assertThat(actual).isInstanceOf(Int::class.javaObjectType)
+    assertThat(actual).isEqualTo(0)
+  }
+
+  @Test
   fun `deserialize negative double`() {
     assertEquals(-3.14, deserialize("-3.14"))
   }
