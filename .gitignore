@@ -37,3 +37,6 @@ agents.lock
 
 # Warden local run logs
 .warden/logs/
+
+# decision-model-linter dependencies
+lint/node_modules/
