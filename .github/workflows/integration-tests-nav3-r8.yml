@@ -23,14 +23,14 @@ on:
       - 'sentry-android-integration-tests/*.gradle.kts'
       - 'sentry-android-integration-tests/*.properties'
       - '.github/workflows/integration-tests-nav3-r8.yml'
-      # Build settings, R8 flags, build logic, the Gradle version, and the version catalogs
-      # (Kotlin, AGP and its R8, Compose, Nav3, and the kotlinx.serialization matrix).
+      # Build settings, R8 flags, build logic, the Gradle version, the version catalog
+      # (Kotlin, AGP and its R8, Compose, and Nav3), and the kotlinx.serialization versions.
       - 'gradle.properties'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle/wrapper/**'
       - 'gradle/libs.versions.toml'
-      - 'gradle/dependency-matrix.versions.toml'
+      - 'gradle/kotlinx-serialization-versions.json'
       - 'buildSrc/**'
       - 'build-logic/**'
       # Utilities the mappers use to handle exceptions and filter sensitive arguments.

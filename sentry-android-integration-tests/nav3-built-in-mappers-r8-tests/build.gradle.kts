@@ -32,14 +32,6 @@ android {
 
 androidComponents.beforeVariants { it.enable = it.buildType == "release" }
 
-// If the device already has a copy of the app, for example from an interrupted run, the install in
-// connectedReleaseAndroidTest fails without failing the build, and the tests run against the old
-// copy. Uninstalling first prevents that. CI starts with a new emulator, so this only affects
-// local runs.
-tasks
-  .matching { it.name == "connectedReleaseAndroidTest" }
-  .configureEach { dependsOn(":nav3-built-in-mappers-r8-app:uninstallRelease") }
-
 dependencies {
   implementation(libs.androidx.test.ext.junit)
   implementation(libs.androidx.test.runner)

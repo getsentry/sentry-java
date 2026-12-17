@@ -1,3 +1,10 @@
+# Runs unit tests of our Android modules against several versions of their third-party
+# dependencies, as apps may use older or newer versions than the ones we compile against.
+#
+# Each job runs one Gradle task, which tests every version in a gradle/*-versions.json file. To
+# add a version or a matrix, see the DependencyMatrixPlugin KDoc.
+#
+# To run a job locally, use e.g. `./gradlew :sentry-compose:composeUiTest`.
 name: Android Integration Matrix
 
 on:
@@ -34,6 +41,10 @@ jobs:
           - name: sentry-compose Compose UI
             module: sentry-compose
             task: composeUiTest
+          # Runs every version in gradle/kotlinx-serialization-versions.json
+          - name: Nav3 kotlinx.serialization
+            module: sentry-android-navigation3
+            task: kotlinxSerializationTest
 
     steps:
       - name: Checkout Repo

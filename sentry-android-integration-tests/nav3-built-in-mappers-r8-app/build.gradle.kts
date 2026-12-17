@@ -1,4 +1,6 @@
 // Checks the built-in BackStackEntryMappers in R8-minified release builds. See README.md.
+import groovy.json.JsonSlurper
+
 plugins {
   id("com.android.application")
   alias(libs.plugins.kotlin.android)
@@ -10,12 +12,27 @@ plugins {
 
 val sentryVersion = libs.versions.sentry.get()
 
+// The unit tests in sentry-android-navigation3 run on the same versions, oldest first.
+val kotlinxVersions =
+  providers
+    .fileContents(
+      layout.settingsDirectory.file("../gradle/kotlinx-serialization-versions.json"),
+    )
+    .asText
+    .map { json ->
+      // An entry with pins is an object. The pins are for the unit tests' dependencies.
+      (JsonSlurper().parseText(json) as List<*>).map { entry ->
+        (if (entry is Map<*, *>) entry["version"] else entry) as String
+      }
+    }
+    .get()
+
 // Defaults to the oldest supported version, which has the fewest R8 rules. CI also runs the
 // check with -Pnav3CheckKotlinx=latestStable.
 val kotlinxVersion =
   when (val role = providers.gradleProperty("nav3CheckKotlinx").getOrElse("floor")) {
-    "floor" -> matrixLibs.versions.kotlinxSerialization.floor.get()
-    "latestStable" -> matrixLibs.versions.kotlinxSerialization.latestStable.get()
+    "floor" -> kotlinxVersions.first()
+    "latestStable" -> kotlinxVersions.last { '-' !in it }
     else -> error("nav3CheckKotlinx must be floor or latestStable, but was $role.")
   }
 
@@ -82,5 +99,5 @@ dependencies {
   implementation(libs.androidx.compose.ui)
 
   // Strict, so that no other dependency can raise the version the check runs against.
-  implementation(matrixLibs.kotlinxSerialization.core) { version { strictly(kotlinxVersion) } }
+  implementation(libs.kotlinx.serialization.core) { version { strictly(kotlinxVersion) } }
 }
