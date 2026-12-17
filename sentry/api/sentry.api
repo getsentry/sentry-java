@@ -364,10 +364,6 @@ public abstract interface class io/sentry/EventProcessor {
 	public fun process (Lio/sentry/protocol/SentryTransaction;Lio/sentry/Hint;)Lio/sentry/protocol/SentryTransaction;
 }
 
-public final class io/sentry/ExperimentalOptions {
-	public fun <init> (ZLio/sentry/protocol/SdkVersion;)V
-}
-
 public final class io/sentry/ExternalOptions {
 	public fun <init> ()V
 	public fun addBundleId (Ljava/lang/String;)V
@@ -2237,7 +2233,6 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getEnvelopeReader ()Lio/sentry/IEnvelopeReader;
 	public fun getEnvironment ()Ljava/lang/String;
 	public fun getEventProcessors ()Ljava/util/List;
-	public fun getExperimental ()Lio/sentry/ExperimentalOptions;
 	public fun getFatalLogger ()Lio/sentry/ILogger;
 	public fun getFeedbackOptions ()Lio/sentry/SentryFeedbackOptions;
 	public fun getFlushTimeoutMillis ()J
