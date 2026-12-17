@@ -38,30 +38,35 @@ import java.util.WeakHashMap
  *           ▼                   │ ON_RESUME,            │ register(),
  * ┌────────────────────┐        │ ON_PAUSE,             │ onBackStackUpdate(),
  * │ NavActivityWatcher │        │ ON_DESTROY            │ dispose()
- * │ (hides API level   │        │                       │
- * │  differences)      │        │                       │
+ * │                    │        │                       │
+ * │  hides API level   │        │                       │
+ * │  differences       │        │                       │
  * └─────────┬──────────┘        │                       │
  *           └───────────────────┼───────────────────────┘
  *                               ▼
  *               ┌──────────────────────────────┐
  *               │        NavRootEvents         │
+ *               │                              │
  *               │ turns Android's signals into │
- *               │ plain NavEvents, filling in  │
- *               │ the callbacks it didn't send │
+ *               │ plain NavEvents              │
  *               └───────────────┬──────────────┘
- *                               │ handle(NavEvent)
+ *                               │
+ *                        handle(NavEvent)
+ *                               │
  *                               ▼
  *               ┌──────────────────────────────┐
  *               │       NavRootSelector        │
- *               │ interprets each event into   │
- *               │ facts, derives selectedRoot, │─ traces event ──┐
- *               │ and passes both on           │                 │
- *               └───────────────┬──────────────┘                 ▼
- *                               │ handle(NavEvent,       ┌───────────────┐
- *                               │        selectedRoot)   │ NavRootTracer │
+ *               │                              │
+ *               │ interprets each event and    │
+ *               │ derives selectedRoot         │─ traces event ──┐
+ *               └───────────────┬──────────────┘                 │
+ *                               │                                ▼
+ *                handle(NavEvent, selectedRoot)          ┌───────────────┐
+ *                               │                        │ NavRootTracer │
  *                               ▼                        └───────────────┘
  *               ┌──────────────────────────────┐                 ▲
  *               │       NavRootPublisher       │                 │
+ *               │                              │                 │
  *               │ unpublishes the old nav      │─ traces change ─┘
  *               │ root's nav state and         │
  *               │ publishes the new one's      │
