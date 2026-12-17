@@ -351,6 +351,11 @@ public final class JsonObjectReader implements ObjectReader {
     return jsonReader.isLenient();
   }
 
+  @NotNull
+  String getPreviousPath() {
+    return jsonReader.getPreviousPath();
+  }
+
   @Override
   public void skipValue() throws IOException {
     jsonReader.skipValue();

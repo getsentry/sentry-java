@@ -169,6 +169,19 @@ class JsonObjectDeserializerTest {
   }
 
   @Test
+  fun `deserialize names the path of a number too large for a double`() {
+    val inObject = assertFailsWith<IOException> { deserialize("""{"a":{"b":1e400}}""") }
+    val inArray = assertFailsWith<IOException> { deserialize("""{"a":[1,1e400,2]}""") }
+
+    assertThat(inObject)
+      .hasMessageThat()
+      .isEqualTo("Number is too large for a double: 1e400 at path $.a.b")
+    assertThat(inArray)
+      .hasMessageThat()
+      .isEqualTo("Number is too large for a double: 1e400 at path $.a[1]")
+  }
+
+  @Test
   fun `deserialize 308 digit integer as exact big integer`() {
     val integer = "9".repeat(308)
 

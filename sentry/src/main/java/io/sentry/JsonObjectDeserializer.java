@@ -198,7 +198,8 @@ public final class JsonObjectDeserializer {
 
     final double value = Double.parseDouble(literal);
     if (!reader.isLenient() && Double.isInfinite(value)) {
-      throw new MalformedJsonException("Number is too large for a double: " + literal);
+      throw new MalformedJsonException(
+          "Number is too large for a double: " + literal + " at path " + reader.getPreviousPath());
     }
     final int intValue = (int) value;
     if (intValue == value) {
