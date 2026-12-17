@@ -1,5 +1,6 @@
 package io.sentry;
 
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.Deadline;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
@@ -174,7 +175,9 @@ public final class DefaultCompositePerformanceCollector implements CompositePerf
   private @NotNull ISentryExecutorService timerExecutorService() {
     // Without one injected, it's read when used: a collector created in the options callback
     // exists before Sentry.init creates the timer executor.
-    return timerExecutorService != null ? timerExecutorService : options.getTimerExecutorService();
+    return timerExecutorService != null
+        ? timerExecutorService
+        : LegacyOptionsBridge.timerExecutorOf(options);
   }
 
   @Override

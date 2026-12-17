@@ -100,6 +100,15 @@ public final class LegacyOptionsBridge {
   }
 
   /**
+   * The timer executor for code that can't have it injected on 8.x, such as a transaction created
+   * through the public {@code ISpanFactory}. Each caller needs a replacement in 9.0.
+   */
+  public static @NotNull ISentryExecutorService timerExecutorOf(
+      final @NotNull SentryOptions options) {
+    return options.getTimerExecutorService();
+  }
+
+  /**
    * The internal services already on {@code options}, for an {@link InternalIntegration} registered
    * without them and for a {@code Scopes} built through its public constructor. It creates nothing.
    */

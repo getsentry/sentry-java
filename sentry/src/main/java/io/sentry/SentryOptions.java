@@ -1636,7 +1636,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @return the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @Override
   @NotNull
@@ -1648,7 +1650,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @param timerExecutorService the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setTimerExecutorService(final @NotNull ISentryExecutorService timerExecutorService) {
