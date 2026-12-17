@@ -787,6 +787,78 @@ class SentryFrameMetricsCollectorTest {
     assertEquals(0, resultAfter.framesContributingToDelayCount)
   }
 
+  @Test
+  fun `getFramesDelay handles buffer growth, wrap-around, and 3600-frame cap`() {
+    val buildInfo =
+      mock<BuildInfoProvider> { whenever(it.sdkInfoVersion).thenReturn(Build.VERSION_CODES.O) }
+    val collector = fixture.getSut(context, buildInfo)
+    val listener =
+      collector.getProperty<Window.OnFrameMetricsAvailableListener>("frameMetricsAvailableListener")
+
+    collector.startCollection(mock())
+
+    val window = createMockWindow()
+    val frameDuration = TimeUnit.MILLISECONDS.toNanos(25)
+    val step = TimeUnit.MILLISECONDS.toNanos(30)
+    var t = TimeUnit.MINUTES.toNanos(10)
+
+    fun emitDelayedFrame(vsyncNanos: Long) {
+      val fm =
+        createMockFrameMetrics(
+          extraCpuDurationNanos = frameDuration,
+          intendedVsyncTimestampNanos = vsyncNanos,
+        )
+      listener.onFrameMetricsAvailable(window, fm, 0)
+    }
+
+    // 1. Emit 50 frames (< initial capacity 64) at t0
+    val batch1Start = t
+    repeat(50) {
+      emitDelayedFrame(t)
+      t += step
+    }
+
+    // 2. Jump > 5 minutes so all 50 frames prune (head advances to 50)
+    t = batch1Start + TimeUnit.MINUTES.toNanos(6)
+    val batch2Start = t
+    // Emit 80 frames: wraps around capacity 64 (head=50) and triggers grow() while wrapped
+    repeat(80) {
+      emitDelayedFrame(t)
+      t += step
+    }
+    val batch2End = t + frameDuration
+
+    // Old batch1 frames must be pruned; all 80 wrapped batch2 frames must be queryable
+    assertEquals(
+      0,
+      collector.getFramesDelay(batch1Start, batch1Start + 50 * step).framesContributingToDelayCount,
+    )
+    val batch2Result = collector.getFramesDelay(batch2Start, batch2End)
+    assertEquals(80, batch2Result.framesContributingToDelayCount)
+    assertTrue(batch2Result.delaySeconds > 0)
+
+    // Boundary queries: strictly before, strictly after, and exact endNanos boundary
+    assertEquals(0, collector.getFramesDelay(0, batch2Start).framesContributingToDelayCount)
+    assertEquals(
+      0,
+      collector.getFramesDelay(batch2End, batch2End + step).framesContributingToDelayCount,
+    )
+
+    // 3. Emit 3,600 more frames within 5 minutes (total 3,680 attempted -> capped at 3,600)
+    repeat(3600) {
+      emitDelayedFrame(t)
+      t += step
+    }
+    val cappedResult = collector.getFramesDelay(batch2Start, t + frameDuration)
+    assertEquals(3600, cappedResult.framesContributingToDelayCount)
+
+    // 4. Jump > 5 minutes so capped buffer prunes and accepts new frames again
+    val batch3Start = t + TimeUnit.MINUTES.toNanos(6)
+    emitDelayedFrame(batch3Start)
+    val batch3Result = collector.getFramesDelay(batch3Start, batch3Start + frameDuration * 2)
+    assertEquals(1, batch3Result.framesContributingToDelayCount)
+  }
+
   private fun createMockWindow(refreshRate: Float = 60F): Window {
     val mockWindow = mock<Window>()
     val mockDisplay = mock<Display>()

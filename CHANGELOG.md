@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Android: Reduce per-frame CPU and allocation overhead in frame metrics collection by replacing `ConcurrentSkipListSet` with ring buffers ([#6933](https://github.com/getsentry/sentry-java/pull/6933))
+
 ### Fixes
 
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
