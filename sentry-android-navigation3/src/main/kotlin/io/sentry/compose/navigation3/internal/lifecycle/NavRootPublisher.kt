@@ -16,17 +16,26 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the globally
- * shared [IScope].
+ * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the Android
+ * SDK's globally shared [IScope].
  *
- * Every callback is handled the same way: record what changed in [NavRootSelector], then make the
- * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
- * what it is and why.
+ * **The nav state publishing subsystem**
  *
- * Here's how it fits between the `SentryNavEffect`s and the scope:
+ * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only
+ * `SentryNavEffect` in the host app's process. In reality, however, a host app might have multiple
+ * `SentryNavEffects` active at the same time.
+ *
+ * Under the hood, `NavScopes` ensures that simultaneously active `SentryNavEffect`s don't interfere
+ * with one another by allowing at most one effect to publish to the globally shared `IScope` at a
+ * time. The nav publishing subsystem owns most of that coordinating logic, including the rules for
+ * deciding which effect can publish and when.
+ *
+ * Here are the moving parts:
  * ```text
- *  Activity callbacks      Nav root's           NavScopes, one per
- *   (every Activity)        lifecycle            SentryNavEffect
+ *                        Signal sources
+ *
+ *  Activity callbacks       Nav root's           SentryNavEffect
+ *   (every Activity)        lifecycle            (via NavScopes)
  *           │                   │                       │
  *           ▼                   │ ON_RESUME,            │ register(),
  * ┌────────────────────┐        │ ON_PAUSE,             │ onBackStackUpdate(),
@@ -54,31 +63,15 @@ import java.util.WeakHashMap
  *               │    nav data and publish nav  │ traces ───▶│   NavRootTracer   │
  *               │    data for the new one      │            └───────────────────┘
  *               └───────────────┬──────────────┘
- *                               │ publishTo, unpublishFrom,
- *                               │ retryTransactionPublication
- *                               ▼
- *               ┌──────────────────────────────┐
- *               │       IStagedNavState        │
- *               │      (one per nav root,      │
- *               │      inside NavScopes)       │
- *               └───────────────┬──────────────┘
- *                               │ sets or clears its
- *                               │ nav state in the scope
- *              ┌────────────────┴──────────────┐
- *              ▼                               ▼
- *     ┌──────────────────┐          ┌──────────────────────┐
- *     │  StagedNavData   │          │ StagedNavTransaction │
- *     │ screen, context  │          │ request, transaction │
- *     └────────┬─────────┘          └──────────┬───────────┘
- *              └────────────────┬──────────────┘
+ *                               │
  *                               ▼
  *                         shared IScope
  * ```
  *
- * **Exceptions**
+ * Every event is handled the same way: record what changed in [NavRootSelector], then ensure the
+ * shared `IScope` reflects the current [selectedRoot][NavRootSelector.selectedRoot].
  *
- * Publishing calls the host app's scope observers, which can throw anything. That propagates to the
- * caller. What changed is recorded first, so the next callback is handled as usual.
+ * See the package README for details about the selection policy and its rationales.
  *
  * **Thread safety**
  *
