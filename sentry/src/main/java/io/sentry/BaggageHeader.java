@@ -14,9 +14,15 @@ public final class BaggageHeader {
   @Nullable
   public static BaggageHeader fromBaggageAndOutgoingHeader(
       final @NotNull Baggage baggage, final @Nullable List<String> outgoingBaggageHeaders) {
-    final Baggage thirdPartyBaggage =
-        Baggage.fromHeader(outgoingBaggageHeaders, true, baggage.logger);
-    String headerValue = baggage.toHeaderString(thirdPartyBaggage.getThirdPartyHeader());
+    final @Nullable String thirdPartyHeader;
+    if (outgoingBaggageHeaders == null || outgoingBaggageHeaders.isEmpty()) {
+      thirdPartyHeader = null;
+    } else {
+      final Baggage thirdPartyBaggage =
+          Baggage.fromHeader(outgoingBaggageHeaders, true, baggage.logger);
+      thirdPartyHeader = thirdPartyBaggage.getThirdPartyHeader();
+    }
+    String headerValue = baggage.toHeaderString(thirdPartyHeader);
 
     if (headerValue.isEmpty()) {
       return null;

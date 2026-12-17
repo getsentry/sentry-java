@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Avoid per-request regex compilation in trace propagation / network detail matching and cache frozen `Baggage` header strings ([#6940](https://github.com/getsentry/sentry-java/pull/6940))
+
 ### Fixes
 
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))

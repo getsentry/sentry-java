@@ -30,5 +30,15 @@ class TracePropagationTargetsTest {
   @Test
   fun `ignores broken regex`() {
     assertFalse(PropagationTargetsUtils.contain(listOf("AABB???"), "http://some.api.com/"))
+    // Second call hits the cached invalid-pattern sentinel
+    assertFalse(PropagationTargetsUtils.contain(listOf("AABB???"), "http://some.api.com/"))
+  }
+
+  @Test
+  fun `wildcard default target matches normal urls and preserves newline non-matching`() {
+    val origins = listOf(".*")
+    assertTrue(PropagationTargetsUtils.contain(origins, "https://api.example.com/v1/orders"))
+    assertFalse(PropagationTargetsUtils.contain(origins, "https://api.example.com/\nfoo"))
+    assertFalse(PropagationTargetsUtils.contain(origins, "https://api.example.com/\rfoo"))
   }
 }
