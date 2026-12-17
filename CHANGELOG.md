@@ -38,9 +38,9 @@
 
 - Nav3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
 - Nav3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
-- Android: In `beforeSend` and `beforeSendTransaction`, integers that don't fit in an `Int` are now a `Long` or `BigInteger` instead of a `Double` in the contexts, extras, and breadcrumbs of events and transactions read from disk ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
-  - This affects ANRs, tombstones, native crashes, and events that hybrid SDKs hand to the Android SDK through its outbox
-  - Update any callback that casts these values to `Double`, as the event or transaction is dropped if the cast throws
+- Android: Integers that don't fit in an `Int` are now a `Long` or `BigInteger` instead of a `Double` when the SDK reads them from disk: in the contexts, extras, and breadcrumbs of events and transactions, and in the breadcrumbs of the replay of the previous app run ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
+  - This affects ANRs, tombstones, native crashes, events that hybrid SDKs hand to the Android SDK through its outbox, and the replay of the previous app run
+  - `beforeSend`, `beforeSendTransaction`, `beforeSendReplay`, and event processors see the new types. If one of them casts these values to `Double`, the cast throws and the event, transaction, or replay is dropped. Read them as a `Number` instead
 
 ### Improvements
 
@@ -48,7 +48,7 @@
 
 ### Fixes
 
-- Android: Keep integers beyond 2^53, such as large IDs, exact in the contexts, extras, and breadcrumbs of events and transactions read from disk, such as ANRs, tombstones, and native crashes, instead of rounding them ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
+- Android: Keep integers beyond 2^53, such as large IDs, exact in the contexts, extras, and breadcrumbs of events and transactions read from disk, such as ANRs, tombstones, and native crashes, and in the breadcrumbs of the replay of the previous app run, instead of rounding them ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
 - Apollo: Keep integers beyond 2^53 exact in the variables of failed GraphQL requests when `dataCollection` excludes the document, instead of rounding them ([#6953](https://github.com/getsentry/sentry-java/pull/6953))
 - Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
