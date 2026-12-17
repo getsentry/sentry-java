@@ -696,6 +696,7 @@ public final class ExternalOptions {
     this.globalHubMode = globalHubMode;
   }
 
+  @ApiStatus.Experimental
   public @Nullable Boolean isGlobalHubMode() {
     return globalHubMode;
   }
