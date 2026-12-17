@@ -123,6 +123,29 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
   }
 
   @Test
+  fun `when the cache dir was cleared, does not report the latest exit again`() {
+    val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
+    File(fixture.options.cacheDirPath!!).deleteRecursively()
+    fixture.addAppExitInfo(timestamp = oldTimestamp)
+
+    fixture.register(integration)
+
+    verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
+  }
+
+  @Test
+  fun `when an older SDK marked the latest exit as reported in the cache dir, does not capture events`() {
+    val integration = fixture.getSut(tmpDir, lastReportedTimestamp = null)
+    File(fixture.options.cacheDirPath!!, config.lastReportedFileName)
+      .writeText(oldTimestamp.toString())
+    fixture.addAppExitInfo(timestamp = oldTimestamp)
+
+    fixture.register(integration)
+
+    verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
+  }
+
+  @Test
   fun `when no exits have ever been reported, captures events`() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = null)
     fixture.addAppExitInfo(timestamp = oldTimestamp)
@@ -442,6 +465,7 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
         setLogger(this@ApplicationExitTestFixture.logger)
         isDebug = true
         cacheDirPath = dir?.newFolder()?.absolutePath
+        exitMarkersDirPath = dir?.newFolder()?.absolutePath
         config.setEnabledFlag(this, enabled)
         this.flushTimeoutMillis = flushTimeoutMillis
         this.sessionFlushTimeoutMillis = sessionFlushTimeoutMillis
@@ -457,9 +481,8 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
             if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
           )
           .buildForTest()
-      options.cacheDirPath?.let { cacheDir ->
-        File(cacheDir).mkdirs()
-        lastReportedFile = File(cacheDir, config.lastReportedFileName)
+      options.exitMarkersDirPath?.let { exitMarkersDir ->
+        lastReportedFile = File(exitMarkersDir, config.lastReportedFileName)
         lastReportedFile.writeText(lastReportedTimestamp.toString())
       }
       whenever(scopes.captureEvent(any(), anyOrNull<Hint>())).thenAnswer { invocation ->

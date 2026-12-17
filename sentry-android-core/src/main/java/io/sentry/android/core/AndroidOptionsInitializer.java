@@ -154,6 +154,8 @@ final class AndroidOptionsInitializer {
     ManifestMetadataReader.applyMetadata(finalContext, options, buildInfoProvider);
 
     options.setCacheDirPath(getCacheDir(finalContext).getAbsolutePath());
+    options.setExitMarkersDirPath(
+        AndroidEnvelopeCache.getExitMarkersDir(finalContext).getAbsolutePath());
 
     AnrProfileRotationHelper.rotate();
 

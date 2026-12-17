@@ -557,7 +557,10 @@ public final class SentryNdkCrashService extends Service {
         if (mergedEnvelope != null) {
           // native keeps the envelope for the next launch until it is sent
           try {
-            writeLastTombstoneMarker(envelope, mergedEnvelope.tombstoneTimestamp);
+            writeLastTombstoneMarkers(
+                AndroidEnvelopeCache.getExitMarkersDir(this),
+                envelope,
+                mergedEnvelope.tombstoneTimestamp);
           } catch (IOException e) {
             options.getLogger().log(SentryLevel.DEBUG, e, "Failed to write the tombstone marker.");
           }
@@ -751,15 +754,28 @@ public final class SentryNdkCrashService extends Service {
   }
 
   // workers for concurrent crashes must not move the marker back
-  private static synchronized void writeLastTombstoneMarker(
-      final @NotNull File envelopeFile, final long timestamp) throws IOException {
+  private static synchronized void writeLastTombstoneMarkers(
+      final @NotNull File exitMarkersDir, final @NotNull File envelopeFile, final long timestamp)
+      throws IOException {
+    if (!FileUtils.createDirectory(exitMarkersDir)) {
+      throw new IOException("Failed to create " + exitMarkersDir.getPath());
+    }
+    writeLastTombstoneMarker(
+        new File(exitMarkersDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT), timestamp);
+
+    // SDK versions before 9.0.0 read the marker from the cache dir, so a downgrade must not report
+    // this tombstone again
     final @Nullable File runDir = envelopeFile.getParentFile();
     final @Nullable File nativeDir = runDir != null ? runDir.getParentFile() : null;
     final @Nullable File cacheDir = nativeDir != null ? nativeDir.getParentFile() : null;
-    if (cacheDir == null) {
-      return;
+    if (cacheDir != null) {
+      writeLastTombstoneMarker(
+          new File(cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT), timestamp);
     }
-    final File marker = new File(cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT);
+  }
+
+  private static void writeLastTombstoneMarker(final @NotNull File marker, final long timestamp)
+      throws IOException {
     final @Nullable String lastTimestamp = FileUtils.readText(marker);
     try {
       if (lastTimestamp != null && Long.parseLong(lastTimestamp.trim()) >= timestamp) {

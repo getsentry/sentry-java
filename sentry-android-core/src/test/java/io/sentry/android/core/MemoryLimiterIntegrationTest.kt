@@ -84,6 +84,7 @@ class MemoryLimiterIntegrationTest {
         setLogger(this@Fixture.logger)
         isDebug = true
         cacheDirPath = dir?.newFolder()?.absolutePath
+        exitMarkersDirPath = dir?.newFolder()?.absolutePath
         // Nothing ever releases these latches here, so every wait would run to its timeout.
         flushTimeoutMillis = 0L
         sessionFlushTimeoutMillis = 0L
@@ -98,18 +99,18 @@ class MemoryLimiterIntegrationTest {
           )
           .buildForTest()
 
-      options.cacheDirPath?.let { cacheDirPath ->
-        val cacheDir = File(cacheDirPath).also { it.mkdirs() }
+      options.exitMarkersDirPath?.let { exitMarkersDirPath ->
+        val exitMarkersDir = File(exitMarkersDirPath)
         lastReportedMemoryLimiterFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT).apply {
             writeText(lastReportedTimestamp.toString())
           }
         lastReportedAnrFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_ANR_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_ANR_REPORT).apply {
             writeText(anrReportedTimestamp.toString())
           }
         lastReportedTombstoneFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT).apply {
             writeText(tombstoneReportedTimestamp.toString())
           }
       }
