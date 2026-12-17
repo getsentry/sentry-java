@@ -117,6 +117,16 @@ class DataCollectionTest {
   }
 
   @Test
+  fun `hostname false is distinct from unset`() {
+    val dataCollection = DataCollection()
+
+    dataCollection.hostName = false
+
+    assertThat(dataCollection.hostName).isFalse()
+    assertThat(dataCollection.isExplicitlyConfigured()).isTrue()
+  }
+
+  @Test
   fun `nested HTTP header override marks configuration explicit`() {
     val dataCollection = DataCollection()
     val behavior = KeyValueCollectionBehavior.denyList("authorization")

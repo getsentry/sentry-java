@@ -332,6 +332,11 @@ public final class ExternalOptions {
       dataCollection.setFilePaths(filePaths);
     }
 
+    final Boolean hostName = propertiesProvider.getBooleanProperty("data-collection.host-name");
+    if (hostName != null) {
+      dataCollection.setHostName(hostName);
+    }
+
     return dataCollection.isExplicitlyConfigured() ? dataCollection : null;
   }
 

@@ -26,6 +26,7 @@ class DataCollectionResolverTest {
     assertThat(resolver.isUserInfo).isTrue()
     assertThat(resolver.isDatabaseQueryData).isTrue()
     assertThat(resolver.isFilePaths).isTrue()
+    assertThat(resolver.isHostName).isTrue()
     assertThat(resolver.isGraphqlDocument).isTrue()
     assertThat(resolver.isGraphqlVariables).isTrue()
   }
@@ -37,6 +38,7 @@ class DataCollectionResolverTest {
         dataCollection.setUserInfo(false)
         dataCollection.setDatabaseQueryData(false)
         dataCollection.setFilePaths(false)
+        dataCollection.hostName = false
         dataCollection.graphql.setDocument(false)
         dataCollection.graphql.setVariables(false)
       }
@@ -44,8 +46,44 @@ class DataCollectionResolverTest {
     assertThat(options.dataCollectionResolver.isUserInfo).isFalse()
     assertThat(options.dataCollectionResolver.isDatabaseQueryData).isFalse()
     assertThat(options.dataCollectionResolver.isFilePaths).isFalse()
+    assertThat(options.dataCollectionResolver.isHostName).isFalse()
     assertThat(options.dataCollectionResolver.isGraphqlDocument).isFalse()
     assertThat(options.dataCollectionResolver.isGraphqlVariables).isFalse()
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `legacy hostname opt out applies when the new setting is unset or cleared`() {
+    val options = SentryOptions().apply { isAttachServerName = false }
+
+    assertThat(options.dataCollection.hostName).isNull()
+    assertThat(options.dataCollectionResolver.isHostName).isFalse()
+
+    options.dataCollection.hostName = true
+    assertThat(options.isAttachServerName).isTrue()
+
+    options.dataCollection.hostName = null
+    assertThat(options.isAttachServerName).isFalse()
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `explicit hostname setting takes precedence in either setter order`() {
+    for (enabled in listOf(false, true)) {
+      val legacyFirst =
+        SentryOptions().apply {
+          isAttachServerName = !enabled
+          dataCollection.hostName = enabled
+        }
+      val legacyLast =
+        SentryOptions().apply {
+          dataCollection.hostName = enabled
+          isAttachServerName = !enabled
+        }
+
+      assertThat(legacyFirst.dataCollectionResolver.isHostName).isEqualTo(enabled)
+      assertThat(legacyLast.dataCollectionResolver.isHostName).isEqualTo(enabled)
+    }
   }
 
   @Test

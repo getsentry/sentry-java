@@ -34,6 +34,16 @@ public final class DataCollectionResolver {
     return explicitOrDefault(options.getDataCollection().getFilePaths(), true);
   }
 
+  public boolean isHostName() {
+    final @Nullable Boolean hostName = options.getDataCollection().getHostName();
+    if (hostName != null) {
+      return hostName;
+    }
+    return explicitOrDefault(
+        options.getLegacyAttachServerName(),
+        options.getDataCollectionProfile() == DataCollectionProfile.CORE);
+  }
+
   public boolean isGraphqlDocument() {
     return explicitOrDefault(options.getDataCollection().getGraphql().getDocument(), true);
   }

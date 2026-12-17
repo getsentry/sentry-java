@@ -159,7 +159,7 @@ public final class MainEventProcessor implements SentryEventProcessor {
       event.setServerName(options.getServerName());
     }
 
-    if (options.isAttachServerName() && event.getServerName() == null) {
+    if (options.getDataCollectionResolver().isHostName() && event.getServerName() == null) {
       event.setServerName(options.getHostnameCache().getHostname());
     }
   }

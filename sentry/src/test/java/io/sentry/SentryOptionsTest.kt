@@ -102,6 +102,7 @@ class SentryOptionsTest {
       SentryOptions().apply {
         dataCollection.setUserInfo(false)
         dataCollection.cookies = KeyValueCollectionBehavior.allowList("safe")
+        dataCollection.hostName = false
       }
     val externalOptions =
       ExternalOptions().apply {
@@ -114,6 +115,7 @@ class SentryOptionsTest {
     assertThat(options.dataCollection.cookies)
       .isEqualTo(KeyValueCollectionBehavior.allowList("safe"))
     assertThat(options.dataCollection.graphql.variables).isFalse()
+    assertThat(options.dataCollection.hostName).isFalse()
   }
 
   @Test
@@ -130,6 +132,7 @@ class SentryOptionsTest {
         graphql.setVariables(false)
         setDatabaseQueryData(false)
         setFilePaths(false)
+        hostName = false
       }
     val options = SentryOptions()
 
@@ -150,6 +153,7 @@ class SentryOptionsTest {
     assertThat(options.dataCollection.graphql.variables).isFalse()
     assertThat(options.dataCollection.databaseQueryData).isFalse()
     assertThat(options.dataCollection.filePaths).isFalse()
+    assertThat(options.dataCollectionResolver.isHostName).isFalse()
   }
 
   @Test

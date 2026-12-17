@@ -1,6 +1,7 @@
 package io.sentry.android.core
 
 import com.google.common.truth.Truth.assertThat
+import io.sentry.DataCollection
 import io.sentry.ITransactionProfiler
 import io.sentry.NoOpTransactionProfiler
 import io.sentry.protocol.DebugImage
@@ -120,6 +121,26 @@ class SentryAndroidOptionsTest {
     sentryOptions.logcatLogCaptureEnabled = true
 
     assertThat(sentryOptions.logcatLogCaptureEnabled).isTrue()
+  }
+
+  @Test
+  fun `hostname collection defaults to disabled when data collection is replaced`() {
+    val options = SentryAndroidOptions()
+    options.dataCollection.hostName = true
+    assertThat(options.dataCollectionResolver.isHostName).isTrue()
+
+    options.dataCollection = DataCollection()
+
+    assertThat(options.dataCollectionResolver.isHostName).isFalse()
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `legacy hostname opt in overrides the Android default`() {
+    val options = SentryAndroidOptions().apply { isAttachServerName = true }
+
+    assertThat(options.dataCollection.hostName).isNull()
+    assertThat(options.dataCollectionResolver.isHostName).isTrue()
   }
 
   @Test

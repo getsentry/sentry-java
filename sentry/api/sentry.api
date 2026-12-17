@@ -323,6 +323,7 @@ public final class io/sentry/DataCollection {
 	public fun getDatabaseQueryData ()Ljava/lang/Boolean;
 	public fun getFilePaths ()Ljava/lang/Boolean;
 	public fun getGraphql ()Lio/sentry/DataCollection$Graphql;
+	public fun getHostName ()Ljava/lang/Boolean;
 	public fun getHttpBodies ()Ljava/util/Set;
 	public fun getHttpHeaders ()Lio/sentry/DataCollection$HttpHeaders;
 	public fun getUrlQueryParams ()Lio/sentry/KeyValueCollectionBehavior;
@@ -330,6 +331,7 @@ public final class io/sentry/DataCollection {
 	public fun setCookies (Lio/sentry/KeyValueCollectionBehavior;)V
 	public fun setDatabaseQueryData (Ljava/lang/Boolean;)V
 	public fun setFilePaths (Ljava/lang/Boolean;)V
+	public fun setHostName (Ljava/lang/Boolean;)V
 	public fun setHttpBodies (Ljava/util/Set;)V
 	public fun setUrlQueryParams (Lio/sentry/KeyValueCollectionBehavior;)V
 	public fun setUserInfo (Ljava/lang/Boolean;)V

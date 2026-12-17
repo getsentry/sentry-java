@@ -60,7 +60,6 @@ class MainEventProcessorTest {
     ): MainEventProcessor {
       sentryOptions.isAttachThreads = attachThreads
       sentryOptions.isAttachStacktrace = attachStackTrace
-      sentryOptions.isAttachServerName = true
       sentryOptions.environment = environment
       sentryOptions.serverName = serverName
       sentryOptions.setModulesLoader { modules }
@@ -408,6 +407,16 @@ class MainEventProcessorTest {
   }
 
   @Test
+  fun `does not attach the local hostname when hostname collection is disabled`() {
+    fixture.sentryOptions.dataCollection.hostName = false
+    val processor = fixture.getSut(serverName = null, host = "aHost")
+
+    val event = processor.process(SentryEvent(), Hint())
+
+    assertThat(event.serverName).isNull()
+  }
+
+  @Test
   fun `sets servername to null if retrieving takes longer time`() {
     val processor = fixture.getSut(serverName = null, host = "aHost", resolveHostDelay = 2000)
     val event = SentryEvent()
@@ -461,7 +470,8 @@ class MainEventProcessorTest {
   }
 
   @Test
-  fun `Server name is set on transaction`() {
+  fun `explicit server name is set on transaction when hostname collection is disabled`() {
+    fixture.sentryOptions.dataCollection.hostName = false
     val processor = fixture.getSut(serverName = "optionsHost")
 
     var transaction = SentryTransaction(fixture.sentryTracer)

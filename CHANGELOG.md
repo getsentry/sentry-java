@@ -18,6 +18,14 @@
   - The schedule and time zone from code replace the ones set for the monitor in Sentry, on every check-in that sends a monitor config.
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
 
+### Features
+
+- Core: Add `dataCollection.hostName` and deprecate `attachServerName` ([#6962](https://github.com/getsentry/sentry-java/pull/6962))
+  - Use `options.getDataCollection().setHostName(...)` in Java or `options.dataCollection.hostName` in Kotlin. In Spring Boot, prefer `sentry.data-collection.host-name` over `sentry.attach-server-name`.
+  - Existing `attachServerName` settings continue to work when `dataCollection.hostName` is unset. When both are set, `dataCollection.hostName` takes precedence.
+  - Use `data-collection.host-name` in `sentry.properties` or `SENTRY_DATA_COLLECTION_HOST_NAME` in the environment when external configuration is enabled.
+  - Automatic hostname collection stays enabled by default on JVM and disabled on Android. Explicitly set server names are unaffected.
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
