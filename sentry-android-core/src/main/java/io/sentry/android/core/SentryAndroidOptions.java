@@ -343,10 +343,8 @@ public final class SentryAndroidOptions extends SentryOptions {
     setSentryClientName(BuildConfig.SENTRY_ANDROID_SDK_NAME + "/" + BuildConfig.VERSION_NAME);
     setSdkVersion(createSdkVersion());
     setAttachServerName(false);
-    // devices are offline more often than servers, so keep more envelopes on disk. The queue size
-    // matches it, so the transport queue and the dedupe of in-flight cached files fit the cache
+    // devices are offline more often than servers, so keep more envelopes on disk
     setMaxCacheItems(DEFAULT_MAX_CACHE_ITEMS);
-    setMaxQueueSize(DEFAULT_MAX_CACHE_ITEMS);
   }
 
   private @NotNull SdkVersion createSdkVersion() {

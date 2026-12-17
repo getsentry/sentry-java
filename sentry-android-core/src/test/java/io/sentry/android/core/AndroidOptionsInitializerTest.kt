@@ -898,7 +898,7 @@ class AndroidOptionsInitializerTest {
     )
     val outboxDir = File(fixture.sentryOptions.outboxPath!!)
     outboxDir.mkdirs()
-    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).writeText("crash.envelope")
+    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).createNewFile()
 
     val sendIntegrations =
       fixture.sentryOptions.integrations.filterIsInstance<SendCachedEnvelopeIntegration>()

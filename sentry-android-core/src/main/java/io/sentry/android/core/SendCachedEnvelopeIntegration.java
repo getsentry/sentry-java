@@ -11,7 +11,6 @@ import io.sentry.NoOpSentryExecutorService;
 import io.sentry.SendCachedEnvelopeFireAndForgetIntegration;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.android.core.cache.AndroidEnvelopeCache.StartupCrashMarker;
 import io.sentry.internal.InternalIntegration;
 import io.sentry.internal.InternalServices;
 import io.sentry.internal.LegacyOptionsBridge;
@@ -37,7 +36,8 @@ final class SendCachedEnvelopeIntegration
 
   private final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory
       factory;
-  private final @NotNull LazyEvaluator<StartupCrashMarker> startupCrashMarkerEvaluator;
+  private final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator;
+  private final @NotNull CountDownLatch priorityFilesProcessed;
   private final AtomicBoolean startupCrashHandled = new AtomicBoolean(false);
   private @Nullable IConnectionStatusProvider connectionStatusProvider;
   private @Nullable IScopes scopes;
@@ -49,9 +49,18 @@ final class SendCachedEnvelopeIntegration
 
   public SendCachedEnvelopeIntegration(
       final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory factory,
-      final @NotNull LazyEvaluator<StartupCrashMarker> startupCrashMarkerEvaluator) {
+      final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator) {
+    this(factory, startupCrashMarkerEvaluator, new CountDownLatch(1));
+  }
+
+  public SendCachedEnvelopeIntegration(
+      final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory factory,
+      final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator,
+      final @NotNull CountDownLatch priorityFilesProcessed) {
     this.factory = Objects.requireNonNull(factory, "SendFireAndForgetFactory is required");
     this.startupCrashMarkerEvaluator = startupCrashMarkerEvaluator;
+    this.priorityFilesProcessed =
+        Objects.requireNonNull(priorityFilesProcessed, "priorityFilesProcessed is required");
   }
 
   /**
@@ -108,17 +117,6 @@ final class SendCachedEnvelopeIntegration
   private void sendCachedEnvelopes(
       final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
-      // startupCrashMarkerEvaluator remains the same on subsequent runs, let's ensure we only block
-      // on the very first execution (=app start)
-      final @NotNull StartupCrashMarker startupCrashMarker = startupCrashMarkerEvaluator.getValue();
-      final boolean blockOnStartupCrash =
-          startupCrashMarker.exists() && startupCrashHandled.compareAndSet(false, true);
-      final @Nullable String startupCrashFileName =
-          blockOnStartupCrash ? startupCrashMarker.getEnvelopeFileName() : null;
-      // released once the named startup crash envelope is handled, or once the whole directory is
-      // sent for an empty legacy marker
-      final CountDownLatch startupCrashSent = new CountDownLatch(1);
-
       final Future<?> future =
           executorService.submit(() -> {
             try {
@@ -163,26 +161,23 @@ final class SendCachedEnvelopeIntegration
                 return;
               }
 
-              if (startupCrashFileName != null) {
-                // Only AndroidEnvelopeCache writes a named startup_crash marker, for a file in
-                // cache/. If the file is missing (already delivered before process death or
-                // evicted), don't block init on draining the rest of the cache.
-                sender.sendFile(startupCrashFileName);
-                startupCrashSent.countDown();
-              }
               sender.send();
             } catch (Throwable e) {
               options.getLogger().log(SentryLevel.ERROR, "Failed trying to send cached events.", e);
             } finally {
-              startupCrashSent.countDown();
+              priorityFilesProcessed.countDown();
             }
           });
 
-      // a cancelled task never runs, so there's nothing to wait for
-      if (blockOnStartupCrash && !future.isCancelled()) {
+      // startupCrashMarkerEvaluator remains true on subsequent runs, let's ensure we only block on
+      // the very first execution (=app start). A cancelled task never runs, so there's nothing to
+      // wait for.
+      if (startupCrashMarkerEvaluator.getValue()
+          && startupCrashHandled.compareAndSet(false, true)
+          && !future.isCancelled()) {
         options.getLogger().log(SentryLevel.DEBUG, "Startup Crash marker exists, blocking flush.");
         try {
-          if (!startupCrashSent.await(
+          if (!priorityFilesProcessed.await(
               options.getStartupCrashFlushTimeoutMillis(), TimeUnit.MILLISECONDS)) {
             options
                 .getLogger()
