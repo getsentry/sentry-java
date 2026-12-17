@@ -9,6 +9,13 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class DataCollectionResolver {
 
+  /** Identifies the SDK whose Data Collection defaults apply. */
+  @ApiStatus.Internal
+  public enum DataCollectionProfile {
+    CORE,
+    ANDROID
+  }
+
   private final @NotNull SentryOptions options;
 
   DataCollectionResolver(final @NotNull SentryOptions options) {

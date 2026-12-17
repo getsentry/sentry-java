@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
+import io.sentry.DataCollectionResolver.DataCollectionProfile;
 import io.sentry.Hint;
 import io.sentry.HybridSdkApi;
 import io.sentry.IScope;
@@ -351,6 +352,12 @@ public final class SentryAndroidOptions extends SentryOptions {
     sdkVersion.addPackage("maven:io.sentry:sentry-android-core", version);
 
     return sdkVersion;
+  }
+
+  @Override
+  @ApiStatus.Internal
+  protected @NotNull DataCollectionProfile getDataCollectionProfile() {
+    return DataCollectionProfile.ANDROID;
   }
 
   /**

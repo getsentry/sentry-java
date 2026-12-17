@@ -1,6 +1,7 @@
 package io.sentry;
 
 import com.jakewharton.nopen.annotation.Open;
+import io.sentry.DataCollectionResolver.DataCollectionProfile;
 import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
 import io.sentry.cache.IEnvelopeCache;
@@ -1816,6 +1817,11 @@ public class SentryOptions implements RateLimiterConfig {
   @ApiStatus.Internal
   public @NotNull DataCollectionResolver getDataCollectionResolver() {
     return dataCollectionResolver;
+  }
+
+  @ApiStatus.Internal
+  protected @NotNull DataCollectionProfile getDataCollectionProfile() {
+    return DataCollectionProfile.CORE;
   }
 
   /**
