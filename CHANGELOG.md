@@ -9,6 +9,19 @@
 
 ## Unreleased
 
+### Fixes
+
+- Core: Send outbox attachments, such as NDK minidumps and feedback screenshots, in the same envelope as their event, transaction or feedback, so `beforeSend`, event processors and sampling drop them together with it. Grouped attachments now respect `maxAttachmentSize`, and Sentry now processes a minidump together with its event, so the exceptions and grouping of these native crashes can change ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
+
+## 8.69.0
+
+### Behavioral Changes
+
+- Android: Raise the default `maxCacheItems` from 30 to 100, so offline devices keep more envelopes. `maxQueueSize` also defaults to 100 on Android to match it ([#6608](https://github.com/getsentry/sentry-java/pull/6608))
+- Android: After a startup crash, the crash envelope is sent before the rest of the offline cache, and `Sentry.init` only blocks until that envelope is sent ([#6608](https://github.com/getsentry/sentry-java/pull/6608))
+- Navigation 3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
+- Navigation 3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
+
 ### Features
 
 - Nav3: Add `BackStackEntryMapper.SerialName`, a convenience mapper that names back stack entries after their [serial names](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html) ([#6703](https://github.com/getsentry/sentry-java/pull/6703))
@@ -25,11 +38,10 @@
   ```xml
   <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="<sample-rate>" />
   ```
+- Android: Record ANR warnings from the system as `app.anr` breadcrumbs on Android 17 (API 37) and above ([#6245](https://github.com/getsentry/sentry-java/pull/6245))
+  - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
+  - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
 
-### Behavioral Changes
-
-- Nav3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
-- Nav3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
 
 ### Improvements
 
@@ -37,6 +49,7 @@
 
 ### Fixes
 
+- Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
 - Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))

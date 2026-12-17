@@ -271,7 +271,13 @@ public final class SentryClient implements ISentryClient {
       final boolean shouldSendAttachments = event != null;
       List<Attachment> attachments = shouldSendAttachments ? getAttachments(hint) : null;
       final @Nullable SentryEnvelope envelope =
-          buildEnvelope(event, attachments, session, traceContext, null);
+          buildEnvelope(
+              event,
+              attachments,
+              session,
+              traceContext,
+              null,
+              shouldSendAttachments ? hint.getEnvelopeItems() : null);
 
       hint.clear();
       if (envelope != null) {
@@ -429,7 +435,8 @@ public final class SentryClient implements ISentryClient {
       final @Nullable List<Attachment> attachments,
       final @Nullable Session session,
       final @Nullable TraceContext traceContext,
-      final @Nullable ProfilingTraceData profilingTraceData)
+      final @Nullable ProfilingTraceData profilingTraceData,
+      final @Nullable List<SentryEnvelopeItem> extraItems)
       throws IOException, SentryEnvelopeException {
     SentryId sentryId = null;
 
@@ -469,6 +476,10 @@ public final class SentryClient implements ISentryClient {
                 options.getMaxAttachmentSize());
         envelopeItems.add(attachmentItem);
       }
+    }
+
+    if (extraItems != null) {
+      envelopeItems.addAll(extraItems);
     }
 
     if (!envelopeItems.isEmpty()) {
@@ -1115,7 +1126,8 @@ public final class SentryClient implements ISentryClient {
               filterForTransaction(getAttachments(hint)),
               null,
               traceContext,
-              profilingTraceData);
+              profilingTraceData,
+              hint.getEnvelopeItems());
 
       hint.clear();
       if (envelope != null) {
@@ -1318,7 +1330,7 @@ public final class SentryClient implements ISentryClient {
       final @Nullable TraceContext traceContext = getTraceContext(scope, hint, event);
       final List<Attachment> attachments = getAttachments(hint);
       final @Nullable SentryEnvelope envelope =
-          buildEnvelope(event, attachments, null, traceContext, null);
+          buildEnvelope(event, attachments, null, traceContext, null, null);
 
       hint.clear();
       if (envelope != null) {

@@ -14,6 +14,7 @@ import io.sentry.IConnectionStatusProvider
 import io.sentry.IContinuousProfiler
 import io.sentry.IDebugManager
 import io.sentry.ILogger
+import io.sentry.IScopes
 import io.sentry.ISocketTagger
 import io.sentry.ITransaction
 import io.sentry.ITransactionProfiler
@@ -21,6 +22,7 @@ import io.sentry.MainEventProcessor
 import io.sentry.NoOpContinuousProfiler
 import io.sentry.NoOpTransactionProfiler
 import io.sentry.SentryIntegrationPackageStorage
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroidOptions.AndroidUserFeedbackFormHandler
 import io.sentry.android.core.anr.AnrProfileStore
@@ -43,13 +45,16 @@ import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.android.fragment.FragmentLifecycleIntegration
 import io.sentry.android.replay.ReplayIntegration
 import io.sentry.android.timber.SentryTimberIntegration
+import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
 import io.sentry.compose.gestures.ComposeGestureTargetLocator
+import io.sentry.internal.InternalServices
 import io.sentry.internal.debugmeta.IDebugMetaLoader
 import io.sentry.internal.modules.IModulesLoader
 import io.sentry.protocol.SentryId
+import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.test.getProperty
 import io.sentry.time.JavaMonotonicTicker
@@ -711,6 +716,56 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `AnrWarningListenerIntegration added to integrations list for API 37 and above`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(37)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNotNull(integration)
+  }
+
+  @Test
+  fun `AnrWarningListenerIntegration not added to integrations list below API 37`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(36)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNull(integration)
+  }
+
+  @Test
   fun `AnrIntegration is added after AppLifecycleIntegration`() {
     fixture.initSut()
 
@@ -830,6 +885,37 @@ class AndroidOptionsInitializerTest {
     val actual =
       fixture.sentryOptions.integrations.firstOrNull { it is SendCachedEnvelopeIntegration }
     assertNotNull(actual)
+  }
+
+  @Test
+  fun `outbox SendCachedEnvelopeIntegration does not block on startup crash marker`() {
+    fixture.initSut(
+      configureOptions = {
+        isDebug = true
+        setLogger(fixture.logger)
+        startupCrashFlushTimeoutMillis = 100
+      },
+    )
+    val outboxDir = File(fixture.sentryOptions.outboxPath!!)
+    outboxDir.mkdirs()
+    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).writeText("crash.envelope")
+
+    val sendIntegrations =
+      fixture.sentryOptions.integrations.filterIsInstance<SendCachedEnvelopeIntegration>()
+    assertThat(sendIntegrations).hasSize(2)
+
+    val services =
+      InternalServices.builder().executorService(DeferredExecutorService()).buildForTest()
+    val scopes = mock<IScopes>()
+
+    // Register outbox integration while the startup crash marker exists and the executor does not
+    // run submitted tasks; if outbox blocked on the marker it would log and hit the flush timeout.
+    sendIntegrations[1].register(scopes, fixture.sentryOptions, services)
+
+    verify(fixture.logger, never())
+      .log(eq(SentryLevel.DEBUG), eq("Startup Crash marker exists, blocking flush."))
+    verify(fixture.logger, never())
+      .log(eq(SentryLevel.DEBUG), eq("Synchronous send timed out, continuing in the background."))
   }
 
   @Test

@@ -1706,6 +1706,7 @@ public final class io/sentry/SendCachedEnvelopeFireAndForgetIntegration : io/sen
 
 public abstract interface class io/sentry/SendCachedEnvelopeFireAndForgetIntegration$SendFireAndForget {
 	public abstract fun send ()V
+	public fun sendFile (Ljava/lang/String;)Z
 }
 
 public abstract interface class io/sentry/SendCachedEnvelopeFireAndForgetIntegration$SendFireAndForgetDirPath {

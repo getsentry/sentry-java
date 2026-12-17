@@ -13,6 +13,14 @@ import org.mockito.kotlin.mock
 
 class SentryAndroidOptionsTest {
   @Test
+  fun `init should raise maxCacheItems and maxQueueSize to 100`() {
+    val sentryOptions = SentryAndroidOptions()
+
+    assertEquals(100, sentryOptions.maxCacheItems)
+    assertEquals(100, sentryOptions.maxQueueSize)
+  }
+
+  @Test
   fun `init should set clientName`() {
     val sentryOptions = SentryAndroidOptions()
 
@@ -185,6 +193,22 @@ class SentryAndroidOptionsTest {
       NdkHandlerStrategy.SENTRY_HANDLER_STRATEGY_CHAIN_AT_START.value,
       sentryOptions.ndkHandlerStrategy,
     )
+  }
+
+  @Test
+  fun `ANR warning breadcrumbs are enabled by default`() {
+    assertTrue(SentryAndroidOptions().isEnableAnrWarningBreadcrumbs)
+  }
+
+  @Test
+  fun `enableAllAutoBreadcrumbs also switches ANR warning breadcrumbs`() {
+    val sentryOptions = SentryAndroidOptions()
+
+    sentryOptions.enableAllAutoBreadcrumbs(false)
+    assertFalse(sentryOptions.isEnableAnrWarningBreadcrumbs)
+
+    sentryOptions.enableAllAutoBreadcrumbs(true)
+    assertTrue(sentryOptions.isEnableAnrWarningBreadcrumbs)
   }
 
   @Test
