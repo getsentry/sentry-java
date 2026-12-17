@@ -13,8 +13,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavForegroundCoordinator
-import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
+import io.sentry.compose.navigation3.internal.backstack.defaultNavEventSource
+import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
@@ -98,7 +98,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    coordinator = defaultNavForegroundCoordinator,
+    eventSource = defaultNavEventSource,
   )
 }
 
@@ -108,7 +108,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  coordinator: NavForegroundCoordinator,
+  eventSource: NavEventSource,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -117,12 +117,12 @@ internal fun <T : Any> SentryNavEffect(
   val view = LocalView.current
 
   val observer =
-    remember(scopes, options, lifecycle, coordinator) {
+    remember(scopes, options, lifecycle, eventSource) {
       CoordinatedBackStackObserver(
         scopes = scopes,
         options = options,
         entryMapper = ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value },
-        coordinator = coordinator,
+        eventSource = eventSource,
       )
     }
 
@@ -138,8 +138,10 @@ internal fun <T : Any> SentryNavEffect(
       NavRootInfo(
         lifecycle = lifecycle,
         activity = activity,
-        name = lifecycleOwner.debugName,
         isInDialogWindow = view.isInDialogWindowOf(activity),
+        // Only a nav root that is its Activity is named after its owner. In a Fragment, the owner
+        // is the Fragment's view LifecycleOwner, which doesn't identify the Fragment.
+        name = lifecycleOwner.takeIf { activity == null || it === activity }?.debugName,
       ),
     )
     onDispose { observer.dispose() }

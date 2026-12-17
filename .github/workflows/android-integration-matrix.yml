@@ -34,6 +34,10 @@ jobs:
           - name: sentry-compose Compose UI
             module: sentry-compose
             task: composeUiTest
+          # Runs every version in gradle/androidx-fragment-versions.json
+          - name: Nav3 androidx.fragment
+            module: sentry-android-navigation3
+            task: androidxFragmentTest
 
     steps:
       - name: Checkout Repo

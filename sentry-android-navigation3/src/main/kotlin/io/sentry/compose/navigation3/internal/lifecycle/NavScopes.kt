@@ -5,7 +5,6 @@ import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScope
 import io.sentry.IScopes
-import io.sentry.PropagationContext
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
@@ -17,7 +16,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * Needed because all `SentryNavEffect`s mutate a single [IScope] instance by default and will
  * clobber or interleave one another's updates unless properly managed:
- * ```
+ * ```text
  * Nav root (Activity or Fragment)
  *       ↓ owns / calls
  *  SentryNavEffect
@@ -25,30 +24,31 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
+ *               │               (see the NavEventSource KDoc for more details)
  *               ↓
- *        NavForegroundCoordinator — picks the nav root the user is on
- *               ↓
- *          shared IScope
+ *         shared IScope
  * ```
  *
- * **Only the published instance starts nav transactions or writes nav data to the scope**
+ * **Publishing nav data**
  *
- * At any time, at most one `NavScopes` instance is published, i.e., may start nav transactions and
- * write its nav data to the shared `IScope`: that of the nav root the user is on, as picked by
- * [NavForegroundCoordinator].
+ * Each `NavScopes` instance does one of two things with the nav state its `SentryNavEffect`
+ * generates:
  *
- * The others write to their own copy of [stagedNavTransaction] and [stagedNavData], which lets them
- * preserve their latest updates without overwriting the published instance's transaction or data.
- * When an instance is published, it writes its staged transaction and data to the shared `IScope`
- * (subject to any publishing conditions, e.g., staged transactions are dropped if another
- * transaction is already bound to the shared `IScope`).
+ * 1. publishes the nav state directly to the shared `IScope`, or
+ *
+ * 2. writes the nav state to a staging area until its effect has the right to publish to the
+ *    `IScope`.
+ *
+ * The decision as to which (single) effect is allowed to publish at a given moment – and therefore
+ * which effects need to stage their data – is made by the nav state publishing system rooted at
+ * [NavEventSource]. See its KDoc for more details.
  *
  * **Usage**
  *
- * 1. Create a `NavScopes` instance per `SentryNavEffect`.
+ * 1. Create one `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavForegroundCoordinator] instance to all `NavScopes` whose effects must be
- *    coordinated (i.e., that target the same `IScope`).
+ * 2. Pass the same [NavEventSource] instance to all `NavScopes` whose effects must be coordinated
+ *    (i.e., that target the same `IScope`).
  *
  * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
  *
@@ -58,12 +58,12 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Lifecycle callbacks and method invocations should be
- * confined to the same thread.
+ * This class is ***not*** thread-safe. Lifecycle callbacks and method invocations must be confined
+ * to the same thread.
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val coordinator: NavForegroundCoordinator,
+  private val eventSource: NavEventSource,
 ) : INavScopes {
 
   override val options: SentryOptions
@@ -71,14 +71,10 @@ internal class NavScopes(
 
   private var attachedLifecycle: Lifecycle? = null
 
-  /** This instance's registration with the [coordinator], while it's attached. */
+  /** This instance's registration with [eventSource], while it's attached. */
   private var registration: NavRootRegistration? = null
 
-  private val stagedNavTransaction =
-    StagedNavTransaction(delegate, delegate.options.monotonicTicker)
-  private val stagedNavData = StagedNavData()
-
-  private val navStatePublisher = NavStatePublisher()
+  private val stagedNavState = StagedNavState(delegate, onUnregistered = ::detach)
 
   /**
    * Registers this [NavScopes] instance with the lifecycle of the effect's nav root, described by
@@ -103,12 +99,10 @@ internal class NavScopes(
       return
     }
 
-    if (incomingLifecycle.currentState == Lifecycle.State.DESTROYED) {
-      return
-    }
-
+    // register() refuses a destroyed lifecycle and logs the refusal, so this instance stays
+    // unattached then.
+    registration = eventSource.register(delegate, rootInfo, stagedNavState) ?: return
     attachedLifecycle = incomingLifecycle
-    registration = coordinator.register(delegate, rootInfo, navStatePublisher)
   }
 
   /**
@@ -132,113 +126,38 @@ internal class NavScopes(
   /** Unpublishes this instance's nav state and finishes its nav transaction. */
   fun dispose() {
     registration?.dispose()
-    stagedNavTransaction.forget()
+    stagedNavState.forgetNavTransaction()
+    detach()
+  }
+
+  private fun detach() {
     attachedLifecycle = null
     registration = null
   }
 
   /**
-   * Publishes this instance's [stagedNavTransaction] and [stagedNavData] to the shared [IScope]
-   * when directed by the [coordinator].
-   */
-  private inner class NavStatePublisher : INavStatePublisher {
-
-    override fun publishTo(scope: IScope) {
-      // Publishing the data first ensures a staged transaction is sampled against the rotated
-      // propagation context when it starts.
-      stagedNavData.publishTo(scope)
-      stagedNavTransaction.publishTo(scope)
-    }
-
-    override fun retryTransactionPublication(scope: IScope) {
-      stagedNavTransaction.retryPublishIfBlocked(scope)
-    }
-
-    override fun unpublishFrom(scope: IScope) {
-      stagedNavTransaction.unpublishFrom(scope)
-      stagedNavData.clearPublishedStateFrom(scope)
-    }
-
-    override fun onUnregistered(scope: IScope?) {
-      // Unregistering on destroy detaches this instance, as dispose() does.
-      attachedLifecycle = null
-      registration = null
-
-      if (scope != null) {
-        stagedNavTransaction.finish(scope)
-      } else {
-        // Without a scope (e.g., the SDK is disabled), the transaction can't be sent and will time
-        // out anyway. Not finishing it immediately lets us ensure the error-handling policy from
-        // IScopes.configureScope covers all SDK work.
-        stagedNavTransaction.forget()
-      }
-    }
-  }
-
-  /**
-   * An [INavScope] that maintains a [stagedNavTransaction] and [stagedNavData], and only writes to
-   * or reads from the [delegate IScope][IScope] while this instance is published.
+   * An [INavScope] that passes each read and write to [stagedNavState], which stages a write or
+   * makes it in [delegate], depending on whether this instance is published.
    */
   private inner class NavScope(private val delegate: IScope) : INavScope {
 
     override var screen: String?
-      get() = if (isPublished) delegate.screen else stagedNavData.screen
-      set(value) {
-        stagedNavData.stageScreen(value)
-        if (isPublished) {
-          stagedNavData.publishScreen(delegate)
-        }
-      }
+      get() = stagedNavState.screen(delegate)
+      set(value) = stagedNavState.setScreen(delegate, value)
 
-    private val isPublished: Boolean
-      get() = registration?.isPublished == true
+    override fun setNavigationContext(value: Any?) =
+      stagedNavState.setNavigationContext(delegate, value)
 
-    override fun setNavigationContext(value: Any?) {
-      stagedNavData.stageNavigationContext(value)
-      if (isPublished) {
-        stagedNavData.publishNavigationContext(delegate)
-      }
-    }
+    override fun rotatePropagationContext() = stagedNavState.rotatePropagationContext(delegate)
 
-    override fun rotatePropagationContext() {
-      if (isPublished) {
-        delegate.withPropagationContext { delegate.propagationContext = PropagationContext() }
-      } else {
-        stagedNavData.deferPropagationContextRotation()
-      }
-    }
+    override fun updateNavTransactionRequest(request: NavTransactionRequest) =
+      stagedNavState.updateNavTransactionRequest(request)
 
-    override fun updateNavTransactionRequest(request: NavTransactionRequest) {
-      stagedNavTransaction.updateRequest(request)
-    }
+    /** See [StagedNavState.startNavTransaction]. */
+    override fun startNavTransaction(request: NavTransactionRequest) =
+      stagedNavState.startNavTransaction(delegate, request)
 
-    /**
-     * Starts and binds a nav transaction if this instance is published, or defers it until it is
-     * (see [StagedNavTransaction]). Callers must [finish][finishNavTransaction] the previous nav
-     * transaction first.
-     *
-     * **Deferred transactions may mis-parent spans generated before publication**
-     *
-     * A deferred transaction starts when this instance is published, which may be later than when
-     * its destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an
-     * Activity that navigates from a result callback before it resumes). Spans created in the
-     * meantime attach to whichever transaction is bound to the scope at that time, usually the
-     * published instance's.
-     */
-    override fun startNavTransaction(request: NavTransactionRequest) {
-      stagedNavTransaction.stage(request)
-      if (isPublished) {
-        // Don't retry b/c ui.load retry is only for returns to a nav root, not for navigation
-        // within it.
-        stagedNavTransaction.publishTo(delegate, canRetry = false)
-      } else {
-        stagedNavData.deferPropagationContextRotation()
-      }
-    }
-
-    override fun finishNavTransaction() {
-      stagedNavTransaction.finish(delegate)
-    }
+    override fun finishNavTransaction() = stagedNavState.finishNavTransaction(delegate)
   }
 }
 

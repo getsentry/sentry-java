@@ -14,6 +14,7 @@ plugins {
   id("io.sentry.publish")
   id("io.sentry.api-validation")
   id("io.sentry.robolectric")
+  id("io.sentry.dependency-matrix")
 }
 
 val kotlinxSerializationFloor = matrixLibs.versions.kotlinxSerialization.floor.get()
@@ -113,14 +114,27 @@ dependencies {
   }
 }
 
+// The Fragment tests check the orders between an Activity and its Fragments that the nav root
+// selection policy relies on. androidx.fragment ensures those orders, and a release may change
+// them. .github/workflows/android-integration-matrix.yml runs the unit tests on each version.
+// Neither this module nor Navigation 3 depends on androidx.fragment, so a host app may use any
+// version. The oldest is sentry-android-fragment's floor.
+dependencyMatrix {
+  androidUnitTests(
+    name = "androidxFragment",
+    groups = listOf("androidx.fragment"),
+    versionsFile = "androidx-fragment-versions.json",
+  )
+}
+
 tasks.withType<Detekt>().configureEach {
   // Target version of the generated JVM bytecode. It is used for type resolution.
   jvmTarget = JavaVersion.VERSION_1_8.toString()
 }
 
 tasks.withType<Test>().configureEach {
-  // With -Pnav3.updateGoldens, NavLeaseGoldenTest writes its transcripts to the golden files
-  // instead of checking them.
+  // With -Pnav3.updateGoldens, NavStatePublishingGoldenTest writes its transcripts to the golden
+  // files instead of checking them.
   systemProperty(
     "nav3.updateGoldens",
     providers.gradleProperty("nav3.updateGoldens").isPresent.toString(),

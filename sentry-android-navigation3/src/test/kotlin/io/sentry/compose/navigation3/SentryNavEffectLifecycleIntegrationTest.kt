@@ -41,7 +41,7 @@ import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,7 +131,7 @@ class SentryNavEffectLifecycleIntegrationTest {
    * unpublished from `onActivityCreated` if `ActivityLifecycleIntegration` finds that the scope's
    * transaction slot is taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load`
    * transaction remains unbound. The incoming Activity's first nav transaction takes the freed slot
-   * instead (a known limitation – see `NavForegroundCoordinator`).
+   * instead (a known limitation – see `NavRootPublisher`).
    */
   @Test
   @Config(sdk = [28])
@@ -315,8 +315,8 @@ class SentryNavEffectLifecycleIntegrationTest {
 
   /**
    * Below API 29, the covering Activity's `ui.load` transaction only binds if the scope's
-   * transaction slot is free when the Activity is created (see `NavForegroundCoordinator`), e.g.,
-   * because Home's nav transaction has already finished.
+   * transaction slot is free when the Activity is created (see `NavRootPublisher`), e.g., because
+   * Home's nav transaction has already finished.
    */
   @Test
   @Config(sdk = [28])
@@ -979,7 +979,7 @@ class SentryNavEffectLifecycleIntegrationTest {
       idle()
     }
 
-    // A new process starts with a new scope and coordinator.
+    // A new process starts with a new scope and publisher.
     val fixture = Fixture.create()
     val activity =
       Robolectric.buildActivity(PlainPageViewPagerActivity::class.java).setup(savedInstanceState)
@@ -1077,8 +1077,8 @@ class SentryNavEffectLifecycleIntegrationTest {
    * Below API 29, there's no `onActivityPreCreated`, so the nav root is unpublished from
    * `onActivityCreated`, after `ActivityLifecycleIntegration` has found the scope's transaction
    * slot taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load` transaction
-   * stays unbound (a known limitation – see `NavForegroundCoordinator`). The covered Activity's nav
-   * data and transaction are still removed, so they aren't attributed to the Activity. The screen
+   * stays unbound (a known limitation – see `NavRootPublisher`). The covered Activity's nav data
+   * and transaction are still removed, so they aren't attributed to the Activity. The screen
    * `ActivityLifecycleIntegration` set for the Activity is left in place, as it isn't the covered
    * Activity's.
    */
@@ -1488,7 +1488,7 @@ class SentryNavEffectLifecycleIntegrationTest {
 
     val scope = Scope(options)
     val scopes = Scopes(scope, Scope(options), Scope(options), "navigation lifecycle test")
-    val coordinator = NavForegroundCoordinator()
+    val eventSource = NavEventSource()
     val navOptions = SentryNavOptions()
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 
@@ -1564,7 +1564,7 @@ class SentryNavEffectLifecycleIntegrationTest {
      * with nav transactions for the scope's transaction slot as it does in an app.
      *
      * Call it before building any Activity: the SDK registers the integration at initialization, so
-     * its callbacks run before those the coordinator registers when the first effect attaches.
+     * its callbacks run before those the publisher registers when the first effect attaches.
      *
      * Limiting it to [tracedActivityClass] keeps the other Activities' nav transactions bindable,
      * as the tests expect.
@@ -1596,7 +1596,7 @@ class SentryNavEffectLifecycleIntegrationTest {
         events += "$route:composed(${lifecycle.currentState})"
         onDispose {}
       }
-      SentryNavEffect(backStack(route), mapper, navOptions, scopes, coordinator)
+      SentryNavEffect(backStack(route), mapper, navOptions, scopes, eventSource)
     }
 
     companion object {

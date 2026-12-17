@@ -1,0 +1,55 @@
+# A Fragment with a nav root replaces another in the same Activity, then is popped. The replaced Fragment's view is destroyed, so popping back creates a new one.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android starts ListFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
+    saw ListFragment#1 updates its back stack; selected: ListFragment#1 in HomeActivity
+      publish ListFragment#1
+    saw ListFragment#1 created; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 started; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 resumed; selected: ListFragment#1 in HomeActivity
+    = published: ListFragment#1
+▶ Android pauses ListFragment
+    saw ListFragment#1 paused; selected: no nav root in HomeActivity
+      unpublish ListFragment#1
+    = published: none
+▶ Android stops ListFragment
+    saw ListFragment#1 stopped; selected: no nav root in HomeActivity
+▶ Android creates DetailFragment
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#1 registered (CREATED, in HomeActivity); selected: no nav root in HomeActivity
+    saw DetailFragment#1 updates its back stack; selected: no nav root in HomeActivity
+    saw DetailFragment#1 created; selected: no nav root in HomeActivity
+▶ Android starts DetailFragment
+    saw DetailFragment#1 started; selected: no nav root in HomeActivity
+▶ Android resumes DetailFragment
+    saw DetailFragment#1 resumed; selected: DetailFragment#1 in HomeActivity
+      publish DetailFragment#1
+    = published: DetailFragment#1
+▶ Android destroys ListFragment
+    saw ListFragment#1 left; selected: DetailFragment#1 in HomeActivity
+▶ Android pauses DetailFragment
+    saw DetailFragment#1 paused; selected: no nav root in HomeActivity
+      unpublish DetailFragment#1
+    = published: none
+▶ Android stops DetailFragment
+    saw DetailFragment#1 stopped; selected: no nav root in HomeActivity
+▶ Android creates ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#2 registered (CREATED, in HomeActivity); selected: no nav root in HomeActivity
+    saw ListFragment#2 updates its back stack; selected: no nav root in HomeActivity
+    saw ListFragment#2 created; selected: no nav root in HomeActivity
+▶ Android starts ListFragment
+    saw ListFragment#2 started; selected: no nav root in HomeActivity
+▶ Android resumes ListFragment
+    saw ListFragment#2 resumed; selected: ListFragment#2 in HomeActivity
+      publish ListFragment#2
+    = published: ListFragment#2
+▶ Android destroys DetailFragment
+    saw DetailFragment#1 left; selected: ListFragment#2 in HomeActivity

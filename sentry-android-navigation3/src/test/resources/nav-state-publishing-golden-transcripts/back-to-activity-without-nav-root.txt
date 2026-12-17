@@ -1,0 +1,33 @@
+# An Activity with a nav root opens over one without, then the user goes back. The Activity beneath resumes, which unpublishes the nav root of the paused one.
+# Same below API 29 and on API 29+.
+
+▶ Android creates SettingsActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+▶ Android pauses SettingsActivity
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
+    saw HomeActivity#1 updates its back stack; selected: HomeActivity#1 in HomeActivity
+      publish HomeActivity#1
+    saw HomeActivity#1 created; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
+▶ Android stops SettingsActivity
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity paused; selected: HomeActivity#1 in HomeActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed; selected: no nav root in SettingsActivity
+      unpublish HomeActivity#1
+    = published: none
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped; selected: no nav root in SettingsActivity
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 left; selected: no nav root in SettingsActivity
+    saw HomeActivity destroying; selected: no nav root in SettingsActivity
+    saw HomeActivity destroyed; selected: no nav root in SettingsActivity
