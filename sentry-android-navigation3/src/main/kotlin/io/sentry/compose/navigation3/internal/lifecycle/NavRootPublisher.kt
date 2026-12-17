@@ -1,207 +1,63 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
-import android.app.Activity
-import android.os.Build
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.Lifecycle.Event.ON_DESTROY
-import androidx.lifecycle.Lifecycle.Event.ON_PAUSE
-import androidx.lifecycle.Lifecycle.Event.ON_RESUME
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
 import io.sentry.IScope
 import io.sentry.IScopes
-import io.sentry.SentryOptions
-import io.sentry.util.ExceptionUtils
-import java.lang.ref.WeakReference
-import java.util.WeakHashMap
 
 /**
- * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the Android
- * SDK's globally shared [IScope].
+ * Makes the Android SDK's globally shared [IScope] hold the nav state of the
+ * [selected nav root][NavRootSelector.selectedRoot], and only that one's.
  *
- * **The nav state publishing subsystem**
+ * It's the last link in the chain that starts at [NavRootEvents]: [NavRootSelector] hands it each
+ * [NavEvent] with the nav root selected after it. For most events, it reconciles: if the selected
+ * nav root isn't the published one, it unpublishes the old one's nav state and publishes the new
+ * one's. Three events need more:
+ * - [NavEvent.RootAdded] gives it the nav root's nav state. It publishes nothing then, so that
+ *   registering can't call into the scope before its caller has the registration to dispose.
+ * - [NavEvent.RootRemoved] reconciles, then lets go of the nav root's nav state even if that
+ *   throws.
+ * - [NavEvent.ActivityDestroyed] retries the published nav root's nav transaction, which the
+ *   Activity's `ui.load` transaction can have blocked.
  *
- * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only
- * `SentryNavEffect` in the host app's process. In reality, however, a host app might have multiple
- * `SentryNavEffects` active at the same time.
- *
- * Under the hood, `NavScopes` ensures that simultaneously active `SentryNavEffect`s don't interfere
- * with one another by allowing at most one effect to publish to the globally shared `IScope` at a
- * time. The nav publishing subsystem owns most of that coordinating logic, including the rules for
- * deciding which effect can publish and when.
- *
- * Here are the moving parts:
- * ```text
- *                        Signal sources
- *
- *  Activity callbacks       Nav root's           SentryNavEffect
- *   (every Activity)        lifecycle            (via NavScopes)
- *           │                   │                       │
- *           ▼                   │ ON_RESUME,            │ register(),
- * ┌────────────────────┐        │ ON_PAUSE,             │ onBackStackUpdate(),
- * │ NavActivityWatcher │        │ ON_DESTROY            │ dispose()
- * │ (hides API level   │        │                       │
- * │  differences)      │        │                       │
- * └─────────┬──────────┘        │                       │
- *           │ created, resumed, │                       │
- *           │ paused, destroyed │                       │
- *           └───────────────────┼───────────────────────┘
- *                               │
- *     signals from above become events consumed by NavRootPublisher
- *                               │
- *                               ▼
- *               ┌──────────────────────────────┐            ┌───────────────────┐
- *               │       NavRootPublisher       │            │  NavRootSelector  │
- *               │                              │            │                   │
- *               │ For every event:             │─ records ─▶│ Activity and nav  │
- *               │ 1. record it in              │            │ root facts        │
- *               │    NavRootSelector           │            │                   │
- *               │ 2. trace it for tests and    │─ reads ───▶│ selectedRoot      │
- *               │    debug logs                │            └───────────────────┘
- *               │ 3. if selectedRoot changed,  │
- *               │    unpublish the old root's  │            ┌───────────────────┐
- *               │    nav data and publish nav  │ traces ───▶│   NavRootTracer   │
- *               │    data for the new one      │            └───────────────────┘
- *               └───────────────┬──────────────┘
- *                               │
- *                               ▼
- *                         shared IScope
- * ```
- *
- * Every event is handled the same way: record what changed in [NavRootSelector], then ensure the
- * shared `IScope` reflects the current [selectedRoot][NavRootSelector.selectedRoot].
- *
- * See the package README for details about the selection policy and its rationales.
+ * A switch without a scope is skipped, and made by the next event that comes with one: it compares
+ * the selection with what's published, not with the previous selection.
  *
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavRootPublisher(
-  private val tracer: NavRootTracer = LoggerNavRootTracer,
-  /**
-   * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
-   */
-  apiLevel: Int = Build.VERSION.SDK_INT,
+  /** Traces a line, e.g., to the debug log. */
+  private val trace: (line: () -> String) -> Unit,
 ) {
 
-  private val selector = NavRootSelector()
-  private val registrations = mutableListOf<Registration>()
+  /** The nav roots with nav state to publish. */
+  private val entries = mutableListOf<Entry>()
 
-  /** The registration whose nav state is in the scope. */
-  private var published: Registration? = null
+  /** The nav root selected after the last event. */
+  private var selected: NavRoot? = null
 
-  /** Weak, as this publisher outlives the Activities. */
-  private val activities = WeakHashMap<Activity, NavActivity>()
+  /** The entry whose nav state is in the scope. */
+  private var published: Entry? = null
 
-  /** The scopes last registered with, whose options say where to trace Activity events. */
-  private var tracingScopes: IScopes? = null
-
-  /** How many nav roots have registered under each name, to number them in traces. */
-  private val registrationsByName = mutableMapOf<String, Int>()
-
-  private val activityWatcher =
-    NavActivityWatcher(
-      onActivityCreated = { activity ->
-        update("${activity.debugName} created") {
-          selector.onActivityCreated(activity.asNavActivity())
+  fun handle(event: NavEvent, selectedRoot: NavRoot?) {
+    selected = selectedRoot
+    when (event) {
+      is NavEvent.RootAdded -> entries += Entry(event.root, event.navState, event.scopes)
+      is NavEvent.RootRemoved ->
+        try {
+          publishSelectedRoot()
+        } finally {
+          remove(event.root)
         }
-      },
-      onActivityResumed = { activity ->
-        update("${activity.debugName} resumed") {
-          selector.onActivityResumed(activity.asNavActivity())
-        }
-      },
-      // An Activity not in [activities] opened before the watcher started watching, and isn't
-      // selected, so its pause or destruction changes nothing.
-      onActivityPaused = { activity ->
-        activities[activity]?.let { update("$it paused") { selector.onActivityPaused(it) } }
-      },
-      onActivityDestroying = { activity ->
-        activities[activity]?.let { update("$it destroyed") { selector.onActivityDestroyed(it) } }
-      },
-      onActivityDestroyed = { activity ->
-        retryNavTransactionAfter(activity)
-        activities.remove(activity)
-      },
-      apiLevel = apiLevel,
-    )
-
-  /**
-   * Registers the nav root [rootInfo] describes until it's disposed or its lifecycle is destroyed.
-   *
-   * Returns `null` if the lifecycle is already destroyed.
-   */
-  fun register(
-    scopes: IScopes,
-    rootInfo: NavRootInfo,
-    navState: IStagedNavState,
-  ): NavRootRegistration? {
-    val lifecycle = rootInfo.lifecycle
-    val activity = rootInfo.activity
-    val name = rootInfo.name ?: "NavRoot"
-    tracingScopes = scopes
-
-    if (lifecycle.currentState == Lifecycle.State.DESTROYED) {
-      trace(scopes.options) { "$name not registered (its lifecycle is already destroyed)" }
-      return null
-    }
-
-    activity?.application?.let { activityWatcher.watch(it) }
-
-    val number = (registrationsByName[name] ?: 0) + 1
-    registrationsByName[name] = number
-    val root =
-      NavRoot(
-        name = "$name#$number",
-        activity =
-          activity?.asNavActivity() ?: NavActivity("the unknown Activity of $name#$number"),
-        // Without a known Activity, the nav root's own lifecycle stands in for its Activity's.
-        isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
-        isInDialogWindow = rootInfo.isInDialogWindow,
-      )
-    val registration = Registration(root, activity, lifecycle, navState, scopes)
-
-    // Only list the registration once addObserver() succeeds, so a failure can't leave behind one
-    // that never observes its nav root's lifecycle.
-    lifecycle.addObserver(registration)
-    registrations += registration
-
-    record("$root registered (${lifecycle.currentState}, in ${root.activity})") {
-      if (activity == null) {
-        selector.onActivityCreated(root.activity)
-      }
-      selector.onRootAdded(root)
-      if (lifecycle.currentState == Lifecycle.State.RESUMED) {
-        registration.recordResumed()
-      }
-    }
-
-    return registration
-  }
-
-  /** Records [event] in [selector] by running [block], then makes the scope match it. */
-  private fun update(event: String, block: () -> Unit) {
-    record(event, block)
-    publishSelectedRoot()
-  }
-
-  /** Records [event] in [selector] by running [block]. */
-  private fun record(event: String, block: () -> Unit) {
-    block()
-    tracingScopes?.let { scopes ->
-      trace(scopes.options) {
-        val root = selector.selectedRoot
-        val activity = root?.activity ?: selector.selectedActivity
-        "$event; selected: ${root ?: "no nav root"} in ${activity ?: "no Activity"}"
-      }
+      is NavEvent.ActivityDestroyed -> retryNavTransactionAfter(event.activity)
+      else -> publishSelectedRoot()
     }
   }
 
-  /** Does nothing without a scope, so the next call catches up. */
+  /** Does nothing without a scope, so the next event catches up. */
   private fun publishSelectedRoot() {
-    val selected = selector.selectedRoot
-    val next = registrations.firstOrNull { it.root === selected }
+    val selected = selected
+    val next = entries.firstOrNull { it.root === selected }
     val previous = published
     if (next === previous) {
       return
@@ -216,13 +72,13 @@ internal class NavRootPublisher(
         // switch still unpublishes the next nav root's state, rather than never unpublishing it.
         published = next
         previous?.let {
-          trace(it.options) { "  unpublish ${it.root}" }
+          trace { "  unpublish ${it.root}" }
           it.navState.unpublishFrom(scope)
         }
       } == true
     if (hasScope) {
       next?.withScope { scope ->
-        trace(next.options) { "  publish ${next.root}" }
+        trace { "  publish ${next.root}" }
         next.navState.publishTo(scope)
       }
     }
@@ -232,148 +88,31 @@ internal class NavRootPublisher(
    * Retries the published nav root's nav transaction, in case the `ui.load` transaction of
    * [activity], which was destroyed, blocked it. Its staged nav state decides whether to.
    */
-  private fun retryNavTransactionAfter(activity: Activity) {
+  private fun retryNavTransactionAfter(activity: NavActivity) {
     val published = published ?: return
-    if (published.root.activity !== activities[activity]) {
+    if (published.root.activity !== activity) {
       published.withScope { scope ->
-        trace(published.options) {
-          "  retry the nav transaction of ${published.root} if the ui.load of " +
-            "${activity.debugName} blocked it"
+        trace {
+          "  retry the nav transaction of ${published.root} if the ui.load of $activity blocked it"
         }
         published.navState.retryTransactionPublication(scope)
       }
     }
   }
 
-  /**
-   * The receiver as [selector] knows it. Catches up on an Activity whose callbacks came before the
-   * watcher started watching.
-   */
-  private fun Activity.asNavActivity(): NavActivity =
-    activities[this]
-      ?: NavActivity(debugName).also {
-        activities[this] = it
-        selector.onActivityCreated(it)
-        if ((this as? LifecycleOwner)?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
-          selector.onActivityResumed(it)
-        }
-      }
-
-  /**
-   * Traces the line [line] builds, with [options].
-   *
-   * Ignores what tracing throws: the trace calls the host app's logger, which must not keep nav
-   * state from being published.
-   */
-  @Suppress("TooGenericExceptionCaught")
-  private fun trace(options: SentryOptions, line: () -> String) {
-    try {
-      tracer.trace(options, line)
-    } catch (t: Throwable) {
-      ExceptionUtils.rethrowIfFatal(t)
+  /** Lets go of [root]'s nav state, telling it so even if there's no scope. */
+  private fun remove(root: NavRoot) {
+    val entry = entries.firstOrNull { it.root === root } ?: return
+    entries -= entry
+    if (published === entry) {
+      published = null
+    }
+    if (!entry.withScope { scope -> entry.navState.onUnregistered(scope) }) {
+      entry.navState.onUnregistered(null)
     }
   }
 
-  /** Reports the lifecycle of [root] until it's disposed. */
-  private inner class Registration(
-    val root: NavRoot,
-    activity: Activity?,
-    private val lifecycle: Lifecycle,
-    val navState: IStagedNavState,
-    private val scopes: IScopes,
-  ) : NavRootRegistration, LifecycleEventObserver {
-
-    val options: SentryOptions
-      get() = scopes.options
-
-    override val isPublished: Boolean
-      get() = published === this
-
-    private val isActivityUnknown = activity == null
-
-    /** Weak, as this registration may outlive the Activity if disposing it fails. */
-    private val activityLifecycleOwner = WeakReference(activity as? LifecycleOwner)
-
-    private var isDisposed = false
-
-    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-      // While addObserver() replays earlier events, register() is still running, and records the
-      // lifecycle's state itself. (If publishing threw here, its caller couldn't dispose this.)
-      if (this !in registrations) {
-        return
-      }
-      when (event) {
-        ON_RESUME -> record("$root resumed") { recordResumed() }
-        ON_PAUSE ->
-          record("$root paused") {
-            if (hasActivityPaused()) {
-              selector.onActivityPaused(root.activity)
-            }
-            selector.onRootPaused(root)
-          }
-        ON_DESTROY -> {
-          dispose()
-          return
-        }
-        else -> Unit
-      }
-      publishSelectedRoot()
-    }
-
-    fun recordResumed() {
-      // A nav root only resumes once its Activity has. The Activity's own callback is missing if
-      // the Activity is unknown, or if it came just before the watcher started watching.
-      if (!selector.isResumed(root.activity)) {
-        selector.onActivityResumed(root.activity)
-      }
-      selector.onRootResumed(root)
-    }
-
-    /**
-     * Whether the Activity paused along with this nav root. Its own callback is missing if it's
-     * unknown, and comes later than this nav root's if their lifecycles are linked, e.g., if the
-     * nav root is in a Nav2 destination.
-     */
-    private fun hasActivityPaused(): Boolean {
-      val state = activityLifecycleOwner.get()?.lifecycle?.currentState
-      return isActivityUnknown || (state != null && state != Lifecycle.State.RESUMED)
-    }
-
-    override fun onBackStackUpdate() {
-      if (isDisposed) {
-        return
-      }
-      if (root.isReady) {
-        publishSelectedRoot()
-      } else {
-        update("$root ready") { selector.onRootReady(root) }
-      }
-    }
-
-    override fun dispose() {
-      if (isDisposed) {
-        return
-      }
-      isDisposed = true
-      lifecycle.removeObserver(this)
-
-      try {
-        update("$root left") {
-          selector.onRootRemoved(root)
-          if (isActivityUnknown) {
-            selector.onActivityDestroyed(root.activity)
-          }
-        }
-      } finally {
-        registrations -= this
-        if (published === this) {
-          published = null
-        }
-        if (!withScope { scope -> navState.onUnregistered(scope) }) {
-          navState.onUnregistered(null)
-        }
-      }
-    }
+  private class Entry(val root: NavRoot, val navState: IStagedNavState, val scopes: IScopes) {
 
     /** Runs [block] with the scope and returns `true`, or returns `false` if there's no scope. */
     fun withScope(block: (IScope) -> Unit): Boolean {
@@ -388,27 +127,11 @@ internal class NavRootPublisher(
 }
 
 /**
- * A nav root's registration with a [NavRootPublisher], from [NavRootPublisher.register] until it's
- * [disposed][dispose] or the nav root's lifecycle is destroyed.
- */
-internal interface NavRootRegistration {
-
-  /** Whether the nav root's nav state is in the scope. */
-  val isPublished: Boolean
-
-  /** Must be called before each back stack update. The first one gives the nav root nav state. */
-  fun onBackStackUpdate()
-
-  /**
-   * Unregisters the nav root and unpublishes its nav state. Calls [IStagedNavState.onUnregistered]
-   * even if unpublishing throws. Repeated calls do nothing.
-   */
-  fun dispose()
-}
-
-/**
  * A nav root's staged nav state, which can be published to the [IScope] it shares with other nav
  * roots.
+ *
+ * It's published from a call to [publishTo] until the next call to [unpublishFrom] or
+ * [onUnregistered].
  */
 internal interface IStagedNavState {
 

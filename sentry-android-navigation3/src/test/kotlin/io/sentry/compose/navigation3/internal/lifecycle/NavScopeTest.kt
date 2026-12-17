@@ -391,7 +391,7 @@ class NavScopeTest {
 
   private class Fixture private constructor() {
     val scope = Scope(SentryOptions())
-    val publisher = NavRootPublisher()
+    val events = NavRootEvents()
     val startedTransactions = mutableListOf<ITransaction>()
 
     /**
@@ -448,7 +448,7 @@ class NavScopeTest {
     }
 
     private fun resumedNavScopes(): NavScopes =
-      NavScopes(scopes, publisher).also {
+      NavScopes(scopes, events).also {
         it.attach(
           NavRootInfo(TestLifecycleOwner().also(lifecycleOwners::add).lifecycle, activity = null),
         )

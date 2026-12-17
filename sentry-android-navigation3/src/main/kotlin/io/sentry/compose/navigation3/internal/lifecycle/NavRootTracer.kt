@@ -4,7 +4,7 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * Receives a line of text for each event a [NavRootPublisher] handles, which names the nav root the
+ * Receives a line of text for each event [NavRootSelector] handles, which names the nav root the
  * user is on after it, followed by indented lines for what it changed in the scope, if anything.
  *
  * Must be cheap when it doesn't record: [line] should be called only to record its result.

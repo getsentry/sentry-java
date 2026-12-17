@@ -38,11 +38,12 @@ definition of "nav root".
 
 The policy is to publish the nav root the user is on. Three classes implement it:
 
-- `NavRootSelector` holds facts about the host app's Activities and nav roots (what's resumed, and in which order the user got there), and
-  selects the nav root the user is on from them: `selectedRoot`. It has no Android types, and its `on…` methods only record facts, so
-  `selectedRoot` is the only place to look for the policy.
-- `NavRootPublisher` handles every callback the same way: record what changed in `NavRootSelector`, then publish the nav state of
-  `selectedRoot`.
+- `NavRootEvents` turns Activity callbacks, nav root lifecycle events, and what `NavScopes` reports into plain `NavEvent`s, filling in
+  callbacks Android didn't send, and hands each one to `NavRootSelector`.
+- `NavRootSelector` interprets each event into facts about the host app's Activities and nav roots (what's resumed, and in which order the
+  user got there), and selects the nav root the user is on from them: `selectedRoot`. It has no Android types, and recording decides
+  nothing, so `selectedRoot` is the only place to look for the policy. It passes each event on to `NavRootPublisher` with `selectedRoot`.
+- `NavRootPublisher` makes the scope hold the nav state of `selectedRoot`: it unpublishes the old nav root's and publishes the new one's.
 - `NavActivityWatcher` hides how Activity callbacks differ by API level.
 
 The user is taken to be on:
@@ -196,7 +197,7 @@ throw.
 
 ## Tracing
 
-`NavRootPublisher` traces each event it handles through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
+`NavRootSelector` and `NavRootPublisher` trace each event through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
 level through the SDK's logger, so the trace is in logcat whenever the SDK's `debug` option is on:
 
 ```
@@ -206,7 +207,7 @@ Nav3 root: DetailActivity created; selected: no nav root in DetailActivity
 Nav3 root:   unpublish HomeActivity#1
 ```
 
-An unindented line is an event the publisher saw, followed by the nav root the user is taken to be on after it and that nav root's
+An unindented line is an event the selector saw, followed by the nav root the user is taken to be on after it and that nav root's
 Activity. An event that changes nothing has one too, so the trace shows what the policy made of every event. A name with `#n` is a nav root,
 named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated Activity's nav root shows up as, e.g.,
 `HomeActivity#2`. A name without `#n` is an Activity.

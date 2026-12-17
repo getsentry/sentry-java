@@ -7,8 +7,10 @@
 ▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
     saw FirstPage#1 registered (CREATED, in PagerActivity); selected: no nav root in PagerActivity
-    saw FirstPage#1 ready; selected: no nav root in PagerActivity
+    saw FirstPage#1 updates its back stack; selected: no nav root in PagerActivity
+    saw FirstPage#1 created; selected: no nav root in PagerActivity
 ▶ Android starts FirstPage
+    saw FirstPage#1 started; selected: no nav root in PagerActivity
 ▶ Android resumes FirstPage
     saw FirstPage#1 resumed; selected: FirstPage#1 in PagerActivity
       publish FirstPage#1
@@ -16,13 +18,17 @@
 ▶ Android creates SecondPage
 ▶ SecondPage's content composes, showing Second
     saw SecondPage#1 registered (CREATED, in PagerActivity); selected: FirstPage#1 in PagerActivity
-    saw SecondPage#1 ready; selected: FirstPage#1 in PagerActivity
+    saw SecondPage#1 updates its back stack; selected: FirstPage#1 in PagerActivity
+    saw SecondPage#1 created; selected: FirstPage#1 in PagerActivity
 ▶ Android starts SecondPage
+    saw SecondPage#1 started; selected: FirstPage#1 in PagerActivity
 ▶ Android creates ThirdPage
 ▶ ThirdPage's content composes, showing Third
     saw ThirdPage#1 registered (CREATED, in PagerActivity); selected: FirstPage#1 in PagerActivity
-    saw ThirdPage#1 ready; selected: FirstPage#1 in PagerActivity
+    saw ThirdPage#1 updates its back stack; selected: FirstPage#1 in PagerActivity
+    saw ThirdPage#1 created; selected: FirstPage#1 in PagerActivity
 ▶ Android starts ThirdPage
+    saw ThirdPage#1 started; selected: FirstPage#1 in PagerActivity
 ▶ Android pauses FirstPage
     saw FirstPage#1 paused; selected: no nav root in PagerActivity
       unpublish FirstPage#1

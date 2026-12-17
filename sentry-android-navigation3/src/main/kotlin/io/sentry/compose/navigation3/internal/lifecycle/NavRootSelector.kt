@@ -1,14 +1,20 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 /**
- * Facts about the host app's Activities and nav roots, and the policy that selects the nav root the
- * user is on from them: [selectedRoot].
+ * Interprets the [NavEvent]s [NavRootEvents] reports into facts about the host app's Activities and
+ * nav roots, and derives from them the nav root the user is on: [selectedRoot].
  *
- * The `on…` methods only record facts. They can be called in any order Android produces, and none
- * of them decides anything, so [selectedRoot] is the only place to look for the policy.
+ * [handle] records what each event says, in any order Android produces, then traces the event with
+ * the resulting selection and passes both on to [next]. Recording decides nothing, so
+ * [selectedRoot] is the only place to look for the policy.
  */
 @Suppress("TooManyFunctions")
-internal class NavRootSelector {
+internal class NavRootSelector(
+  /** Traces a line, e.g., to the debug log. */
+  private val trace: (line: () -> String) -> Unit,
+  /** Receives each event once it's recorded, with the nav root selected after it. */
+  private val next: (event: NavEvent, selectedRoot: NavRoot?) -> Unit,
+) {
 
   /**
    * The resumed Activities, the one the user was last seen to move to last: it resumed, or they
@@ -37,37 +43,92 @@ internal class NavRootSelector {
       resumedActivities.asReversed().firstNotNullOfOrNull { it.selectedRoot }
         ?: selectedActivity?.selectedRoot
 
-  fun onActivityCreated(activity: NavActivity) {
+  fun handle(event: NavEvent) {
+    record(event)
+    val selected = selectedRoot
+    trace {
+      val activity = selected?.activity ?: selectedActivity
+      "$event; selected: ${selected ?: "no nav root"} in ${activity ?: "no Activity"}"
+    }
+    next(event, selected)
+  }
+
+  private fun record(event: NavEvent) {
+    when (event) {
+      is NavEvent.ActivityCreated -> recordActivityCreated(event.activity)
+      is NavEvent.ActivityResumed -> selectActivity(event.activity)
+      is NavEvent.ActivityPaused -> recordActivityPaused(event.activity)
+      is NavEvent.ActivityDestroying -> recordActivityDestroyed(event.activity)
+      is NavEvent.RootAdded -> recordRootAdded(event)
+      is NavEvent.RootResumed -> recordRootResumed(event.root)
+      is NavEvent.RootPaused -> recordRootPaused(event.root, event.hasActivityPaused)
+      is NavEvent.BackStackUpdated -> recordBackStackUpdated(event.root)
+      is NavEvent.RootRemoved -> recordRootRemoved(event.root, event.isActivityUnknown)
+      // Its ui.load can have blocked a nav transaction, which concerns only the publisher.
+      is NavEvent.ActivityDestroyed -> Unit
+      is NavEvent.RootLifecycleChanged -> Unit
+    }
+  }
+
+  private fun recordActivityCreated(activity: NavActivity) {
     if (resumedActivities.isEmpty()) {
       selectedActivity = activity
     }
   }
 
-  fun onActivityResumed(activity: NavActivity) {
-    selectActivity(activity)
-  }
-
   /** A paused Activity stays selected unless another is resumed, e.g., in split screen. */
-  fun onActivityPaused(activity: NavActivity) {
+  private fun recordActivityPaused(activity: NavActivity) {
     resumedActivities -= activity
     selectedActivity = resumedActivities.lastOrNull() ?: selectedActivity
   }
 
-  fun onActivityDestroyed(activity: NavActivity) {
+  private fun recordActivityDestroyed(activity: NavActivity) {
     resumedActivities -= activity
     if (selectedActivity === activity) {
       selectedActivity = resumedActivities.lastOrNull()
     }
   }
 
-  fun isResumed(activity: NavActivity): Boolean = activity in resumedActivities
-
-  fun onRootAdded(root: NavRoot) {
+  private fun recordRootAdded(event: NavEvent.RootAdded) {
+    val root = event.root
+    event.newActivityState?.let { state ->
+      recordActivityCreated(root.activity)
+      if (state == NavEvent.NewActivityState.RESUMED) {
+        selectActivity(root.activity)
+      }
+    }
     root.activity.roots += root
+    if (event.isRootResumed) {
+      recordRootResumed(root)
+    }
   }
 
-  /** Records that [root] has nav state to publish. */
-  fun onRootReady(root: NavRoot) {
+  private fun recordRootResumed(root: NavRoot) {
+    // A nav root only resumes once its Activity has, whose own callback is missing if the Activity
+    // is unknown, or if it came just before watching started.
+    if (!isResumed(root.activity)) {
+      selectActivity(root.activity)
+    }
+    root.isResumed = true
+    arriveAt(root)
+  }
+
+  private fun recordRootPaused(root: NavRoot, hasActivityPaused: Boolean) {
+    if (hasActivityPaused) {
+      recordActivityPaused(root.activity)
+    }
+    root.isResumed = false
+    // A nav root that pauses along with its Activity is still the one the user was last on there.
+    if (!root.isActivity && isResumed(root.activity)) {
+      root.arrival = null
+    }
+  }
+
+  /** The first back stack update gives [root] nav state to publish. */
+  private fun recordBackStackUpdated(root: NavRoot) {
+    if (root.isReady) {
+      return
+    }
     root.isReady = true
     // Beside content the user is already on, a nav root that isn't resumed is, e.g., a preloaded
     // ViewPager2 page, which they arrive at when it resumes.
@@ -76,22 +137,14 @@ internal class NavRootSelector {
     }
   }
 
-  fun onRootResumed(root: NavRoot) {
-    root.isResumed = true
-    arriveAt(root)
-  }
-
-  fun onRootPaused(root: NavRoot) {
-    root.isResumed = false
-    // A nav root that pauses along with its Activity is still the one the user was last on there.
-    if (!root.isActivity && isResumed(root.activity)) {
-      root.arrival = null
+  private fun recordRootRemoved(root: NavRoot, isActivityUnknown: Boolean) {
+    root.activity.roots -= root
+    if (isActivityUnknown) {
+      recordActivityDestroyed(root.activity)
     }
   }
 
-  fun onRootRemoved(root: NavRoot) {
-    root.activity.roots -= root
-  }
+  private fun isResumed(activity: NavActivity): Boolean = activity in resumedActivities
 
   private fun arriveAt(root: NavRoot) {
     if (root.arrival == null) {

@@ -796,7 +796,7 @@ class NavScopesTest {
   private class Fixture private constructor() {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val publisher = NavRootPublisher()
+    val events = NavRootEvents()
     val logger = mock<ILogger>()
 
     /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
@@ -856,7 +856,7 @@ class NavScopesTest {
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
-    fun navScopes(): NavScopes = NavScopes(scopes, publisher)
+    fun navScopes(): NavScopes = NavScopes(scopes, events)
 
     fun lifecycle(state: Lifecycle.State = Lifecycle.State.CREATED): LifecycleRegistry =
       TestLifecycleOwner(state).also(lifecycleOwners::add).lifecycle

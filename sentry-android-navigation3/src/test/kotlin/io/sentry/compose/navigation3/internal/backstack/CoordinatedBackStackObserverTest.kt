@@ -21,8 +21,8 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.IStagedNavState
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootEvents
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootPublisher
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -442,7 +442,7 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val publisher = NavRootPublisher()
+    val events = NavRootEvents()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =
@@ -477,17 +477,18 @@ class CoordinatedBackStackObserverTest {
     /** Registers another owner that's published and then pauses, staying published. */
     fun givenPausedPublishedOwner() {
       val otherLifecycle = resumedLifecycle()
+      val navState = PublicationTrackingNavState()
       val other =
         checkNotNull(
-          publisher.register(
+          events.register(
             scopes,
             NavRootInfo(otherLifecycle, activity = null),
-            NoOpStagedNavState,
+            navState,
           ),
         )
       other.onBackStackUpdate()
       otherLifecycle.currentState = Lifecycle.State.STARTED
-      check(other.isPublished)
+      check(navState.isPublished)
     }
 
     fun getSut(
@@ -502,7 +503,7 @@ class CoordinatedBackStackObserverTest {
             ForwardingBackStackEntryMapper {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
-          publisher = publisher,
+          events = events,
         )
         .apply { attach(NavRootInfo(lifecycle, activity = null)) }
 
@@ -521,15 +522,23 @@ class CoordinatedBackStackObserverTest {
         .lifecycle
   }
 
-  /** Staged nav state of a competing nav root that has nothing to publish. */
-  private object NoOpStagedNavState : IStagedNavState {
-    override fun publishTo(scope: IScope) = Unit
+  /** A competing nav root's staged nav state: nothing to publish, but tracks whether it is. */
+  private class PublicationTrackingNavState : IStagedNavState {
+    var isPublished = false
+
+    override fun publishTo(scope: IScope) {
+      isPublished = true
+    }
 
     override fun retryTransactionPublication(scope: IScope) = Unit
 
-    override fun unpublishFrom(scope: IScope) = Unit
+    override fun unpublishFrom(scope: IScope) {
+      isPublished = false
+    }
 
-    override fun onUnregistered(scope: IScope?) = Unit
+    override fun onUnregistered(scope: IScope?) {
+      isPublished = false
+    }
   }
 }
 

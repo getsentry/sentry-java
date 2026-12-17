@@ -7,8 +7,10 @@
 ▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
     saw FirstPage#1 registered (CREATED, in PagerActivity); selected: no nav root in PagerActivity
-    saw FirstPage#1 ready; selected: no nav root in PagerActivity
+    saw FirstPage#1 updates its back stack; selected: no nav root in PagerActivity
+    saw FirstPage#1 created; selected: no nav root in PagerActivity
 ▶ Android starts FirstPage
+    saw FirstPage#1 started; selected: no nav root in PagerActivity
 ▶ Android resumes FirstPage
     saw FirstPage#1 resumed; selected: FirstPage#1 in PagerActivity
       publish FirstPage#1

@@ -160,8 +160,8 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val publisher =
-    NavRootPublisher(
+  private val events =
+    NavRootEvents(
       apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
@@ -379,7 +379,7 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        publisher.register(
+        events.register(
           scopes,
           NavRootInfo(lifecycle, activity, name, isInDialogWindow),
           RecordedNavState(label),

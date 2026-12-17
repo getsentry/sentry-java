@@ -1,11 +1,14 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import com.google.common.truth.Truth.assertThat
+import io.sentry.IScope
+import io.sentry.IScopes
 import org.junit.Test
+import org.mockito.kotlin.mock
 
 class NavRootSelectorTest {
 
-  private val selector = NavRootSelector()
+  private val selector = NavRootSelector(trace = {}, next = { _, _ -> })
   private val home = NavActivity("Home")
   private val detail = NavActivity("Detail")
 
@@ -215,4 +218,50 @@ class NavRootSelectorTest {
       }
       selector.onRootReady(it)
     }
+}
+
+// The events NavRootEvents would send for each fact, named as the facts were recorded before.
+
+private fun NavRootSelector.onActivityCreated(activity: NavActivity) =
+  handle(NavEvent.ActivityCreated(activity))
+
+private fun NavRootSelector.onActivityResumed(activity: NavActivity) =
+  handle(NavEvent.ActivityResumed(activity))
+
+private fun NavRootSelector.onActivityPaused(activity: NavActivity) =
+  handle(NavEvent.ActivityPaused(activity))
+
+private fun NavRootSelector.onActivityDestroyed(activity: NavActivity) =
+  handle(NavEvent.ActivityDestroying(activity))
+
+private fun NavRootSelector.onRootAdded(root: NavRoot) =
+  handle(
+    NavEvent.RootAdded(
+      root = root,
+      state = "CREATED",
+      newActivityState = null,
+      isRootResumed = false,
+      navState = NoOpStagedNavState,
+      scopes = mock<IScopes>(),
+    ),
+  )
+
+private fun NavRootSelector.onRootResumed(root: NavRoot) = handle(NavEvent.RootResumed(root))
+
+private fun NavRootSelector.onRootPaused(root: NavRoot) =
+  handle(NavEvent.RootPaused(root, hasActivityPaused = false))
+
+private fun NavRootSelector.onRootReady(root: NavRoot) = handle(NavEvent.BackStackUpdated(root))
+
+private fun NavRootSelector.onRootRemoved(root: NavRoot) =
+  handle(NavEvent.RootRemoved(root, isActivityUnknown = false))
+
+private object NoOpStagedNavState : IStagedNavState {
+  override fun publishTo(scope: IScope) = Unit
+
+  override fun retryTransactionPublication(scope: IScope) = Unit
+
+  override fun unpublishFrom(scope: IScope) = Unit
+
+  override fun onUnregistered(scope: IScope?) = Unit
 }

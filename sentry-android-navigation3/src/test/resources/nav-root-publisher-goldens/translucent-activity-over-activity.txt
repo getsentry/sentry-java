@@ -6,8 +6,10 @@
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
     saw HomeActivity#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw HomeActivity#1 ready; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 updates its back stack; selected: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
+    saw HomeActivity#1 created; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 in HomeActivity
     saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
     = published: HomeActivity#1
 ▶ Android pauses HomeActivity
@@ -22,8 +24,10 @@
     saw DetailActivity resumed; selected: no nav root in DetailActivity
 ▶ DetailActivity's content composes, showing Detail
     saw DetailActivity#1 registered (RESUMED, in DetailActivity); selected: no nav root in DetailActivity
-    saw DetailActivity#1 ready; selected: DetailActivity#1 in DetailActivity
+    saw DetailActivity#1 updates its back stack; selected: DetailActivity#1 in DetailActivity
       publish DetailActivity#1
+    saw DetailActivity#1 created; selected: DetailActivity#1 in DetailActivity
+    saw DetailActivity#1 started; selected: DetailActivity#1 in DetailActivity
     saw DetailActivity#1 resumed; selected: DetailActivity#1 in DetailActivity
     = published: DetailActivity#1
 ▶ Android pauses DetailActivity
@@ -36,7 +40,9 @@
     saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
     = published: HomeActivity#1
 ▶ Android stops DetailActivity
+    saw DetailActivity#1 stopped; selected: HomeActivity#1 in HomeActivity
 ▶ Android destroys DetailActivity
     saw DetailActivity#1 left; selected: HomeActivity#1 in HomeActivity
+    saw DetailActivity destroying; selected: HomeActivity#1 in HomeActivity
     saw DetailActivity destroyed; selected: HomeActivity#1 in HomeActivity
       retry the nav transaction of HomeActivity#1 if the ui.load of DetailActivity blocked it

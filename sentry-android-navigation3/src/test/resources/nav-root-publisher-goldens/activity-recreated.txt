@@ -6,17 +6,21 @@
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
     saw HomeActivity#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw HomeActivity#1 ready; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 updates its back stack; selected: HomeActivity#1 in HomeActivity
       publish HomeActivity#1
+    saw HomeActivity#1 created; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 in HomeActivity
     saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
     = published: HomeActivity#1
 ▶ Android pauses HomeActivity
     saw HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
     saw HomeActivity paused; selected: HomeActivity#1 in HomeActivity
 ▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped; selected: HomeActivity#1 in HomeActivity
 ▶ Android destroys HomeActivity
     saw HomeActivity#1 left; selected: no nav root in HomeActivity
       unpublish HomeActivity#1
+    saw HomeActivity destroying; selected: no nav root in no Activity
     saw HomeActivity destroyed; selected: no nav root in no Activity
     = published: none
 ▶ Android creates HomeActivity
@@ -26,7 +30,9 @@
     saw HomeActivity resumed; selected: no nav root in HomeActivity
 ▶ HomeActivity's content composes, showing Home
     saw HomeActivity#2 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw HomeActivity#2 ready; selected: HomeActivity#2 in HomeActivity
+    saw HomeActivity#2 updates its back stack; selected: HomeActivity#2 in HomeActivity
       publish HomeActivity#2
+    saw HomeActivity#2 created; selected: HomeActivity#2 in HomeActivity
+    saw HomeActivity#2 started; selected: HomeActivity#2 in HomeActivity
     saw HomeActivity#2 resumed; selected: HomeActivity#2 in HomeActivity
     = published: HomeActivity#2
