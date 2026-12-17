@@ -131,6 +131,7 @@ final class ManifestMetadataReader {
   static final String DATA_COLLECTION_DATABASE_QUERY_DATA =
       "io.sentry.data-collection.database-query-data";
   static final String DATA_COLLECTION_FILE_PATHS = "io.sentry.data-collection.file-paths";
+  static final String DATA_COLLECTION_HOST_NAME = "io.sentry.data-collection.host-name";
 
   static final String PERFORM_FRAMES_TRACKING = "io.sentry.traces.frames-tracking";
 
@@ -937,6 +938,10 @@ final class ManifestMetadataReader {
       dataCollection.setFilePaths(readBool(metadata, logger, DATA_COLLECTION_FILE_PATHS, false));
     }
 
+    if (containsKey(metadata, DATA_COLLECTION_HOST_NAME)) {
+      dataCollection.setHostName(readBool(metadata, logger, DATA_COLLECTION_HOST_NAME, false));
+    }
+
     return dataCollection.isExplicitlyConfigured() ? dataCollection : null;
   }
 
@@ -971,6 +976,9 @@ final class ManifestMetadataReader {
     }
     if (source.getFilePaths() != null) {
       target.setFilePaths(source.getFilePaths());
+    }
+    if (source.getHostName() != null) {
+      target.setHostName(source.getHostName());
     }
   }
 

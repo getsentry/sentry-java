@@ -244,7 +244,7 @@ public final class MetricsApi implements IMetricsApi {
       attributes.put(
           "server.address",
           new SentryLogEventAttributeValue(SentryAttributeType.STRING, optionsServerName));
-    } else if (options.isAttachServerName()) {
+    } else if (options.getDataCollectionResolver().isHostName()) {
       final @Nullable String hostname = options.getHostnameCache().getHostname();
       if (hostname != null) {
         attributes.put(

@@ -39,6 +39,7 @@ class ExternalOptionsTest {
         "data-collection.graphql.variables=true",
         "data-collection.database-query-data=false",
         "data-collection.file-paths=false",
+        "data-collection.host-name=false",
       ),
     ) { options ->
       val dataCollection = options.dataCollection
@@ -58,6 +59,14 @@ class ExternalOptionsTest {
       assertThat(dataCollection.graphql.variables).isTrue()
       assertThat(dataCollection.databaseQueryData).isFalse()
       assertThat(dataCollection.filePaths).isFalse()
+      assertThat(dataCollection.hostName).isFalse()
+    }
+  }
+
+  @Test
+  fun `hostname property can enable collection on its own`() {
+    withPropertiesFile("data-collection.host-name=true") { options ->
+      assertThat(options.dataCollection?.hostName).isTrue()
     }
   }
 

@@ -26,6 +26,7 @@ class DataCollectionResolverTest {
     assertThat(resolver.isUserInfo).isTrue()
     assertThat(resolver.isDatabaseQueryData).isTrue()
     assertThat(resolver.isFilePaths).isTrue()
+    assertThat(resolver.isHostName).isTrue()
     assertThat(resolver.isGraphqlDocument).isTrue()
     assertThat(resolver.isGraphqlVariables).isTrue()
   }
@@ -37,6 +38,7 @@ class DataCollectionResolverTest {
         dataCollection.setUserInfo(false)
         dataCollection.setDatabaseQueryData(false)
         dataCollection.setFilePaths(false)
+        dataCollection.hostName = false
         dataCollection.graphql.setDocument(false)
         dataCollection.graphql.setVariables(false)
       }
@@ -44,6 +46,7 @@ class DataCollectionResolverTest {
     assertThat(options.dataCollectionResolver.isUserInfo).isFalse()
     assertThat(options.dataCollectionResolver.isDatabaseQueryData).isFalse()
     assertThat(options.dataCollectionResolver.isFilePaths).isFalse()
+    assertThat(options.dataCollectionResolver.isHostName).isFalse()
     assertThat(options.dataCollectionResolver.isGraphqlDocument).isFalse()
     assertThat(options.dataCollectionResolver.isGraphqlVariables).isFalse()
   }

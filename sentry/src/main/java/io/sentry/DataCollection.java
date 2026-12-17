@@ -16,6 +16,7 @@ public final class DataCollection {
   private @Nullable Set<HttpBodyType> httpBodies;
   private @Nullable Boolean databaseQueryData;
   private @Nullable Boolean filePaths;
+  private @Nullable Boolean hostName;
   private final @NotNull HttpHeaders httpHeaders = new HttpHeaders();
   private final @NotNull Graphql graphql = new Graphql();
 
@@ -74,6 +75,22 @@ public final class DataCollection {
     this.filePaths = filePaths;
   }
 
+  /**
+   * Returns whether to collect the local hostname automatically, or {@code null} to use the
+   * platform default (enabled on JVM, disabled on Android).
+   */
+  public @Nullable Boolean getHostName() {
+    return hostName;
+  }
+
+  /**
+   * Sets whether to collect the local hostname automatically. Pass {@code null} to use the platform
+   * default. This does not affect explicitly set server names.
+   */
+  public void setHostName(final @Nullable Boolean hostName) {
+    this.hostName = hostName;
+  }
+
   public @NotNull HttpHeaders getHttpHeaders() {
     return httpHeaders;
   }
@@ -90,6 +107,7 @@ public final class DataCollection {
         || httpBodies != null
         || databaseQueryData != null
         || filePaths != null
+        || hostName != null
         || httpHeaders.hasOverrides()
         || graphql.hasOverrides();
   }

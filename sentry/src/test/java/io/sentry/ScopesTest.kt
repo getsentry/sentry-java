@@ -2775,6 +2775,7 @@ class ScopesTest {
         it.environment = "testenv"
         it.release = "1.0"
         it.serverName = "srv1"
+        it.dataCollection.hostName = false
       }
 
     sut.logger().log(SentryLogLevel.WARN, "log %s", "arg1")
@@ -2806,6 +2807,26 @@ class ScopesTest {
           assertEquals("srv1", server.value)
           assertEquals("string", server.type)
         },
+        anyOrNull(),
+      )
+  }
+
+  @Test
+  fun `logs and metrics omit the local hostname when hostname collection is disabled`() {
+    val (sut, mockClient) = getEnabledScopes { it.dataCollection.hostName = false }
+
+    sut.logger().log(SentryLogLevel.INFO, "log message")
+    sut.metrics().count("metric name")
+
+    verify(mockClient)
+      .captureLog(
+        check { assertThat(it.attributes).doesNotContainKey("server.address") },
+        anyOrNull(),
+      )
+    verify(mockClient)
+      .captureMetric(
+        check { assertThat(it.attributes).doesNotContainKey("server.address") },
+        anyOrNull(),
         anyOrNull(),
       )
   }

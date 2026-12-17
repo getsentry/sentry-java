@@ -317,9 +317,6 @@ public class SentryOptions implements RateLimiterConfig {
   /** The server name used in the Sentry messages. */
   private @Nullable String serverName;
 
-  /** Automatically resolve server name. */
-  private boolean attachServerName = true;
-
   /** When enabled, Sentry installs UncaughtExceptionHandlerIntegration. */
   private boolean enableUncaughtExceptionHandler = true;
 
@@ -544,7 +541,7 @@ public class SentryOptions implements RateLimiterConfig {
       new LazyEvaluator<>(() -> new SentryAutoDateProvider());
 
   /**
-   * Cache of the local hostname, used when {@link #isAttachServerName()} is enabled.
+   * Cache of the local hostname used for automatic hostname collection.
    *
    * <p>Evaluated lazily because resolving the hostname blocks on {@code
    * InetAddress.getLocalHost()}, which no {@code Sentry.init} should pay for up front.
@@ -1509,24 +1506,6 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Returns if SDK automatically resolves and attaches server name to events.
-   *
-   * @return true if enabled false if otherwise
-   */
-  public boolean isAttachServerName() {
-    return attachServerName;
-  }
-
-  /**
-   * Sets if SDK should automatically resolve and attache server name to events.
-   *
-   * @param attachServerName true if enabled false if otherwise
-   */
-  public void setAttachServerName(boolean attachServerName) {
-    this.attachServerName = attachServerName;
-  }
-
-  /**
    * Returns the session tracking interval in millis
    *
    * @return the interval in millis
@@ -1810,6 +1789,11 @@ public class SentryOptions implements RateLimiterConfig {
     if (dataCollection != null) {
       this.dataCollection = dataCollection;
     }
+  }
+
+  @ApiStatus.Internal
+  protected boolean isHostNameCollectionEnabledByDefault() {
+    return true;
   }
 
   /** Returns the Data Collection policy resolver used by SDK integrations. */
@@ -4024,6 +4008,9 @@ public class SentryOptions implements RateLimiterConfig {
     }
     if (externalDataCollection.getFilePaths() != null) {
       dataCollection.setFilePaths(externalDataCollection.getFilePaths());
+    }
+    if (externalDataCollection.getHostName() != null) {
+      dataCollection.setHostName(externalDataCollection.getHostName());
     }
   }
 

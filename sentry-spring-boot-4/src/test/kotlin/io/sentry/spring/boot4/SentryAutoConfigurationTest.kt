@@ -408,9 +408,11 @@ class SentryAutoConfigurationTest {
         "sentry.data-collection.http-headers.response.mode=allow-list",
         "sentry.data-collection.http-headers.response.terms=content-type,x-request-id",
         "sentry.data-collection.file-paths=false",
+        "sentry.data-collection.host-name=false",
       )
       .run {
-        val dataCollection = it.getBean(SentryProperties::class.java).dataCollection
+        val options = it.getBean(SentryProperties::class.java)
+        val dataCollection = options.dataCollection
         assertThat(dataCollection.cookies!!.mode).isEqualTo(KeyValueCollectionBehavior.Mode.OFF)
         assertThat(dataCollection.urlQueryParams!!.mode)
           .isEqualTo(KeyValueCollectionBehavior.Mode.ALLOW_LIST)
@@ -423,6 +425,7 @@ class SentryAutoConfigurationTest {
         assertThat(dataCollection.httpHeaders.response!!.terms)
           .containsExactly("content-type", "x-request-id")
         assertThat(dataCollection.filePaths).isFalse()
+        assertThat(options.dataCollectionResolver.isHostName).isFalse()
       }
   }
 
