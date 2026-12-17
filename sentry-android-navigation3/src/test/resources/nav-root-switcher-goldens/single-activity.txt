@@ -1,0 +1,21 @@
+# One Activity with a nav root launches, navigates, and goes to the background and back.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
+    saw HomeActivity#1 ready; selected: HomeActivity#1 in HomeActivity
+      publish HomeActivity#1
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
+▶ HomeActivity#1 navigates to Detail
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity paused; selected: HomeActivity#1 in HomeActivity
+▶ Android stops HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity

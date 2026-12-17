@@ -35,7 +35,7 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -130,7 +130,7 @@ class SentryNavEffectTest {
       }
     val scope = Scope(options)
     val scopes = mock<IScopes>()
-    val coordinator = NavForegroundCoordinator()
+    val switcher = NavRootSwitcher()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
@@ -170,7 +170,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
 
@@ -194,7 +194,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -222,7 +222,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -250,7 +250,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -284,7 +284,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -318,7 +318,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions { maxCapturedBackStackEntries = 0 },
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -342,7 +342,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -379,7 +379,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
 
       val currentTop = backStack.last()
@@ -408,7 +408,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -465,7 +465,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -500,7 +500,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -529,7 +529,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -556,7 +556,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -581,7 +581,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -610,7 +610,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = mapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -633,7 +633,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -669,7 +669,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -707,7 +707,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -740,7 +740,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -783,7 +783,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -821,7 +821,7 @@ class SentryNavEffectTest {
         options = options.value,
         backStackEntryMapper = defaultEntryMapper,
         scopes = fixture.scopes,
-        coordinator = fixture.coordinator,
+        switcher = fixture.switcher,
       )
     }
     composeRule.waitForIdle()
@@ -853,7 +853,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          coordinator = fixture.coordinator,
+          switcher = fixture.switcher,
         )
       }
     }
@@ -883,7 +883,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          coordinator = fixture.coordinator,
+          switcher = fixture.switcher,
         )
       }
     }
@@ -912,7 +912,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          coordinator = fixture.coordinator,
+          switcher = fixture.switcher,
         )
       }
     }
@@ -940,11 +940,11 @@ class SentryNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(ownerA) {
-        SentryNavEffect(backStackA, mapper, options, fixture.scopes, fixture.coordinator)
+        SentryNavEffect(backStackA, mapper, options, fixture.scopes, fixture.switcher)
       }
       if (showB.value) {
         WithoutHostActivity(ownerB) {
-          SentryNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.coordinator)
+          SentryNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.switcher)
         }
       }
     }
@@ -994,11 +994,11 @@ class SentryNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(beneath) {
-        SentryNavEffect(listOf("Products"), mapper, options, fixture.scopes, fixture.coordinator)
+        SentryNavEffect(listOf("Products"), mapper, options, fixture.scopes, fixture.switcher)
       }
       if (showTranslucent.value) {
         WithoutHostActivity(translucent) {
-          SentryNavEffect(listOf("Checkout"), mapper, options, fixture.scopes, fixture.coordinator)
+          SentryNavEffect(listOf("Checkout"), mapper, options, fixture.scopes, fixture.switcher)
         }
       }
     }
@@ -1041,7 +1041,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          coordinator = fixture.coordinator,
+          switcher = fixture.switcher,
         )
       }
     }
@@ -1073,7 +1073,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          coordinator = fixture.coordinator,
+          switcher = fixture.switcher,
         )
       }
     }
@@ -1178,7 +1178,7 @@ private class NavTestFixture {
   val scope = Scope(options)
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
-  val coordinator = NavForegroundCoordinator()
+  val switcher = NavRootSwitcher()
 
   init {
     val client = mock<ISentryClient>()

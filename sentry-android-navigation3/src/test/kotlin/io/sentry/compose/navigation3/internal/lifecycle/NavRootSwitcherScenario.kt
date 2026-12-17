@@ -27,12 +27,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Runs [block] as a scenario against a new [NavForegroundCoordinator] and checks its transcript
- * against the golden file named [name].
+ * Runs [block] as a scenario against a new [NavRootSwitcher] and checks its transcript against the
+ * golden file named [name].
  *
- * The transcript lists each step (`▶`). Under each, it nests what the coordinator saw (`saw`) and
- * the nav root it then took the user to be on, with what it did about that nested under it (see
- * [NavForegroundTracer]), and whose nav state is published whenever that changes (`=`).
+ * The transcript lists each step (`▶`). Under each, it nests what the switcher saw (`saw`) and the
+ * nav root it then took the user to be on, with what it did about that nested under it (see
+ * [NavRootTracer]), and whose nav state is published whenever that changes (`=`).
  *
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.
@@ -40,10 +40,10 @@ import org.mockito.kotlin.whenever
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
-internal fun foregroundScenario(
+internal fun switcherScenario(
   name: String,
   description: String,
-  block: NavForegroundScenario.() -> Unit,
+  block: NavRootSwitcherScenario.() -> Unit,
 ) {
   collectedScenarioNames.get()?.let {
     it += name
@@ -51,7 +51,7 @@ internal fun foregroundScenario(
   }
 
   val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavForegroundScenario(apiLevel).apply(block).transcript
+    NavRootSwitcherScenario(apiLevel).apply(block).transcript
   }
   val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
   val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
@@ -85,15 +85,13 @@ internal fun foregroundScenario(
 }
 
 /** Relative to the module's directory, the working directory of its unit tests. */
-private const val GOLDEN_DIRECTORY = "src/test/resources/nav-foreground-goldens"
+private const val GOLDEN_DIRECTORY = "src/test/resources/nav-root-switcher-goldens"
 
 /** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-/**
- * While set, [foregroundScenario] adds its scenario's name here instead of running the scenario.
- */
+/** While set, [switcherScenario] adds its scenario's name here instead of running the scenario. */
 private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
 
 /** Runs [block] and returns the names of the scenarios it defines, without running them. */
@@ -117,7 +115,7 @@ private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav root events run against a [NavForegroundCoordinator].
+ * A sequence of Activity, Fragment, and nav root events run against a [NavRootSwitcher].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
  * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
@@ -126,17 +124,17 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * lifecycle event, it fires them in the order the package README's "Android ordering assumptions"
  * describe.
  *
- * Activity steps fire only the callbacks Android fires at [apiLevel], which the coordinator also
- * relies on. Below API 29, the coordinator hears of an Activity's creation from `onActivityCreated`
+ * Activity steps fire only the callbacks Android fires at [apiLevel], which the switcher also
+ * relies on. Below API 29, the switcher hears of an Activity's creation from `onActivityCreated`
  * and its destruction from `onActivityDestroyed`; on API 29+, from `onActivityPreCreated` and
  * `onActivityPostDestroyed`.
  *
  * Destroying an Activity also destroys the Fragments it still hosts, as `FragmentActivity` does:
  * after `onActivityDestroyed` and before `onActivityPostDestroyed`, most recently created first. So
- * below API 29, the coordinator hears of the Activity's destruction before its Fragments', and on
- * API 29+, after.
+ * below API 29, the switcher hears of the Activity's destruction before its Fragments', and on API
+ * 29+, after.
  */
-internal class NavForegroundScenario(private val apiLevel: Int) {
+internal class NavRootSwitcherScenario(private val apiLevel: Int) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -162,12 +160,12 @@ internal class NavForegroundScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val coordinator =
-    NavForegroundCoordinator(
+  private val switcher =
+    NavRootSwitcher(
       apiLevel = apiLevel,
       tracer = { _, line ->
         val traced = line()
-        // The coordinator indents its decisions under the event they respond to.
+        // The switcher indents its decisions under the event they respond to.
         lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
       },
     )
@@ -248,8 +246,8 @@ internal class NavForegroundScenario(private val apiLevel: Int) {
      * Models how Compose composes content into a window: the composition observes this handle's
      * lifecycle and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's added.
      * The effect therefore attaches, and applies its first back stack update, while that ON_CREATE
-     * is being dispatched, and `LifecycleRegistry` replays later events to the coordinator only
-     * after it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
+     * is being dispatched, and `LifecycleRegistry` replays later events to the switcher only after
+     * it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
      * composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
@@ -277,9 +275,7 @@ internal class NavForegroundScenario(private val apiLevel: Int) {
       }
   }
 
-  /**
-   * An Activity whose `ActivityLifecycleCallbacks` reach the coordinator's [NavActivityWatcher].
-   */
+  /** An Activity whose `ActivityLifecycleCallbacks` reach the switcher's [NavActivityWatcher]. */
   inner class ActivityHandle(type: KClass<out ScenarioActivity>) :
     LifecycleHandle(type.java.simpleName) {
 
@@ -383,7 +379,7 @@ internal class NavForegroundScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        coordinator.register(
+        switcher.register(
           scopes,
           NavRootInfo(lifecycle, activity, name, isInDialogWindow),
           Publisher(label),
@@ -427,7 +423,7 @@ internal class NavForegroundScenario(private val apiLevel: Int) {
  */
 internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
   override val lifecycle: Lifecycle
-    get() = error("Stubbed by NavForegroundScenario")
+    get() = error("Stubbed by NavRootSwitcherScenario")
 }
 
 internal class HomeActivity : ScenarioActivity()

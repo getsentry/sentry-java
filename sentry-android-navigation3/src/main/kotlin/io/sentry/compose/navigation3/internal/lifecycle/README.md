@@ -28,7 +28,7 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 > † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
 provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
 overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) look to
-`NavForegroundCoordinator` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
+`NavRootSwitcher` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
 ## Policy: whose nav state is published
 
@@ -38,28 +38,28 @@ definition of "nav root".
 
 The policy is to publish the nav root the user is on. Three classes implement it:
 
-- `NavForeground` holds facts about the host app's Activities and nav roots (what's resumed, and in which order the user got there), and
-  picks the nav root the user is on from them: `frontRoot`. It has no Android types, and its `on…` methods only record facts, so `frontRoot`
-  is the only place to look for the policy.
-- `NavForegroundCoordinator` handles every callback the same way: record what changed in `NavForeground`, then make the scope match
-  `frontRoot`.
+- `NavRootSelector` holds facts about the host app's Activities and nav roots (what's resumed, and in which order the user got there), and
+  selects the nav root the user is on from them: `selectedRoot`. It has no Android types, and its `on…` methods only record facts, so
+  `selectedRoot` is the only place to look for the policy.
+- `NavRootSwitcher` handles every callback the same way: record what changed in `NavRootSelector`, then switch the scope to
+  `selectedRoot`.
 - `NavActivityWatcher` hides how Activity callbacks differ by API level.
 
 The user is taken to be on:
 
-1. **the front Activity**, i.e., the one resumed last, or one created since if none is resumed anymore. It stays in front while it's paused,
-   e.g., while the app is in the background, until another one is created or resumed; and
-2. **in that Activity, the nav root they arrived at last**, where one in a dialog window is in front of the others. They arrive at a nav
-   root on its first back stack update, or when it resumes if it isn't resumed while its Activity is, e.g., a preloaded ViewPager2 page.
-   They leave it when it pauses while its Activity stays resumed, e.g., when they swipe to another page.
+1. **the selected Activity**, i.e., the one resumed last, or one created since if none is resumed anymore. It stays selected while it's
+   paused, e.g., while the app is in the background, until another one is created or resumed; and
+2. **in that Activity, the nav root they arrived at last**, where one in a dialog window outranks the others. They arrive at a nav root on
+   its first back stack update, or when it resumes if it isn't resumed while its Activity is, e.g., a preloaded ViewPager2 page. They leave
+   it when it pauses while its Activity stays resumed, e.g., when they swipe to another page.
 
-If the front Activity has no such nav root, nothing is published. Content without a `SentryNavEffect` needs no handling of its own: an
-Activity without one that opens over a nav root is simply the front Activity, and a nav root that pauses as the user swipes to a page without
-one was left. Unpublishing a nav root leaves its nav transaction unbound but running until the user returns to it.
+If the selected Activity has no such nav root, nothing is published. Content without a `SentryNavEffect` needs no handling of its own: an
+Activity without one that opens over a nav root is simply the selected Activity, and a nav root that pauses as the user swipes to a page
+without one was left. Unpublishing a nav root leaves its nav transaction unbound but running until the user returns to it.
 
-Several Activities can be resumed at once, e.g., in split screen on recent Android versions. Then the front one is the last to have resumed
-or to have shown the user a new nav root. If it has no nav root to publish, that of another resumed Activity is published instead, since the
-user may still be on that one.
+Several Activities can be resumed at once, e.g., in split screen on recent Android versions. Then the selected one is the last to have
+resumed or to have shown the user a new nav root. If it has no nav root to publish, that of another resumed Activity is published instead,
+since the user may still be on that one.
 
 ### A fundamental tradeoff
 
@@ -74,7 +74,7 @@ consequence, spans produced by the outgoing nav root may appear as if they were 
 policy reversed).
 
 When the incoming nav root is an Activity, there's a gap before (2) as well: from the incoming Activity's creation until its first back
-stack update, the scope reflects neither nav root. The incoming Activity is in front from the moment it's created, but its effect only
+stack update, the scope reflects neither nav root. The incoming Activity is selected from the moment it's created, but its effect only
 attaches once its window does, after it resumes. Meanwhile, errors carry no nav data, and spans attach to the incoming Activity's `ui.load`
 transaction if it's bound, or to no transaction. The incoming Activity is what's running in that gap, so this is consistent with (2), and
 it's what lets the Activity's `ui.load` transaction bind on API 29+.
@@ -83,7 +83,7 @@ it's what lets the Activity's `ui.load` transaction bind on API 29+.
 
 Both Activities have a `SentryNavEffect`.
 
-| Event | Front Activity | Published | What happens to the scope |
+| Event | Selected Activity | Published | What happens to the scope |
 |---|---|---|---|
 | A resumes and applies its first back stack update | A | A | A's nav data is set, and A's nav transaction is started and bound |
 | A pauses | A | A | Nothing |
@@ -94,16 +94,16 @@ Both Activities have a `SentryNavEffect`.
 | A resumes | A | A | B's nav data is cleared, and its nav transaction is unbound. A's nav data is set again, and [its nav transaction is bound again or replaced](#returning-to-a-nav-root) |
 | B is destroyed | A | A | B's nav transaction is finished if it's still running. If B's `ui.load` transaction kept A's from being bound, A tries once more |
 
-When B is a Fragment in A's Activity instead, e.g., a dialog over A, the Activity in front stays the same, so there's no gap: B is published
-in place of A on its first back stack update, and A in place of B as soon as B pauses or leaves.
+When B is a Fragment in A's Activity instead, e.g., a dialog over A, the selected Activity stays the same, so there's no gap: B is
+published in place of A on its first back stack update, and A in place of B as soon as B pauses or leaves.
 
 ### When the incoming nav root leaves early
 
-Only a nav root of the front Activity is published, or of another Activity that's still resumed. So if B's effect leaves while B's Activity
-is still in front, nothing is published until A's Activity resumes, even though A may still be visible.
+Only a nav root of the selected Activity is published, or of another Activity that's still resumed. So if B's effect leaves while B's
+Activity is still selected, nothing is published until A's Activity resumes, even though A may still be visible.
 
 We accept that gap because B's Activity is what's running in it, as in the gap before B's first back stack update. Errors in the gap carry
-no nav data, rather than A's, and closing it would take a special case for an Activity that isn't in front.
+no nav data, rather than A's, and closing it would take a special case for an Activity that isn't selected.
 
 ### Limitations
 
@@ -147,13 +147,13 @@ transaction to attach to:
   transaction held the scope's transaction slot), a new nav transaction is started for the current destination.
 
 Either way, the transaction is bound only if the scope's transaction slot is free (see `StagedNavTransaction`). Rebinding and starting both
-happen when the nav root publishes its nav state (`INavStatePublisher.publishTo`), so the coordinator needn't tell a return from a first
+happen when the nav root publishes its nav state (`INavStatePublisher.publishTo`), so the switcher needn't tell a return from a first
 publication: on its first back stack update, a nav root has no destination to start a transaction for yet.
 
 When the user returns by closing an Activity, that Activity's `ui.load` transaction may still be running and hold the slot. It normally
 leaves the slot when the closed Activity is destroyed, which happens after the nav root has resumed. If the Activity is destroyed within
 `UI_LOAD_RETRY_WINDOW_SECONDS` of the blocked attempt, binding the nav root's transaction is retried once (see
-`NavForegroundCoordinator.retryNavTransactionAfter`). Otherwise, the nav root goes without a bound nav transaction until its next navigation
+`NavRootSwitcher.retryNavTransactionAfter`). Otherwise, the nav root goes without a bound nav transaction until its next navigation
 or return.
 
 Only the published nav root is asked to retry when an Activity is destroyed. Its publisher checks whether the blocked `ui.load` has left the
@@ -172,14 +172,14 @@ for every app. Giving navigation priority over `ui.action` is an SDK-wide scope-
 A nav root that's destroyed and recreated (e.g., on a configuration change) isn't returned to: it registers anew and gets a transaction on
 its first back stack update. See [#6454](https://github.com/getsentry/sentry-java/issues/6454).
 
-Bringing the app back to the foreground isn't a return either: the front Activity stays in front while the app is in the background, so its
-nav root stays published and starts no new nav transaction when it resumes. This matches the rest of the SDK, which starts no transaction
+Bringing the app back to the foreground isn't a return either: the selected Activity stays selected while the app is in the background, so
+its nav root stays published and starts no new nav transaction when it resumes. This matches the rest of the SDK, which starts no transaction
 when an existing Activity comes back to the foreground.
 
 ## Android ordering assumptions
 
-`NavForeground` records facts in whatever order they arrive, so most orders don't matter. Besides the callback ordering `NavActivityWatcher`
-relies on, we rely on the following, which Android doesn't document but AOSP and androidx have historically upheld:
+`NavRootSelector` records facts in whatever order they arrive, so most orders don't matter. Besides the callback ordering
+`NavActivityWatcher` relies on, we rely on the following, which Android doesn't document but AOSP and androidx have historically upheld:
 
 - An Activity pauses before its Fragments do when it's covered or goes to the background. That's how a Fragment that pauses along with its
   Activity, which the user is still on, is told from one the user has left. androidx's `ReportFragment` and `FragmentActivity` ensure this,
@@ -196,53 +196,54 @@ throw.
 
 ## Tracing
 
-`NavForegroundCoordinator` traces each event it handles through a `NavForegroundTracer`. By default, `LoggerNavForegroundTracer` logs each
-line at DEBUG level through the SDK's logger, so the trace is in logcat whenever the SDK's `debug` option is on:
+`NavRootSwitcher` traces each event it handles through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
+level through the SDK's logger, so the trace is in logcat whenever the SDK's `debug` option is on:
 
 ```
-Nav3 foreground: HomeActivity#1 paused; front: HomeActivity#1 in HomeActivity
-Nav3 foreground: HomeActivity paused; front: HomeActivity#1 in HomeActivity
-Nav3 foreground: DetailActivity created; front: no nav root in DetailActivity
-Nav3 foreground:   unpublish HomeActivity#1
+Nav3 root: HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
+Nav3 root: HomeActivity paused; selected: HomeActivity#1 in HomeActivity
+Nav3 root: DetailActivity created; selected: no nav root in DetailActivity
+Nav3 root:   unpublish HomeActivity#1
 ```
 
-An unindented line is an event the coordinator saw, followed by the nav root the user is taken to be on after it and that nav root's
+An unindented line is an event the switcher saw, followed by the nav root the user is taken to be on after it and that nav root's
 Activity. An event that changes nothing has one too, so the trace shows what the policy made of every event. A name with `#n` is a nav root,
 named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated Activity's nav root shows up as, e.g.,
 `HomeActivity#2`. A name without `#n` is an Activity.
 
-The indented lines below it are what the coordinator did about it:
+The indented lines below it are what the switcher did about it:
 
 - `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
 - `retry the nav transaction of A if the ui.load of B blocked it`: Activity B was destroyed, so A is asked to
   [try again](#returning-to-a-nav-root).
 
-If the nav root in front isn't the published one, there was no scope to publish it to.
+If the selected nav root isn't the published one, there was no scope to publish it to.
 
-The coordinator ignores what tracing throws, since the trace calls the host app's logger.
+The switcher ignores what tracing throws, since the trace calls the host app's logger.
 
 ### Golden transcripts
 
-`NavForegroundGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
-against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-foreground-goldens`. A change to the
+`NavRootSwitcherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
+against the switcher and checks their traces against golden transcripts in `src/test/resources/nav-root-switcher-goldens`. A change to the
 policy fails these tests with a diff of what it changes. If the change is intended, regenerate the transcripts and review their diff as part
 of the change:
 
 ```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavForegroundGoldenTest*" -Pnav3.updateGoldens
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootSwitcherGoldenTest*" -Pnav3.updateGoldens
 ```
 
-When renaming or deleting a scenario, delete its golden file too: `NavForegroundGoldenFilesTest` fails on a golden file without a scenario.
+When renaming or deleting a scenario, delete its golden file too: `NavRootSwitcherGoldenFilesTest` fails on a golden file without a
+scenario.
 
-A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the coordinator saw in response, what
+A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the switcher saw in response, what
 it did is nested under that, and `=` marks whose nav state is published whenever that changes:
 
 ```
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed; front: HomeActivity#1 in HomeActivity
+    saw HomeActivity resumed; selected: HomeActivity#1 in HomeActivity
       unpublish DetailActivity#1
       publish HomeActivity#1
-    saw HomeActivity#1 resumed; front: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
     = published: HomeActivity#1
 ```
 

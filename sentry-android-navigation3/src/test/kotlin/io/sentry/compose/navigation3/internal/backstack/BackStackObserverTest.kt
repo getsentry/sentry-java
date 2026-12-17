@@ -23,8 +23,8 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
-import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.protocol.App
 import io.sentry.protocol.TransactionNameSource
@@ -127,7 +127,7 @@ class BackStackObserverTest {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-      return NavScopes(scopes, NavForegroundCoordinator()).apply {
+      return NavScopes(scopes, NavRootSwitcher()).apply {
         attach(NavRootInfo(owner.lifecycle, activity = null))
         // The sole resumed owner is published on its first update, and stays so.
         onBackStackUpdate()

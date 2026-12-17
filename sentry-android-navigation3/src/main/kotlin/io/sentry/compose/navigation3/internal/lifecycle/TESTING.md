@@ -8,8 +8,8 @@ others. The [README](README.md) describes the policy itself and how its trace an
 Which nav root is published depends on two things:
 
 - **The policy:** given a sequence of events (lifecycle changes, Activity callbacks, back stack updates), which nav root the user is taken
-  to be on. The policy is ordinary deterministic code in one place (`NavForeground.frontRoot`), and `NavForegroundTest` and the golden
-  scenarios check it well.
+  to be on. The policy is ordinary deterministic code in one place (`NavRootSelector.selectedRoot`), and `NavRootSelectorTest` and the
+  golden scenarios check it well.
 - **The order of events Android produces.** The policy is only as good as the sequence it's fed, and Android doesn't document that
   sequence. It differs by API level, by component (Activity, Fragment, dialog window, Compose composition), and by gesture.
 
@@ -27,7 +27,7 @@ the policy's output.
 
 ## What each way of testing makes real
 
-| Ordering fact | Scenario on the JVM (`NavForegroundGoldenTest`) | Robolectric with real Activities and Fragments | Device |
+| Ordering fact | Scenario on the JVM (`NavRootSwitcherGoldenTest`) | Robolectric with real Activities and Fragments | Device |
 |---|---|---|---|
 | When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand | Mostly real | Real |
 | What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle | Written by hand | Real | Real |
@@ -47,20 +47,20 @@ Only a device makes every row real.
    from a device, e.g., because no app flow produces it.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
-4. **Run scenarios at every API level whose callbacks differ.** `NavForegroundGoldenTest` runs each scenario below API 29 and on
+4. **Run scenarios at every API level whose callbacks differ.** `NavRootSwitcherGoldenTest` runs each scenario below API 29 and on
    API 29+.
-5. **Trace what's in front after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
+5. **Trace what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
    and a golden can't show that the policy took an event differently until something is published because of it.
-6. **Test each part where it's simplest to.** A rule of the policy belongs in `NavForegroundTest`, which states facts without any Android
-   types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in
-   `NavForegroundCoordinatorTest`, where a scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order
-   Android does, as a test that skips one can pass for the wrong reason.
+6. **Test each part where it's simplest to.** A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any
+   Android types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootSwitcherTest`,
+   where a scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that
+   skips one can pass for the wrong reason.
 
 ## Errors found so far
 
 These show the kinds of errors to expect. Add to the list when a device check finds a new kind.
 
-- **Composition timing:** a scenario attached an effect after its lifecycle had replayed its events to the coordinator. On a device, the
+- **Composition timing:** a scenario attached an effect after its lifecycle had replayed its events to the switcher. On a device, the
   first back stack update comes first. Fragments added to a running Activity compose while their view is still `CREATED`, not after
   they start.
 - **Fragment views:** a scenario restarted a replaced Fragment's nav root on pop. On a device, the replaced Fragment's view is
@@ -71,7 +71,7 @@ These show the kinds of errors to expect. Add to the list when a device check fi
   screen recreates the Activity in the same window, so its content composes while it's still `CREATED`, and before a dialog over it.
 - **Fragment order:** a scenario paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager`
   pauses, stops, starts, and resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
-- **API levels:** scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the coordinator after its
+- **API levels:** scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the switcher after its
   Fragments' destruction, not before.
 - **Gestures:** a predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again if the
   gesture is cancelled.

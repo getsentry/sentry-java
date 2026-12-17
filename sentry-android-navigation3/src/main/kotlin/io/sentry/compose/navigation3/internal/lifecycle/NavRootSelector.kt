@@ -1,14 +1,14 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 /**
- * Facts about the host app's Activities and nav roots, and the policy that picks the nav root the
- * user is on from them: [frontRoot].
+ * Facts about the host app's Activities and nav roots, and the policy that selects the nav root the
+ * user is on from them: [selectedRoot].
  *
  * The `on…` methods only record facts. They can be called in any order Android produces, and none
- * of them decides anything, so [frontRoot] is the only place to look for the policy.
+ * of them decides anything, so [selectedRoot] is the only place to look for the policy.
  */
 @Suppress("TooManyFunctions")
-internal class NavForeground {
+internal class NavRootSelector {
 
   /**
    * The resumed Activities, the one the user was last seen to move to last: it resumed, or they
@@ -16,47 +16,47 @@ internal class NavForeground {
    */
   private val resumedActivities = mutableListOf<NavActivity>()
 
-  /** How many times a nav root has come to the front of its Activity. */
+  /** How many times the user has arrived at a nav root, to order their arrivals. */
   private var arrivals = 0L
 
   /**
-   * The Activity in front, whether or not it has a nav root. `null` from when it's destroyed until
-   * another one is created or resumed.
+   * The Activity the user is taken to be in, whether or not it has a nav root. `null` from when
+   * it's destroyed until another one is created or resumed.
    */
-  var frontActivity: NavActivity? = null
+  var selectedActivity: NavActivity? = null
     private set
 
   /**
    * The nav root the user is on, or `null` if they're on content without one.
    *
-   * It's in the front Activity. If that one has no nav root to show, it's in another Activity
+   * It's in [selectedActivity]. If that one has no nav root to show, it's in another Activity
    * that's still resumed beside it, e.g., in split screen, since the user may still be on that one.
    */
-  val frontRoot: NavRoot?
+  val selectedRoot: NavRoot?
     get() =
-      resumedActivities.asReversed().firstNotNullOfOrNull { it.frontRoot }
-        ?: frontActivity?.frontRoot
+      resumedActivities.asReversed().firstNotNullOfOrNull { it.selectedRoot }
+        ?: selectedActivity?.selectedRoot
 
   fun onActivityCreated(activity: NavActivity) {
     if (resumedActivities.isEmpty()) {
-      frontActivity = activity
+      selectedActivity = activity
     }
   }
 
   fun onActivityResumed(activity: NavActivity) {
-    moveToFront(activity)
+    selectActivity(activity)
   }
 
-  /** A paused Activity stays in front unless another is resumed, e.g., in split screen. */
+  /** A paused Activity stays selected unless another is resumed, e.g., in split screen. */
   fun onActivityPaused(activity: NavActivity) {
     resumedActivities -= activity
-    frontActivity = resumedActivities.lastOrNull() ?: frontActivity
+    selectedActivity = resumedActivities.lastOrNull() ?: selectedActivity
   }
 
   fun onActivityDestroyed(activity: NavActivity) {
     resumedActivities -= activity
-    if (frontActivity === activity) {
-      frontActivity = resumedActivities.lastOrNull()
+    if (selectedActivity === activity) {
+      selectedActivity = resumedActivities.lastOrNull()
     }
   }
 
@@ -97,28 +97,28 @@ internal class NavForeground {
     if (root.arrival == null) {
       root.arrival = ++arrivals
       if (isResumed(root.activity)) {
-        moveToFront(root.activity)
+        selectActivity(root.activity)
       }
     }
   }
 
-  private fun moveToFront(resumedActivity: NavActivity) {
+  private fun selectActivity(resumedActivity: NavActivity) {
     resumedActivities -= resumedActivity
     resumedActivities += resumedActivity
-    frontActivity = resumedActivity
+    selectedActivity = resumedActivity
   }
 }
 
-/** An Activity as [NavForeground] sees it. */
+/** An Activity as [NavRootSelector] sees it. */
 internal class NavActivity(private val name: String) {
 
   val roots = mutableListOf<NavRoot>()
 
   /**
-   * The nav root the user arrived at last in this Activity, where one in a dialog window is in
-   * front of the others. `null` if they're on content without a nav root.
+   * The nav root the user arrived at last in this Activity, where one in a dialog window outranks
+   * the others. `null` if they're on content without a nav root.
    */
-  val frontRoot: NavRoot?
+  val selectedRoot: NavRoot?
     get() =
       roots
         .filter { it.isReady && it.arrival != null }
@@ -127,7 +127,7 @@ internal class NavActivity(private val name: String) {
   override fun toString(): String = name
 }
 
-/** A nav root as [NavForeground] sees it. See [NavRootInfo] for what a nav root is. */
+/** A nav root as [NavRootSelector] sees it. See [NavRootInfo] for what a nav root is. */
 internal class NavRoot(
   private val name: String,
   val activity: NavActivity,

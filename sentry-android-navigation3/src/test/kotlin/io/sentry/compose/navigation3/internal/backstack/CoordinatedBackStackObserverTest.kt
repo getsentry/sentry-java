@@ -21,8 +21,8 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.INavStatePublisher
-import io.sentry.compose.navigation3.internal.lifecycle.NavForegroundCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -420,7 +420,7 @@ class CoordinatedBackStackObserverTest {
     settingsObserver.onBackStackChanged(listOf("Settings"))
     val settingsTransaction = fixture.startedTransaction("/Settings")
     // Destroying the lifecycle before the composition is disposed unregisters the home observer's
-    // owner from the coordinator ahead of its dispose() call.
+    // owner from the switcher ahead of its dispose() call.
     homeLifecycle.currentState = Lifecycle.State.DESTROYED
 
     homeObserver.dispose()
@@ -442,7 +442,7 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val coordinator = NavForegroundCoordinator()
+    val switcher = NavRootSwitcher()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =
@@ -479,7 +479,7 @@ class CoordinatedBackStackObserverTest {
       val otherLifecycle = resumedLifecycle()
       val other =
         checkNotNull(
-          coordinator.register(
+          switcher.register(
             scopes,
             NavRootInfo(otherLifecycle, activity = null),
             NoOpNavStatePublisher,
@@ -502,7 +502,7 @@ class CoordinatedBackStackObserverTest {
             ForwardingBackStackEntryMapper {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
-          coordinator = coordinator,
+          switcher = switcher,
         )
         .apply { attach(NavRootInfo(lifecycle, activity = null)) }
 

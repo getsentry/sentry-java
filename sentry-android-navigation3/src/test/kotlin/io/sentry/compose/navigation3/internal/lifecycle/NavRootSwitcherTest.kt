@@ -28,13 +28,14 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Covers what [NavForegroundCoordinator] does with each callback, including when one is missing or
- * comes late, when there's no scope, and when the host app's code throws.
+ * Covers what [NavRootSwitcher] does with each callback, including when one is missing or comes
+ * late, when there's no scope, and when the host app's code throws.
  *
- * [NavForegroundTest] covers the policy on its own, and [NavForegroundGoldenTest] whole scenarios.
+ * [NavRootSelectorTest] covers the policy on its own, and [NavRootSwitcherGoldenTest] whole
+ * scenarios.
  */
 @Suppress("LargeClass")
-class NavForegroundCoordinatorTest {
+class NavRootSwitcherTest {
 
   // region registration
 
@@ -44,7 +45,7 @@ class NavForegroundCoordinatorTest {
     val owner = fixture.owner(DESTROYED)
 
     val registration =
-      fixture.coordinator.register(
+      fixture.switcher.register(
         fixture.scopes,
         NavRootInfo(owner.lifecycle, activity = null, name = "root"),
         fixture.publisher("root"),
@@ -135,7 +136,7 @@ class NavForegroundCoordinatorTest {
   }
 
   @Test
-  fun `a nav root in a paused activity that's still in front is published on its first back stack update`() {
+  fun `a nav root in a paused activity that's still selected is published on its first back stack update`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     val registration = fixture.register("home", home)
@@ -148,39 +149,39 @@ class NavForegroundCoordinatorTest {
   }
 
   @Test
-  fun `a nav root in an activity beneath the one in front isn't published on its first back stack update`() {
+  fun `a nav root in an activity beneath the selected one isn't published on its first back stack update`() {
     val fixture = Fixture.create()
     val beneath = fixture.activity(STARTED)
     val beneathRoot = fixture.register("beneath", beneath)
     beneath.stop()
-    val front = fixture.activity(RESUMED)
-    val frontRoot = fixture.registerReady("front", front)
-    front.pause()
+    val top = fixture.activity(RESUMED)
+    val topRoot = fixture.registerReady("top", top)
+    top.pause()
 
     beneath.start()
     beneathRoot.onBackStackUpdate()
 
-    assertThat(frontRoot.isPublished).isTrue()
-    assertThat(fixture.calls).containsExactly("publish front")
+    assertThat(topRoot.isPublished).isTrue()
+    assertThat(fixture.calls).containsExactly("publish top")
   }
 
   @Test
-  fun `a nav root in an activity beneath the one in front is published when that activity resumes`() {
+  fun `a nav root in an activity beneath the selected one is published when that activity resumes`() {
     val fixture = Fixture.create()
     val beneath = fixture.activity(STARTED)
     val beneathRoot = fixture.register("beneath", beneath)
     beneath.stop()
-    val front = fixture.activity(RESUMED)
-    fixture.registerReady("front", front)
+    val top = fixture.activity(RESUMED)
+    fixture.registerReady("top", top)
     beneathRoot.onBackStackUpdate()
 
-    front.pause()
+    top.pause()
     beneath.start()
     beneath.resume()
 
     assertThat(beneathRoot.isPublished).isTrue()
     assertThat(fixture.calls)
-      .containsExactly("publish front", "unpublish front", "publish beneath")
+      .containsExactly("publish top", "unpublish top", "publish beneath")
       .inOrder()
   }
 
@@ -327,7 +328,7 @@ class NavForegroundCoordinatorTest {
    * must not coincide with a back stack update that starts one of its own.
    */
   @Test
-  fun `a later back stack update doesn't publish a nav root that isn't in front`() {
+  fun `a later back stack update doesn't publish a nav root that isn't selected`() {
     val fixture = Fixture.create()
     val pager = fixture.activity(RESUMED)
     val page = fixture.registerReady("page", pager, fixture.owner(RESUMED))
@@ -566,7 +567,7 @@ class NavForegroundCoordinatorTest {
     assertThat(fixture.calls).containsExactly("unpublish detail", "publish home").inOrder()
     assertThat(fixture.trace)
       .containsExactly(
-        "HomeActivity resumed; front: home#1 in HomeActivity",
+        "HomeActivity resumed; selected: home#1 in HomeActivity",
         "  unpublish detail#1",
         "  publish home#1",
       )
@@ -628,10 +629,10 @@ class NavForegroundCoordinatorTest {
     fixture.registerReady("older", fixture.activity(RESUMED))
     val recent = fixture.registerReady("recent", fixture.activity(RESUMED))
     fixture.register("not ready", fixture.activity(RESUMED))
-    val front = fixture.activity(RESUMED)
-    fixture.registerReady("front", front)
+    val top = fixture.activity(RESUMED)
+    fixture.registerReady("top", top)
 
-    front.pause()
+    top.pause()
 
     assertThat(recent.isPublished).isTrue()
     assertThat(fixture.calls.last()).isEqualTo("publish recent")
@@ -654,7 +655,7 @@ class NavForegroundCoordinatorTest {
   }
 
   @Test
-  fun `the pause or destruction of an activity that was never in front changes nothing`() {
+  fun `the pause or destruction of an activity that was never selected changes nothing`() {
     val fixture = Fixture.create()
     fixture.registerReady("home", fixture.activity(RESUMED))
     val unseen = mock<Activity>()
@@ -827,7 +828,7 @@ class NavForegroundCoordinatorTest {
   }
 
   @Test
-  fun `a nav root that resumed without a scope is published when the one in front pauses`() {
+  fun `a nav root that resumed without a scope is published when the selected one pauses`() {
     val fixture = Fixture.create()
     val home = fixture.activity(CREATED)
     val homeRoot = fixture.registerReady("home", home)
@@ -1082,7 +1083,7 @@ class NavForegroundCoordinatorTest {
   }
 
   /**
-   * The coordinator records whose nav state is published before it calls into the scope, so
+   * The switcher records whose nav state is published before it calls into the scope, so
    * unpublishing that throws doesn't strand the next nav root's: the next switch still unpublishes
    * it.
    */
@@ -1182,7 +1183,7 @@ class NavForegroundCoordinatorTest {
   // region tracing
 
   @Test
-  fun `traces each event with the nav root in front after it, and what it changed in the scope`() {
+  fun `traces each event with the nav root selected after it, and what it changed in the scope`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home)
@@ -1193,17 +1194,17 @@ class NavForegroundCoordinatorTest {
 
     assertThat(fixture.trace)
       .containsExactly(
-        "home#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity",
-        "home#1 ready; front: home#1 in HomeActivity",
+        "home#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity",
+        "home#1 ready; selected: home#1 in HomeActivity",
         "  publish home#1",
-        "home#1 paused; front: home#1 in HomeActivity",
-        "HomeActivity paused; front: home#1 in HomeActivity",
-        "DetailActivity created; front: no nav root in DetailActivity",
+        "home#1 paused; selected: home#1 in HomeActivity",
+        "HomeActivity paused; selected: home#1 in HomeActivity",
+        "DetailActivity created; selected: no nav root in DetailActivity",
         "  unpublish home#1",
-        "detail#1 registered (CREATED, in DetailActivity); front: no nav root in DetailActivity",
-        "detail#1 ready; front: detail#1 in DetailActivity",
+        "detail#1 registered (CREATED, in DetailActivity); selected: no nav root in DetailActivity",
+        "detail#1 ready; selected: detail#1 in DetailActivity",
         "  publish detail#1",
-        "detail#1 left; front: no nav root in DetailActivity",
+        "detail#1 left; selected: no nav root in DetailActivity",
         "  unpublish detail#1",
       )
       .inOrder()
@@ -1220,7 +1221,7 @@ class NavForegroundCoordinatorTest {
     home.destroy()
 
     assertThat(fixture.trace)
-      .containsExactly("HomeActivity destroyed; front: no nav root in no Activity")
+      .containsExactly("HomeActivity destroyed; selected: no nav root in no Activity")
   }
 
   @Test
@@ -1255,7 +1256,7 @@ class NavForegroundCoordinatorTest {
   }
 
   /**
-   * An Activity whose moves call back the coordinator as Android would at [apiLevel]: see "Android
+   * An Activity whose moves call back the switcher as Android would at [apiLevel]: see "Android
    * ordering assumptions" in the package README.
    */
   private class TestActivity(
@@ -1312,14 +1313,14 @@ class NavForegroundCoordinatorTest {
 
   private class Fixture private constructor(private val apiLevel: Int) {
 
-    /** Lines the coordinator traced, in order. */
+    /** Lines the switcher traced, in order. */
     val trace = mutableListOf<String>()
 
     /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
     var traceThrows = false
 
-    val coordinator =
-      NavForegroundCoordinator(
+    val switcher =
+      NavRootSwitcher(
         tracer = { _, line ->
           check(!traceThrows) { "The host app's logger failed" }
           trace += line()
@@ -1352,7 +1353,7 @@ class NavForegroundCoordinatorTest {
     /** Names of the nav roots reported as unregistered, with the scope passed along. */
     val unregistered = mutableListOf<Pair<String, IScope?>>()
 
-    /** The callbacks the coordinator registered with the application. */
+    /** The callbacks the switcher registered with the application. */
     val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
 
     private val application =
@@ -1374,7 +1375,7 @@ class NavForegroundCoordinatorTest {
     fun owner(state: Lifecycle.State): TestOwner = TestOwner(state).also { owners += it }
 
     /**
-     * An Activity that has moved to [state], whose moves up to then reached the coordinator unless
+     * An Activity that has moved to [state], whose moves up to then reached the switcher unless
      * [reportsCallbacks] is `false` or it isn't watching yet.
      */
     fun activity(
@@ -1461,7 +1462,7 @@ class NavForegroundCoordinatorTest {
       publisher: INavStatePublisher,
     ): NavRootRegistration =
       checkNotNull(
-        coordinator.register(scopes, NavRootInfo(owner.lifecycle, activity, name), publisher),
+        switcher.register(scopes, NavRootInfo(owner.lifecycle, activity, name), publisher),
       )
 
     /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */

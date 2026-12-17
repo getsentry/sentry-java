@@ -11,24 +11,24 @@
 ▶ Android resumes ListPane
 ▶ Android resumes DetailPane
 ▶ ListPane's content composes, showing List
-    saw ListPane#1 registered (RESUMED, in HomeActivity); front: no nav root in HomeActivity
-    saw ListPane#1 ready; front: ListPane#1 in HomeActivity
+    saw ListPane#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
+    saw ListPane#1 ready; selected: ListPane#1 in HomeActivity
       publish ListPane#1
-    saw ListPane#1 resumed; front: ListPane#1 in HomeActivity
+    saw ListPane#1 resumed; selected: ListPane#1 in HomeActivity
     = published: ListPane#1
 ▶ DetailPane's content composes, showing Detail
-    saw DetailPane#1 registered (RESUMED, in HomeActivity); front: ListPane#1 in HomeActivity
-    saw DetailPane#1 ready; front: DetailPane#1 in HomeActivity
+    saw DetailPane#1 registered (RESUMED, in HomeActivity); selected: ListPane#1 in HomeActivity
+    saw DetailPane#1 ready; selected: DetailPane#1 in HomeActivity
       unpublish ListPane#1
       publish DetailPane#1
-    saw DetailPane#1 resumed; front: DetailPane#1 in HomeActivity
+    saw DetailPane#1 resumed; selected: DetailPane#1 in HomeActivity
     = published: DetailPane#1
 ▶ Android pauses HomeActivity
-    saw HomeActivity paused; front: DetailPane#1 in HomeActivity
+    saw HomeActivity paused; selected: DetailPane#1 in HomeActivity
 ▶ Android pauses ListPane
-    saw ListPane#1 paused; front: DetailPane#1 in HomeActivity
+    saw ListPane#1 paused; selected: DetailPane#1 in HomeActivity
 ▶ Android pauses DetailPane
-    saw DetailPane#1 paused; front: DetailPane#1 in HomeActivity
+    saw DetailPane#1 paused; selected: DetailPane#1 in HomeActivity
 ▶ Android stops HomeActivity
 ▶ Android stops ListPane
 ▶ Android stops DetailPane
@@ -36,8 +36,8 @@
 ▶ Android starts ListPane
 ▶ Android starts DetailPane
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed; front: DetailPane#1 in HomeActivity
+    saw HomeActivity resumed; selected: DetailPane#1 in HomeActivity
 ▶ Android resumes ListPane
-    saw ListPane#1 resumed; front: DetailPane#1 in HomeActivity
+    saw ListPane#1 resumed; selected: DetailPane#1 in HomeActivity
 ▶ Android resumes DetailPane
-    saw DetailPane#1 resumed; front: DetailPane#1 in HomeActivity
+    saw DetailPane#1 resumed; selected: DetailPane#1 in HomeActivity

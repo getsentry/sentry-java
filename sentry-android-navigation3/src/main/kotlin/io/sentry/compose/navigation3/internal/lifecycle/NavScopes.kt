@@ -26,7 +26,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
  *               ↓
- *        NavForegroundCoordinator — picks the nav root the user is on
+ *        NavRootSwitcher — switches the scope to the nav root the user is on
  *               ↓
  *          shared IScope
  * ```
@@ -34,8 +34,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * **Only the published instance starts nav transactions or writes nav data to the scope**
  *
  * At any time, at most one `NavScopes` instance is published, i.e., may start nav transactions and
- * write its nav data to the shared `IScope`: that of the nav root the user is on, as picked by
- * [NavForegroundCoordinator].
+ * write its nav data to the shared `IScope`: that of the nav root the user is on, as selected by
+ * [NavRootSelector]. [NavRootSwitcher] switches which instance that is.
  *
  * The others write to their own copy of [stagedNavTransaction] and [stagedNavData], which lets them
  * preserve their latest updates without overwriting the published instance's transaction or data.
@@ -47,8 +47,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * 1. Create a `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavForegroundCoordinator] instance to all `NavScopes` whose effects must be
- *    coordinated (i.e., that target the same `IScope`).
+ * 2. Pass the same [NavRootSwitcher] instance to all `NavScopes` whose effects must be coordinated
+ *    (i.e., that target the same `IScope`).
  *
  * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
  *
@@ -63,7 +63,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val coordinator: NavForegroundCoordinator,
+  private val switcher: NavRootSwitcher,
 ) : INavScopes {
 
   override val options: SentryOptions
@@ -71,7 +71,7 @@ internal class NavScopes(
 
   private var attachedLifecycle: Lifecycle? = null
 
-  /** This instance's registration with the [coordinator], while it's attached. */
+  /** This instance's registration with the [switcher], while it's attached. */
   private var registration: NavRootRegistration? = null
 
   private val stagedNavTransaction =
@@ -108,7 +108,7 @@ internal class NavScopes(
     }
 
     attachedLifecycle = incomingLifecycle
-    registration = coordinator.register(delegate, rootInfo, navStatePublisher)
+    registration = switcher.register(delegate, rootInfo, navStatePublisher)
   }
 
   /**
@@ -139,7 +139,7 @@ internal class NavScopes(
 
   /**
    * Publishes this instance's [stagedNavTransaction] and [stagedNavData] to the shared [IScope]
-   * when directed by the [coordinator].
+   * when directed by the [switcher].
    */
   private inner class NavStatePublisher : INavStatePublisher {
 

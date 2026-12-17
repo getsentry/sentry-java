@@ -16,11 +16,11 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Keeps the nav state of the nav root the user is on in the scope it shares with other nav roots.
+ * Switches the scope that nav roots share to the nav state of the nav root the user is on.
  *
- * Every callback is handled the same way: record what changed in [NavForeground], then make the
- * scope match [NavForeground.frontRoot], which holds the policy. See the package README for what it
- * is and why.
+ * Every callback is handled the same way: record what changed in [NavRootSelector], then make the
+ * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
+ * what it is and why.
  *
  * **Exceptions**
  *
@@ -31,21 +31,21 @@ import java.util.WeakHashMap
  *
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
-internal class NavForegroundCoordinator(
-  private val tracer: NavForegroundTracer = LoggerNavForegroundTracer,
+internal class NavRootSwitcher(
+  private val tracer: NavRootTracer = LoggerNavRootTracer,
   /**
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
    */
   apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
-  private val foreground = NavForeground()
+  private val selector = NavRootSelector()
   private val registrations = mutableListOf<Registration>()
 
   /** The registration whose nav state is in the scope. */
   private var published: Registration? = null
 
-  /** Weak, as this coordinator outlives the Activities. */
+  /** Weak, as this switcher outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   /** The scopes last registered with, whose options say where to trace Activity events. */
@@ -58,21 +58,21 @@ internal class NavForegroundCoordinator(
     NavActivityWatcher(
       onActivityCreated = { activity ->
         update("${activity.debugName} created") {
-          foreground.onActivityCreated(activity.asNavActivity())
+          selector.onActivityCreated(activity.asNavActivity())
         }
       },
       onActivityResumed = { activity ->
         update("${activity.debugName} resumed") {
-          foreground.onActivityResumed(activity.asNavActivity())
+          selector.onActivityResumed(activity.asNavActivity())
         }
       },
-      // An Activity not in [activities] opened before the watcher started watching, and isn't in
-      // front, so its pause or destruction changes nothing.
+      // An Activity not in [activities] opened before the watcher started watching, and isn't
+      // selected, so its pause or destruction changes nothing.
       onActivityPaused = { activity ->
-        activities[activity]?.let { update("$it paused") { foreground.onActivityPaused(it) } }
+        activities[activity]?.let { update("$it paused") { selector.onActivityPaused(it) } }
       },
       onActivityDestroying = { activity ->
-        activities[activity]?.let { update("$it destroyed") { foreground.onActivityDestroyed(it) } }
+        activities[activity]?.let { update("$it destroyed") { selector.onActivityDestroyed(it) } }
       },
       onActivityDestroyed = { activity ->
         retryNavTransactionAfter(activity)
@@ -122,9 +122,9 @@ internal class NavForegroundCoordinator(
     registrations += registration
     record("$root registered (${lifecycle.currentState}, in ${root.activity})") {
       if (activity == null) {
-        foreground.onActivityCreated(root.activity)
+        selector.onActivityCreated(root.activity)
       }
-      foreground.onRootAdded(root)
+      selector.onRootAdded(root)
       if (lifecycle.currentState == Lifecycle.State.RESUMED) {
         registration.recordResumed()
       }
@@ -132,28 +132,28 @@ internal class NavForegroundCoordinator(
     return registration
   }
 
-  /** Records [event] in [foreground] by running [block], then makes the scope match it. */
+  /** Records [event] in [selector] by running [block], then makes the scope match it. */
   private fun update(event: String, block: () -> Unit) {
     record(event, block)
-    publishFrontRoot()
+    publishSelectedRoot()
   }
 
-  /** Records [event] in [foreground] by running [block]. */
+  /** Records [event] in [selector] by running [block]. */
   private fun record(event: String, block: () -> Unit) {
     block()
     tracingScopes?.let { scopes ->
       trace(scopes.options) {
-        val root = foreground.frontRoot
-        val activity = root?.activity ?: foreground.frontActivity
-        "$event; front: ${root ?: "no nav root"} in ${activity ?: "no Activity"}"
+        val root = selector.selectedRoot
+        val activity = root?.activity ?: selector.selectedActivity
+        "$event; selected: ${root ?: "no nav root"} in ${activity ?: "no Activity"}"
       }
     }
   }
 
   /** Does nothing without a scope, so the next call catches up. */
-  private fun publishFrontRoot() {
-    val front = foreground.frontRoot
-    val next = registrations.firstOrNull { it.root === front }
+  private fun publishSelectedRoot() {
+    val selected = selector.selectedRoot
+    val next = registrations.firstOrNull { it.root === selected }
     val previous = published
     if (next === previous) {
       return
@@ -192,16 +192,16 @@ internal class NavForegroundCoordinator(
   }
 
   /**
-   * The receiver as [foreground] knows it. Catches up on an Activity whose callbacks came before
-   * the watcher started watching.
+   * The receiver as [selector] knows it. Catches up on an Activity whose callbacks came before the
+   * watcher started watching.
    */
   private fun Activity.asNavActivity(): NavActivity =
     activities[this]
       ?: NavActivity(debugName).also {
         activities[this] = it
-        foreground.onActivityCreated(it)
+        selector.onActivityCreated(it)
         if ((this as? LifecycleOwner)?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
-          foreground.onActivityResumed(it)
+          selector.onActivityResumed(it)
         }
       }
 
@@ -253,9 +253,9 @@ internal class NavForegroundCoordinator(
         ON_PAUSE ->
           record("$root paused") {
             if (hasActivityPaused()) {
-              foreground.onActivityPaused(root.activity)
+              selector.onActivityPaused(root.activity)
             }
-            foreground.onRootPaused(root)
+            selector.onRootPaused(root)
           }
         ON_DESTROY -> {
           dispose()
@@ -263,16 +263,16 @@ internal class NavForegroundCoordinator(
         }
         else -> Unit
       }
-      publishFrontRoot()
+      publishSelectedRoot()
     }
 
     fun recordResumed() {
       // A nav root only resumes once its Activity has. The Activity's own callback is missing if
       // the Activity is unknown, or if it came just before the watcher started watching.
-      if (!foreground.isResumed(root.activity)) {
-        foreground.onActivityResumed(root.activity)
+      if (!selector.isResumed(root.activity)) {
+        selector.onActivityResumed(root.activity)
       }
-      foreground.onRootResumed(root)
+      selector.onRootResumed(root)
     }
 
     /**
@@ -290,9 +290,9 @@ internal class NavForegroundCoordinator(
         return
       }
       if (root.isReady) {
-        publishFrontRoot()
+        publishSelectedRoot()
       } else {
-        update("$root ready") { foreground.onRootReady(root) }
+        update("$root ready") { selector.onRootReady(root) }
       }
     }
 
@@ -305,9 +305,9 @@ internal class NavForegroundCoordinator(
 
       try {
         update("$root left") {
-          foreground.onRootRemoved(root)
+          selector.onRootRemoved(root)
           if (isActivityUnknown) {
-            foreground.onActivityDestroyed(root.activity)
+            selector.onActivityDestroyed(root.activity)
           }
         }
       } finally {
@@ -334,9 +334,8 @@ internal class NavForegroundCoordinator(
 }
 
 /**
- * A nav root's registration with a [NavForegroundCoordinator], from
- * [NavForegroundCoordinator.register] until it's [disposed][dispose] or the nav root's lifecycle is
- * destroyed.
+ * A nav root's registration with a [NavRootSwitcher], from [NavRootSwitcher.register] until it's
+ * [disposed][dispose] or the nav root's lifecycle is destroyed.
  */
 internal interface NavRootRegistration {
 

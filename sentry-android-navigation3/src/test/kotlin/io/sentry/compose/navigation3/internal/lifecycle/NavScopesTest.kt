@@ -797,7 +797,7 @@ class NavScopesTest {
   private class Fixture private constructor() {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val coordinator = NavForegroundCoordinator()
+    val switcher = NavRootSwitcher()
     val logger = mock<ILogger>()
     val scopes =
       mock<IScopes>().also { scopes ->
@@ -848,7 +848,7 @@ class NavScopesTest {
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
-    fun navScopes(): NavScopes = NavScopes(scopes, coordinator)
+    fun navScopes(): NavScopes = NavScopes(scopes, switcher)
 
     fun lifecycle(state: Lifecycle.State = Lifecycle.State.CREATED): LifecycleRegistry =
       TestLifecycleOwner(state).also(lifecycleOwners::add).lifecycle

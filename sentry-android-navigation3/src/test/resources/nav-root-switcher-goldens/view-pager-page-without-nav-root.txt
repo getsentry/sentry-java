@@ -6,22 +6,22 @@
 ▶ Android resumes PagerActivity
 ▶ Android creates FirstPage
 ▶ FirstPage's content composes, showing First
-    saw FirstPage#1 registered (CREATED, in PagerActivity); front: no nav root in PagerActivity
-    saw FirstPage#1 ready; front: no nav root in PagerActivity
+    saw FirstPage#1 registered (CREATED, in PagerActivity); selected: no nav root in PagerActivity
+    saw FirstPage#1 ready; selected: no nav root in PagerActivity
 ▶ Android starts FirstPage
 ▶ Android resumes FirstPage
-    saw FirstPage#1 resumed; front: FirstPage#1 in PagerActivity
+    saw FirstPage#1 resumed; selected: FirstPage#1 in PagerActivity
       publish FirstPage#1
     = published: FirstPage#1
 ▶ Android creates PlainPage
 ▶ Android starts PlainPage
 ▶ Android pauses FirstPage
-    saw FirstPage#1 paused; front: no nav root in PagerActivity
+    saw FirstPage#1 paused; selected: no nav root in PagerActivity
       unpublish FirstPage#1
     = published: none
 ▶ Android resumes PlainPage
 ▶ Android pauses PlainPage
 ▶ Android resumes FirstPage
-    saw FirstPage#1 resumed; front: FirstPage#1 in PagerActivity
+    saw FirstPage#1 resumed; selected: FirstPage#1 in PagerActivity
       publish FirstPage#1
     = published: FirstPage#1

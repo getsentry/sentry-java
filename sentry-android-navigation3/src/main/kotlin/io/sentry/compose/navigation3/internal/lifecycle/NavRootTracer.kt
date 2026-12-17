@@ -4,31 +4,30 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * Receives a line of text for each event a [NavForegroundCoordinator] handles, which names the nav
- * root the user is on after it, followed by indented lines for what it changed in the scope, if
- * anything.
+ * Receives a line of text for each event a [NavRootSwitcher] handles, which names the nav root the
+ * user is on after it, followed by indented lines for what it changed in the scope, if anything.
  *
  * Must be cheap when it doesn't record: [line] should be called only to record its result.
  */
-internal fun interface NavForegroundTracer {
+internal fun interface NavRootTracer {
 
   fun trace(options: SentryOptions, line: () -> String)
 }
 
-/** Message template of the lines [LoggerNavForegroundTracer] logs. */
-internal const val NAV_FOREGROUND_TRACE_MESSAGE: String = "Nav3 foreground: %s"
+/** Message template of the lines [LoggerNavRootTracer] logs. */
+internal const val NAV_ROOT_TRACE_MESSAGE: String = "Nav3 root: %s"
 
 /**
  * Logs each line through [SentryOptions.getLogger] at [SentryLevel.DEBUG], formatted with
- * [NAV_FOREGROUND_TRACE_MESSAGE], so the coordinator's decisions are visible when the SDK's debug
- * logging is on.
+ * [NAV_ROOT_TRACE_MESSAGE], so the switcher's decisions are visible when the SDK's debug logging is
+ * on.
  */
-internal object LoggerNavForegroundTracer : NavForegroundTracer {
+internal object LoggerNavRootTracer : NavRootTracer {
 
   override fun trace(options: SentryOptions, line: () -> String) {
     val logger = options.logger
     if (logger.isEnabled(SentryLevel.DEBUG)) {
-      logger.log(SentryLevel.DEBUG, NAV_FOREGROUND_TRACE_MESSAGE, line())
+      logger.log(SentryLevel.DEBUG, NAV_ROOT_TRACE_MESSAGE, line())
     }
   }
 }
