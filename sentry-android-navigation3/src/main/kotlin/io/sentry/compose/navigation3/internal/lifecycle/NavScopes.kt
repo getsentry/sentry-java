@@ -17,7 +17,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * Needed because all `SentryNavEffect`s mutate a single [IScope] instance by default and will
  * clobber or interleave one another's updates unless properly managed:
- * ```
+ * ```text
  * Nav root (Activity or Fragment)
  *       ↓ owns / calls
  *  SentryNavEffect

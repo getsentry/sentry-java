@@ -16,8 +16,8 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the [IScope]
- * shared by default across the entire Sentry Android SDK.
+ * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the globally
+ * shared [IScope].
  *
  * Every callback is handled the same way: record what changed in [NavRootSelector], then make the
  * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
@@ -25,8 +25,8 @@ import java.util.WeakHashMap
  *
  * Here's how it fits between the `SentryNavEffect`s and the scope:
  * ```text
- *  Activity callbacks      nav root's          NavScopes, one per
- *   (every Activity)        Lifecycle            SentryNavEffect
+ *  Activity callbacks      Nav root's           NavScopes, one per
+ *   (every Activity)        lifecycle            SentryNavEffect
  *           │                   │                       │
  *           ▼                   │ ON_RESUME,            │ register(),
  * ┌────────────────────┐        │ ON_PAUSE,             │ onBackStackUpdate(),
@@ -37,18 +37,23 @@ import java.util.WeakHashMap
  *           │ created, resumed, │                       │
  *           │ paused, destroyed │                       │
  *           └───────────────────┼───────────────────────┘
+ *                               │
+ *     signals from above become events consumed by NavRootPublisher
+ *                               │
  *                               ▼
  *               ┌──────────────────────────────┐            ┌───────────────────┐
- *               │       NavRootPublisher       │ records ──▶│  NavRootSelector  │
+ *               │       NavRootPublisher       │            │  NavRootSelector  │
  *               │                              │            │                   │
- *               │ For every event:             │◀── reads ──│ Activity and nav  │
- *               │ 1. record it in              │            │ root facts; picks │
- *               │    NavRootSelector           │            │ selectedRoot      │
- *               │ 2. trace it                  │            └───────────────────┘
+ *               │ For every event:             │─ records ─▶│ Activity and nav  │
+ *               │ 1. record it in              │            │ root facts        │
+ *               │    NavRootSelector           │            │                   │
+ *               │ 2. trace it for tests and    │─ reads ───▶│ selectedRoot      │
+ *               │    debug logs                │            └───────────────────┘
  *               │ 3. if selectedRoot changed,  │
- *               │    unpublish the old one and │            ┌───────────────────┐
- *               │    publish the new one       │ traces ───▶│   NavRootTracer   │
- *               └───────────────┬──────────────┘            └───────────────────┘
+ *               │    unpublish the old root's  │            ┌───────────────────┐
+ *               │    nav data and publish nav  │ traces ───▶│   NavRootTracer   │
+ *               │    data for the new one      │            └───────────────────┘
+ *               └───────────────┬──────────────┘
  *                               │ publishTo, unpublishFrom,
  *                               │ retryTransactionPublication
  *                               ▼
