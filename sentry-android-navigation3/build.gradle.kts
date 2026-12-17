@@ -119,7 +119,8 @@ tasks.withType<Detekt>().configureEach {
 }
 
 tasks.withType<Test>().configureEach {
-  // With -Pnav3.updateGoldens, NavRootSwitcherGoldenTest writes its transcripts to the golden files
+  // With -Pnav3.updateGoldens, NavRootPublisherGoldenTest writes its transcripts to the golden
+  // files
   // instead of checking them.
   systemProperty(
     "nav3.updateGoldens",

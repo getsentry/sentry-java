@@ -13,9 +13,9 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavRootSwitcher
+import io.sentry.compose.navigation3.internal.backstack.defaultNavRootPublisher
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootPublisher
 import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
@@ -98,7 +98,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    switcher = defaultNavRootSwitcher,
+    publisher = defaultNavRootPublisher,
   )
 }
 
@@ -108,7 +108,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  switcher: NavRootSwitcher,
+  publisher: NavRootPublisher,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -117,12 +117,12 @@ internal fun <T : Any> SentryNavEffect(
   val view = LocalView.current
 
   val observer =
-    remember(scopes, options, lifecycle, switcher) {
+    remember(scopes, options, lifecycle, publisher) {
       CoordinatedBackStackObserver(
         scopes = scopes,
         options = options,
         entryMapper = ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value },
-        switcher = switcher,
+        publisher = publisher,
       )
     }
 

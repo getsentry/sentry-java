@@ -28,14 +28,14 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Covers what [NavRootSwitcher] does with each callback, including when one is missing or comes
+ * Covers what [NavRootPublisher] does with each callback, including when one is missing or comes
  * late, when there's no scope, and when the host app's code throws.
  *
- * [NavRootSelectorTest] covers the policy on its own, and [NavRootSwitcherGoldenTest] whole
+ * [NavRootSelectorTest] covers the policy on its own, and [NavRootPublisherGoldenTest] whole
  * scenarios.
  */
 @Suppress("LargeClass")
-class NavRootSwitcherTest {
+class NavRootPublisherTest {
 
   // region registration
 
@@ -45,10 +45,10 @@ class NavRootSwitcherTest {
     val owner = fixture.owner(DESTROYED)
 
     val registration =
-      fixture.switcher.register(
+      fixture.publisher.register(
         fixture.scopes,
         NavRootInfo(owner.lifecycle, activity = null, name = "root"),
-        fixture.publisher("root"),
+        fixture.navState("root"),
       )
 
     assertThat(registration).isNull()
@@ -1083,7 +1083,7 @@ class NavRootSwitcherTest {
   }
 
   /**
-   * The switcher records whose nav state is published before it calls into the scope, so
+   * The publisher records whose nav state is published before it calls into the scope, so
    * unpublishing that throws doesn't strand the next nav root's: the next switch still unpublishes
    * it.
    */
@@ -1256,7 +1256,7 @@ class NavRootSwitcherTest {
   }
 
   /**
-   * An Activity whose moves call back the switcher as Android would at [apiLevel]: see "Android
+   * An Activity whose moves call back the publisher as Android would at [apiLevel]: see "Android
    * ordering assumptions" in the package README.
    */
   private class TestActivity(
@@ -1313,14 +1313,14 @@ class NavRootSwitcherTest {
 
   private class Fixture private constructor(private val apiLevel: Int) {
 
-    /** Lines the switcher traced, in order. */
+    /** Lines the publisher traced, in order. */
     val trace = mutableListOf<String>()
 
     /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
     var traceThrows = false
 
-    val switcher =
-      NavRootSwitcher(
+    val publisher =
+      NavRootPublisher(
         tracer = { _, line ->
           check(!traceThrows) { "The host app's logger failed" }
           trace += line()
@@ -1347,13 +1347,13 @@ class NavRootSwitcherTest {
           .configureScope(any())
       }
 
-    /** Calls to the nav roots' publishers, e.g., "publish home", in order. */
+    /** Calls to the nav roots' staged nav state, e.g., "publish home", in order. */
     val calls = mutableListOf<String>()
 
     /** Names of the nav roots reported as unregistered, with the scope passed along. */
     val unregistered = mutableListOf<Pair<String, IScope?>>()
 
-    /** The callbacks the switcher registered with the application. */
+    /** The callbacks the publisher registered with the application. */
     val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
 
     private val application =
@@ -1375,7 +1375,7 @@ class NavRootSwitcherTest {
     fun owner(state: Lifecycle.State): TestOwner = TestOwner(state).also { owners += it }
 
     /**
-     * An Activity that has moved to [state], whose moves up to then reached the switcher unless
+     * An Activity that has moved to [state], whose moves up to then reached the publisher unless
      * [reportsCallbacks] is `false` or it isn't watching yet.
      */
     fun activity(
@@ -1403,11 +1403,11 @@ class NavRootSwitcherTest {
     fun activityWithoutLifecycle(): Activity =
       mock<Activity>().also { whenever(it.application).thenReturn(application) }
 
-    fun publisher(
+    fun navState(
       name: String,
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
-    ): INavStatePublisher =
-      object : INavStatePublisher {
+    ): IStagedNavState =
+      object : IStagedNavState {
         override fun publishTo(scope: IScope) {
           calls += "publish $name"
         }
@@ -1432,7 +1432,7 @@ class NavRootSwitcherTest {
       name: String,
       activity: TestActivity,
       owner: LifecycleOwner = activity,
-    ): NavRootRegistration = register(name, activity.activity, owner, publisher(name))
+    ): NavRootRegistration = register(name, activity.activity, owner, navState(name))
 
     /** Like [register], followed by the nav root's first back stack update. */
     fun registerReady(
@@ -1441,7 +1441,7 @@ class NavRootSwitcherTest {
       owner: LifecycleOwner = activity,
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
     ): NavRootRegistration =
-      register(name, activity.activity, owner, publisher(name, onUnpublish)).also {
+      register(name, activity.activity, owner, navState(name, onUnpublish)).also {
         it.onBackStackUpdate()
       }
 
@@ -1450,19 +1450,19 @@ class NavRootSwitcherTest {
       activity: Activity,
       owner: LifecycleOwner,
     ): NavRootRegistration =
-      register(name, activity, owner, publisher(name)).also { it.onBackStackUpdate() }
+      register(name, activity, owner, navState(name)).also { it.onBackStackUpdate() }
 
     fun registerInUnknownActivity(name: String?, owner: LifecycleOwner): NavRootRegistration =
-      register(name, activity = null, owner, publisher(name ?: "unnamed"))
+      register(name, activity = null, owner, navState(name ?: "unnamed"))
 
     private fun register(
       name: String?,
       activity: Activity?,
       owner: LifecycleOwner,
-      publisher: INavStatePublisher,
+      navState: IStagedNavState,
     ): NavRootRegistration =
       checkNotNull(
-        switcher.register(scopes, NavRootInfo(owner.lifecycle, activity, name), publisher),
+        publisher.register(scopes, NavRootInfo(owner.lifecycle, activity, name), navState),
       )
 
     /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */

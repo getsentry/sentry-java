@@ -4,7 +4,7 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * Receives a line of text for each event a [NavRootSwitcher] handles, which names the nav root the
+ * Receives a line of text for each event a [NavRootPublisher] handles, which names the nav root the
  * user is on after it, followed by indented lines for what it changed in the scope, if anything.
  *
  * Must be cheap when it doesn't record: [line] should be called only to record its result.
@@ -19,8 +19,8 @@ internal const val NAV_ROOT_TRACE_MESSAGE: String = "Nav3 root: %s"
 
 /**
  * Logs each line through [SentryOptions.getLogger] at [SentryLevel.DEBUG], formatted with
- * [NAV_ROOT_TRACE_MESSAGE], so the switcher's decisions are visible when the SDK's debug logging is
- * on.
+ * [NAV_ROOT_TRACE_MESSAGE], so the publisher's decisions are visible when the SDK's debug logging
+ * is on.
  */
 internal object LoggerNavRootTracer : NavRootTracer {
 

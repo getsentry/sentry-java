@@ -16,7 +16,7 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Switches the scope that nav roots share to the nav state of the nav root the user is on.
+ * Publishes the nav state of the nav root the user is on to the scope that nav roots share.
  *
  * Every callback is handled the same way: record what changed in [NavRootSelector], then make the
  * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
@@ -31,7 +31,7 @@ import java.util.WeakHashMap
  *
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
-internal class NavRootSwitcher(
+internal class NavRootPublisher(
   private val tracer: NavRootTracer = LoggerNavRootTracer,
   /**
    * The API level whose Activity callbacks to rely on. Only tests pass one other than the device's.
@@ -45,7 +45,7 @@ internal class NavRootSwitcher(
   /** The registration whose nav state is in the scope. */
   private var published: Registration? = null
 
-  /** Weak, as this switcher outlives the Activities. */
+  /** Weak, as this publisher outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   /** The scopes last registered with, whose options say where to trace Activity events. */
@@ -89,7 +89,7 @@ internal class NavRootSwitcher(
   fun register(
     scopes: IScopes,
     rootInfo: NavRootInfo,
-    publisher: INavStatePublisher,
+    navState: IStagedNavState,
   ): NavRootRegistration? {
     val lifecycle = rootInfo.lifecycle
     val activity = rootInfo.activity
@@ -114,7 +114,7 @@ internal class NavRootSwitcher(
         isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
         isInDialogWindow = rootInfo.isInDialogWindow,
       )
-    val registration = Registration(root, activity, lifecycle, publisher, scopes)
+    val registration = Registration(root, activity, lifecycle, navState, scopes)
 
     // Only list the registration once addObserver() succeeds, so a failure can't leave behind one
     // that never observes its nav root's lifecycle.
@@ -165,18 +165,18 @@ internal class NavRootSwitcher(
       published = next
       previous?.let {
         trace(it.options) { "  unpublish ${it.root}" }
-        it.publisher.unpublishFrom(scope)
+        it.navState.unpublishFrom(scope)
       }
       next?.let {
         trace(it.options) { "  publish ${it.root}" }
-        it.publisher.publishTo(scope)
+        it.navState.publishTo(scope)
       }
     }
   }
 
   /**
    * Retries the published nav root's nav transaction, in case the `ui.load` transaction of
-   * [activity], which was destroyed, blocked it. The publisher decides whether to.
+   * [activity], which was destroyed, blocked it. Its staged nav state decides whether to.
    */
   private fun retryNavTransactionAfter(activity: Activity) {
     val published = published ?: return
@@ -186,7 +186,7 @@ internal class NavRootSwitcher(
           "  retry the nav transaction of ${published.root} if the ui.load of " +
             "${activity.debugName} blocked it"
         }
-        published.publisher.retryTransactionPublication(scope)
+        published.navState.retryTransactionPublication(scope)
       }
     }
   }
@@ -225,7 +225,7 @@ internal class NavRootSwitcher(
     val root: NavRoot,
     activity: Activity?,
     private val lifecycle: Lifecycle,
-    val publisher: INavStatePublisher,
+    val navState: IStagedNavState,
     private val scopes: IScopes,
   ) : NavRootRegistration, LifecycleEventObserver {
 
@@ -315,8 +315,8 @@ internal class NavRootSwitcher(
         if (published === this) {
           published = null
         }
-        if (!withScope { scope -> publisher.onUnregistered(scope) }) {
-          publisher.onUnregistered(null)
+        if (!withScope { scope -> navState.onUnregistered(scope) }) {
+          navState.onUnregistered(null)
         }
       }
     }
@@ -334,7 +334,7 @@ internal class NavRootSwitcher(
 }
 
 /**
- * A nav root's registration with a [NavRootSwitcher], from [NavRootSwitcher.register] until it's
+ * A nav root's registration with a [NavRootPublisher], from [NavRootPublisher.register] until it's
  * [disposed][dispose] or the nav root's lifecycle is destroyed.
  */
 internal interface NavRootRegistration {
@@ -346,14 +346,17 @@ internal interface NavRootRegistration {
   fun onBackStackUpdate()
 
   /**
-   * Unregisters the nav root and unpublishes its nav state. Calls
-   * [INavStatePublisher.onUnregistered] even if unpublishing throws. Repeated calls do nothing.
+   * Unregisters the nav root and unpublishes its nav state. Calls [IStagedNavState.onUnregistered]
+   * even if unpublishing throws. Repeated calls do nothing.
    */
   fun dispose()
 }
 
-/** Publishes a nav root's nav state to the [IScope] it shares with other nav roots. */
-internal interface INavStatePublisher {
+/**
+ * A nav root's staged nav state, which can be published to the [IScope] it shares with other nav
+ * roots.
+ */
+internal interface IStagedNavState {
 
   /** Publishes the nav root's staged nav state to [scope]. */
   fun publishTo(scope: IScope)

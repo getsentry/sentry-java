@@ -20,9 +20,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.INavStatePublisher
+import io.sentry.compose.navigation3.internal.lifecycle.IStagedNavState
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootPublisher
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -420,7 +420,7 @@ class CoordinatedBackStackObserverTest {
     settingsObserver.onBackStackChanged(listOf("Settings"))
     val settingsTransaction = fixture.startedTransaction("/Settings")
     // Destroying the lifecycle before the composition is disposed unregisters the home observer's
-    // owner from the switcher ahead of its dispose() call.
+    // owner from the publisher ahead of its dispose() call.
     homeLifecycle.currentState = Lifecycle.State.DESTROYED
 
     homeObserver.dispose()
@@ -442,7 +442,7 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val switcher = NavRootSwitcher()
+    val publisher = NavRootPublisher()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =
@@ -479,10 +479,10 @@ class CoordinatedBackStackObserverTest {
       val otherLifecycle = resumedLifecycle()
       val other =
         checkNotNull(
-          switcher.register(
+          publisher.register(
             scopes,
             NavRootInfo(otherLifecycle, activity = null),
-            NoOpNavStatePublisher,
+            NoOpStagedNavState,
           ),
         )
       other.onBackStackUpdate()
@@ -502,7 +502,7 @@ class CoordinatedBackStackObserverTest {
             ForwardingBackStackEntryMapper {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
-          switcher = switcher,
+          publisher = publisher,
         )
         .apply { attach(NavRootInfo(lifecycle, activity = null)) }
 
@@ -521,8 +521,8 @@ class CoordinatedBackStackObserverTest {
         .lifecycle
   }
 
-  /** Nav state publisher for a competing nav root that has nothing to publish. */
-  private object NoOpNavStatePublisher : INavStatePublisher {
+  /** Staged nav state of a competing nav root that has nothing to publish. */
+  private object NoOpStagedNavState : IStagedNavState {
     override fun publishTo(scope: IScope) = Unit
 
     override fun retryTransactionPublication(scope: IScope) = Unit

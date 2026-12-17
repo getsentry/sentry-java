@@ -28,7 +28,7 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 > † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
 provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
 overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) look to
-`NavRootSwitcher` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
+`NavRootPublisher` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
 ## Policy: whose nav state is published
 
@@ -41,7 +41,7 @@ The policy is to publish the nav root the user is on. Three classes implement it
 - `NavRootSelector` holds facts about the host app's Activities and nav roots (what's resumed, and in which order the user got there), and
   selects the nav root the user is on from them: `selectedRoot`. It has no Android types, and its `on…` methods only record facts, so
   `selectedRoot` is the only place to look for the policy.
-- `NavRootSwitcher` handles every callback the same way: record what changed in `NavRootSelector`, then switch the scope to
+- `NavRootPublisher` handles every callback the same way: record what changed in `NavRootSelector`, then publish the nav state of
   `selectedRoot`.
 - `NavActivityWatcher` hides how Activity callbacks differ by API level.
 
@@ -147,17 +147,17 @@ transaction to attach to:
   transaction held the scope's transaction slot), a new nav transaction is started for the current destination.
 
 Either way, the transaction is bound only if the scope's transaction slot is free (see `StagedNavTransaction`). Rebinding and starting both
-happen when the nav root publishes its nav state (`INavStatePublisher.publishTo`), so the switcher needn't tell a return from a first
+happen when the nav root publishes its nav state (`IStagedNavState.publishTo`), so the publisher needn't tell a return from a first
 publication: on its first back stack update, a nav root has no destination to start a transaction for yet.
 
 When the user returns by closing an Activity, that Activity's `ui.load` transaction may still be running and hold the slot. It normally
 leaves the slot when the closed Activity is destroyed, which happens after the nav root has resumed. If the Activity is destroyed within
 `UI_LOAD_RETRY_WINDOW_SECONDS` of the blocked attempt, binding the nav root's transaction is retried once (see
-`NavRootSwitcher.retryNavTransactionAfter`). Otherwise, the nav root goes without a bound nav transaction until its next navigation
+`NavRootPublisher.retryNavTransactionAfter`). Otherwise, the nav root goes without a bound nav transaction until its next navigation
 or return.
 
-Only the published nav root is asked to retry when an Activity is destroyed. Its publisher checks whether the blocked `ui.load` has left the
-slot and whether the retry window is still open. A nav root that's unpublished forgets the blocked attempt.
+Only the published nav root is asked to retry when an Activity is destroyed. Its staged nav state checks whether the blocked `ui.load` has
+left the slot and whether the retry window is still open. A nav root that's unpublished forgets the blocked attempt.
 
 The retry has three gaps:
 
@@ -196,7 +196,7 @@ throw.
 
 ## Tracing
 
-`NavRootSwitcher` traces each event it handles through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
+`NavRootPublisher` traces each event it handles through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
 level through the SDK's logger, so the trace is in logcat whenever the SDK's `debug` option is on:
 
 ```
@@ -206,12 +206,12 @@ Nav3 root: DetailActivity created; selected: no nav root in DetailActivity
 Nav3 root:   unpublish HomeActivity#1
 ```
 
-An unindented line is an event the switcher saw, followed by the nav root the user is taken to be on after it and that nav root's
+An unindented line is an event the publisher saw, followed by the nav root the user is taken to be on after it and that nav root's
 Activity. An event that changes nothing has one too, so the trace shows what the policy made of every event. A name with `#n` is a nav root,
 named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated Activity's nav root shows up as, e.g.,
 `HomeActivity#2`. A name without `#n` is an Activity.
 
-The indented lines below it are what the switcher did about it:
+The indented lines below it are what the publisher did about it:
 
 - `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
 - `retry the nav transaction of A if the ui.load of B blocked it`: Activity B was destroyed, so A is asked to
@@ -219,23 +219,23 @@ The indented lines below it are what the switcher did about it:
 
 If the selected nav root isn't the published one, there was no scope to publish it to.
 
-The switcher ignores what tracing throws, since the trace calls the host app's logger.
+The publisher ignores what tracing throws, since the trace calls the host app's logger.
 
 ### Golden transcripts
 
-`NavRootSwitcherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
-against the switcher and checks their traces against golden transcripts in `src/test/resources/nav-root-switcher-goldens`. A change to the
+`NavRootPublisherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
+against the publisher and checks their traces against golden transcripts in `src/test/resources/nav-root-publisher-goldens`. A change to the
 policy fails these tests with a diff of what it changes. If the change is intended, regenerate the transcripts and review their diff as part
 of the change:
 
 ```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootSwitcherGoldenTest*" -Pnav3.updateGoldens
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens
 ```
 
-When renaming or deleting a scenario, delete its golden file too: `NavRootSwitcherGoldenFilesTest` fails on a golden file without a
+When renaming or deleting a scenario, delete its golden file too: `NavRootPublisherGoldenFilesTest` fails on a golden file without a
 scenario.
 
-A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the switcher saw in response, what
+A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the publisher saw in response, what
 it did is nested under that, and `=` marks whose nav state is published whenever that changes:
 
 ```

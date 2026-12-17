@@ -8,7 +8,7 @@ import android.os.Bundle
 
 /**
  * Watches every Activity of the host application and reports the Activity lifecycle events that
- * [NavRootSwitcher] acts on, so that the switcher needn't know how they differ across API levels.
+ * [NavRootPublisher] acts on, so that the publisher needn't know how they differ across API levels.
  *
  * Each event is reported relative to `ActivityLifecycleIntegration`, which binds an Activity's
  * `ui.load` transaction to the scope when the Activity is created and removes it when the Activity
@@ -37,7 +37,7 @@ import android.os.Bundle
  * **Lifetime**
  *
  * The callbacks are registered at most once per watcher and never unregistered. Like
- * `defaultNavRootSwitcher`, which owns the watcher used in practice, they're meant to live as long
+ * `defaultNavRootPublisher`, which owns the watcher used in practice, they're meant to live as long
  * as the process.
  */
 internal class NavActivityWatcher(

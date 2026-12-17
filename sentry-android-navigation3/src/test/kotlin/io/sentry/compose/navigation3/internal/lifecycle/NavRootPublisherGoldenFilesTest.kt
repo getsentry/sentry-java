@@ -5,15 +5,15 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /**
- * Checks that the golden files and the scenarios in [NavRootSwitcherGoldenTest] match one to one.
+ * Checks that the golden files and the scenarios in [NavRootPublisherGoldenTest] match one to one.
  */
-class NavRootSwitcherGoldenFilesTest {
+class NavRootPublisherGoldenFilesTest {
 
   @Test
   fun `every golden file belongs to a scenario, and every scenario has its own name`() {
     val scenarioNames = collectScenarioNames {
-      val tests = NavRootSwitcherGoldenTest()
-      NavRootSwitcherGoldenTest::class
+      val tests = NavRootPublisherGoldenTest()
+      NavRootPublisherGoldenTest::class
         .java
         .declaredMethods
         .filter { it.isAnnotationPresent(Test::class.java) }

@@ -26,7 +26,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
 import io.sentry.compose.navigation3.internal.lifecycle.INavScope
 import io.sentry.compose.navigation3.internal.lifecycle.INavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootSwitcher
+import io.sentry.compose.navigation3.internal.lifecycle.NavRootPublisher
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavTransactionRequest
 import io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion
@@ -404,22 +404,22 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
  *
- * Instances targeting the same [IScope] must be created with the same [NavRootSwitcher].
+ * Instances targeting the same [IScope] must be created with the same [NavRootPublisher].
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavRootSwitcher] it
- * registers with acts on the nav root's lifecycle callbacks, and the Android framework invokes
+ * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavRootPublisher]
+ * it registers with acts on the nav root's lifecycle callbacks, and the Android framework invokes
  * those callbacks from the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,
   options: SentryNavOptions,
   entryMapper: ForwardingBackStackEntryMapper<T>,
-  switcher: NavRootSwitcher,
+  publisher: NavRootPublisher,
 ) {
 
-  private val navScopes = NavScopes(scopes, switcher)
+  private val navScopes = NavScopes(scopes, publisher)
   private val observer = BackStackObserver(navScopes, options, entryMapper)
 
   fun attach(rootInfo: NavRootInfo) {
@@ -440,11 +440,11 @@ internal class CoordinatedBackStackObserver<T : Any>(
 }
 
 /**
- * The [NavRootSwitcher] shared by default by all [CoordinatedBackStackObserver]s.
+ * The [NavRootPublisher] shared by default by all [CoordinatedBackStackObserver]s.
  *
  * **Lifetime**
  *
- * The default switcher lives as long as the process, since it follows nav root lifecycles rather
+ * The default publisher lives as long as the process, since it follows nav root lifecycles rather
  * than the SDK's. Closing and re-initializing the SDK doesn't require a reset because:
  *
  * - `SentryNavEffect` resolves the current scopes on every call;
@@ -458,4 +458,4 @@ internal class CoordinatedBackStackObserver<T : Any>(
  * be bound to the new scope the next time it's published, although its client has been closed.
  * Spans then attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultNavRootSwitcher: NavRootSwitcher = NavRootSwitcher()
+internal val defaultNavRootPublisher: NavRootPublisher = NavRootPublisher()

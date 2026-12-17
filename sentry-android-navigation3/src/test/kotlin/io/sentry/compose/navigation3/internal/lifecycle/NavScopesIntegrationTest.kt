@@ -69,7 +69,7 @@ class NavScopesIntegrationTest {
       }
     val scope = Scope(options)
     private val scopes = Scopes(scope, Scope(options), Scope(options), "navigation sampling test")
-    private val switcher = NavRootSwitcher()
+    private val publisher = NavRootPublisher()
 
     init {
       val client = mock<ISentryClient>()
@@ -77,7 +77,7 @@ class NavScopesIntegrationTest {
       scopes.bindClient(client)
     }
 
-    fun navScopes(): NavScopes = NavScopes(scopes, switcher)
+    fun navScopes(): NavScopes = NavScopes(scopes, publisher)
 
     companion object {
       fun create(): Fixture = Fixture()
