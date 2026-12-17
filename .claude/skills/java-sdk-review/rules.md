@@ -7,15 +7,17 @@ length (Exception Handling, Concurrency, Measuring Time).
 Change a rule when the review gets it wrong two times for the same reason. Add a rule only for a
 real miss or a repeated human comment.
 
-## The SDK does not break the host app
+Each section applies to SDK source unless its heading or first line says otherwise. "Tests" applies
+to test code everywhere, including samples and test helpers.
 
-These apply to SDK source.
+## The SDK does not break the host app
 
 - Flag a new broad catch (`Throwable`, `Error`, `Exception`, `RuntimeException`) outside a boundary
   where we can't know what the other side throws: public API entry points like `captureException`,
   Android framework calls that cross into another process (`ContentResolver`, system services), and
   user callbacks the spec defines. Catch the narrowest type the guarded code can throw. Existing
-  broad catches are legacy, not precedent.
+  broad catches are legacy, not precedent, but a broad catch that the PR moves into a new file or
+  class counts as new: the move is the time to narrow it.
 - A broad catch at a boundary calls `ExceptionUtils.rethrowIfFatal(t)` first and has a comment that
   says why the catch is broad and what happens on failure (event dropped, feature disabled, ...).
 - A broad catch around user code needs documentation, in the Javadoc and in sentry-docs, of how the
@@ -95,8 +97,9 @@ the Android main thread during app startup.
   picks for its purpose, such as `Deadline` for a timeout or window and `Stopwatch` for a duration,
   taken from the options as a constructor parameter. Wall-clock or `SentryDateProvider` diffs jump
   when the device clock changes, raw tick arithmetic and static clock calls cannot be faked in
-  tests, and in hang detection a clock that counts device sleep reads a suspend as a hang. If no
-  type fits, the fix is a new `io.sentry.time` type, not an inline stopgap.
+  tests, and in hang detection a clock that counts device sleep reads a suspend as a hang. Hang
+  detection is a reason for this rule, not an exception to it. If no type fits, the fix is a new
+  `io.sentry.time` type, not an inline stopgap such as a static `getInstance()` ticker.
 - Timestamps that leave the process come from a wall clock. Never subtract two wall-clock instants
   to get a duration.
 
@@ -129,8 +132,11 @@ For each test file the PR adds or changes:
   checking the newly added data.
 - Flag a likely flake: `Thread.sleep`, wall-clock or ordering assumptions, real network or
   filesystem access, and shared static state left dirty between tests.
-- New assertions use Google Truth (`com.google.common.truth.Truth.assertThat`); `kotlin.test` stays
-  for structure (`@Test`, `assertFailsWith`). Don't flag existing `kotlin.test` assertions.
+- Flag a test whose name or comment claims an ordering but runs on an inline executor such as
+  `ImmediateExecutorService`, which cannot reorder work.
+- In modules that already depend on Truth, new assertions use Google Truth
+  (`com.google.common.truth.Truth.assertThat`); `kotlin.test` stays for structure (`@Test`,
+  `assertFailsWith`). Don't flag existing `kotlin.test` assertions.
 
 ## Public API surface
 
@@ -151,13 +157,16 @@ For each test file the PR adds or changes:
 - Check the `.api` diff for unintended public exposure and for compiler-injected runtime symbols.
 - Do not deprecate public API when the only replacement is `@ApiStatus.Internal`. Users have
   nothing to migrate to, and `-Werror` builds break.
+- Deprecating API that a hybrid SDK calls needs a non-deprecated path for each of its call sites,
+  such as a constructor that does not take the deprecated type. This applies to
+  `@ApiStatus.Internal` API too.
 - Keep internal SDK plumbing out of `SentryOptions`; route it through internal services or
   integration APIs, and verify init ordering between integration setup, the user's options callback,
   and internal service construction.
 - New features are opt-in through `SentryOptions` or a namespaced options class, not public mutable
   fields on an integration. If a new feature is on by default, ask "are you sure?".
 - Silently changing a default, a sampling rate, or a feature toggle needs a deprecation or a
-  `CHANGELOG.md`/`MIGRATION.md` note that says what integrators need to do.
+  `CHANGELOG.md` note that says what integrators need to do.
 - Raising `minSdk`, the Java level, or a supported framework version needs an explicit callout.
 - Dependency bumps are intentional, for example not a bump in a part of a version matrix that isn't
   meant to be the newest version.
@@ -169,6 +178,9 @@ For each test file the PR adds or changes:
 - Obtain the application context via `ContextUtils.getApplicationContext(context)`, not raw
   `context.getApplicationContext()`. Never resolve long-lived system services from an `Activity`
   context.
+- A new strong reference to an `Activity`, `Fragment`, or `View`, held by an object that a
+  process-global coordinator or a scope can outlive, leaks it. Hold it through a `WeakReference`, or
+  release it in the matching lifecycle callback.
 - Constructing a class that calls APIs newer than `minSdk` must be guarded by
   `BuildInfoProvider.getSdkInfoVersion()`, with high-API symbols isolated in a `@RequiresApi` class
   so ART verification stays clean on older devices. When lowering an API guard or adding an
@@ -242,8 +254,10 @@ At most 3 findings, each `l` and optional, each with proof:
 
 ## Skip
 
-- What tools decide without judgment: formatting and import order (Spotless), unused imports and
-  code, banned calls or imports (detekt, Error Prone, Android Lint), compile errors.
+- What tools already enforce: formatting and import order (Spotless), unused imports and code,
+  banned calls or imports that detekt, Error Prone, or Android Lint are configured to reject, compile
+  errors. The rules above that a tool could decide but none enforces yet (Truth assertions, console
+  logging, `synchronized` by module) stay until JAVA-892 moves them to a tool.
 - Contents of generated `.api` files, beyond the checks under "Public API surface".
 - PR title format and missing changelog entries. CI and Danger check both. A title type that does
   not match the change is still a finding.
@@ -251,5 +265,5 @@ At most 3 findings, each `l` and optional, each with proof:
   `THIRD_PARTY_NOTICES.md`. Warden's `security-review` and `check-code-attribution` cover them.
 - Samples and test helpers (`sentry-samples`, `sentry-android-integration-tests`,
   `sentry-test-support`, `sentry-system-test-support`) for the SDK source rules. They ship no SDK
-  code. The test rules still apply to them.
+  code. The test rules, and bugs that pass the Bug gate in `SKILL.md`, still apply to them.
 - Speculative refactors or improvements unrelated to the diff.

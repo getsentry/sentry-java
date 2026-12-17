@@ -30,7 +30,8 @@ review, quote it in the review body.
    `gh pr view <n> --repo getsentry/sentry-java --json number,title,body,state,baseRefName,headRefOid,files,closingIssuesReferences`.
    Read each linked issue and each link in the description.
 2. Get the diff: `git diff $(git merge-base origin/<base> <head>) <head>`. The base is often not
-   `main`: stacked PRs and long-lived branches such as `9.x.x` have their own. Without a PR, use the
+   `main`: stacked PRs and long-lived branches such as `9.x.x` have their own. If a stacked PR's
+   parent was merged and the PR was retargeted, diff only the PR's own commits. Without a PR, use the
    current branch against `main`.
 3. Read the earlier review threads and reviews of all bots and humans
    (`gh api repos/getsentry/sentry-java/pulls/<n>/comments`, `.../reviews`). Note each point that is
@@ -75,9 +76,9 @@ Check each changed area for:
    without the change. A ported test loses assertions. Test files are not in `src/main`, so look
    them up yourself.
 3. **The diff against the description and the linked issue.** The description is a claim to check,
-   not a fact. Flag a claim that the code does not do, a title type that does not match the change,
-   and changed files that the description does not explain. Verify "same as before", "unchanged",
-   and safety claims in the description and in code comments against the code or the library.
+   not a fact. Flag a claim that the code does not do, and a title type that does not match the
+   change. Verify "same as before", "unchanged", and safety claims in the description and in code
+   comments against the code or the library.
 4. **Wrong text.** A comment or Javadoc next to a changed line that is now wrong, and a log message
    that does not match the behavior. When a changed comment cites a spec, a doc, or a link to
    explain a value or a behavior, read that source and check each number, name, and limit in the
@@ -95,16 +96,21 @@ the claim, the location, and the commit. Leave out your reasoning, and ask the c
 disprove the claim. Else verify one candidate at a time yourself.
 
 The **gate**: each candidate has one kind, set by its claim, and you report it only if you can state
-each part of the proof for that kind.
+each part of the proof for that kind. When one cause gives candidates of two kinds, such as a broken
+rule and a description that claims otherwise, report one finding under the kind with the stronger
+proof and name the other in its text.
 
 **Bug**: a claim about the behavior of the code.
 
 - **Trigger**: an input, a call order, a thread interleaving, or a config.
 - **Reach**: it occurs in a supported setup: a real caller, a documented option, a supported Android
-  API level or JVM version, or a supported version of an optional dependency.
+  API level or JVM version, or a supported version of an optional dependency. In a stacked PR, a
+  reader that this PR's code or Javadoc names counts as a real caller, even if it lands in a later
+  part of the stack.
 - **Effect** for the customer: a crash, hang, or ANR in the app, a deadlock, wrong or lost
   telemetry, data that should be filtered, a broken build, or broken binary compatibility. For
-  tooling code (Gradle logic, scripts, CI), a wrong result for the developer who runs it.
+  tooling code (Gradle logic, scripts, CI), a wrong result for the developer who runs it. For a
+  sample app, a crash, or wrong telemetry recorded, tagged, or shown for the developer who runs it.
 
 **Rule**: a claim that the diff breaks a rule from step 3, item 5, or matches an item of the light
 pass.
@@ -126,9 +132,11 @@ pass.
 change.
 
 - **Words**: the text, quoted, with its place.
-- **Mismatch**: the changed line that does something other than the words say, or the changed file
-  that the description does not explain. A description that says less than the change does, with no
-  wrong claim, is not a mismatch.
+- **Mismatch**: the changed line that does something other than the words say. A description that
+  says less than the change does, with no wrong claim, is not a mismatch.
+- **Misleads**: a reader who trusts the words gets the behavior wrong: a reviewer reading the
+  description, or a user reading the Javadoc or the changelog. A typo, a wording nit, or a stale line
+  in a PR template is not a finding.
 
 If a part is missing, drop the candidate. A dropped candidate does not get a lower severity or
 another kind, and it does not move into the questions for the human reviewer.
