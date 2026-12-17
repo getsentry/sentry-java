@@ -23,6 +23,51 @@ import java.util.WeakHashMap
  * scope match [NavRootSelector.selectedRoot], which holds the policy. See the package README for
  * what it is and why.
  *
+ * Here's how it fits between the `SentryNavEffect`s and the scope:
+ * ```text
+ *    Activity callbacks         nav root's Lifecycle             NavScopes
+ *     (every Activity)         (Activity or Fragment)     (one per SentryNavEffect)
+ *            │                           │                            │
+ *            ▼                           │ ON_RESUME,                 │ register(),
+ *  ┌────────────────────┐                │ ON_PAUSE,                  │ onBackStackUpdate(),
+ *  │ NavActivityWatcher │                │ ON_DESTROY                 │ dispose()
+ *  │ (hides API level   │                │                            │
+ *  │  differences)      │                │                            │
+ *  └─────────┬──────────┘                │                            │
+ *            │ created, resumed,         │                            │
+ *            │ paused, destroyed         │                            │
+ *            └───────────────────────────┼────────────────────────────┘
+ *                                        ▼
+ *                   ┌────────────────────────────────────────┐              ┌────────────────────┐
+ *                   │            NavRootPublisher            │ records ────▶│  NavRootSelector   │
+ *                   │                                        │              │                    │
+ *                   │ For every event:                       │◀──── reads ──│ Activity and nav   │
+ *                   │ 1. record it in NavRootSelector        │ selectedRoot │ root facts; picks  │
+ *                   │ 2. trace it                            │              │ selectedRoot       │
+ *                   │ 3. if selectedRoot changed, unpublish  │              └────────────────────┘
+ *                   │    the old one and publish the new one │              ┌────────────────────┐
+ *                   │                                        │ traces ─────▶│   NavRootTracer    │
+ *                   └────────────────────┬───────────────────┘              └────────────────────┘
+ *                                        │ publishTo, unpublishFrom,
+ *                                        │ retryTransactionPublication
+ *                                        ▼
+ *                   ┌────────────────────────────────────────┐
+ *                   │            IStagedNavState             │
+ *                   │  (one per nav root, inside NavScopes)  │
+ *                   └────────────────────┬───────────────────┘
+ *                                        │ sets or clears its
+ *                                        │ nav state in the scope
+ *                       ┌────────────────┴───────────────────┐
+ *                       ▼                                    ▼
+ *              ┌──────────────────┐               ┌──────────────────────┐
+ *              │  StagedNavData   │               │ StagedNavTransaction │
+ *              │ screen, context  │               │ request, transaction │
+ *              └────────┬─────────┘               └──────────┬───────────┘
+ *                       └────────────────┬───────────────────┘
+ *                                        ▼
+ *                                  shared IScope
+ * ```
+ *
  * **Exceptions**
  *
  * Publishing calls the host app's scope observers, which can throw anything. That propagates to the
