@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- Backend: Filter Spring Security's `remember-me` and Spring Session's `SESSION` cookies from events, also with `sendDefaultPii` enabled
 - Core: Send outbox attachments, such as NDK minidumps and feedback screenshots, in the same envelope as their event, transaction or feedback, so `beforeSend`, event processors and sampling drop them together with it. Grouped attachments now respect `maxAttachmentSize`, and Sentry now processes a minidump together with its event, so the exceptions and grouping of these native crashes can change ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
 
 ## 8.69.0
