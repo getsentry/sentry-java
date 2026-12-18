@@ -9,6 +9,7 @@ import io.sentry.IScopes
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
+import io.sentry.android.core.cache.AndroidEnvelopeCache
 import io.sentry.cache.EnvelopeCache
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.SessionStartHint
@@ -465,7 +466,6 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
         setLogger(this@ApplicationExitTestFixture.logger)
         isDebug = true
         cacheDirPath = dir?.newFolder()?.absolutePath
-        exitMarkersDirPath = dir?.newFolder()?.absolutePath
         config.setEnabledFlag(this, enabled)
         this.flushTimeoutMillis = flushTimeoutMillis
         this.sessionFlushTimeoutMillis = sessionFlushTimeoutMillis
@@ -481,7 +481,8 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
             if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
           )
           .buildForTest()
-      options.exitMarkersDirPath?.let { exitMarkersDir ->
+      if (options.cacheDirPath != null) {
+        val exitMarkersDir = AndroidEnvelopeCache.getExitMarkersDir(context).apply { mkdirs() }
         lastReportedFile = File(exitMarkersDir, config.lastReportedFileName)
         lastReportedFile.writeText(lastReportedTimestamp.toString())
       }

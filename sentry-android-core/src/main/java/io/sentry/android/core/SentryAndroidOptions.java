@@ -180,8 +180,6 @@ public final class SentryAndroidOptions extends SentryOptions {
 
   private @Nullable String nativeSdkName = null;
 
-  private @Nullable String exitMarkersDirPath = null;
-
   /**
    * Controls whether to enable the {@link RootChecker}, which can potentially make apps to be
    * flagged by some app stores as harmful.
@@ -705,22 +703,6 @@ public final class SentryAndroidOptions extends SentryOptions {
   @ApiStatus.Internal
   public int getNdkHandlerStrategy() {
     return ndkHandlerStrategy.getValue();
-  }
-
-  /**
-   * Returns the directory of the markers that keep app exits, such as ANRs and native crashes, from
-   * being reported more than once.
-   *
-   * @return the directory path, or null if exits can't be marked as reported
-   */
-  @ApiStatus.Internal
-  public @Nullable String getExitMarkersDirPath() {
-    return exitMarkersDirPath;
-  }
-
-  @ApiStatus.Internal
-  public void setExitMarkersDirPath(final @Nullable String exitMarkersDirPath) {
-    this.exitMarkersDirPath = exitMarkersDirPath;
   }
 
   /**

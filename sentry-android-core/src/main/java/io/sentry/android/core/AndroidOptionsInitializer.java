@@ -154,8 +154,6 @@ final class AndroidOptionsInitializer {
     ManifestMetadataReader.applyMetadata(finalContext, options, buildInfoProvider);
 
     options.setCacheDirPath(getCacheDir(finalContext).getAbsolutePath());
-    options.setExitMarkersDirPath(
-        AndroidEnvelopeCache.getExitMarkersDir(finalContext).getAbsolutePath());
 
     AnrProfileRotationHelper.rotate();
 
@@ -174,7 +172,7 @@ final class AndroidOptionsInitializer {
 
     if (options.getCacheDirPath() != null
         && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
-      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options));
+      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options, context));
     }
 
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {

@@ -140,7 +140,10 @@ class TombstoneIntegrationTest : ApplicationExitIntegrationTestBase<TombstoneHin
   @Test
   fun `memory limiter marker does not suppress matching tombstone exit`() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
-    File(fixture.options.exitMarkersDirPath!!, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT)
+    File(
+        AndroidEnvelopeCache.getExitMarkersDir(fixture.context),
+        AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT,
+      )
       .writeText(newTimestamp.toString())
     fixture.addAppExitInfo(timestamp = newTimestamp)
 

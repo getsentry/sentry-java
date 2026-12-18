@@ -10,6 +10,7 @@ import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.UncaughtExceptionHandlerIntegration;
 import io.sentry.android.core.AnrV2Integration;
+import io.sentry.android.core.ContextUtils;
 import io.sentry.android.core.MemoryLimiterIntegration;
 import io.sentry.android.core.SentryAndroidOptions;
 import io.sentry.android.core.TombstoneIntegration;
@@ -44,11 +45,15 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
    */
   public static final long STARTUP_CRASH_DURATION_THRESHOLD_MILLIS = 2000;
 
-  public AndroidEnvelopeCache(final @NotNull SentryAndroidOptions options) {
+  private final @NotNull Context context;
+
+  public AndroidEnvelopeCache(
+      final @NotNull SentryAndroidOptions options, final @NotNull Context context) {
     super(
         options,
         Objects.requireNonNull(options.getCacheDirPath(), "cacheDirPath must not be null"),
         options.getMaxCacheItems());
+    this.context = ContextUtils.getApplicationContext(context);
   }
 
   @Override
@@ -74,7 +79,7 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
     }
 
     for (TimestampMarkerHandler<?> handler : TIMESTAMP_MARKER_HANDLERS) {
-      handler.handle(hint, options);
+      handler.handle(hint, context, options);
     }
 
     return didStore;
@@ -194,20 +199,21 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
    * Returns the directory of the last reported markers. Unlike the cache dir, it survives the app's
    * cache being cleared, which would otherwise report the latest exits again. It is not backed up,
    * because Android's exit history doesn't move to another device either.
+   *
+   * <p>{@link Context#getNoBackupFilesDir()} touches the disk, so resolve this only when a marker
+   * is read or written, never on the init path.
    */
   public static @NotNull File getExitMarkersDir(final @NotNull Context context) {
     return new File(context.getNoBackupFilesDir(), "sentry");
   }
 
   private static @Nullable Long lastReportedMarker(
-      final @NotNull SentryAndroidOptions options,
+      final @NotNull Context context,
+      final @NotNull SentryOptions options,
       final @NotNull String reportFilename,
       final @NotNull String markerLabel) {
-    final @Nullable String exitMarkersDirPath = options.getExitMarkersDirPath();
     final @Nullable Long timestamp =
-        exitMarkersDirPath == null
-            ? null
-            : readMarker(options, new File(exitMarkersDirPath, reportFilename), markerLabel);
+        readMarker(options, new File(getExitMarkersDir(context), reportFilename), markerLabel);
     // SDK versions before 9.0.0 kept the markers in the cache dir, so an upgrade must not report
     // the exits they marked again
     final @Nullable String cacheDirPath = options.getCacheDirPath();
@@ -235,15 +241,16 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
   }
 
   private static void writeLastReportedMarker(
-      final @NotNull SentryAndroidOptions options,
+      final @NotNull Context context,
+      final @NotNull SentryOptions options,
       final @Nullable Long timestamp,
       @NotNull String reportFilename,
       @NotNull String markerCategory) {
-    final @Nullable File exitMarkersDir = createExitMarkersDir(options);
-    if (exitMarkersDir == null) {
-      options.getLogger().log(DEBUG, "The " + markerCategory + " marker will not be written");
-    } else {
+    final File exitMarkersDir = getExitMarkersDir(context);
+    if (FileUtils.createDirectory(exitMarkersDir)) {
       writeMarker(options, new File(exitMarkersDir, reportFilename), timestamp, markerCategory);
+    } else {
+      options.getLogger().log(ERROR, "Failed to create exit markers dir %s", exitMarkersDir);
     }
 
     // SDK versions before 9.0.0 read the markers from the cache dir, so a downgrade must not report
@@ -269,48 +276,37 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
     }
   }
 
-  private static @Nullable File createExitMarkersDir(final @NotNull SentryAndroidOptions options) {
-    final @Nullable String exitMarkersDirPath = options.getExitMarkersDirPath();
-    if (exitMarkersDirPath == null) {
-      options.getLogger().log(DEBUG, "Exit markers dir path is null");
-      return null;
-    }
-    final File exitMarkersDir = new File(exitMarkersDirPath);
-    if (!FileUtils.createDirectory(exitMarkersDir)) {
-      options.getLogger().log(ERROR, "Failed to create exit markers dir %s", exitMarkersDirPath);
-      return null;
-    }
-    return exitMarkersDir;
+  public static @Nullable Long lastReportedAnr(
+      final @NotNull Context context, final @NotNull SentryOptions options) {
+    return lastReportedMarker(context, options, LAST_ANR_REPORT, LAST_ANR_MARKER_LABEL);
   }
 
-  public static @Nullable Long lastReportedAnr(final @NotNull SentryAndroidOptions options) {
-    return lastReportedMarker(options, LAST_ANR_REPORT, LAST_ANR_MARKER_LABEL);
-  }
-
-  public static @Nullable Long lastReportedTombstone(final @NotNull SentryAndroidOptions options) {
-    return lastReportedMarker(options, LAST_TOMBSTONE_REPORT, LAST_TOMBSTONE_MARKER_LABEL);
+  public static @Nullable Long lastReportedTombstone(
+      final @NotNull Context context, final @NotNull SentryOptions options) {
+    return lastReportedMarker(context, options, LAST_TOMBSTONE_REPORT, LAST_TOMBSTONE_MARKER_LABEL);
   }
 
   public static @Nullable Long lastReportedMemoryLimiter(
-      final @NotNull SentryAndroidOptions options) {
+      final @NotNull Context context, final @NotNull SentryOptions options) {
     return lastReportedMarker(
-        options, LAST_MEMORY_LIMITER_REPORT, LAST_MEMORY_LIMITER_MARKER_LABEL);
+        context, options, LAST_MEMORY_LIMITER_REPORT, LAST_MEMORY_LIMITER_MARKER_LABEL);
   }
 
   public static void markAnrReported(
-      final @NotNull SentryAndroidOptions options, final long timestamp) {
-    writeLastReportedMarker(options, timestamp, LAST_ANR_REPORT, LAST_ANR_MARKER_LABEL);
+      final @NotNull Context context, final @NotNull SentryOptions options, final long timestamp) {
+    writeLastReportedMarker(context, options, timestamp, LAST_ANR_REPORT, LAST_ANR_MARKER_LABEL);
   }
 
   public static void markTombstoneReported(
-      final @NotNull SentryAndroidOptions options, final long timestamp) {
-    writeLastReportedMarker(options, timestamp, LAST_TOMBSTONE_REPORT, LAST_TOMBSTONE_MARKER_LABEL);
+      final @NotNull Context context, final @NotNull SentryOptions options, final long timestamp) {
+    writeLastReportedMarker(
+        context, options, timestamp, LAST_TOMBSTONE_REPORT, LAST_TOMBSTONE_MARKER_LABEL);
   }
 
   public static void markMemoryLimiterReported(
-      final @NotNull SentryAndroidOptions options, final long timestamp) {
+      final @NotNull Context context, final @NotNull SentryOptions options, final long timestamp) {
     writeLastReportedMarker(
-        options, timestamp, LAST_MEMORY_LIMITER_REPORT, LAST_MEMORY_LIMITER_MARKER_LABEL);
+        context, options, timestamp, LAST_MEMORY_LIMITER_REPORT, LAST_MEMORY_LIMITER_MARKER_LABEL);
   }
 
   private static final class TimestampMarkerHandler<T> {
@@ -335,7 +331,10 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
       this.timestampProvider = timestampProvider;
     }
 
-    void handle(final @NotNull Hint hint, final @NotNull SentryAndroidOptions options) {
+    void handle(
+        final @NotNull Hint hint,
+        final @NotNull Context context,
+        final @NotNull SentryOptions options) {
       HintUtils.runIfHasType(
           hint,
           type,
@@ -348,7 +347,7 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
                     "Writing last reported %s marker with timestamp %d",
                     label,
                     timestamp);
-            writeLastReportedMarker(options, timestamp, reportFilename, label);
+            writeLastReportedMarker(context, options, timestamp, reportFilename, label);
           });
     }
   }

@@ -66,7 +66,6 @@ class ApplicationExitInfoCrossIntegrationTest {
         setLogger(logger)
         isDebug = true
         cacheDirPath = dir.absolutePath
-        exitMarkersDirPath = File(dir, "exit-markers").absolutePath
         // Nothing ever releases these latches here, so every wait would run to its timeout.
         flushTimeoutMillis = 0L
         sessionFlushTimeoutMillis = 0L
