@@ -56,6 +56,19 @@ Only a device makes every row real.
    where a scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that
    skips one can pass for the wrong reason.
 
+## Changing the decision log's lines
+
+The golden tests and the device check both compare the lines in `NavRootDecisionLog`, so a change to what `NavRootSelector` or
+`NavRootPublisher` logs is a change in behavior, even if no nav state is published differently. The `NavRootDecisionLog` KDoc states which
+lines are permitted. To change them:
+
+1. Regenerate the golden files with the command in the README's [Golden tests](README.md#golden-tests) section.
+2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
+   or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
+3. Run the affected flows in the sample app with the SDK's debug option on, and check that each new or changed line appears in logcat as
+   it does in the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check
+   fail.
+
 ## Errors found so far
 
 These show the kinds of errors to expect. Add to the list when a device check finds a new kind.

@@ -10,7 +10,7 @@ import io.sentry.SentryOptions
  *
  * No-ops unless [the SDK's debug option][SentryOptions.isDebug] is enabled.
  *
- * **Useful for debugging and golden tests**
+ * **Used for debugging and golden tests**
  *
  * The logs produced can be used by developers for debugging purposes. Internally, we also use them
  * for a set of "golden transcript" regression tests, which track logged `line`s.
@@ -23,6 +23,17 @@ import io.sentry.SentryOptions
  *
  * To keep those tests working properly, and to prevent the debug logs from becoming garbled over
  * time, `line` generation must follow the rules below.
+ *
+ * **Requirements**
+ *
+ * - The string the `line` lambda returns must be a single line, without line breaks. To log several
+ *   lines, call [log] once for each.
+ *
+ * - A change to an existing `line` must be treated as a change in behavior. Follow the process in
+ *   "Changing the decision log's lines" in this package's `TESTING.md`.
+ *
+ * - Ensure no work is done if the SDK's debug option is disabled, e.g., build each log message
+ *   inside the `line` lambda passed to [log] rather than outside it.
  *
  * **Permitted writers**
  *
@@ -59,32 +70,15 @@ import io.sentry.SentryOptions
  * - Values that can vary between runs of the same scenario, such as timestamps, durations, hash
  *   codes, thread names, and object identities. A scenario must produce identical lines on the JVM
  *   and on a device.
- *
- * **Requirements**
- *
- * - Callers must build each line inside the `line` lambda passed to [log]. Implementations may
- *   invoke the lambda only if they keep its result, so that no line is built while it would be
- *   discarded.
- *
- * - Each call must log exactly one line.
- *
- * - A change to the recorded lines must be treated as a change in behavior. Regenerate the golden
- *   files with `-Pnav3.updateGoldens`, review the diff, and confirm that any new line also appears
- *   on a device.
  */
 internal fun interface NavRootDecisionLog {
 
   fun log(options: SentryOptions, line: () -> String)
 }
 
-/** Message template of the lines [LoggerNavRootDecisionLog] logs. */
+/** Message template of the lines logged by the [NavRootDecisionLog]. */
 internal const val NAV_ROOT_DECISION_MESSAGE: String = "Nav3 root: %s"
 
-/**
- * Logs each line through [SentryOptions.getLogger] at [SentryLevel.DEBUG], formatted with
- * [NAV_ROOT_DECISION_MESSAGE], so the policy's decisions are in logcat whenever the SDK's `debug`
- * option is on.
- */
 internal object LoggerNavRootDecisionLog : NavRootDecisionLog {
 
   override fun log(options: SentryOptions, line: () -> String) {
