@@ -30,7 +30,7 @@ class EnvelopeSenderTest {
 
     init {
       options.setDebug(true)
-      options.setLogger(logger)
+      options.setLogger(logger!!)
     }
 
     fun getSut(): EnvelopeSender =

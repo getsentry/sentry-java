@@ -413,7 +413,7 @@ public class SentryHandler extends Handler {
     return logsEnabled;
   }
 
-  public void setMinimumBreadcrumbLevel(final @Nullable Level minimumBreadcrumbLevel) {
+  public void setMinimumBreadcrumbLevel(final @NotNull Level minimumBreadcrumbLevel) {
     if (minimumBreadcrumbLevel != null) {
       this.minimumBreadcrumbLevel = minimumBreadcrumbLevel;
     }
@@ -423,7 +423,7 @@ public class SentryHandler extends Handler {
     return minimumBreadcrumbLevel;
   }
 
-  public void setMinimumEventLevel(final @Nullable Level minimumEventLevel) {
+  public void setMinimumEventLevel(final @NotNull Level minimumEventLevel) {
     if (minimumEventLevel != null) {
       this.minimumEventLevel = minimumEventLevel;
     }
@@ -433,7 +433,7 @@ public class SentryHandler extends Handler {
     return minimumEventLevel;
   }
 
-  public void setMinimumLevel(final @Nullable Level minimumLevel) {
+  public void setMinimumLevel(final @NotNull Level minimumLevel) {
     if (minimumLevel != null) {
       this.minimumLevel = minimumLevel;
     }

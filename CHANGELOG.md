@@ -19,6 +19,14 @@
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
 - Core: Remove the empty `ExperimentalOptions` class and `SentryOptions.getExperimental()` ([#6959](https://github.com/getsentry/sentry-java/pull/6959))
 
+## Unreleased
+
+### Breaking Changes
+
+- Core: Getters and setters now agree on nullability, so Kotlin can assign these properties directly, for example `options.logger = myLogger`. Java code is not affected ([#6915](https://github.com/getsentry/sentry-java/pull/6915))
+  - These setters no longer take `null` from Kotlin: `setLogger`, `setFatalLogger`, `setDiagnosticLevel`, `setTracePropagationTargets`, `setTransportFactory`, `setTransportGate`, `setSocketTagger` and `setDistributionController` on `SentryOptions`, and `setMinimumLevel`, `setMinimumEventLevel` and `setMinimumBreadcrumbLevel` on the JUL `SentryHandler` and Logback `SentryAppender`
+  - These setters now take `null`: the `Contexts` setters other than `setTrace`, where `null` removes the context, `setAssociatedEventId` and `setReplayId` on `Feedback`, and `setBeforeScreenshotCaptureCallback` and `setBeforeViewHierarchyCaptureCallback` on `SentryAndroidOptions`
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
