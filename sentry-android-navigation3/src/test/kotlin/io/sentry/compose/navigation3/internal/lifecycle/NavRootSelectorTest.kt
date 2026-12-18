@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
+import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import io.sentry.IScope
 import io.sentry.IScopes
@@ -240,9 +241,8 @@ private fun NavRootSelector.onRootAdded(root: NavRoot) =
   handle(
     NavEvent.RootAdded(
       root = root,
-      state = "CREATED",
+      rootState = Lifecycle.State.CREATED,
       newActivityState = null,
-      isRootResumed = false,
       navState = NoOpStagedNavState,
       scopes = mock<IScopes>(),
     ),

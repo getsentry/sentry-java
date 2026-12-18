@@ -4,64 +4,73 @@ import io.sentry.IScope
 import io.sentry.IScopes
 
 /**
- * Makes the Android SDK's globally shared [IScope] hold the nav state of the
- * [selected nav root][NavRootSelector.selectedRoot], and only that one's.
+ * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the Android
+ * SDK's globally shared [IScope], and unpublishes stale state. (Referred to as "reconciliation".)
  *
- * The publisher is the last link in the chain that starts at [NavRootEvents]: each [NavEvent] is
- * handed to the publisher by [NavRootSelector], with the nav root selected after the event. For
- * most events, the publisher reconciles: if the selected nav root isn't the published one, the
- * publisher unpublishes the published nav root's nav state and publishes the selected one's. Four
- * events are handled differently:
- * - [NavEvent.RootAdded] gives the publisher the added nav root's nav state. Nothing is published
- *   in response, so that registering can't call into the scope before the caller of
- *   [NavRootEvents.register] has the registration to dispose.
- * - [NavEvent.RootRemoved]: the publisher reconciles, then lets go of the removed nav root's nav
- *   state, even if reconciling throws.
- * - [NavEvent.ActivityDestroyed]: the publisher retries the published nav root's nav transaction,
- *   which the destroyed Activity's `ui.load` transaction may have blocked.
- * - [NavEvent.RootRefused] is ignored.
- *
- * If there's no scope, e.g., because the SDK is closed, the publisher skips the switch. The next
- * event that has a scope makes the skipped switch, because the publisher compares the selection
- * with the published nav root, not with the previous selection.
+ * The publisher is the last link in our nav state publishing system. Its [handle] method is called
+ * by the upstream component, [NavRootSelector], which passes along events as they arrive, plus the
+ * nav root selected in response to each event. (The selected root may or may not change across a
+ * given sequence of events.)
  *
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the same thread.
  */
 internal class NavRootPublisher(
-  /** Logs a line in the [NavRootDecisionLog]. */
+  /** Logs the produced string with the [NavRootDecisionLog]. */
   private val log: (line: () -> String) -> Unit,
 ) {
 
-  /** The registered nav roots, each with the nav state to publish while it's selected. */
-  private val entries = mutableListOf<Entry>()
+  /**
+   * The currently [registered][NavRootEvents.register] nav roots, each with the nav state to be
+   * published while the root is selected.
+   */
+  private val entries = mutableListOf<RegisteredNavRoot>()
 
-  /** The nav root selected after the last event. */
+  /** The nav root selected after the last [NavEvent]. */
   private var selected: NavRoot? = null
 
   /** The entry whose nav state is in the globally shared [IScope]. */
-  private var published: Entry? = null
+  private var published: RegisteredNavRoot? = null
 
   fun handle(event: NavEvent, selectedRoot: NavRoot?) {
     selected = selectedRoot
     when (event) {
-      is NavEvent.RootAdded -> entries += Entry(event.root, event.navState, event.scopes)
+      // Roots are added via NavRootEvents.register(), so we're careful not to update the shared
+      // IScope here. If updating the scope threw, register() would re-throw the exception before
+      // returning a registration, preventing the caller from disposing the registration and
+      // (wrongly) keeping it eligible for re-publishing. (Deferring reconciliation is safe because
+      // we can simply wait for the next reconciling event.)
+      is NavEvent.RootAdded ->
+        entries += RegisteredNavRoot(event.root, event.navState, event.scopes)
+
       is NavEvent.RootRemoved ->
         try {
           publishSelectedRoot()
         } finally {
+          // The entry is removed even if publishing throws so that onUnregistered() is still called
+          // on the disposed nav root's state.
           remove(event.root)
         }
+
+      // ActivityDestroying already recorded the destruction, so there's nothing to reconcile. By
+      // the time this event is sent, ActivityLifecycleIntegration will have removed the
+      // Activity's ui.load transaction from the scope, so the nav transaction it may have
+      // blocked can now be bound.
       is NavEvent.ActivityDestroyed -> retryNavTransactionAfter(event.activity)
+
       is NavEvent.RootRefused -> Unit
+
       else -> publishSelectedRoot()
     }
   }
 
   /**
-   * Unpublishes the published nav root's nav state and publishes the selected one's, if they
-   * differ. Does nothing if there's no scope; the next event that has a scope makes the switch.
+   * Publishes the [selected] root's nav state and unpublishes the previously published state, if
+   * they differ.
+   *
+   * No-ops if there's no scope, e.g., because `Sentry.close()` has been called. [published] then
+   * remains unchanged. The next event that has a scope will trigger reconciliation.
    */
   private fun publishSelectedRoot() {
     val selected = selected
@@ -71,13 +80,14 @@ internal class NavRootPublisher(
       return
     }
 
-    // Unpublishes and publishes in separate configureScope calls, each of which catches what the
-    // host app's scope observers throw, so a failure to unpublish can't keep the next nav root's
-    // nav state out of the scope.
+    // Unpublishes and publishes in separate configureScope calls, each of which catches any
+    // exception thrown by the host app's scope observers. Separating the calls lets us ensure the
+    // next root's nav state will remain publishable even if the current root's state throws while
+    // being unpublished.
     val hasScope =
       (next ?: previous)?.withScope { scope ->
-        // Record the switch before calling into the scope. If unpublishing then throws, the next
-        // switch still unpublishes the next nav root's state, rather than never unpublishing it.
+        // Record the reconciliation before calling into the scope. If unpublishing then throws, the next
+        // reconciliation still unpublishes the next nav root's state, rather than never unpublishing it.
         published = next
         previous?.let {
           log { "  unpublish ${it.root}" }
@@ -123,9 +133,13 @@ internal class NavRootPublisher(
     }
   }
 
-  private class Entry(val root: NavRoot, val navState: IStagedNavState, val scopes: IScopes) {
+  private class RegisteredNavRoot(
+    val root: NavRoot,
+    val navState: IStagedNavState,
+    val scopes: IScopes,
+  ) {
 
-    /** Runs [block] with the scope and returns `true`, or returns `false` if there's no scope. */
+    /** Runs [block] with the scope and returns `true`. Returns `false` if there's no scope. */
     fun withScope(block: (IScope) -> Unit): Boolean {
       var hasScope = false
       scopes.configureScope { scope ->

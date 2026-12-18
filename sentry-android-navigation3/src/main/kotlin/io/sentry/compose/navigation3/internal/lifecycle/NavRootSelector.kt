@@ -1,5 +1,7 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
+import androidx.lifecycle.Lifecycle
+
 /**
  * Interprets the [NavEvent]s reported by [NavRootEvents] into facts about the host app's Activities
  * and nav roots. It derives the [selectedRoot] from those facts, i.e., the nav root eligible to
@@ -100,12 +102,12 @@ internal class NavRootSelector(
     val root = event.root
     event.newActivityState?.let { state ->
       recordActivityCreated(root.activity)
-      if (state == NavEvent.NewActivityState.RESUMED) {
+      if (state.isAtLeast(Lifecycle.State.RESUMED)) {
         selectActivity(root.activity)
       }
     }
     root.activity.roots += root
-    if (event.isRootResumed) {
+    if (event.rootState == Lifecycle.State.RESUMED) {
       recordRootResumed(root)
     }
   }

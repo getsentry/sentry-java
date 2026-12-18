@@ -33,8 +33,8 @@ import java.util.WeakHashMap
  * `SentryNavEffects` active at the same time.
  *
  * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
- * interfere with one another by allowing at most one effect to publish to the globally shared
- * `IScope` at a time. The nav publishing subsystem implements the actual coordinating logic,
+ * interfere with one another; it does so by allowing at most one effect to publish to the globally
+ * shared `IScope` at a time. The nav publishing subsystem implements the actual coordinating logic,
  * including the rules for deciding which effect can publish and when.
  *
  * Here are the moving parts:
@@ -107,8 +107,8 @@ internal class NavRootEvents(
     NavActivityWatcher(
       onActivityCreated = { selector.handle(NavEvent.ActivityCreated(it.asNavActivity())) },
       onActivityResumed = { selector.handle(NavEvent.ActivityResumed(it.asNavActivity())) },
-      // An Activity not in [activities] opened before the watcher started watching, and isn't
-      // selected, so its pause or destruction changes nothing.
+      // Activities missing from `activities` are unknown to the selector, so they can't be
+      // selected, and their pause or destruction is skipped.
       onActivityPaused = { activity ->
         activities[activity]?.let { selector.handle(NavEvent.ActivityPaused(it)) }
       },
@@ -128,7 +128,7 @@ internal class NavRootEvents(
    * The number of nav roots that have been registered so far under each nav root name.
    *
    * [register] uses it to number each nav root, e.g., `HomeActivity#2`, so that the [decisionLog]
-   * can tell apart nav roots with the same name, such as a recreated Activity's.
+   * can distinguish nav roots with the same name, such as a recreated Activity.
    */
   private val registrationsByName = mutableMapOf<String, Int>()
 
@@ -139,9 +139,9 @@ internal class NavRootEvents(
   private var decisionLogScopes: IScopes? = null
 
   /**
-   * Registers a [nav root][rootInfo] until the returned registration is
-   * [disposed][NavRootRegistration.dispose]. The nav root's [navState] will published whenever the
-   * nav root is selected and the registration remains active.
+   * Registers a [nav root][rootInfo] with the nav state publishing system until the returned
+   * registration is [disposed][NavRootRegistration.dispose]. The nav root's [navState] will
+   * published whenever the nav root is selected and the registration remains active.
    *
    * Returns `null` if the nav root's lifecycle has already been destroyed.
    */
@@ -171,15 +171,15 @@ internal class NavRootEvents(
         name = "$name#$number",
         activity =
           activity?.asNavActivity() ?: NavActivity("the unknown Activity of $name#$number"),
-        // An unknown Activity's lifecycle comes entirely from the nav root's, so the nav root
-        // counts as its Activity.
+        // An unknown Activity's lifecycle comes entirely from the nav root's lifecycle, so the nav
+        // root counts as its Activity.
         isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
         isInDialogWindow = rootInfo.isInDialogWindow,
       )
 
-    // Only report the nav root once addObserver() succeeds, so that if addObserver() throws, the
+    // Only report the nav root once addObserver() succeeds, so that if addObserver() throws the
     // selector and publisher aren't left with a nav root whose lifecycle won't be observed.
-    val registration = LifecycleNavRootRegistration(root, activity, lifecycle)
+    val registration = LifecycleNavRootRegistration(root, lifecycle, activity)
     lifecycle.addObserver(registration)
     registration.isObserving = true
 
@@ -188,15 +188,13 @@ internal class NavRootEvents(
     selector.handle(
       NavEvent.RootAdded(
         root = root,
-        state = state.name,
+        rootState = state,
         newActivityState =
-          when {
-            !isActivityNew -> null
-            (activity as? LifecycleOwner)?.lifecycle?.currentState == Lifecycle.State.RESUMED ->
-              NavEvent.NewActivityState.RESUMED
-            else -> NavEvent.NewActivityState.CREATED
+          if (isActivityNew) {
+            (activity as? LifecycleOwner)?.lifecycle?.currentState ?: Lifecycle.State.CREATED
+          } else {
+            null
           },
-        isRootResumed = state == Lifecycle.State.RESUMED,
         navState = navState,
         scopes = scopes,
       ),
@@ -221,11 +219,11 @@ internal class NavRootEvents(
     }
   }
 
-  /** Reports the lifecycle of [root] until it's disposed. */
+  /** Reports [root]'s lifecycle events until this registration is [disposed][dispose]. */
   private inner class LifecycleNavRootRegistration(
     private val root: NavRoot,
-    activity: Activity?,
     private val lifecycle: Lifecycle,
+    activity: Activity?,
   ) : NavRootRegistration, LifecycleEventObserver {
 
     /**
@@ -242,7 +240,7 @@ internal class NavRootEvents(
     private var isDisposed = false
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-      // Events that addObserver() replays before it returns are ignored, because register() reports
+      // Events that addObserver() replays before it returns are ignored because register() reports
       // the lifecycle's state itself. If handling one of them published and publishing threw,
       // register() would throw before returning the registration, so its caller couldn't dispose
       // the registration.
@@ -261,9 +259,22 @@ internal class NavRootEvents(
     }
 
     /**
-     * Whether the Activity paused along with this nav root. Its own callback is missing if it's
-     * unknown, and comes later than this nav root's if their lifecycles are linked, e.g., if the
-     * nav root is in a Nav2 destination.
+     * Whether [root]'s Activity paused along with [root].
+     *
+     * **Return value by case**
+     *
+     * The value can't come from the Activity's own pause callback, which is missing or arrives too
+     * late in some cases:
+     *
+     * - If the Activity is unknown, it has no pause callback, and the value will be `true`.
+     *
+     * - Otherwise, the value will be `true` if the Activity's lifecycle state is no longer
+     *   `RESUMED` when [root] pauses. If [root]'s lifecycle is nested in the Activity's, e.g., if
+     *   [root] is in a Nav2 destination, this is true before the Activity's pause callback has been
+     *   called.
+     *
+     * - If the Activity isn't a `LifecycleOwner`, or is no longer referenced, the value will be
+     *   `false`.
      */
     private fun hasActivityPaused(): Boolean {
       val state = activityLifecycleOwner.get()?.lifecycle?.currentState
@@ -293,12 +304,17 @@ internal class NavRootEvents(
  */
 internal interface NavRootRegistration {
 
-  /** Must be called before each back stack update. The first one gives the nav root nav state. */
+  /**
+   * Must be called before each back stack update.
+   *
+   * The nav root's nav state can be published only after the first call.
+   */
   fun onBackStackUpdate()
 
   /**
-   * Unregisters the nav root and unpublishes its nav state. Calls [IStagedNavState.onUnregistered]
-   * even if unpublishing throws. Repeated calls do nothing.
+   * Unregisters the nav root and unpublishes its nav state.
+   *
+   * Calls [IStagedNavState.onUnregistered] even if unpublishing throws. Repeated calls do nothing.
    */
   fun dispose()
 }

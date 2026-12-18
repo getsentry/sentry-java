@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
+import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import io.sentry.IScope
 import io.sentry.IScopes
@@ -135,9 +136,8 @@ class NavRootPublisherTest {
       publisher.handle(
         NavEvent.RootAdded(
           root = root,
-          state = "RESUMED",
+          rootState = Lifecycle.State.RESUMED,
           newActivityState = null,
-          isRootResumed = true,
           navState = navState(root.toString(), unpublishThrows),
           scopes = scopes,
         ),
