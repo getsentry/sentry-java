@@ -42,9 +42,10 @@ Spotless skips `io/sentry/vendor/**`, which keeps them byte-identical.
    `expected text not found`, upstream changed a line a transform edits, or the
    `AutoValue_SqlQuery` constructor call it pins: adapt the substitution (for the call, also
    `AutoValue_SqlQuery`) and re-run. Nothing is written until every edit applies.
-3. Read the upstream diff the script prints. The corpus checks only leaks, and the integration
-   tests assert the literal text of a few queries, so most changes to query text or summary pass
-   the tests: list every behaviour change for the PR description.
+3. Run `./gradlew :sentry:updateSqlAnalyzerSnapshot`. The diff of
+   `sentry/src/test/resources/sql/analyzer-snapshot.json` lists every corpus case whose query text,
+   summary or stored procedure changed: summarise those behaviour changes for the PR description,
+   with the upstream diff the script prints as the reason for each.
 4. Compare upstream's JFlex version (`jflex("de.jflex:jflex:…")` in
    `instrumentation-api-incubator/build.gradle.kts`) with `jflex` in `gradle/libs.versions.toml`.
    The script does not check it. When you bump `jflex`, update the version in the "JFlex —
@@ -60,11 +61,11 @@ Spotless skips `io/sentry/vendor/**`, which keeps them byte-identical.
    Settle `SqlQueryAnalyzerKnownLeakTest` as described under Leak corpus. Then run the
    integration tests that assert literal sanitized queries (`:sentry-jdbc:test`,
    `:sentry-android-sqlite:testReleaseUnitTest`, the `PersonIntegrationTest`s of the Spring Boot
-   modules): a failing literal is a behaviour change, so update it and list it under step 3.
+   modules): a failing literal is a behaviour change, so update it and add it to the step 3 list.
 7. Add a changelog entry when the sync changes grammar rules.
 
 Done when `scripts/sync-otel-sql.sh --check` passes, the SQL tests pass, and the PR description
-lists the behaviour changes from step 3.
+lists every change in the snapshot diff from step 3.
 
 ## Leak corpus
 
@@ -72,6 +73,10 @@ Cases live in `sentry/src/test/resources/sql/analyzer-cases.json`, each with `id
 `db.system` an integration reports, or `CONSERVATIVE` for an unknown database), `input`, `secrets`
 (strings that must not reach the output) and `source` (`sentry`, `otel-java:<Test>#<method>` or
 `otel-dotnet:<file>#<case>`).
+
+`analyzer-snapshot.json` is generated: it pins each case's output for
+`SqlQueryAnalyzerSnapshotTest`. After adding or changing a case, or changing the analyzer, run
+`./gradlew :sentry:updateSqlAnalyzerSnapshot` and review its diff like code.
 
 `known-leaks.txt` is a ratchet over secrets, one `<case id> <secret>` per line:
 `SqlQueryAnalyzerKnownLeakTest` fails on a leaking secret that is not listed and on a listed secret
