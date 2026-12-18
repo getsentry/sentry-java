@@ -450,18 +450,16 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     }
   }
 
-  private static boolean isCrashEventEnvelope(
-      final @NotNull SentryEnvelope envelope, final @NotNull Hint hint) {
-    return HintUtils.hasType(hint, UncaughtExceptionHandlerIntegration.UncaughtExceptionHint.class)
-        && hasEventItem(envelope);
-  }
-
   /**
-   * Checks whether the envelope contains an event item. An uncaught exception with an active
+   * Checks whether the envelope is a crash event envelope. An uncaught exception with an active
    * transaction reuses the same {@code UncaughtExceptionHint} when force-finishing the transaction,
-   * so callers check item types to avoid treating that transaction envelope as a crash event.
+   * so we also check item types to avoid treating that transaction envelope as a crash event.
    */
-  protected static boolean hasEventItem(final @NotNull SentryEnvelope envelope) {
+  protected static boolean isCrashEventEnvelope(
+      final @NotNull SentryEnvelope envelope, final @NotNull Hint hint) {
+    if (!HintUtils.hasType(hint, UncaughtExceptionHandlerIntegration.UncaughtExceptionHint.class)) {
+      return false;
+    }
     for (final SentryEnvelopeItem item : envelope.getItems()) {
       if (item.getHeader() != null && SentryItemType.Event.equals(item.getHeader().getType())) {
         return true;
