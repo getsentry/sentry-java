@@ -10,13 +10,13 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
-class LoggerNavRootDecisionLogTest {
+class DefaultNavRootDecisionLogTest {
 
   @Test
   fun `logs each line at debug level with the decision log's message template`() {
     val logger = mock<ILogger>()
 
-    LoggerNavRootDecisionLog.log(options(logger, debug = true)) { "owner#1 resumed" }
+    DefaultNavRootDecisionLog.log(options(logger, debug = true)) { "owner#1 resumed" }
 
     verify(logger).log(SentryLevel.DEBUG, "Nav3 root: %s", "owner#1 resumed")
   }
@@ -26,7 +26,7 @@ class LoggerNavRootDecisionLogTest {
     val logger = mock<ILogger>()
     var built = false
 
-    LoggerNavRootDecisionLog.log(options(logger, debug = false)) {
+    DefaultNavRootDecisionLog.log(options(logger, debug = false)) {
       built = true
       "owner#1 resumed"
     }

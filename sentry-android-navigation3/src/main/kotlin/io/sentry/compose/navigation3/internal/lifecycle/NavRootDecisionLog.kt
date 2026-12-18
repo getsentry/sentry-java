@@ -79,7 +79,7 @@ internal fun interface NavRootDecisionLog {
 /** Message template of the lines logged by the [NavRootDecisionLog]. */
 internal const val NAV_ROOT_DECISION_MESSAGE: String = "Nav3 root: %s"
 
-internal object LoggerNavRootDecisionLog : NavRootDecisionLog {
+internal object DefaultNavRootDecisionLog : NavRootDecisionLog {
 
   override fun log(options: SentryOptions, line: () -> String) {
     val logger = options.logger

@@ -197,7 +197,7 @@ throw.
 
 ## Decision log
 
-`NavRootSelector` and `NavRootPublisher` log each event in a `NavRootDecisionLog`. By default, `LoggerNavRootDecisionLog` logs each line at
+`NavRootSelector` and `NavRootPublisher` log each event in a `NavRootDecisionLog`. By default, `DefaultNavRootDecisionLog` logs each line at
 DEBUG level through the SDK's logger, so the log is in logcat whenever the SDK's `debug` option is on. The `NavRootDecisionLog` KDoc says
 what may be logged in it:
 

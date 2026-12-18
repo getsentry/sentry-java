@@ -93,7 +93,7 @@ import java.util.WeakHashMap
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavRootEvents(
-  private val decisionLog: NavRootDecisionLog = LoggerNavRootDecisionLog,
+  private val decisionLog: NavRootDecisionLog = DefaultNavRootDecisionLog,
   /** The API level that decides which Activity lifecycle callbacks we should expect. */
   @VisibleForTesting apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
