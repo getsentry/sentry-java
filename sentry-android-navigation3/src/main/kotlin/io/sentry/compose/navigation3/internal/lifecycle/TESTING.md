@@ -47,45 +47,17 @@ In a transcript:
     = published: HomeActivity#1
 ```
 
-### Changing the decision log's lines
-
-The golden tests and the device check both compare the lines in `NavRootDecisionLog`, so a change to what `NavRootSelector` or
-`NavRootPublisher` logs is a change in behavior, even if no nav state is published differently. The `NavRootDecisionLog` KDoc states which
-lines are permitted. To change them:
-
-1. Regenerate the golden files with the command in [Golden tests](#golden-tests).
-
-2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
-   or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
-
-3. Run the affected flows in the sample app with the SDK's debug option on, and check that each new or changed line appears in logcat as
-   it does in the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check
-   fail.
-
-### Best Practices
-
-1. Take event orders from a device. When adding or changing a scenario, run the matching flow in the sample app with the SDK's debug log on
-   and match the scenario to the device's decision log. Say in the scenario's description where its order comes from when it isn't from a
-   device, e.g., because no app flow produces it.
-
-2. Check golden files against a device after changing the policy or a scenario. A device check catches a scenario that has drifted from what
-   Android does. A more realistic simulation only narrows that gap.
-
-3. Test each part where it's simplest to. A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any Android
-   types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootPublisherTest`, where a
-   scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that skips one
-   can pass for the wrong reason.
-
 ## Device check
 
 A golden test shows what the policy does with a scenario's event order, but not whether Android produces that order. A device check shows
-that: it compares a scenario's golden transcript with the decision log a device writes during the same flow. Run one after adding or
+the latter: it compares a scenario's golden transcript with the decision log a device writes during the same flow. Run one after adding or
 changing a scenario, after changing the policy, and after changing a decision log line.
 
 To check a scenario:
 
 1. Install an app with the scenario's flow on a device or emulator, with the SDK's `debug` option on and its `diagnosticLevel` at `DEBUG`.
    The Nav3 screens of `sentry-samples-android` (`io.sentry.samples.android.navigation.nav3`) are one such app.
+
 2. Start the app from a cold start, so that nav roots are numbered from `#1`, and capture the decision log:
 
    ```
@@ -93,6 +65,7 @@ To check a scenario:
    ```
 
 3. Take the steps the scenario describes in the first line of its golden file, e.g., open an Activity over another and go back.
+
 4. Compare the captured lines with the scenario's golden transcript. If the golden file has a transcript for each API level, use the one
    under `## Below API 29` or `## API 29+` that matches the device.
 
@@ -118,6 +91,36 @@ order, or a line is logged differently on the JVM and on a device. If the event 
 order, say in the scenario's description which API level the order was recorded on (e.g., "Recorded on API 37."), and regenerate the golden
 file. If the device check found a new kind of error, add it under
 [What each way of testing makes real](#what-each-way-of-testing-makes-real).
+
+## Making changes
+
+### Changing the decision log's lines
+
+The golden tests and the device check both compare the lines in `NavRootDecisionLog`, so a change to what `NavRootSelector` or
+`NavRootPublisher` logs is a change in behavior, even if no nav state is published differently. The `NavRootDecisionLog` KDoc states which
+lines are permitted. To change them:
+
+1. Regenerate the golden files with the command in [Golden tests](#golden-tests).
+
+2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
+   or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
+
+3. Run a [device check](#device-check) of each affected scenario, and check that each new or changed line appears in logcat as it does in
+   the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check fail.
+
+### Best Practices
+
+1. Take event orders from a device. When adding or changing a scenario, run a [device check](#device-check) of the matching flow, and match
+   the scenario's steps to the decision log the device writes. Say in the scenario's description where its order comes from when it isn't
+   from a device, e.g., because no app flow produces it.
+
+2. Check golden files against a device after changing the policy or a scenario. A device check catches a scenario that has drifted from what
+   Android does. A more realistic simulation only narrows that gap.
+
+3. Test each part where it's simplest to. A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any Android
+   types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootPublisherTest`, where a
+   scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that skips one
+   can pass for the wrong reason.
 
 ## What each way of testing makes real
 
