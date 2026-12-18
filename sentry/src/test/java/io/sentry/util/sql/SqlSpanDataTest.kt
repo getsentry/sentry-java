@@ -139,6 +139,8 @@ class SqlSpanDataTest {
         "oracle" to "oracle.db",
         "db2" to "ibm.db2",
         "clickhouse" to "clickhouse",
+        "cassandra" to "cassandra",
+        "influxdb" to "influxdb",
         "sap" to "sap.hana",
         "mongo" to "mongodb",
         "tc" to null,

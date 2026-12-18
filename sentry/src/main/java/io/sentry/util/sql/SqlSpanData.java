@@ -70,6 +70,8 @@ public final class SqlSpanData {
       case "hsqldb":
       case "derby":
       case "clickhouse":
+      case "cassandra":
+      case "influxdb":
         return system;
       case "in-memory":
         return "sqlite";
