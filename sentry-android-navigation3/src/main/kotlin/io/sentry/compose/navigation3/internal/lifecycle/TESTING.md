@@ -13,16 +13,23 @@ The golden tests are regression tests for the whole nav state publishing system.
 in a set of scenarios, and fail if any of those decisions change.
 
 `NavStatePublishingGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
-through a `NavEventSource`. A scenario's transcript lists its steps, with the [decision log](README.md#decision-log) lines that each step
-produced nested under the step. The test checks each transcript against a golden file in
-`src/test/resources/nav-state-publishing-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
-changes. If the change is intended, regenerate the golden files and review their diff as part of the change:
+through a `NavEventSource`. A scenario's transcript lists the scenario's steps, with the [decision log](README.md#decision-log) lines that
+each step produced nested under the step. 
+
+The test checks each transcript against a golden file in `src/test/resources/nav-state-publishing-golden-transcripts`, so a change to the
+policy will fail the test and produce a diff of the transcripts it changes. If the change is intended, regenerate the golden files and\
+review their diff as part of the change:
 
 ```
 ./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavStatePublishingGoldenTest*" -Pnav3.updateGoldens
 ```
 
 If you rename or delete a scenario, delete its golden file too. `NavStatePublishingGoldenFilesTest` fails if a golden file has no scenario.
+
+Each scenario runs below API 29 and on API 29+ because the Activity callbacks differ for each (see `NavActivityWatcher`). A golden file will
+contain one transcript if both API levels agree, or one transcript per API level otherwise.
+
+### Interpreting golden transcripts
 
 In a transcript:
 
@@ -39,9 +46,6 @@ In a transcript:
     saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
     = published: HomeActivity#1
 ```
-
-Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
-transcript if both API levels agree, or one transcript per API level if they don't.
 
 ## Two things can be wrong
 
