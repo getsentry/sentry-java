@@ -358,7 +358,7 @@ class NavStatePublishingGoldenTest {
     }
 
   @Test
-  fun `the sdk provides no scope while an activity opens over another`() =
+  fun `sdk provides no scope while an activity opens over another`() =
     publishingScenario(
       "no-scope-while-activity-opens",
       "The SDK provides no scope (e.g., it's closed) while an Activity with a nav root opens over " +
@@ -474,7 +474,7 @@ class NavStatePublishingGoldenTest {
     }
 
   @Test
-  fun `the sdk provides a scope again as the outgoing activity stops`() =
+  fun `sdk provides a scope again as the outgoing activity stops`() =
     publishingScenario(
       "scope-returns-as-outgoing-activity-stops",
       "The user goes back from an Activity with a nav root to another while the SDK briefly " +
@@ -505,7 +505,7 @@ class NavStatePublishingGoldenTest {
     }
 
   @Test
-  fun `a fragment's host activity is recreated`() =
+  fun `fragment's host activity recreated`() =
     publishingScenario(
       "fragment-host-recreated",
       "The host Activity of a Fragment with a nav root is destroyed and recreated, e.g., on a " +
@@ -540,7 +540,7 @@ class NavStatePublishingGoldenTest {
     }
 
   @Test
-  fun `an activity is recreated with a dialog fragment showing`() =
+  fun `activity recreated with a dialog fragment showing`() =
     publishingScenario(
       "dialog-fragment-restored-after-recreation",
       "A DialogFragment with a nav root, opened over a Fragment with one, is published when " +
@@ -587,7 +587,7 @@ class NavStatePublishingGoldenTest {
     }
 
   @Test
-  fun `an activity is recreated in a preserved window with a dialog fragment showing`() =
+  fun `activity recreated in a preserved window with a dialog fragment showing`() =
     publishingScenario(
       "dialog-fragment-restored-in-preserved-window",
       "An Activity with a DialogFragment over a Fragment, both with nav roots, is recreated as it " +

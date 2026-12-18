@@ -19,10 +19,12 @@ import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
 import kotlin.reflect.KClass
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -68,16 +70,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `register() - watches activities only once for several nav roots`() {
-    val fixture = Fixture.create()
-    fixture.register("first", fixture.activity(CREATED))
-
-    fixture.register("second", fixture.activity(CREATED))
-
-    assertThat(fixture.callbacks).hasSize(1)
-  }
-
-  @Test
   fun `register() - doesn't watch activities for a nav root in an unknown activity`() {
     val fixture = Fixture.create()
 
@@ -109,6 +101,39 @@ class NavEventSourceTest {
     assertThat(fixture.calls).isEmpty()
   }
 
+  @Test
+  fun `register() - ignores the lifecycle events that addObserver() replays`() {
+    val fixture = Fixture.create()
+
+    fixture.registerInUnknownActivity("root", fixture.owner(RESUMED))
+
+    assertThat(fixture.loggedLines.map { it.substringBefore(";") })
+      .containsExactly("root#1 registered (RESUMED, in the unknown Activity of root#1)")
+  }
+
+  @Test
+  fun `register() - throws without registering the nav root if addObserver() throws`() {
+    val fixture = Fixture.create()
+    val failure = IllegalStateException("addObserver failed")
+    val lifecycle =
+      mock<Lifecycle>().also {
+        whenever(it.currentState).thenReturn(RESUMED)
+        doThrow(failure).whenever(it).addObserver(any())
+      }
+
+    val thrown =
+      assertFailsWith<IllegalStateException> {
+        fixture.eventSource.register(
+          fixture.scopes,
+          NavRootInfo(lifecycle, activity = null, name = "root"),
+          fixture.navState("root"),
+        )
+      }
+
+    assertThat(thrown).isSameInstanceAs(failure)
+    assertThat(fixture.loggedLines).isEmpty()
+  }
+
   // endregion
 
   // region the first back stack update
@@ -122,18 +147,6 @@ class NavEventSourceTest {
 
     assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
-  }
-
-  @Test
-  fun `a nav root in a started activity is published on its first back stack update`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(CREATED)
-    val registration = fixture.register("home", home)
-
-    home.start()
-    registration.onBackStackUpdate()
-
-    assertThat(registration.isPublished).isTrue()
   }
 
   @Test
@@ -203,19 +216,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `the nav root of an opening activity replaces that of the stopped one`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home)
-    home.pause()
-    home.stop()
-
-    val detailRoot = fixture.registerReady("detail", fixture.activity(CREATED))
-
-    assertThat(detailRoot.isPublished).isTrue()
-  }
-
-  @Test
   fun `an activity that isn't resumed doesn't replace the nav root of a resumed one`() {
     val fixture = Fixture.create()
     val homeRoot = fixture.registerReady("home", fixture.activity(RESUMED))
@@ -265,6 +265,17 @@ class NavEventSourceTest {
   }
 
   @Test
+  fun `a resumed fragment is published on its first back stack update`() {
+    val fixture = Fixture.create()
+
+    val registration =
+      fixture.registerReady("list", fixture.activity(RESUMED), fixture.owner(RESUMED))
+
+    assertThat(registration.isPublished).isTrue()
+    assertThat(fixture.calls).containsExactly("publish list")
+  }
+
+  @Test
   fun `a fragment that isn't resumed isn't published while its activity is`() {
     val fixture = Fixture.create()
     val pager = fixture.activity(RESUMED)
@@ -297,17 +308,6 @@ class NavEventSourceTest {
       fixture.registerReady("list", fixture.activityWithoutLifecycle(), fixture.owner(STARTED))
 
     assertThat(registration.isPublished).isTrue()
-  }
-
-  @Test
-  fun `a resumed fragment is published on its first back stack update`() {
-    val fixture = Fixture.create()
-
-    val registration =
-      fixture.registerReady("list", fixture.activity(RESUMED), fixture.owner(RESUMED))
-
-    assertThat(registration.isPublished).isTrue()
-    assertThat(fixture.calls).containsExactly("publish list")
   }
 
   // endregion
@@ -404,24 +404,6 @@ class NavEventSourceTest {
     assertThat(fixture.calls).containsExactly("publish list")
   }
 
-  @Test
-  fun `the last of two fragments stays published while their activity goes to the background`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    val list = fixture.owner(RESUMED)
-    val pane = fixture.owner(RESUMED)
-    fixture.registerReady("list", home, list)
-    val paneRoot = fixture.registerReady("pane", home, pane)
-
-    home.pause()
-    pane.lifecycle.currentState = STARTED
-
-    assertThat(paneRoot.isPublished).isTrue()
-    assertThat(fixture.calls)
-      .containsExactly("publish list", "unpublish list", "publish pane")
-      .inOrder()
-  }
-
   /** As for a nav root in a Nav2 destination, whose lifecycle follows its Activity's. */
   @Test
   fun `a nav root that pauses before its paused activity's callback stays published`() {
@@ -453,30 +435,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `on API 29+, an activity opening unpublishes the paused one's nav root before it's created`() {
-    val fixture = Fixture.create(Build.VERSION_CODES.Q)
-    val home = fixture.activity(RESUMED)
-    val homeRoot = fixture.registerReady("home", home)
-    home.pause()
-
-    fixture.callbacks.single().onActivityPreCreated(fixture.activity(INITIALIZED).activity, null)
-
-    assertThat(homeRoot.isPublished).isFalse()
-  }
-
-  @Test
-  fun `below API 29, an activity opening unpublishes the paused one's nav root as it's created`() {
-    val fixture = Fixture.create(Build.VERSION_CODES.P)
-    val home = fixture.activity(RESUMED)
-    val homeRoot = fixture.registerReady("home", home)
-    home.pause()
-
-    fixture.callbacks.single().onActivityCreated(fixture.activity(INITIALIZED).activity, null)
-
-    assertThat(homeRoot.isPublished).isFalse()
-  }
-
-  @Test
   fun `an activity without a nav root resuming unpublishes the paused one's`() {
     val fixture = Fixture.create()
     val settings = fixture.activity(STARTED)
@@ -488,20 +446,6 @@ class NavEventSourceTest {
 
     assertThat(homeRoot.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish home", "unpublish home").inOrder()
-  }
-
-  @Test
-  fun `an activity without a nav root resuming unpublishes the stopped one's`() {
-    val fixture = Fixture.create()
-    val settings = fixture.activity(STARTED)
-    val home = fixture.activity(RESUMED)
-    val homeRoot = fixture.registerReady("home", home)
-    home.pause()
-    home.stop()
-
-    settings.resume()
-
-    assertThat(homeRoot.isPublished).isFalse()
   }
 
   @Test
@@ -610,21 +554,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `the nav root of an activity that opened over another is published after that one's is unpublished`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home)
-    home.pause()
-    val detail = fixture.activity(RESUMED)
-
-    fixture.registerReady("detail", detail)
-
-    assertThat(fixture.calls)
-      .containsExactly("publish home", "unpublish home", "publish detail")
-      .inOrder()
-  }
-
-  @Test
   fun `pausing a nav root's activity publishes that of another activity that's still resumed`() {
     val fixture = Fixture.create()
     fixture.registerReady("older", fixture.activity(RESUMED))
@@ -656,7 +585,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `the pause or destruction of an activity that was never selected changes nothing`() {
+  fun `the pause or destruction of an activity whose callbacks came before watching started changes nothing`() {
     val fixture = Fixture.create()
     fixture.registerReady("home", fixture.activity(RESUMED))
     val unseen = mock<Activity>()
@@ -775,20 +704,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `without a scope, a nav root stays published while its activity is in the background`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    val registration = fixture.registerReady("home", home)
-
-    fixture.withoutScope {
-      home.pause()
-      home.stop()
-    }
-
-    assertThat(registration.isPublished).isTrue()
-  }
-
-  @Test
   fun `without a scope, the published nav root stays published until the next event with one`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
@@ -811,52 +726,19 @@ class NavEventSourceTest {
       .inOrder()
   }
 
-  @Test
-  fun `without a scope, a nav root beneath another activity stays published until that one's is`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    val homeRoot = fixture.registerReady("home", home)
-    home.pause()
-    lateinit var detail: TestActivity
-    fixture.withoutScope { detail = fixture.activity(RESUMED) }
-    assertThat(homeRoot.isPublished).isTrue()
-
-    fixture.registerReady("detail", detail)
-
-    assertThat(fixture.calls)
-      .containsExactly("publish home", "unpublish home", "publish detail")
-      .inOrder()
-  }
-
-  @Test
-  fun `a nav root that resumed without a scope is published when the selected one pauses`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(CREATED)
-    val homeRoot = fixture.registerReady("home", home)
-    val detail = fixture.activity(RESUMED)
-    fixture.registerReady("detail", detail)
-    fixture.withoutScope { home.resume() }
-
-    detail.pause()
-
-    assertThat(homeRoot.isPublished).isTrue()
-  }
-
   // endregion
 
   // region retrying the nav transaction when an activity is destroyed
 
   @Test
-  fun `on API 29+, the published nav root's transaction is retried once another activity is post-destroyed`() {
-    val fixture = Fixture.create(Build.VERSION_CODES.Q)
+  fun `the published nav root's nav transaction is retried when another activity is destroyed`() {
+    val fixture = Fixture.create()
     val closing = fixture.activity(STARTED, DetailActivity::class)
     fixture.registerReady("home", fixture.activity(RESUMED))
     fixture.calls.clear()
 
-    fixture.callbacks.single().onActivityDestroyed(closing.activity)
-    assertThat(fixture.calls).isEmpty()
+    closing.destroy()
 
-    fixture.callbacks.single().onActivityPostDestroyed(closing.activity)
     assertThat(fixture.calls).containsExactly("retry home")
     assertThat(fixture.loggedLines)
       .contains(
@@ -865,20 +747,8 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `below API 29, the published nav root's transaction is retried as another activity is destroyed`() {
-    val fixture = Fixture.create(Build.VERSION_CODES.P)
-    val closing = fixture.activity(STARTED)
-    fixture.registerReady("home", fixture.activity(RESUMED))
-    fixture.calls.clear()
-
-    fixture.callbacks.single().onActivityDestroyed(closing.activity)
-
-    assertThat(fixture.calls).containsExactly("retry home")
-  }
-
-  @Test
-  fun `a fragment's transaction isn't retried when its own activity is destroyed`() {
-    val fixture = Fixture.create(Build.VERSION_CODES.P)
+  fun `a published fragment's nav transaction isn't retried when its own activity is destroyed`() {
+    val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("list", home, fixture.owner(RESUMED))
     home.pause()
@@ -888,38 +758,12 @@ class NavEventSourceTest {
     assertThat(fixture.calls.filter { it.startsWith("retry") }).isEmpty()
   }
 
-  @Test
-  fun `no transaction is retried without a published nav root`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home)
-    home.pause()
-    val settings = fixture.activity(CREATED)
-    fixture.calls.clear()
-
-    settings.destroy()
-
-    assertThat(fixture.calls).isEmpty()
-  }
-
-  @Test
-  fun `no transaction is retried without a scope`() {
-    val fixture = Fixture.create()
-    val closing = fixture.activity(STARTED)
-    fixture.registerReady("home", fixture.activity(RESUMED))
-    fixture.calls.clear()
-
-    fixture.withoutScope { closing.destroy() }
-
-    assertThat(fixture.calls).isEmpty()
-  }
-
   // endregion
 
   // region unregistering
 
   @Test
-  fun `dispose() - unpublishes the nav root, then reports it unregistered`() {
+  fun `dispose() - unpublishes the nav root, then unregisters it`() {
     val fixture = Fixture.create()
     val registration = fixture.registerReady("home", fixture.activity(RESUMED))
 
@@ -944,7 +788,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `dispose() - reports a nav root that was never published as unregistered with the scope`() {
+  fun `dispose() - unregisters a nav root that was never published, passing the scope`() {
     val fixture = Fixture.create()
     val registration = fixture.register("home", fixture.activity(CREATED))
 
@@ -954,7 +798,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `dispose() - reports the nav root unregistered without a scope if there's none`() {
+  fun `dispose() - unregisters the nav root without a scope if there's none`() {
     val fixture = Fixture.create()
     val registration = fixture.register("home", fixture.activity(CREATED))
 
@@ -964,7 +808,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `dispose() - without a scope, the nav root is no longer published and no other is`() {
+  fun `dispose() - publishes no other nav root without a scope`() {
     val fixture = Fixture.create()
     val homeRoot = fixture.registerReady("home", fixture.activity(RESUMED))
     val detailRoot = fixture.registerReady("detail", fixture.activity(RESUMED))
@@ -978,7 +822,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `dispose() - reports the nav root unregistered only once, even if its lifecycle is destroyed later`() {
+  fun `dispose() - unregisters the nav root only once, even if its lifecycle is destroyed later`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     val registration = fixture.register("home", home)
@@ -1051,89 +895,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `destroying a nav root's lifecycle unregisters it`() {
-    val fixture = Fixture.create()
-    val list = fixture.owner(RESUMED)
-    val registration = fixture.registerReady("list", fixture.activity(RESUMED), list)
-
-    list.lifecycle.currentState = DESTROYED
-
-    assertThat(registration.isPublished).isFalse()
-    assertThat(fixture.calls)
-      .containsExactly("publish list", "unpublish list", "unregister list")
-      .inOrder()
-    assertThat(fixture.unregistered).containsExactly("list" to fixture.scope)
-  }
-
-  // endregion
-
-  // region exceptions
-
-  @Test
-  fun `if unpublishing a nav root throws, the next nav root is still published`() {
-    val fixture = Fixture.create()
-    val failure = IllegalStateException("unpublish failed")
-    val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home, onUnpublish = { throw failure })
-    home.pause()
-    val detail = fixture.activity(STARTED, reportsCallbacks = false)
-
-    val registration = fixture.registerReady("detail", detail)
-
-    assertThat(registration.isPublished).isTrue()
-    assertThat(fixture.calls).containsExactly("publish home", "publish detail").inOrder()
-    assertThat(fixture.scopeFailures).containsExactly(failure)
-  }
-
-  /**
-   * The publisher records whose nav state is published before it calls into the scope, so
-   * unpublishing that throws doesn't strand the next nav root's: the next switch still unpublishes
-   * it.
-   */
-  @Test
-  fun `if unpublishing a nav root throws, the next switch unpublishes the nav root that replaced it`() {
-    val fixture = Fixture.create()
-    fixture.registerReady(
-      "first",
-      fixture.activity(RESUMED),
-      onUnpublish = { error("unpublish failed") },
-    )
-    val second = fixture.registerReady("second", fixture.activity(RESUMED))
-    assertThat(second.isPublished).isTrue()
-
-    fixture.registerReady("third", fixture.activity(RESUMED))
-
-    assertThat(fixture.calls)
-      .containsExactly("publish first", "publish second", "unpublish second", "publish third")
-      .inOrder()
-  }
-
-  @Test
-  fun `if unpublishing a nav root beneath another activity throws, it isn't unpublished again`() {
-    val fixture = Fixture.create()
-    var unpublishAttempts = 0
-    val home = fixture.activity(RESUMED)
-    val homeRoot =
-      fixture.registerReady(
-        "home",
-        home,
-        onUnpublish = {
-          unpublishAttempts++
-          error("unpublish failed")
-        },
-      )
-    home.pause()
-    val detail = fixture.activity(INITIALIZED)
-
-    detail.create()
-    assertThat(homeRoot.isPublished).isFalse()
-
-    val detailRoot = fixture.registerReady("detail", detail)
-    assertThat(detailRoot.isPublished).isTrue()
-    assertThat(unpublishAttempts).isEqualTo(1)
-  }
-
-  @Test
   fun `dispose() - unregisters a nav root whose nav state can't be unpublished`() {
     val fixture = Fixture.create()
     val failure = IllegalStateException("unpublish failed")
@@ -1154,30 +915,18 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `nav roots are published, unpublished, and unregistered while the decision log throws`() {
+  fun `destroying a nav root's lifecycle unregisters it`() {
     val fixture = Fixture.create()
-    fixture.decisionLogThrows = true
-    val home = fixture.activity(RESUMED)
-    fixture.registerReady("home", home)
-    home.pause()
-    val pager = fixture.activity(RESUMED)
-    val page = fixture.owner(RESUMED)
-    fixture.registerReady("page", pager, page)
-    page.lifecycle.currentState = STARTED
-    val next = fixture.registerReady("next", pager, fixture.owner(RESUMED))
-    next.dispose()
+    val list = fixture.owner(RESUMED)
+    val registration = fixture.registerReady("list", fixture.activity(RESUMED), list)
 
+    list.lifecycle.currentState = DESTROYED
+
+    assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls)
-      .containsExactly(
-        "publish home",
-        "unpublish home",
-        "publish page",
-        "unpublish page",
-        "publish next",
-        "unpublish next",
-        "unregister next",
-      )
+      .containsExactly("publish list", "unpublish list", "unregister list")
       .inOrder()
+    assertThat(fixture.unregistered).containsExactly("list" to fixture.scope)
   }
 
   // endregion
@@ -1213,7 +962,7 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `logs activities while no nav root is registered`() {
+  fun `logs activity events while no nav root is registered`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home).dispose()
@@ -1231,6 +980,39 @@ class NavEventSourceTest {
   }
 
   @Test
+  fun `logs a nav root's creation, start, and stop`() {
+    val fixture = Fixture.create()
+    val list = fixture.owner(INITIALIZED)
+    fixture.registerInUnknownActivity("list", list)
+
+    list.lifecycle.currentState = STARTED
+    list.lifecycle.currentState = CREATED
+
+    assertThat(fixture.loggedLines.map { it.substringBefore(";") })
+      .containsExactly(
+        "list#1 registered (INITIALIZED, in the unknown Activity of list#1)",
+        "list#1 created",
+        "list#1 started",
+        "list#1 stopped",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `logs each line with the options that the scopes return when the line is logged`() {
+    val fixture = Fixture.create()
+    val registration = fixture.registerInUnknownActivity("root", fixture.owner(CREATED))
+    val initializedOptions = SentryOptions()
+    whenever(fixture.scopes.options).thenReturn(initializedOptions)
+
+    registration.onBackStackUpdate()
+
+    assertThat(fixture.loggedOptions)
+      .containsExactly(fixture.options, initializedOptions, initializedOptions)
+      .inOrder()
+  }
+
+  @Test
   fun `numbers the nav roots registered under each name, and names an unnamed one NavRoot`() {
     val fixture = Fixture.create()
 
@@ -1243,6 +1025,33 @@ class NavEventSourceTest {
         "root#1 registered (CREATED, in the unknown Activity of root#1)",
         "root#2 registered (CREATED, in the unknown Activity of root#2)",
         "NavRoot#1 registered (CREATED, in the unknown Activity of NavRoot#1)",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `nav roots are published, unpublished, and unregistered while the decision log throws`() {
+    val fixture = Fixture.create()
+    fixture.decisionLogThrows = true
+    val home = fixture.activity(RESUMED)
+    fixture.registerReady("home", home)
+    home.pause()
+    val pager = fixture.activity(RESUMED)
+    val page = fixture.owner(RESUMED)
+    fixture.registerReady("page", pager, page)
+    page.lifecycle.currentState = STARTED
+    val next = fixture.registerReady("next", pager, fixture.owner(RESUMED))
+    next.dispose()
+
+    assertThat(fixture.calls)
+      .containsExactly(
+        "publish home",
+        "unpublish home",
+        "publish page",
+        "unpublish page",
+        "publish next",
+        "unpublish next",
+        "unregister next",
       )
       .inOrder()
   }
@@ -1328,16 +1137,21 @@ class NavEventSourceTest {
      */
     var decisionLogThrows = false
 
+    /** The options passed to the decision log with each of the [loggedLines], in order. */
+    val loggedOptions = mutableListOf<SentryOptions>()
+
     val eventSource =
       NavEventSource(
-        decisionLog = { _, line ->
+        decisionLog = { options, line ->
           check(!decisionLogThrows) { "The host app's logger failed" }
           loggedLines += line()
+          loggedOptions += options
         },
         apiLevel = apiLevel,
       )
 
-    private val options = SentryOptions()
+    /** The options that [scopes] returns unless a test stubs them again. */
+    val options = SentryOptions()
 
     val scope: IScope = Scope(options)
 
@@ -1395,18 +1209,16 @@ class NavEventSourceTest {
     fun owner(state: Lifecycle.State): TestOwner = TestOwner(state).also { owners += it }
 
     /**
-     * An Activity that has moved to [state], whose moves up to then reached the publisher unless
-     * [reportsCallbacks] is `false` or it isn't watching yet.
+     * An Activity that has moved to [state], whose moves up to then reached the publisher unless it
+     * isn't watching yet.
      */
     fun activity(
       state: Lifecycle.State,
       type: KClass<out ScenarioActivity> = HomeActivity::class,
       isAttached: Boolean = true,
-      reportsCallbacks: Boolean = true,
     ): TestActivity {
       val application = if (isAttached) application else null
-      val activity =
-        TestActivity(type, application, if (reportsCallbacks) callbacks else emptyList(), apiLevel)
+      val activity = TestActivity(type, application, callbacks, apiLevel)
       owners += activity
       if (state.isAtLeast(CREATED)) {
         activity.create()

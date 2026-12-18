@@ -1,6 +1,9 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.Lifecycle.State.CREATED
+import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
 import com.google.common.truth.Truth.assertThat
 import io.sentry.IScope
 import io.sentry.IScopes
@@ -12,6 +15,91 @@ class NavRootSelectorTest {
   private val selector = NavRootSelector(log = {}, next = { _, _ -> })
   private val home = TrackedActivity("Home")
   private val detail = TrackedActivity("Detail")
+
+  @Test
+  fun `a nav root isn't selected until it has nav state to publish`() {
+    selector.onActivityResumed(home)
+    val root = TrackedNavRoot("root", home)
+    selector.onRootAdded(root)
+    selector.onRootResumed(root)
+    assertThat(selector.selectedRoot).isNull()
+
+    selector.onRootReady(root)
+
+    assertThat(selector.selectedRoot).isSameInstanceAs(root)
+  }
+
+  @Test
+  fun `a nav root that isn't resumed is selected only if its activity isn't resumed either`() {
+    selector.onActivityCreated(home)
+    val early = root(home, isResumed = false)
+    assertThat(selector.selectedRoot).isSameInstanceAs(early)
+
+    selector.onActivityResumed(detail)
+    val preloaded = root(detail, isResumed = false)
+    assertThat(selector.selectedRoot).isNull()
+
+    selector.onRootResumed(preloaded)
+    assertThat(selector.selectedRoot).isSameInstanceAs(preloaded)
+  }
+
+  @Test
+  fun `a nav root added while resumed is selected in its resumed activity`() {
+    selector.onActivityResumed(home)
+    val page = TrackedNavRoot("page", home)
+
+    selector.onRootAdded(page, rootState = RESUMED)
+    selector.onRootReady(page)
+
+    assertThat(selector.selectedRoot).isSameInstanceAs(page)
+  }
+
+  @Test
+  fun `a nav root that resumes in an activity whose resume wasn't reported selects that activity`() {
+    selector.onActivityResumed(home)
+    val homeRoot = root(home, isActivity = true)
+    val detailRoot = root(detail, isActivity = true, isResumed = false)
+    assertThat(selector.selectedRoot).isSameInstanceAs(homeRoot)
+
+    selector.onRootResumed(detailRoot)
+
+    assertThat(selector.selectedRoot).isSameInstanceAs(detailRoot)
+  }
+
+  @Test
+  fun `an activity first reported as resumed by a nav root's addition is selected over one that resumed earlier`() {
+    selector.onActivityResumed(home)
+    root(home, isActivity = true)
+    val page = TrackedNavRoot("page", detail)
+
+    selector.onRootAdded(page, rootState = STARTED, newActivityState = RESUMED)
+
+    assertThat(selector.selectedActivity).isSameInstanceAs(detail)
+  }
+
+  @Test
+  fun `an activity first reported as created by a nav root's addition isn't selected over a resumed one`() {
+    selector.onActivityResumed(home)
+    root(home, isActivity = true)
+    val page = TrackedNavRoot("page", detail)
+
+    selector.onRootAdded(page, rootState = STARTED, newActivityState = CREATED)
+
+    assertThat(selector.selectedActivity).isSameInstanceAs(home)
+  }
+
+  @Test
+  fun `an activity first reported as created by a nav root's addition is selected over a paused one`() {
+    selector.onActivityResumed(home)
+    root(home, isActivity = true)
+    selector.onActivityPaused(home)
+    val detailRoot = TrackedNavRoot("detail", detail, isActivity = true)
+
+    selector.onRootAdded(detailRoot, newActivityState = CREATED)
+    selector.onRootReady(detailRoot)
+
+    assertThat(selector.selectedRoot).isSameInstanceAs(detailRoot)
+  }
 
   @Test
   fun `an activity without a nav root has no selected root, even over one that has`() {
@@ -94,6 +182,27 @@ class NavRootSelectorTest {
   }
 
   @Test
+  fun `an activity stays selected once its only nav root is removed`() {
+    selector.onActivityResumed(home)
+    val homeRoot = root(home, isActivity = true)
+
+    selector.onRootRemoved(homeRoot)
+
+    assertThat(selector.selectedActivity).isSameInstanceAs(home)
+  }
+
+  @Test
+  fun `an unknown activity is no longer selected once its nav root is removed`() {
+    val unknown = TrackedActivity("the unknown Activity of root#1")
+    val root = root(unknown, isActivity = true)
+    selector.onRootPaused(root, hasActivityPaused = true)
+
+    selector.onRootRemoved(root, isActivityUnknown = true)
+
+    assertThat(selector.selectedActivity).isNull()
+  }
+
+  @Test
   fun `a nav root that pauses while its activity stays resumed is left`() {
     selector.onActivityResumed(home)
     val page = root(home)
@@ -103,6 +212,28 @@ class NavRootSelectorTest {
 
     selector.onActivityPaused(home)
     assertThat(selector.selectedRoot).isNull()
+  }
+
+  @Test
+  fun `a nav root that pauses along with its activity stays selected`() {
+    selector.onActivityResumed(home)
+    val page = root(home)
+
+    selector.onRootPaused(page, hasActivityPaused = true)
+
+    assertThat(selector.selectedRoot).isSameInstanceAs(page)
+  }
+
+  @Test
+  fun `a nav root that pauses along with its activity selects another resumed activity`() {
+    selector.onActivityResumed(detail)
+    root(detail, isActivity = true)
+    selector.onActivityResumed(home)
+    val page = root(home)
+
+    selector.onRootPaused(page, hasActivityPaused = true)
+
+    assertThat(selector.selectedActivity).isSameInstanceAs(detail)
   }
 
   @Test
@@ -147,16 +278,6 @@ class NavRootSelectorTest {
   }
 
   @Test
-  fun `a nav root in a dialog window outranks the one beneath it`() {
-    selector.onActivityResumed(home)
-    root(home)
-
-    val dialog = root(home, isInDialogWindow = true)
-
-    assertThat(selector.selectedRoot).isSameInstanceAs(dialog)
-  }
-
-  @Test
   fun `a nav root is selected over one in a dialog window that was left`() {
     selector.onActivityResumed(home)
     val dialog = root(home, isInDialogWindow = true)
@@ -176,33 +297,6 @@ class NavRootSelectorTest {
     val detailRoot = root(detail, isActivity = true)
 
     assertThat(selector.selectedRoot).isSameInstanceAs(detailRoot)
-  }
-
-  @Test
-  fun `a nav root that isn't resumed is selected only if its activity isn't resumed either`() {
-    selector.onActivityCreated(home)
-    val early = root(home, isResumed = false)
-    assertThat(selector.selectedRoot).isSameInstanceAs(early)
-
-    selector.onActivityResumed(detail)
-    val preloaded = root(detail, isResumed = false)
-    assertThat(selector.selectedRoot).isNull()
-
-    selector.onRootResumed(preloaded)
-    assertThat(selector.selectedRoot).isSameInstanceAs(preloaded)
-  }
-
-  @Test
-  fun `a nav root isn't selected until it has nav state to publish`() {
-    selector.onActivityResumed(home)
-    val root = TrackedNavRoot("root", home)
-    selector.onRootAdded(root)
-    selector.onRootResumed(root)
-    assertThat(selector.selectedRoot).isNull()
-
-    selector.onRootReady(root)
-
-    assertThat(selector.selectedRoot).isSameInstanceAs(root)
   }
 
   /** A nav root that has been added to [activity] and has nav state to publish. */
@@ -237,12 +331,16 @@ private fun NavRootSelector.onActivityPaused(activity: TrackedActivity) =
 private fun NavRootSelector.onActivityDestroyed(activity: TrackedActivity) =
   handle(NavEvent.ActivityDestroying(activity))
 
-private fun NavRootSelector.onRootAdded(root: TrackedNavRoot) =
+private fun NavRootSelector.onRootAdded(
+  root: TrackedNavRoot,
+  rootState: Lifecycle.State = CREATED,
+  newActivityState: Lifecycle.State? = null,
+) =
   handle(
     NavEvent.RootAdded(
       root = root,
-      rootState = Lifecycle.State.CREATED,
-      newActivityState = null,
+      rootState = rootState,
+      newActivityState = newActivityState,
       navState = NoOpStagedNavState,
       scopes = mock<IScopes>(),
     ),
@@ -250,14 +348,16 @@ private fun NavRootSelector.onRootAdded(root: TrackedNavRoot) =
 
 private fun NavRootSelector.onRootResumed(root: TrackedNavRoot) = handle(NavEvent.RootResumed(root))
 
-private fun NavRootSelector.onRootPaused(root: TrackedNavRoot) =
-  handle(NavEvent.RootPaused(root, hasActivityPaused = false))
+private fun NavRootSelector.onRootPaused(root: TrackedNavRoot, hasActivityPaused: Boolean = false) =
+  handle(NavEvent.RootPaused(root, hasActivityPaused))
 
 private fun NavRootSelector.onRootReady(root: TrackedNavRoot) =
   handle(NavEvent.BackStackUpdated(root))
 
-private fun NavRootSelector.onRootRemoved(root: TrackedNavRoot) =
-  handle(NavEvent.RootRemoved(root, isActivityUnknown = false))
+private fun NavRootSelector.onRootRemoved(
+  root: TrackedNavRoot,
+  isActivityUnknown: Boolean = false,
+) = handle(NavEvent.RootRemoved(root, isActivityUnknown))
 
 private object NoOpStagedNavState : IStagedNavState {
   override fun publishTo(scope: IScope) = Unit

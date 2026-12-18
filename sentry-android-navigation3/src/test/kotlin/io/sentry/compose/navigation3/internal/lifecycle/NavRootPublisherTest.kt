@@ -55,6 +55,16 @@ class NavRootPublisherTest {
   }
 
   @Test
+  fun `unpublishes the published nav root when the selection is cleared`() {
+    fixture.add(homeRoot, selected = homeRoot)
+    fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
+
+    fixture.publisher.handle(NavEvent.ActivityPaused(home), null)
+
+    assertThat(fixture.calls).containsExactly("publish home#1", "unpublish home#1").inOrder()
+  }
+
+  @Test
   fun `makes a switch it skipped without a scope on the next event with one`() {
     fixture.add(homeRoot, selected = homeRoot)
     fixture.providesScope = false
@@ -75,18 +85,44 @@ class NavRootPublisherTest {
 
     fixture.publisher.handle(NavEvent.BackStackUpdated(detailRoot), detailRoot)
 
-    assertThat(fixture.calls).containsExactly("publish home#1", "publish detail#1").inOrder()
+    assertThat(fixture.calls)
+      .containsExactly("publish home#1", "unpublish home#1", "publish detail#1")
+      .inOrder()
     assertThat(fixture.scopeFailures).hasSize(1)
   }
 
   @Test
-  fun `a removed nav root is unpublished, and told it's unregistered, even if unpublishing throws`() {
+  fun `unpublishes the nav root that replaced one whose unpublishing threw, on the next switch`() {
+    val settingsRoot = TrackedNavRoot("settings#1", TrackedActivity("SettingsActivity"))
+    fixture.add(homeRoot, selected = homeRoot, unpublishThrows = true)
+    fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
+    fixture.add(detailRoot, selected = detailRoot)
+    fixture.publisher.handle(NavEvent.BackStackUpdated(detailRoot), detailRoot)
+    fixture.add(settingsRoot, selected = settingsRoot)
+
+    fixture.publisher.handle(NavEvent.BackStackUpdated(settingsRoot), settingsRoot)
+
+    assertThat(fixture.calls)
+      .containsExactly(
+        "publish home#1",
+        "unpublish home#1",
+        "publish detail#1",
+        "unpublish detail#1",
+        "publish settings#1",
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun `unregisters a removed nav root even if unpublishing it throws`() {
     fixture.add(homeRoot, selected = homeRoot, unpublishThrows = true)
     fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
 
     fixture.publisher.handle(NavEvent.RootRemoved(homeRoot, isActivityUnknown = false), null)
 
-    assertThat(fixture.calls).containsExactly("publish home#1", "unregister home#1").inOrder()
+    assertThat(fixture.calls)
+      .containsExactly("publish home#1", "unpublish home#1", "unregister home#1")
+      .inOrder()
   }
 
   @Test
@@ -95,9 +131,38 @@ class NavRootPublisherTest {
     fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
 
     fixture.publisher.handle(NavEvent.ActivityDestroyed(detail), homeRoot)
-    fixture.publisher.handle(NavEvent.ActivityDestroyed(home), homeRoot)
 
     assertThat(fixture.calls).containsExactly("publish home#1", "retry home#1").inOrder()
+  }
+
+  @Test
+  fun `doesn't retry the published nav root's nav transaction when its own activity is destroyed`() {
+    fixture.add(homeRoot, selected = homeRoot)
+    fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
+
+    fixture.publisher.handle(NavEvent.ActivityDestroyed(home), homeRoot)
+
+    assertThat(fixture.calls).containsExactly("publish home#1")
+  }
+
+  @Test
+  fun `doesn't retry a nav transaction while no nav root is published`() {
+    fixture.add(homeRoot, selected = null)
+
+    fixture.publisher.handle(NavEvent.ActivityDestroyed(detail), null)
+
+    assertThat(fixture.calls).isEmpty()
+  }
+
+  @Test
+  fun `doesn't retry the published nav root's nav transaction without a scope`() {
+    fixture.add(homeRoot, selected = homeRoot)
+    fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
+    fixture.providesScope = false
+
+    fixture.publisher.handle(NavEvent.ActivityDestroyed(detail), homeRoot)
+
+    assertThat(fixture.calls).containsExactly("publish home#1")
   }
 
   private class Fixture {
@@ -156,8 +221,8 @@ class NavRootPublisherTest {
         }
 
         override fun unpublishFrom(scope: IScope) {
-          check(!unpublishThrows) { "A scope observer failed" }
           calls += "unpublish $name"
+          check(!unpublishThrows) { "A scope observer failed" }
         }
 
         override fun onUnregistered(scope: IScope?) {
