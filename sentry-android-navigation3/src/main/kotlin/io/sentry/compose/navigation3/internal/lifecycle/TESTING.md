@@ -1,10 +1,16 @@
-# Verifying changes to which nav root is published
+# Verifying changes to the nav state publishing system
 
-This document describes how to check a change to this package, which decides which nav root's nav state is in the shared `IScope` when a
-host app has several `SentryNavEffect`s. It covers the golden tests, why a passing golden test can still be wrong, and how to check a
-change against a device. The [README](README.md) describes the policy and its rationale in detail.
+Our nav state publishing system is responsible for deciding which (single) `SentryNavEffect` may publish to the globally shared `IScope` at
+any given time. This document describes how to verify that a change to that system. It covers the regressions tests that guard the system's
+current behavior (the "golden tests"), why a passing golden test might still be wrong following a policy change, and how to check a change
+against a device.
+
+The [README](README.md) describes the policy and its rationale in detail.
 
 ## Golden tests
+
+The golden tests are regression tests for the whole nav state publishing system. They record what the system decides after every event
+in a set of scenarios, and fail if any of those decisions change.
 
 `NavRootPublisherGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
 through a `NavEventSource`. A scenario's transcript lists its steps, with the [decision log](README.md#decision-log) lines that each step
