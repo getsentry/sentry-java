@@ -8,7 +8,7 @@ import io.sentry.IScopes
  * `IScope`. Includes lifecycle callbacks by the host app's Activities or [nav roots][NavRootInfo],
  * back stack updates, etc.
  *
- * Events are reported by [NavEventSource].
+ * Events are sent by [NavEventSource].
  *
  * Each event's [toString] is the event's text in the [NavRootDecisionLog].
  */

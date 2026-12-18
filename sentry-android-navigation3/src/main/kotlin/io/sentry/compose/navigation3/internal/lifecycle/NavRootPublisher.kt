@@ -33,6 +33,12 @@ internal class NavRootPublisher(
   /** The nav root whose nav state is currently published on the globally shared [IScope]. */
   private var published: RegisteredNavRoot? = null
 
+  /**
+   * Called by [NavRootSelector] when it receives a new `event`.
+   *
+   * Includes the `selectedRoot` chosen based on that `event` (possibly unchanged from the previous
+   * invocation).
+   */
   fun handle(event: NavEvent, selectedRoot: NavRoot?) {
     when (event) {
       // Roots are added via NavEventSource.register(), so we're careful not to update the

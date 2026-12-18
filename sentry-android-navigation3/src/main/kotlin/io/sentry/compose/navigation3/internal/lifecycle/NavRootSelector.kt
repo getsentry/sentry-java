@@ -3,21 +3,19 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import androidx.lifecycle.Lifecycle
 
 /**
- * Interprets the [NavEvent]s reported by [NavEventSource] into facts about the host app's
- * Activities and nav roots. It derives the [selectedRoot] from those facts, i.e., the nav root
- * eligible to publish its data to the globally shared `IScope` (roughly, the nav root the user is
- * currently on).
- *
- * [handle] records what each event says, in any order Android produces, then logs the event with
- * the resulting selection in the [NavRootDecisionLog] and passes both on to [next]. The methods
- * that record events only store facts and make no decisions, so [selectedRoot] is the only place
- * where the policy is applied.
+ * Responsible for choosing the current [selectedRoot] based on the [NavEvent]s it receives from
+ * [NavEventSource].
  */
 @Suppress("TooManyFunctions")
 internal class NavRootSelector(
-  /** Logs a line in the [NavRootDecisionLog]. */
+  /** Logs the produced string with the [NavRootDecisionLog]. */
   private val log: (line: () -> String) -> Unit,
-  /** Receives each event once it's recorded, with the nav root selected after it. */
+  /**
+   * Called by this selector for every [NavEvent] it handles.
+   *
+   * Passes the `selectedRoot` that was chosen based on `event`. The `selectedRoot` may or may not
+   * change between invocations.
+   */
   private val next: (event: NavEvent, selectedRoot: NavRoot?) -> Unit,
 ) {
 
@@ -40,16 +38,19 @@ internal class NavRootSelector(
   // TODO ADAM: Make the algorithm for selecting the current root more obvious / apparent.
 
   /**
-   * The nav root the user is on, or `null` if they're on content without one.
+   * The nav root eligible to publish its data to the Android SDK's globally shared `IScope`
+   * (roughly, the nav root the user is currently on).
    *
-   * It's in [selectedActivity]. If that one has no nav root to show, it's in another Activity
-   * that's still resumed beside it, e.g., in split screen, since the user may still be on that one.
+   * `null` while the user is on content without a ready nav root, e.g., in an Activity with no
+   * `SentryNavEffect`, on a screen whose `SentryNavEffect` hasn't sent its first back stack update,
+   * or before any Activity has been [selected][selectedActivity].
    */
   val selectedRoot: NavRoot?
     get() =
       resumedActivities.asReversed().firstNotNullOfOrNull { it.selectedRoot }
         ?: selectedActivity?.selectedRoot
 
+  /** Called by [NavEventSource] when it receives a new event. */
   fun handle(event: NavEvent) {
     record(event)
     val selected = selectedRoot
