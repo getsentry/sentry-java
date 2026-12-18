@@ -4048,7 +4048,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the custom scopes storage factory or null
    */
-  @ApiStatus.Experimental
+  @ApiStatus.Internal
   public @Nullable IScopesStorageFactory getScopesStorageFactory() {
     return scopesStorageFactory;
   }
@@ -4059,7 +4059,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param scopesStorageFactory the custom factory, or null to use auto-detection
    */
-  @ApiStatus.Experimental
+  @ApiStatus.Internal
   public void setScopesStorageFactory(final @Nullable IScopesStorageFactory scopesStorageFactory) {
     this.scopesStorageFactory = scopesStorageFactory;
   }

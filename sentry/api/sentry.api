@@ -28,17 +28,9 @@ public final class io/sentry/Attachment {
 public abstract interface class io/sentry/BackfillingEventProcessor : io/sentry/EventProcessor {
 }
 
-public final class io/sentry/Baggage {
-	public static fun fromHeader (Ljava/lang/String;)Lio/sentry/Baggage;
-	public static fun fromHeader (Ljava/util/List;)Lio/sentry/Baggage;
-	public fun getThirdPartyHeader ()Ljava/lang/String;
-	public fun toHeaderString (Ljava/lang/String;)Ljava/lang/String;
-}
-
 public final class io/sentry/BaggageHeader {
 	public static final field BAGGAGE_HEADER Ljava/lang/String;
 	public fun <init> (Ljava/lang/String;)V
-	public static fun fromBaggageAndOutgoingHeader (Lio/sentry/Baggage;Ljava/util/List;)Lio/sentry/BaggageHeader;
 	public fun getName ()Ljava/lang/String;
 	public fun getValue ()Ljava/lang/String;
 }
@@ -752,10 +744,6 @@ public abstract interface class io/sentry/IScopes {
 	public abstract fun withScope (Lio/sentry/ScopeCallback;)V
 }
 
-public abstract interface class io/sentry/IScopesStorageFactory {
-	public abstract fun create (Lio/sentry/SentryOptions;)Lio/sentry/IScopesStorage;
-}
-
 public abstract interface class io/sentry/ISentryClient {
 	public abstract fun captureCheckIn (Lio/sentry/CheckIn;Lio/sentry/IScope;Lio/sentry/Hint;)Lio/sentry/protocol/SentryId;
 	public fun captureEnvelope (Lio/sentry/SentryEnvelope;)Lio/sentry/protocol/SentryId;
@@ -836,7 +824,6 @@ public abstract interface class io/sentry/ISpan {
 	public abstract fun startChild (Ljava/lang/String;Ljava/lang/String;Lio/sentry/SpanOptions;)Lio/sentry/ISpan;
 	public abstract fun toBaggageHeader (Ljava/util/List;)Lio/sentry/BaggageHeader;
 	public abstract fun toSentryTrace ()Lio/sentry/SentryTraceHeader;
-	public abstract fun traceContext ()Lio/sentry/TraceContext;
 }
 
 public abstract interface class io/sentry/ITransaction : io/sentry/ISpan {
@@ -1277,11 +1264,6 @@ public final class io/sentry/RequestDetails {
 	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
 	public fun getHeaders ()Ljava/util/Map;
 	public fun getUrl ()Ljava/net/URL;
-}
-
-public final class io/sentry/RequestDetailsResolver {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public fun resolve ()Lio/sentry/RequestDetails;
 }
 
 public final class io/sentry/SamplingContext {
@@ -2297,7 +2279,6 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun getReplayController ()Lio/sentry/ReplayController;
 	public fun getSampleRate ()Ljava/lang/Double;
 	public fun getScopeObservers ()Ljava/util/List;
-	public fun getScopesStorageFactory ()Lio/sentry/IScopesStorageFactory;
 	public fun getSdkVersion ()Lio/sentry/protocol/SdkVersion;
 	public fun getSentryClientName ()Ljava/lang/String;
 	public fun getSerializer ()Lio/sentry/ISerializer;
@@ -2444,7 +2425,6 @@ public class io/sentry/SentryOptions : io/sentry/transport/RateLimiterConfig {
 	public fun setRelease (Ljava/lang/String;)V
 	public fun setReplayController (Lio/sentry/ReplayController;)V
 	public fun setSampleRate (Ljava/lang/Double;)V
-	public fun setScopesStorageFactory (Lio/sentry/IScopesStorageFactory;)V
 	public fun setSendClientReports (Z)V
 	public fun setSendModules (Z)V
 	public fun setSentryClientName (Ljava/lang/String;)V
@@ -2934,42 +2914,6 @@ public final class io/sentry/SystemOutLogger : io/sentry/ILogger {
 	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun log (Lio/sentry/SentryLevel;Ljava/lang/String;[Ljava/lang/Object;)V
 	public fun log (Lio/sentry/SentryLevel;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
-}
-
-public final class io/sentry/TraceContext : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
-	public fun getEnvironment ()Ljava/lang/String;
-	public fun getPublicKey ()Ljava/lang/String;
-	public fun getRelease ()Ljava/lang/String;
-	public fun getReplayId ()Lio/sentry/protocol/SentryId;
-	public fun getSampleRand ()Ljava/lang/String;
-	public fun getSampleRate ()Ljava/lang/String;
-	public fun getSampled ()Ljava/lang/String;
-	public fun getTraceId ()Lio/sentry/protocol/SentryId;
-	public fun getTransaction ()Ljava/lang/String;
-	public fun getUnknown ()Ljava/util/Map;
-	public fun getUserId ()Ljava/lang/String;
-	public fun serialize (Lio/sentry/ObjectWriter;Lio/sentry/ILogger;)V
-	public fun setUnknown (Ljava/util/Map;)V
-}
-
-public final class io/sentry/TraceContext$Deserializer : io/sentry/JsonDeserializer {
-	public fun <init> ()V
-	public fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Lio/sentry/TraceContext;
-	public synthetic fun deserialize (Lio/sentry/ObjectReader;Lio/sentry/ILogger;)Ljava/lang/Object;
-}
-
-public final class io/sentry/TraceContext$JsonKeys {
-	public static final field ENVIRONMENT Ljava/lang/String;
-	public static final field PUBLIC_KEY Ljava/lang/String;
-	public static final field RELEASE Ljava/lang/String;
-	public static final field REPLAY_ID Ljava/lang/String;
-	public static final field SAMPLED Ljava/lang/String;
-	public static final field SAMPLE_RAND Ljava/lang/String;
-	public static final field SAMPLE_RATE Ljava/lang/String;
-	public static final field TRACE_ID Ljava/lang/String;
-	public static final field TRANSACTION Ljava/lang/String;
-	public static final field USER_ID Ljava/lang/String;
-	public fun <init> ()V
 }
 
 public final class io/sentry/TracesSamplingDecision {
