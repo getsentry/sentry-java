@@ -76,6 +76,49 @@ lines are permitted. To change them:
    scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that skips one
    can pass for the wrong reason.
 
+## Device check
+
+A golden test shows what the policy does with a scenario's event order, but not whether Android produces that order. A device check shows
+that: it compares a scenario's golden transcript with the decision log a device writes during the same flow. Run one after adding or
+changing a scenario, after changing the policy, and after changing a decision log line.
+
+To check a scenario:
+
+1. Install an app with the scenario's flow on a device or emulator, with the SDK's `debug` option on and its `diagnosticLevel` at `DEBUG`.
+   The Nav3 screens of `sentry-samples-android` (`io.sentry.samples.android.navigation.nav3`) are one such app.
+2. Start the app from a cold start, so that nav roots are numbered from `#1`, and capture the decision log:
+
+   ```
+   adb logcat -s Sentry | grep --line-buffered "Nav3 root: "
+   ```
+
+3. Take the steps the scenario describes in the first line of its golden file, e.g., open an Activity over another and go back.
+4. Compare the captured lines with the scenario's golden transcript. If the golden file has a transcript for each API level, use the one
+   under `## Below API 29` or `## API 29+` that matches the device.
+
+The two show the same lines in different forms:
+
+- Logcat has no counterpart for a transcript's `▶` and `=` lines. Skip them.
+- An event line starts with `saw ` in a transcript. In logcat, it follows `Nav3 root: `, with no indentation.
+- A change line is nested under its event line in a transcript. In logcat, it follows `Nav3 root: `, indented by `CHANGE_LINE_PREFIX`.
+- Scenarios name their Activities and Fragments, e.g., `HomeActivity`, which needn't match the app's class names. Map each name in the
+  transcript to the app's class that plays its part.
+
+For instance, logcat shows the transcript in [Interpreting golden transcripts](#interpreting-golden-transcripts) as:
+
+```
+Nav3 root: HomeActivity resumed; selected: HomeActivity#1 in HomeActivity
+Nav3 root:   unpublish DetailActivity#1
+Nav3 root:   publish HomeActivity#1
+Nav3 root: HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
+```
+
+The check passes if the event lines and change lines match, in order. If they don't, either Android doesn't produce the scenario's event
+order, or a line is logged differently on the JVM and on a device. If the event order is wrong, change the scenario's steps to the device's
+order, say in the scenario's description which API level the order was recorded on (e.g., "Recorded on API 37."), and regenerate the golden
+file. If the device check found a new kind of error, add it under
+[What each way of testing makes real](#what-each-way-of-testing-makes-real).
+
 ## What each way of testing makes real
 
 A scenario on the JVM (`NavStatePublishingGoldenTest`) writes each ordering fact below by hand, and a device makes each one real, for that
