@@ -102,7 +102,10 @@ class NavRootPublisherTest {
   private class Fixture {
     val calls = mutableListOf<String>()
 
-    /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
+    /**
+     * The exceptions that `configureScope` callbacks threw, in order. `Scopes` logs these
+     * exceptions instead of rethrowing them.
+     */
     val scopeFailures = mutableListOf<Throwable>()
 
     var providesScope = true

@@ -1343,7 +1343,10 @@ class NavRootEventsTest {
 
     private var providesScope = true
 
-    /** What `configureScope` callbacks threw, in order. `Scopes` only logs these. */
+    /**
+     * The exceptions that `configureScope` callbacks threw, in order. `Scopes` logs these
+     * exceptions instead of rethrowing them.
+     */
     val scopeFailures = mutableListOf<Throwable>()
 
     /** Runs `configureScope` callbacks and catches what they throw, as `Scopes` does. */

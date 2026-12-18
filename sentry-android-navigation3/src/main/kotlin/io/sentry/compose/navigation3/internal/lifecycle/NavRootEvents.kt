@@ -103,20 +103,6 @@ internal class NavRootEvents(
   /** Weak, as `NavRootEvents` outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
-  /**
-   * The [IScopes] whose options [decisionLog] uses. We retain a reference so we can continue to log
-   * even when no nav root is registered.
-   */
-  private var decisionLogScopes: IScopes? = null
-
-  /**
-   * The number of nav roots that have been registered so far under each name.
-   *
-   * [register] uses it to number each nav root, e.g., `HomeActivity#2`, so that the [decisionLog]
-   * can tell apart nav roots with the same name, such as a recreated Activity's.
-   */
-  private val registrationsByName = mutableMapOf<String, Int>()
-
   private val activityWatcher =
     NavActivityWatcher(
       onActivityCreated = { selector.handle(NavEvent.ActivityCreated(it.asNavActivity())) },
@@ -137,6 +123,20 @@ internal class NavRootEvents(
       },
       apiLevel = apiLevel,
     )
+
+  /**
+   * The number of nav roots that have been registered so far under each nav root name.
+   *
+   * [register] uses it to number each nav root, e.g., `HomeActivity#2`, so that the [decisionLog]
+   * can tell apart nav roots with the same name, such as a recreated Activity's.
+   */
+  private val registrationsByName = mutableMapOf<String, Int>()
+
+  /**
+   * The [IScopes] whose options [decisionLog] uses. We retain a reference so we can continue to log
+   * even when no nav root is registered.
+   */
+  private var decisionLogScopes: IScopes? = null
 
   /**
    * Registers the nav root [rootInfo] describes until it's disposed or its lifecycle is destroyed,
