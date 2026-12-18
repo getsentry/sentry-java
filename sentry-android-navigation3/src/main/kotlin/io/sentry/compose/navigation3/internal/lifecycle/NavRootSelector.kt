@@ -6,14 +6,14 @@ package io.sentry.compose.navigation3.internal.lifecycle
  * publish its data to the globally shared `IScope` (roughly, the nav root the user is currently
  * on).
  *
- * [handle] records what each event says, in any order Android produces, then notes the event with
+ * [handle] records what each event says, in any order Android produces, then logs the event with
  * the resulting selection in the [NavRootDecisionLog] and passes both on to [next]. Recording
  * decides nothing, so [selectedRoot] is the only place to look for the policy.
  */
 @Suppress("TooManyFunctions")
 internal class NavRootSelector(
-  /** Notes a line in the [NavRootDecisionLog]. */
-  private val note: (line: () -> String) -> Unit,
+  /** Logs a line in the [NavRootDecisionLog]. */
+  private val log: (line: () -> String) -> Unit,
   /** Receives each event once it's recorded, with the nav root selected after it. */
   private val next: (event: NavEvent, selectedRoot: NavRoot?) -> Unit,
 ) {
@@ -50,7 +50,7 @@ internal class NavRootSelector(
   fun handle(event: NavEvent) {
     record(event)
     val selected = selectedRoot
-    note {
+    log {
       val activity = selected?.activity ?: selectedActivity
       "$event; selected: ${selected ?: "no nav root"} in ${activity ?: "no Activity"}"
     }

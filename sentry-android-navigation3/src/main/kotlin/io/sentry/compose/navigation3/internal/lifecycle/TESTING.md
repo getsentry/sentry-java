@@ -45,12 +45,12 @@ Only a device makes every row real.
 2. **Take event orders from a device.** When adding or changing a scenario, run the matching flow in the sample app with the SDK's debug
    log on and match the scenario to the device's decision log. Say in the scenario's description where its order comes from when it isn't
    from a device, e.g., because no app flow produces it.
-3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
+3. **Check golden files against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
 4. **Run scenarios at every API level whose callbacks differ.** `NavRootPublisherGoldenTest` runs each scenario below API 29 and on
    API 29+.
-5. **Note what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
-   and a golden can't show that the policy took an event differently until something is published because of it.
+5. **Log what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
+   and a golden file can't show that the policy took an event differently until something is published because of it.
 6. **Test each part where it's simplest to.** A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any
    Android types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootPublisherTest`,
    where a scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that

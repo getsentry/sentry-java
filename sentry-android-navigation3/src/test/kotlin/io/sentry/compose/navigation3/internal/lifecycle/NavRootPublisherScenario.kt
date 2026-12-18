@@ -85,7 +85,7 @@ internal fun publisherScenario(
 }
 
 /** Relative to the module's directory, the working directory of its unit tests. */
-private const val GOLDEN_DIRECTORY = "src/test/resources/nav-root-publisher-goldens"
+private const val GOLDEN_DIRECTORY = "src/test/resources/nav-root-publisher-golden-transcripts"
 
 /** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
 internal fun goldenFileNames(): List<String> =
@@ -164,9 +164,9 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
     NavRootEvents(
       apiLevel = apiLevel,
       decisionLog = { _, line ->
-        val noted = line()
+        val logged = line()
         // The publisher indents its decisions under the event they respond to.
-        lines += if (noted.startsWith(" ")) "    $noted" else "    saw $noted"
+        lines += if (logged.startsWith(" ")) "    $logged" else "    saw $logged"
       },
     )
 

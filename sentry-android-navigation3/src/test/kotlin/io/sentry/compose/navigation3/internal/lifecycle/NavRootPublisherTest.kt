@@ -107,7 +107,7 @@ class NavRootPublisherTest {
 
     var providesScope = true
 
-    val publisher = NavRootPublisher(note = {})
+    val publisher = NavRootPublisher(log = {})
 
     private val scope: IScope = Scope(SentryOptions())
 

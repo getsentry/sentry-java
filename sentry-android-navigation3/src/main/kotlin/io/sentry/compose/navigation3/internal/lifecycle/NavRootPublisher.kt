@@ -26,8 +26,8 @@ import io.sentry.IScopes
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavRootPublisher(
-  /** Notes a line in the [NavRootDecisionLog]. */
-  private val note: (line: () -> String) -> Unit,
+  /** Logs a line in the [NavRootDecisionLog]. */
+  private val log: (line: () -> String) -> Unit,
 ) {
 
   /** The nav roots with nav state to publish. */
@@ -73,13 +73,13 @@ internal class NavRootPublisher(
         // switch still unpublishes the next nav root's state, rather than never unpublishing it.
         published = next
         previous?.let {
-          note { "  unpublish ${it.root}" }
+          log { "  unpublish ${it.root}" }
           it.navState.unpublishFrom(scope)
         }
       } == true
     if (hasScope) {
       next?.withScope { scope ->
-        note { "  publish ${next.root}" }
+        log { "  publish ${next.root}" }
         next.navState.publishTo(scope)
       }
     }
@@ -93,7 +93,7 @@ internal class NavRootPublisher(
     val published = published ?: return
     if (published.root.activity !== activity) {
       published.withScope { scope ->
-        note {
+        log {
           "  retry the nav transaction of ${published.root} if the ui.load of $activity blocked it"
         }
         published.navState.retryTransactionPublication(scope)

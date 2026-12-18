@@ -52,7 +52,7 @@ class NavRootEventsTest {
 
     assertThat(registration).isNull()
     assertThat(owner.lifecycle.observerCount).isEqualTo(0)
-    assertThat(fixture.notes)
+    assertThat(fixture.loggedLines)
       .containsExactly(
         "root not registered (its lifecycle is already destroyed); selected: no nav root in no Activity",
       )
@@ -559,14 +559,14 @@ class NavRootEventsTest {
     home.stop()
     detail.pause()
     fixture.calls.clear()
-    fixture.notes.clear()
+    fixture.loggedLines.clear()
 
     // Android calls onActivityResumed before it dispatches ON_RESUME to the Activity's lifecycle.
     fixture.callbacks.single().onActivityResumed(home.activity)
 
     assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("unpublish detail", "publish home").inOrder()
-    assertThat(fixture.notes)
+    assertThat(fixture.loggedLines)
       .containsExactly(
         "HomeActivity resumed; selected: home#1 in HomeActivity",
         "  unpublish detail#1",
@@ -858,7 +858,7 @@ class NavRootEventsTest {
 
     fixture.callbacks.single().onActivityPostDestroyed(closing.activity)
     assertThat(fixture.calls).containsExactly("retry home")
-    assertThat(fixture.notes)
+    assertThat(fixture.loggedLines)
       .contains(
         "  retry the nav transaction of home#1 if the ui.load of DetailActivity blocked it",
       )
@@ -1185,7 +1185,7 @@ class NavRootEventsTest {
   // region decision log
 
   @Test
-  fun `notes each event with the nav root selected after it, and what it changed in the scope`() {
+  fun `logs each event with the nav root selected after it, and what it changed in the scope`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home)
@@ -1194,7 +1194,7 @@ class NavRootEventsTest {
     val registration = fixture.registerReady("detail", detail)
     registration.dispose()
 
-    assertThat(fixture.notes)
+    assertThat(fixture.loggedLines)
       .containsExactly(
         "home#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity",
         "home#1 updates its back stack; selected: home#1 in HomeActivity",
@@ -1213,16 +1213,16 @@ class NavRootEventsTest {
   }
 
   @Test
-  fun `notes activities while no nav root is registered`() {
+  fun `logs activities while no nav root is registered`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home).dispose()
     home.pause()
-    fixture.notes.clear()
+    fixture.loggedLines.clear()
 
     home.destroy()
 
-    assertThat(fixture.notes)
+    assertThat(fixture.loggedLines)
       .containsExactly(
         "HomeActivity destroying; selected: no nav root in no Activity",
         "HomeActivity destroyed; selected: no nav root in no Activity",
@@ -1238,7 +1238,7 @@ class NavRootEventsTest {
     fixture.registerInUnknownActivity("root", fixture.owner(CREATED))
     fixture.registerInUnknownActivity(name = null, fixture.owner(CREATED))
 
-    assertThat(fixture.notes.map { it.substringBefore(";") })
+    assertThat(fixture.loggedLines.map { it.substringBefore(";") })
       .containsExactly(
         "root#1 registered (CREATED, in the unknown Activity of root#1)",
         "root#2 registered (CREATED, in the unknown Activity of root#2)",
@@ -1319,17 +1319,20 @@ class NavRootEventsTest {
 
   private class Fixture private constructor(private val apiLevel: Int) {
 
-    /** Lines the selector and publisher noted in the decision log, in order. */
-    val notes = mutableListOf<String>()
+    /** Lines the selector and publisher logged in the decision log, in order. */
+    val loggedLines = mutableListOf<String>()
 
-    /** Whether the decision log throws, as a host app's logger can, instead of keeping [notes]. */
+    /**
+     * Whether the decision log throws, as a host app's logger can, instead of keeping
+     * [loggedLines].
+     */
     var decisionLogThrows = false
 
     val events =
       NavRootEvents(
         decisionLog = { _, line ->
           check(!decisionLogThrows) { "The host app's logger failed" }
-          notes += line()
+          loggedLines += line()
         },
         apiLevel = apiLevel,
       )

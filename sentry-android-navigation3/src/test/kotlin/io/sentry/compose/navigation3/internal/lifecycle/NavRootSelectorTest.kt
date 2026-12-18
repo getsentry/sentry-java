@@ -8,7 +8,7 @@ import org.mockito.kotlin.mock
 
 class NavRootSelectorTest {
 
-  private val selector = NavRootSelector(note = {}, next = { _, _ -> })
+  private val selector = NavRootSelector(log = {}, next = { _, _ -> })
   private val home = NavActivity("Home")
   private val detail = NavActivity("Detail")
 

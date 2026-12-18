@@ -68,7 +68,7 @@ import java.util.WeakHashMap
  *               │       NavRootSelector        │
  *               │                              │
  *               │    interprets events and     │
- *               │    derives selectedRoot      │─ notes events ──┐
+ *               │    derives selectedRoot      │─ logs events ───┐
  *               └───────────────┬──────────────┘                 │
  *                               │                                ▼
  *                      NavEvent + selectedRoot        ┌────────────────────┐
@@ -77,7 +77,7 @@ import java.util.WeakHashMap
  *               ┌──────────────────────────────┐                 ▲
  *               │       NavRootPublisher       │                 │
  *               │                              │                 │
- *               │   unpublishes the old nav    │─ notes updates ─┘
+ *               │   unpublishes the old nav    │─ logs updates ──┘
  *               │  root's state and publishes  │
  *               │   the new nav root's state   │
  *               └───────────────┬──────────────┘
@@ -98,14 +98,14 @@ internal class NavRootEvents(
   @VisibleForTesting apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
-  private val selector = NavRootSelector(::note, NavRootPublisher(::note)::handle)
+  private val selector = NavRootSelector(::log, NavRootPublisher(::log)::handle)
 
   /** Weak, as `NavRootEvents` outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   /**
-   * An [IScopes] whose options [decisionLog] notes with. We retain a reference so we can continue
-   * to note even if no nav root is registered.
+   * An [IScopes] whose options [decisionLog] logs with. We retain a reference so we can continue to
+   * log even if no nav root is registered.
    */
   private var decisionLogScopes: IScopes? = null
 
@@ -204,17 +204,17 @@ internal class NavRootEvents(
     activities.getOrPut(this) { NavActivity(debugName) }
 
   /**
-   * Notes the line [line] builds in the [decisionLog], with the options of the scopes last
+   * Logs the line [line] builds in the [decisionLog], with the options of the scopes last
    * registered with.
    *
-   * Ignores what noting throws: the log calls the host app's logger, which must not keep nav state
+   * Ignores what logging throws: the log calls the host app's logger, which must not keep nav state
    * from being published.
    */
   @Suppress("TooGenericExceptionCaught")
-  private fun note(line: () -> String) {
+  private fun log(line: () -> String) {
     val scopes = decisionLogScopes ?: return
     try {
-      decisionLog.note(scopes.options, line)
+      decisionLog.log(scopes.options, line)
     } catch (t: Throwable) {
       ExceptionUtils.rethrowIfFatal(t)
     }

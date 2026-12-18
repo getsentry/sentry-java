@@ -197,9 +197,9 @@ throw.
 
 ## Decision log
 
-`NavRootSelector` and `NavRootPublisher` note each event in a `NavRootDecisionLog`. By default, `LoggerNavRootDecisionLog` logs each line at
+`NavRootSelector` and `NavRootPublisher` log each event in a `NavRootDecisionLog`. By default, `LoggerNavRootDecisionLog` logs each line at
 DEBUG level through the SDK's logger, so the log is in logcat whenever the SDK's `debug` option is on. The `NavRootDecisionLog` KDoc says
-what may be noted in it:
+what may be logged in it:
 
 ```
 Nav3 root: HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
@@ -221,14 +221,14 @@ The indented lines below it are what the publisher did about it:
 
 If the selected nav root isn't the published one, there was no scope to publish it to.
 
-`NavRootEvents` ignores what noting throws, since the log calls the host app's logger.
+`NavRootEvents` ignores what logging throws, since the log calls the host app's logger.
 
-### Golden transcripts
+### Golden tests
 
 `NavRootPublisherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and
-others) against the publisher and checks their decision logs against golden transcripts in `src/test/resources/nav-root-publisher-goldens`.
-A change to the policy fails these tests with a diff of what it changes. If the change is intended, regenerate the transcripts and review
-their diff as part of the change:
+others) against the publisher and checks their transcripts against the golden files in
+`src/test/resources/nav-root-publisher-golden-transcripts`. A change to the policy fails these tests with a diff of what it changes. If the
+change is intended, regenerate the golden files and review their diff as part of the change:
 
 ```
 ./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens
