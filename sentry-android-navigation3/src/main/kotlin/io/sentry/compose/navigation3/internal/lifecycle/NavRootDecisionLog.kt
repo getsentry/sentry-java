@@ -4,41 +4,45 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * The debug log of the nav root selection policy's decisions: what [NavRootSelector] made of each
- * event, and what [NavRootPublisher] changed in the scope because of it.
+ * Records the decisions of the nav root selection policy: each event that [NavRootSelector]
+ * handles, with the nav root selected after it, and each change that [NavRootPublisher] makes to
+ * the scope as a result.
  *
- * Its lines are a contract. The golden tests compare them line by line with the transcripts in
- * `src/test/resources/nav-root-publisher-goldens`, and the device check compares a device's lines
- * with the same transcripts (see the package's `TESTING.md`). So it only takes lines that follow
- * this policy.
+ * The golden tests compare the recorded lines, line by line, with the transcripts in
+ * `src/test/resources/nav-root-publisher-goldens`. The device check described in the package's
+ * `TESTING.md` compares a device's lines with the same transcripts. Every line must therefore
+ * follow the rules below.
  *
- * **What to note: the policy's decisions, and nothing else**
+ * **Permitted lines**
  *
- * 1. **An event line for each [NavEvent] the selector handles,** including one that changes
- *    nothing, so the log shows what the policy made of every event. Only [NavRootSelector] notes
- *    these, as `<event>; selected: <nav root, or no nav root> in <Activity, or no Activity>`.
- * 2. **An indented change line for each change the publisher makes to the scope** (`unpublish`,
- *    `publish`, or `retry`), under the event line that caused it, in the order it makes them. Only
- *    [NavRootPublisher] notes these. It notes each one just before the call, so the line is there
- *    even if the call throws, and notes what it asked for, not what came of it.
+ * The log contains two kinds of line, and no other class may add lines:
+ * 1. Event lines. [NavRootSelector] writes one for every [NavEvent] it handles, including events
+ *    that don't change the selection, in the format `<event>; selected: <nav root, or no nav root>
+ *    in <Activity, or no Activity>`.
+ * 2. Change lines. [NavRootPublisher] writes one indented line for each `unpublish`, `publish`, or
+ *    `retry` call it makes on a nav root's nav state, below the event line that caused it, in call
+ *    order. It writes the line before making the call, so that the line is recorded even if the
+ *    call throws. The line describes the request, not its outcome.
  *
- * **What not to note**
- * - **Warnings, errors, and misuse.** Log those through [SentryOptions.getLogger] at their level.
- * - **Nav data,** i.e., screen names, routes, route arguments, and nav contexts. They can hold user
- *   data, and this log ends up in logcat, which ends up in bug reports. Name nav roots and
- *   Activities only by class name and number, e.g., `HomeActivity#1`.
- * - **What the nav state does with a call,** e.g., whether a nav transaction started or was
+ * **Excluded content**
+ * - Warnings, errors, and reports of misuse. Log these through [SentryOptions.getLogger] at the
+ *   appropriate level.
+ * - Nav data: screen names, routes, route arguments, and nav contexts. These can contain user data,
+ *   and the log is written to logcat, which is often attached to bug reports. Identify nav roots
+ *   and Activities only by class name and registration number, e.g., `HomeActivity#1`.
+ * - The outcome of a call on a nav root's nav state, e.g., whether a nav transaction was started or
  *   dropped.
- * - **Anything that can differ between two runs of the same scenario,** e.g., timestamps,
- *   durations, hash codes, thread names, or object identities. A scenario must note the same lines
- *   on the JVM and on a device.
+ * - Values that can vary between runs of the same scenario, such as timestamps, durations, hash
+ *   codes, thread names, and object identities. A scenario must produce identical lines on the JVM
+ *   and on a device.
  *
- * **How to note**
- * - **Build the line in [note]'s `line`,** so that nothing is built while the line isn't kept.
- *   Implementations must call it only to keep its result.
- * - **Note one line per call,** never several in one string.
- * - **Treat a change to the lines as a change in behavior.** Regenerate the transcripts with
- *   `-Pnav3.updateGoldens`, review their diff, and check that a new line appears on a device too.
+ * **Requirements**
+ * - Callers build each line inside the `line` lambda passed to [note]. Implementations must invoke
+ *   `line` only if they keep its result, so that no line is built while it would be discarded.
+ * - Each call records exactly one line.
+ * - A change to the recorded lines is a change in behavior. Regenerate the transcripts with
+ *   `-Pnav3.updateGoldens`, review the diff, and confirm that any new line also appears on a
+ *   device.
  */
 internal fun interface NavRootDecisionLog {
 
