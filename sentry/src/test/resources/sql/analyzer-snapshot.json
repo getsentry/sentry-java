@@ -1,4 +1,12 @@
 {
+  "attribution": [
+    "The output for the cases of analyzer-cases.json adapted from OpenTelemetry derives from those cases; their source there names the origin.",
+    "Cases whose source is otel-java:... are adapted from OpenTelemetry Java Instrumentation; cases whose source is otel-dotnet:... are adapted from OpenTelemetry .NET Contrib.",
+    "Copyright The OpenTelemetry Authors.",
+    "Licensed under the Apache License, Version 2.0.",
+    "https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/2acd9a5f1153e725a3b80e9b90ad55b385576fe8/instrumentation-api-incubator/src/test/java/io/opentelemetry/instrumentation/api/incubator/semconv/db",
+    "https://github.com/open-telemetry/opentelemetry-dotnet-contrib/tree/4e3aba9ddf89f9accac004f44f32ebde335dd115/test/OpenTelemetry.Contrib.Shared.Tests"
+  ],
   "regenerate": "./gradlew :sentry:updateSqlAnalyzerSnapshot",
   "cases": {
     "literal.string.basic": {

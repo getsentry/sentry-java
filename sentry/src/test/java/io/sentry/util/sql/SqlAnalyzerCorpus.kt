@@ -22,17 +22,23 @@ internal object SqlAnalyzerCorpus {
     val secrets: List<String>,
   )
 
+  /** The file's cases and the license header of its adapted upstream cases. */
+  class Corpus(val attribution: List<String>, val cases: List<Case>)
+
+  fun readCases(): List<Case> = read().cases
+
   /**
    * Rejects anything that would silently weaken a case: unknown or missing keys, unknown dialects.
    */
-  fun readCases(): List<Case> {
+  fun read(): Corpus {
+    var attribution = emptyList<String>()
     val cases = mutableListOf<Case>()
     JsonObjectReader(InputStreamReader(resource(CASES), StandardCharsets.UTF_8)).use { reader ->
       reader.beginObject()
       while (reader.hasNext()) {
         when (val key = reader.nextName()) {
           // The license header of the adapted upstream cases: JSON has no comments.
-          "attribution" -> check(readStrings(reader, key).isNotEmpty())
+          "attribution" -> attribution = readStrings(reader, key)
           "cases" -> {
             reader.beginArray()
             while (reader.hasNext()) {
@@ -47,8 +53,9 @@ internal object SqlAnalyzerCorpus {
       }
       reader.endObject()
     }
+    check(attribution.isNotEmpty()) { "$CASES has no attribution" }
     check(cases.isNotEmpty()) { "$CASES has no cases" }
-    return cases
+    return Corpus(attribution, cases)
   }
 
   fun resource(name: String): InputStream =

@@ -17,23 +17,32 @@ import kotlin.test.Test
  *
  * `./gradlew :sentry:updateSqlAnalyzerSnapshot` runs this test with [UPDATE_PROPERTY] set to the
  * snapshot's source path, and it rewrites the file instead of comparing.
+ *
+ * The output for the cases adapted from OpenTelemetry derives from them, so the snapshot carries
+ * the corpus's attribution, after [ATTRIBUTION_LEAD]. The comparison covers it too.
  */
 class SqlQueryAnalyzerSnapshotTest {
 
   @Test
   fun `the analyzer output matches the snapshot`() {
+    val corpus = SqlAnalyzerCorpus.read()
+    val attribution = listOf(ATTRIBUTION_LEAD) + corpus.attribution
     val actual = LinkedHashMap<String, Output>()
-    for (case in SqlAnalyzerCorpus.readCases()) {
+    for (case in corpus.cases) {
       val query = SqlQueryAnalyzer.analyze(case.input, case.dbSystemName, Int.MAX_VALUE)
       actual[case.id] = Output(query.queryText, query.querySummary, query.storedProcedureName)
     }
 
     val target = System.getProperty(UPDATE_PROPERTY)
     if (target != null) {
-      File(target).writeText(write(actual), StandardCharsets.UTF_8)
+      File(target).writeText(write(attribution, actual), StandardCharsets.UTF_8)
       return
     }
-    val expected = read()
+    val snapshot = read()
+    assertWithMessage("attribution of %s differs from %s; run %s", SNAPSHOT, CASES, REGENERATE)
+      .that(snapshot.attribution)
+      .isEqualTo(attribution)
+    val expected = snapshot.outputs
     val changed =
       (actual.keys + expected.keys)
         .filter { actual[it] != expected[it] }
@@ -51,11 +60,16 @@ class SqlQueryAnalyzerSnapshotTest {
 
   private data class Output(val text: String?, val summary: String?, val storedProcedure: String?)
 
-  private fun write(outputs: Map<String, Output>): String {
+  private class Snapshot(val attribution: List<String>, val outputs: Map<String, Output>)
+
+  private fun write(attribution: List<String>, outputs: Map<String, Output>): String {
     val out = StringWriter()
     JsonWriter(out).use { writer ->
       writer.setIndent("  ")
       writer.beginObject()
+      writer.name("attribution").beginArray()
+      for (line in attribution) writer.value(line)
+      writer.endArray()
       writer.name("regenerate").value(REGENERATE)
       writer.name("cases").beginObject()
       for ((id, output) in outputs) {
@@ -71,7 +85,8 @@ class SqlQueryAnalyzerSnapshotTest {
     return out.toString() + "\n"
   }
 
-  private fun read(): Map<String, Output> {
+  private fun read(): Snapshot {
+    val attribution = mutableListOf<String>()
     val outputs = LinkedHashMap<String, Output>()
     JsonObjectReader(
         InputStreamReader(SqlAnalyzerCorpus.resource(SNAPSHOT), StandardCharsets.UTF_8),
@@ -80,6 +95,11 @@ class SqlQueryAnalyzerSnapshotTest {
         reader.beginObject()
         while (reader.hasNext()) {
           when (val key = reader.nextName()) {
+            "attribution" -> {
+              reader.beginArray()
+              while (reader.hasNext()) attribution += reader.nextString()
+              reader.endArray()
+            }
             "regenerate" -> reader.nextString()
             "cases" -> {
               reader.beginObject()
@@ -91,7 +111,7 @@ class SqlQueryAnalyzerSnapshotTest {
         }
         reader.endObject()
       }
-    return outputs
+    return Snapshot(attribution, outputs)
   }
 
   private fun readOutput(reader: JsonObjectReader): Output {
@@ -109,6 +129,10 @@ class SqlQueryAnalyzerSnapshotTest {
 
   private companion object {
     const val SNAPSHOT = "sql/analyzer-snapshot.json"
+    const val CASES = SqlAnalyzerCorpus.CASES
+    const val ATTRIBUTION_LEAD =
+      "The output for the cases of analyzer-cases.json adapted from OpenTelemetry derives from " +
+        "those cases; their source there names the origin."
     const val UPDATE_PROPERTY = "sentry.sql.analyzerSnapshot.update"
     const val REGENERATE = "./gradlew :sentry:updateSqlAnalyzerSnapshot"
     val FIELDS = setOf("text", "summary", "storedProcedure")

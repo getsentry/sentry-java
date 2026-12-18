@@ -75,8 +75,10 @@ Cases live in `sentry/src/test/resources/sql/analyzer-cases.json`, each with `id
 `otel-dotnet:<file>#<case>`).
 
 `analyzer-snapshot.json` is generated: it pins each case's output for
-`SqlQueryAnalyzerSnapshotTest`. After adding or changing a case, or changing the analyzer, run
-`./gradlew :sentry:updateSqlAnalyzerSnapshot` and review its diff like code.
+`SqlQueryAnalyzerSnapshotTest` and copies the corpus's `attribution` block, as the output of the
+adapted upstream cases derives from them. After adding or changing a case or that block, or
+changing the analyzer, run `./gradlew :sentry:updateSqlAnalyzerSnapshot` and review its diff like
+code.
 
 `known-leaks.txt` is a ratchet over secrets, one `<case id> <secret>` per line:
 `SqlQueryAnalyzerKnownLeakTest` fails on a leaking secret that is not listed and on a listed secret
