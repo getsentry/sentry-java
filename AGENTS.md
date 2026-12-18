@@ -21,6 +21,7 @@ rule file in `.cursor/rules/`:
 | `opentelemetry` | `sentry-opentelemetry-*`, agent vs agentless, span processing, sampling, context propagation |
 | `new_module` | Adding a new integration or sample module |
 | `e2e_tests` | End-to-end tests, `MockSentryServer`, integration test suites, the OpenTelemetry agent fixture |
+| `sql_sanitizing` | SQL query sanitizing (`SqlQueryAnalyzer`, `SqlSpanData`), syncing the vendored OpenTelemetry SQL grammar (`sync-otel-sql.sh`), the SQL leak corpus |
 
 Rules can be combined — a tracing scope issue may need both `scopes` and `opentelemetry`.
 There is no rule for Android profiling yet; read the `sentry-android-core` profiling code
