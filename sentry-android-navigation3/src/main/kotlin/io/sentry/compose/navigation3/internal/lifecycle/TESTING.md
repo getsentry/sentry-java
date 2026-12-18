@@ -2,8 +2,8 @@
 
 Our nav state publishing system is responsible for deciding which (single) `SentryNavEffect` may write to the globally shared `IScope` at
 any given time. This document describes how to verify that a change to that system works as intended. It covers the regressions tests that
-guard the system's current behavior (the "golden tests"), why a passing golden test might still be wrong following a policy change, and how
-to check a change against a device.
+guard the system's current behavior (the "golden tests"), how to check gold transcripts against actual device behavior, best practices, 
+and more. 
 
 The [README](README.md) describes the policy and its rationale in detail.
 
@@ -90,7 +90,7 @@ The check passes if the event lines and change lines match, in order. If they do
 order, or a line is logged differently on the JVM and on a device. If the event order is wrong, change the scenario's steps to the device's
 order, say in the scenario's description which API level the order was recorded on (e.g., "Recorded on API 37."), and regenerate the golden
 file. If the device check found a new kind of error, add it under
-[What each way of testing makes real](#what-each-way-of-testing-makes-real).
+[Event orders that scenarios must get right](#event-orders-that-scenarios-must-get-right).
 
 ## Making changes
 
@@ -122,40 +122,51 @@ lines are permitted. To change them:
    scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that skips one
    can pass for the wrong reason.
 
-## What each way of testing makes real
+## Event orders that scenarios must get right
 
-A scenario on the JVM (`NavStatePublishingGoldenTest`) writes each ordering fact below by hand, and a device makes each one real, for that
-device's API level. Robolectric with real Activities and Fragments falls between the two, as each fact says. Robolectric makes more of each
-component real, but the order *between* components, the riskiest part, still has to be written by hand. Only a device makes every fact real.
+A golden scenario's steps are an event order written by hand, so a scenario is only as accurate as its author's understanding of Android.
+This section lists the event orders that scenarios have gotten wrong, so that you know what to check when you write or review a scenario.
+Add an error to the matching subsection when a [device check](#device-check) finds a new kind, or add a subsection if no existing one
+matches.
 
-Under each fact are the errors that device checks have found in golden scenarios. Add an error when a device check finds a new kind.
+Each subsection covers one event order. It says what Android does, whether a Robolectric test with real Activities and Fragments would
+reproduce that order, and which errors device checks have found in scenarios. A JVM scenario reproduces none of these orders, and only a
+device reproduces all of them. Robolectric reproduces the order within each component, but the order *between* components, the riskiest
+part, still has to be written by hand.
 
-### When a composition's effects run
+### Composition timing
 
-Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the
-current dispatch. Robolectric makes this mostly real.
+Compose composes content once its view is attached to a window. `LifecycleRegistry` replays earlier events to a new observer only after the
+current dispatch, so a nav root registered during composition receives its earlier lifecycle events after its first back stack update.
 
-Errors found:
-
-- A scenario attached an effect after its lifecycle had replayed its events to the publisher. On a device, the first back stack update comes
-  first. Fragments added to a running Activity compose while their view is still `CREATED`, not after they start.
-
-### What `FragmentManager` does
-
-A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle. `FragmentManager` moves an Activity's Fragments
-through their lifecycles in the order they were added. Robolectric makes this real.
+Robolectric mostly reproduces this order.
 
 Errors found:
 
-- A scenario restarted a replaced Fragment's nav root on pop. On a device, the replaced Fragment's view is destroyed, and popping back
-  creates a new nav root.
+- A scenario attached an effect after the nav root's lifecycle had replayed its earlier events. On a device, the effect's first back stack
+  update comes first.
+- A scenario composed a Fragment added to a running Activity after the Fragment started. On a device, the Fragment composes while its view
+  is still `CREATED`.
+
+### Fragment lifecycles
+
+`FragmentManager` destroys a replaced Fragment's view, so popping back to the Fragment creates a new view lifecycle. `FragmentManager` also
+moves an Activity's Fragments through their lifecycles in the order the Fragments were added.
+
+Robolectric reproduces this order.
+
+Errors found:
+
+- A scenario restarted a replaced Fragment's nav root on pop. On a device, popping back creates a new nav root.
 - A scenario paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager` pauses, stops, starts, and
   resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
 
-### The order in which windows compose
+### Window composition order
 
-A dialog's window can compose before the content of the Fragment beneath it, and a recreated Activity can keep its window. Robolectric makes
-this unreliable, since it only approximates windows.
+A dialog's window can compose before the content of the Fragment beneath it. An Activity recreated in split screen keeps its window, so its
+content composes before the Activity resumes.
+
+Robolectric doesn't reproduce this order reliably, since it only approximates windows.
 
 Errors found:
 
@@ -164,25 +175,28 @@ Errors found:
 - Every scenario that recreated an Activity composed its content after the Activity resumed. On a device, entering split screen recreates
   the Activity in the same window, so its content composes while the Activity is still `CREATED`, and before a dialog over it.
 
-### How callbacks differ by API level
+### Callbacks by API level
 
-API 29 added pre- and post- callbacks, and reports an Activity's destruction after its Fragments are destroyed. A JVM scenario writes this
-by hand for each API level. Robolectric makes it real for the configured SDK level.
+API 29 added pre- and post- Activity lifecycle callbacks, and reports an Activity's destruction after its Fragments are destroyed.
 
-Errors found:
-
-- Scenarios ran only as below API 29. On API 29+, an Activity's destruction reaches the publisher after its Fragments' destruction, not
-  before.
-
-### System-driven transitions between Activities
-
-These include the order in which A pauses, B is created, and A stops, and a predictive back gesture starting the Activity beneath without
-resuming it. Robolectric leaves this to be written by hand, since you drive each Activity yourself.
+Robolectric reproduces the callbacks of its configured SDK level only.
 
 Errors found:
 
-- A predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again if the gesture is
-  cancelled.
+- Scenarios ran only with the callbacks of API levels below 29. On API 29+, an Activity's destruction reaches the publisher after its
+  Fragments' destruction, not before.
+
+### Transitions between Activities
+
+The system decides the order in which Activity A pauses, Activity B is created, and A stops. A predictive back gesture starts the Activity
+beneath without resuming it.
+
+Robolectric doesn't reproduce this order: a Robolectric test drives each Activity itself, so it writes the order by hand.
+
+Errors found:
+
+- A device check found that a predictive back gesture between Activities starts the Activity beneath without resuming it, and stops it again
+  if the gesture is cancelled.
 
 ## Limitations
 
