@@ -15,11 +15,15 @@ import io.sentry.SentryOptions
  * `TESTING.md`, compares the lines a device logs during the same flow with the same transcripts.
  * Every `line` must therefore follow the rules below.
  *
+ * **Permitted writers**
+ *
+ * Only [NavRootSelector] and [NavRootPublisher] may write `line`s. Other classes, including
+ * [NavRootEvents], which passes their lines to the decision log, must not write lines of
+ * their own.
+ *
  * **Permitted lines**
  *
- * The log contains two kinds of line. Only [NavRootSelector] and [NavRootPublisher] may write them.
- * Other classes, including [NavRootEvents], which passes their lines to the log, must not write
- * lines of their own.
+ * The log may only contain two kinds of `line`:
  *
  * 1. Event lines. [NavRootSelector] must write one for every [NavEvent] it handles, including
  *    events that don't change the selection, in the format `<event>; selected: <nav root, or no nav
