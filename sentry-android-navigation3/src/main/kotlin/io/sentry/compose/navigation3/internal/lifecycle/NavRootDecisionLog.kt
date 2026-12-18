@@ -8,12 +8,12 @@ import io.sentry.SentryOptions
  * handles, with the nav root selected after it, and each change that [NavRootPublisher] makes to
  * the scope as a result.
  *
- * The recorded lines are also the expected output of this package's regression tests (aka, "golden
+ * The recorded `line`s are also the expected output of this package's regression tests (aka, "golden
  * tests"). Each golden test runs a scenario, such as an Activity opening over another, and compares
  * the lines recorded during the test with a transcript stored in
  * `src/test/resources/nav-root-publisher-goldens`. A device check, described in the package's
  * `TESTING.md`, compares the lines a device logs during the same flow with the same transcripts.
- * Every line must therefore follow the rules below.
+ * Every `line` must therefore follow the rules below.
  *
  * **Permitted lines**
  *
