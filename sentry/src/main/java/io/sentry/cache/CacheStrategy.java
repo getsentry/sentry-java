@@ -222,7 +222,7 @@ abstract class CacheStrategy {
     return null;
   }
 
-  private @Nullable Session getFirstSession(final @NotNull SentryEnvelope envelope) {
+  final @Nullable Session getFirstSession(final @NotNull SentryEnvelope envelope) {
     for (final SentryEnvelopeItem item : envelope.getItems()) {
       if (!isSessionType(item)) {
         continue;

@@ -25,14 +25,17 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.cache.EnvelopeCache
 import io.sentry.exception.ExceptionMechanismException
+import io.sentry.hints.SessionStartHint
 import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
 import io.sentry.protocol.Mechanism
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.User
+import io.sentry.test.DeferredExecutorService
 import io.sentry.test.createTestScopes
 import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
+import io.sentry.util.HintUtils
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
@@ -460,6 +463,55 @@ class InternalSentrySdkTest {
 
     assertEquals(Session.State.Crashed, sessionRef.get().status)
     assertEquals(capturedSession.sessionId, sessionRef.get().sessionId)
+  }
+
+  @Test
+  fun `captureEnvelope deletes the crashed session and a delayed start cannot restore it`() {
+    val fixture = Fixture()
+    fixture.init(context)
+    val options = fixture.options
+    val current = EnvelopeCache.getCurrentSessionFile(options.cacheDirPath!!)
+    val start = Sentry.getCurrentScopes().scope.session!!.clone()
+    InternalSentrySdk.updateSessionForDroppedEventNonTerminating(true)
+    assertThat(current.exists()).isTrue()
+
+    fixture.captureEnvelopeWithEvent(fixture.createSentryEventWithUnhandledException())
+    assertThat(current.exists()).isFalse()
+    options.envelopeDiskCache.storeEnvelope(
+      SentryEnvelope.from(options.serializer, start, null),
+      HintUtils.createWithTypeCheckHint(SessionStartHint()),
+    )
+    assertThat(current.exists()).isFalse()
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `queued crash cleanup keeps the replacement session written before the delete runs`() {
+    val fixture = Fixture()
+    fixture.init(context)
+    val options = fixture.options
+    val current = EnvelopeCache.getCurrentSessionFile(options.cacheDirPath!!)
+    val executor = DeferredExecutorService()
+    val original = options.executorService
+    try {
+      options.executorService = executor
+      options.threadChecker = mock { on { isMainThread() }.thenReturn(true) }
+      InternalSentrySdk.updateSessionForDroppedEventNonTerminating(true)
+      fixture.captureEnvelopeWithEvent(fixture.createSentryEventWithUnhandledException(), true)
+      assertThat(current.exists()).isTrue()
+      val next = Sentry.getCurrentScopes().scope.session!!
+      options.envelopeDiskCache.storeEnvelope(
+        SentryEnvelope.from(options.serializer, next, null),
+        HintUtils.createWithTypeCheckHint(SessionStartHint()),
+      )
+      executor.runAll()
+
+      val saved =
+        current.bufferedReader().use { options.serializer.deserialize(it, Session::class.java)!! }
+      assertThat(saved.sessionId).isEqualTo(next.sessionId)
+    } finally {
+      options.executorService = original
+    }
   }
 
   @Test

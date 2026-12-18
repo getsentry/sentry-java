@@ -13,8 +13,6 @@ import io.sentry.HybridSdkApi;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryCrashLastRunState;
 import io.sentry.SentryEnvelope;
-import io.sentry.SentryEnvelopeItem;
-import io.sentry.SentryItemType;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.SentryUUID;
@@ -31,7 +29,6 @@ import io.sentry.util.Objects;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -126,12 +123,8 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     final File previousSessionFile = getPreviousSessionFile(directoryPath);
 
     if (HintUtils.hasType(hint, SessionEnd.class)) {
-      try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-        lastPersistedSessionId = null;
-        if (!currentSessionFile.delete()) {
-          options.getLogger().log(WARNING, "Current envelope doesn't exist.");
-        }
-      }
+      final @Nullable Session ended = getFirstSession(envelope);
+      deleteCurrentSessionFile(ended != null ? ended.getSessionId() : null);
     }
 
     if (HintUtils.hasType(hint, AbnormalExit.class)
@@ -141,7 +134,7 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
 
     if (HintUtils.hasType(hint, SessionStart.class)) {
       try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-        final @Nullable Session startingSession = readSessionFromEnvelope(envelope);
+        final @Nullable Session startingSession = getFirstSession(envelope);
         if (!isAlreadyPersisted(startingSession)) {
           movePreviousSession(currentSessionFile, previousSessionFile);
           if (startingSession != null) {
@@ -293,43 +286,32 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     }
   }
 
-  private @Nullable Session readSessionFromEnvelope(final @NotNull SentryEnvelope envelope) {
-    final Iterable<SentryEnvelopeItem> items = envelope.getItems();
-
-    // we know that an envelope with a SessionStart hint has a single item inside
-    if (items.iterator().hasNext()) {
-      final SentryEnvelopeItem item = items.iterator().next();
-
-      if (SentryItemType.Session.equals(item.getHeader().getType())) {
+  /** Deletes the ended session's file, or deletes unconditionally if the ID is unknown. */
+  @ApiStatus.Internal
+  public void deleteCurrentSessionFile(final @Nullable String endedSessionId) {
+    final File current = getCurrentSessionFile(directory.getFile().getAbsolutePath());
+    try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
+      // A hybrid write or a new SessionStart can overtake a queued delete.
+      if (endedSessionId != null) {
         try (final Reader reader =
-            new BufferedReader(
-                new InputStreamReader(new ByteArrayInputStream(item.getData()), UTF_8))) {
-          final Session session = serializer.getValue().deserialize(reader, Session.class);
-          if (session == null) {
-            options
-                .getLogger()
-                .log(
-                    SentryLevel.ERROR,
-                    "Item of type %s returned null by the parser.",
-                    item.getHeader().getType());
-          } else {
-            return session;
+            new BufferedReader(new InputStreamReader(new FileInputStream(current), UTF_8))) {
+          final @Nullable Session saved = serializer.getValue().deserialize(reader, Session.class);
+          final @Nullable String savedId = saved != null ? saved.getSessionId() : null;
+          if (savedId != null && !endedSessionId.equals(savedId)) {
+            return;
           }
-        } catch (Throwable e) {
-          options.getLogger().log(ERROR, "Item failed to process.", e);
+        } catch (FileNotFoundException e) {
+          return;
+        } catch (IOException e) {
+          options.getLogger().log(WARNING, e, "Unable to read the current session file.");
+          return;
         }
-      } else {
-        options
-            .getLogger()
-            .log(
-                INFO,
-                "Current envelope has a different envelope type %s",
-                item.getHeader().getType());
       }
-    } else {
-      options.getLogger().log(INFO, "Current envelope is empty.");
+      // Keep lastPersistedSessionId so a delayed SessionStart cannot recreate the deleted file.
+      if (!current.delete()) {
+        options.getLogger().log(WARNING, "Unable to delete the current session file.");
+      }
     }
-    return null;
   }
 
   /**

@@ -8,6 +8,8 @@ import io.sentry.ISerializer
 import io.sentry.NoOpLogger
 import io.sentry.SentryCrashLastRunState
 import io.sentry.SentryEnvelope
+import io.sentry.SentryEnvelopeHeader
+import io.sentry.SentryEnvelopeItem
 import io.sentry.SentryEvent
 import io.sentry.SentryOptions
 import io.sentry.SentryUUID
@@ -299,33 +301,66 @@ class EnvelopeCacheTest {
   }
 
   @Test
-  fun `SessionEnd deleting the persisted session lets the delayed SessionStart write it again`() {
+  fun `queued SessionEnd preserves the next session and its unhandled error`() {
     val cache = fixture.getSUT()
-    val sid = SentryUUID.generateSentryId()
-    val currentSessionFile = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
-    cache.persistCurrentSession(createSession(sessionId = sid))
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val serializer = fixture.options.serializer
+    val ended = createSession().apply { end() }
+    val live = createSession()
+    val delayedStart = live.clone()
 
-    // the previous session's end envelope is still queued and deletes the file the live session
-    // was just written to
-    val endedSession = createSession()
+    // The hybrid write bypasses both envelopes waiting on the transport thread.
+    live.recordNonTerminatingUnhandledError()
+    cache.persistCurrentSession(live)
     cache.storeEnvelope(
-      SentryEnvelope.from(fixture.options.serializer, endedSession, null),
+      SentryEnvelope.from(serializer, ended, null),
       HintUtils.createWithTypeCheckHint(SessionEndHint()),
     )
-    assertThat(currentSessionFile.exists()).isFalse()
-
-    val delayedStart = createSession(sessionId = sid)
     cache.storeEnvelope(
-      SentryEnvelope.from(fixture.options.serializer, delayedStart, null),
+      SentryEnvelope.from(serializer, delayedStart, null),
       HintUtils.createWithTypeCheckHint(SessionStartHint()),
     )
 
-    val persistedSession =
-      fixture.options.serializer.deserialize(
-        currentSessionFile.bufferedReader(),
-        Session::class.java,
-      )!!
-    assertThat(persistedSession.sessionId).isEqualTo(sid)
+    val saved = current.bufferedReader().use { serializer.deserialize(it, Session::class.java)!! }
+    assertThat(saved.sessionId).isEqualTo(live.sessionId)
+    assertThat(saved.hasNonTerminatingUnhandledError()).isTrue()
+  }
+
+  @Test
+  fun `crash envelope with event before session preserves another session on disk`() {
+    val cache = fixture.getSUT()
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val serializer = fixture.options.serializer
+    val other = createSession()
+    current.bufferedWriter().use { serializer.serialize(other, it) }
+    val envelope =
+      SentryEnvelope(
+        SentryEnvelopeHeader(),
+        listOf(
+          SentryEnvelopeItem.fromEvent(serializer, SentryEvent()),
+          SentryEnvelopeItem.fromSession(serializer, createSession()),
+        ),
+      )
+
+    cache.storeEnvelope(
+      envelope,
+      HintUtils.createWithTypeCheckHint(UncaughtExceptionHint(0, NoOpLogger.getInstance())),
+    )
+
+    val saved = current.bufferedReader().use { serializer.deserialize(it, Session::class.java)!! }
+    assertThat(saved.sessionId).isEqualTo(other.sessionId)
+  }
+
+  @Test
+  fun `SessionEnd without a session id still deletes the file`() {
+    val cache = fixture.getSUT()
+    cache.persistCurrentSession(createSession())
+    cache.storeEnvelope(
+      SentryEnvelope.from(fixture.options.serializer, createSession(sessionId = null), null),
+      HintUtils.createWithTypeCheckHint(SessionEndHint()),
+    )
+    assertThat(EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!).exists())
+      .isFalse()
   }
 
   @Test
