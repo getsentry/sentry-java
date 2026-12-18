@@ -108,6 +108,9 @@ internal interface CaptureStrategy {
           width,
           frameRate,
           bitRate,
+          // Unique per encoded file so segment renumbering or strategy handover cannot overwrite an
+          // unsent segment's video.
+          File(cache.replayCacheDir, "${SentryId()}.mp4"),
         ) ?: return ReplaySegment.Failed
 
       val (video, frameCount, videoDuration) = generatedVideo
