@@ -68,10 +68,11 @@ final class ANRWatchDog extends Thread {
 
   static @NotNull ANRWatchDog create(
       final @NotNull SentryAndroidOptions options,
+      final @NotNull MonotonicTicker monotonicTicker,
       final @NotNull ANRListener listener,
       final @NotNull Context context) {
     return new ANRWatchDog(
-        options.getMonotonicTicker(),
+        monotonicTicker,
         options.getAnrTimeoutIntervalMillis(),
         DEFAULT_POLLING_INTERVAL_MS,
         options.isAnrReportInDebug(),

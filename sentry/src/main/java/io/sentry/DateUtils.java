@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Utilities to deal with dates */
+@HybridSdkApi
 @ApiStatus.Internal
 @SuppressWarnings("JavaUtilDate")
 public final class DateUtils {
@@ -19,8 +20,11 @@ public final class DateUtils {
    * Get the current Date (UTC)
    *
    * @return the UTC Date
+   * @deprecated use {@code options.getEpochClock()}.
    */
-  @SuppressWarnings("JavaUtilDate")
+  @Deprecated
+  // Not @InlineMe: the replacement is options.getEpochClock(), not this method's body.
+  @SuppressWarnings({"JavaUtilDate", "InlineMeSuggester"})
   public static @NotNull Date getCurrentDateTime() {
     return new Date();
   }

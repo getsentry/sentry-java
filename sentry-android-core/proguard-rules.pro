@@ -1,13 +1,12 @@
 ##---------------Begin: proguard configuration for android-core  ----------
 
 ##---------------Begin: proguard configuration for androidx.core  ----------
--keep class androidx.core.app.FrameMetricsAggregator { <init>(...); }
--keep interface androidx.core.view.ScrollingView { *; }
+-keepnames class androidx.core.app.FrameMetricsAggregator
+-keepnames interface androidx.core.view.ScrollingView
 ##---------------End: proguard configuration for androidx.core  ----------
 
 ##---------------Begin: proguard configuration for androidx.lifecycle  ----------
--keep interface androidx.lifecycle.DefaultLifecycleObserver { *; }
--keep class androidx.lifecycle.ProcessLifecycleOwner { <init>(...); }
+-keepnames class androidx.lifecycle.ProcessLifecycleOwner
 ##---------------End: proguard configuration for androidx.lifecycle  ----------
 
 # To mitigate the issue on R8 site (https://issuetracker.google.com/issues/235733922)
@@ -36,6 +35,10 @@
 # keep the name of the class the presence check looks up, so it still finds it in minified apps
 -keepnames class androidx.webkit.ScriptHandler
 
+# AnrWarningResult was added in API 37 and is only used on API 37+, so apps that compile
+# against an older compileSdk don't have it in their android.jar
+-dontwarn android.app.AnrWarningResult
+
 # To ensure that stack traces is unambiguous
 # https://developer.android.com/studio/build/shrink-code#decode-stack-trace
 -keepattributes LineNumberTable,SourceFile
@@ -44,9 +47,6 @@
 # otherwise merge unrelated exception classes, causing the runtime type and retraced frames to
 # disagree. Unused Throwables may still be removed, and retained Throwables may still be obfuscated.
 -keep,allowshrinking,allowobfuscation class * extends java.lang.Throwable
-
-# Keep Classnames for integrations
--keepnames class * implements io.sentry.Integration
 
 # SentryClient logs the processor's class name when it throws
 -keepnames class io.sentry.android.core.ScreenshotEventProcessor
@@ -57,6 +57,7 @@
 -keep class * extends io.sentry.SentryOptions { *; }
 
 -keepnames class io.sentry.android.core.ApplicationNotResponding
+-keepnames class io.sentry.android.core.NonFatalAnr
 
 
 ##---------------End: proguard configuration for android-core  ----------

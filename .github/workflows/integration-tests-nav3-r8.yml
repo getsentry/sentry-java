@@ -1,0 +1,119 @@
+name: Nav3 Built-in Back Stack Mappers R8 Check
+
+# Verifies behavior of BackStackEntryMapper.SerialName and SerialNameAndProperties from
+# sentry-android-navigation3 in R8-minified builds on an emulator. Runs tests in:
+#
+#  - R8 full mode against the compile floor of kotlinx-serialization-core and its latest stable
+#    release; and
+#  - R8 compat mode against the compile floor.
+#
+# See sentry-android-integration-tests/nav3-built-in-mappers-r8-app/README.md.
+
+# Only runs for the paths below. Not a required check, so skipped runs don't block PRs. Catalog
+# filters match whole files, including changes to unrelated dependencies.
+on:
+  push:
+    branches:
+      - main
+    paths: &nav3-r8-paths
+      - 'sentry-android-navigation3/**'
+      - 'sentry-android-integration-tests/nav3-built-in-mappers-r8-app/**'
+      - 'sentry-android-integration-tests/nav3-built-in-mappers-r8-tests/**'
+      # The settings, build script, and properties of the build that produces the check's APKs.
+      - 'sentry-android-integration-tests/*.gradle.kts'
+      - 'sentry-android-integration-tests/*.properties'
+      - '.github/workflows/integration-tests-nav3-r8.yml'
+      # Build settings, R8 flags, build logic, the Gradle version, the version catalog
+      # (Kotlin, AGP and its R8, Compose, and Nav3), and the kotlinx.serialization versions.
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/wrapper/**'
+      - 'gradle/libs.versions.toml'
+      - 'gradle/kotlinx-serialization-versions.json'
+      - 'buildSrc/**'
+      - 'build-logic/**'
+      # Utilities the mappers use to handle exceptions and filter sensitive arguments.
+      - 'sentry/src/main/java/io/sentry/util/**'
+  pull_request:
+    paths: *nav3-r8-paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs on API 23, Nav3's minSdk, to verify that the minified app and its dependencies work on the
+  # oldest supported runtime.
+  check:
+    name: API 23, R8 ${{ matrix.r8-mode }} mode, kotlinx.serialization ${{ matrix.kotlinx }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - r8-mode: full
+            kotlinx: floor
+          - r8-mode: full
+            kotlinx: latestStable
+          # Compat mode keeps more than full mode, so it's only tested with the floor, where it
+          # changes the outcome for named companion objects (kotlinx.serialization's own R8 rules
+          # only cover them from 1.10.0 on).
+          - r8-mode: compat
+            kotlinx: floor
+    env:
+      APP_MODULE: nav3-built-in-mappers-r8-app
+      TESTS_MODULE: nav3-built-in-mappers-r8-tests
+      R8_FULL_MODE: ${{ matrix.r8-mode == 'full' }}
+      KOTLINX: ${{ matrix.kotlinx }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Build before the emulator starts, so that the build and the emulator don't compete for CPU and memory.
+      - name: Build APKs
+        run: ./gradlew -p sentry-android-integration-tests ":$APP_MODULE:assembleRelease" ":$TESTS_MODULE:assembleRelease" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
+
+      - name: Run check
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # pin@v2.38.0
+        with:
+          api-level: 23
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          disable-spellchecker: true
+          # A new API 23 emulator is still encrypting its storage when it reports that it booted, then
+          # restarts Android, which can interrupt a launch.
+          # More than 3072 MB puts memory above the 4 GB address, where this image's kernel corrupts it.
+          emulator-options: -memory 3072 -no-window -gpu auto -noaudio -no-boot-anim -camera-back none -no-snapshot-save -feature -EncryptUserData
+          script: ./gradlew -p sentry-android-integration-tests ":$TESTS_MODULE:connectedCheck" "-Pandroid.enableR8.fullMode=$R8_FULL_MODE" "-Pnav3CheckKotlinx=$KOTLINX"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-nav3-r8-${{ matrix.r8-mode }}-${{ matrix.kotlinx }}
+          path: |
+            sentry-android-integration-tests/${{ env.TESTS_MODULE }}/build/reports/androidTests/*
+            sentry-android-integration-tests/${{ env.TESTS_MODULE }}/build/outputs/androidTest-results/*
+          if-no-files-found: ignore

@@ -3,6 +3,7 @@ package io.sentry.asyncprofiler
 import com.google.common.truth.Truth.assertThat
 import io.sentry.ProfileLifecycle
 import io.sentry.Sentry
+import io.sentry.SentryOptions
 import io.sentry.test.MockSentryServer
 import io.sentry.test.initForTest
 import io.sentry.test.profileChunk
@@ -22,17 +23,33 @@ class ContinuousProfilerEndToEndTest {
 
   @Test
   fun `a transaction starts a profile whose chunk reaches Sentry`() {
-    initForTest {
-      it.dsn = server.dsn
-      it.tracesSampleRate = 1.0
-      it.profileSessionSampleRate = 1.0
-      it.profileLifecycle = ProfileLifecycle.TRACE
-      // The profiler rejects a traces path with a dot anywhere in it, which the module's absolute
-      // path can have.
-      it.profilingTracesDirPath =
-        "${System.getProperty("java.io.tmpdir")}/sentry-profiler-end-to-end-test"
-    }
+    initForTest { configure(it) }
 
+    assertProfileChunkReachesSentry()
+  }
+
+  @Test
+  fun `a profile chunk reaches Sentry after re-init with the same options`() {
+    val options = SentryOptions().also { configure(it) }
+    initForTest(options)
+    Sentry.close()
+    initForTest(options)
+
+    assertProfileChunkReachesSentry()
+  }
+
+  private fun configure(options: SentryOptions) {
+    options.dsn = server.dsn
+    options.tracesSampleRate = 1.0
+    options.profileSessionSampleRate = 1.0
+    options.profileLifecycle = ProfileLifecycle.TRACE
+    // The profiler rejects a traces path with a dot anywhere in it, which the module's absolute
+    // path can have.
+    options.profilingTracesDirPath =
+      "${System.getProperty("java.io.tmpdir")}/sentry-profiler-end-to-end-test"
+  }
+
+  private fun assertProfileChunkReachesSentry() {
     val transaction = Sentry.startTransaction("transaction name", "op")
     val span = transaction.startChild("child")
     Thread.sleep(100)

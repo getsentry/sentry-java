@@ -105,11 +105,11 @@ dependencies {
 }
 
 // Session Replay calls Compose internals, whose mangled JVM names change between Compose versions.
-// .github/workflows/replay-dependency-matrix.yml runs each version's task. The oldest entry pins
+// .github/workflows/android-integration-matrix.yml runs each version's task. The oldest entry pins
 // material3 and Coil 3 to versions that run on that Compose UI, because the catalog's need a newer
 // one.
 dependencyMatrix {
-  matrix(
+  androidUnitTests(
     name = "composeUi",
     groups =
       listOf(
@@ -122,7 +122,11 @@ dependencyMatrix {
   )
   // Compose image masking detects Coil's painter modifier by reflection, and Coil 3.1 changed it.
   // Coil 2 is a different artifact and package, so it's covered by the default unit tests instead.
-  matrix(name = "coil3", groups = listOf("io.coil-kt.coil3"), versionsFile = "coil3-versions.json")
+  androidUnitTests(
+    name = "coil3",
+    groups = listOf("io.coil-kt.coil3"),
+    versionsFile = "coil3-versions.json",
+  )
 }
 
 tasks.withType<Detekt>().configureEach {

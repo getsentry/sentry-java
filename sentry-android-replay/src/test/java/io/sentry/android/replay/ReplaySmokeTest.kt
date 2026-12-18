@@ -22,8 +22,6 @@ import io.sentry.SentryReplayEvent.ReplayType
 import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
-import io.sentry.transport.CurrentDateProvider
-import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
 import java.time.Duration
 import java.util.concurrent.Executors
@@ -90,13 +88,10 @@ class ReplaySmokeTest {
 
     private val recordingThread = Executors.newSingleThreadScheduledExecutor()
 
-    fun getSut(
-      context: Context,
-      dateProvider: ICurrentDateProvider = CurrentDateProvider.getInstance(),
-    ): ReplayIntegration =
+    fun getSut(context: Context): ReplayIntegration =
       ReplayIntegration(
         context,
-        dateProvider,
+        epochClock = null,
         recorderProvider = null,
         replayCaptureStrategyProvider = null,
         replayCacheProvider = null,
@@ -153,7 +148,7 @@ class ReplaySmokeTest {
         check {
           assertEquals(replay.replayId, it.replayId)
           assertEquals(ReplayType.SESSION, it.replayType)
-          assertEquals("0.mp4", it.videoFile?.name)
+          assertEquals("mp4", it.videoFile?.extension)
           assertEquals("replay_${replay.replayId}", it.videoFile?.parentFile?.name)
         },
         check {
@@ -206,7 +201,7 @@ class ReplaySmokeTest {
         check {
           assertEquals(replay.replayId, it.replayId)
           assertEquals(ReplayType.BUFFER, it.replayType)
-          assertEquals("0.mp4", it.videoFile?.name)
+          assertEquals("mp4", it.videoFile?.extension)
           assertEquals("replay_${replay.replayId}", it.videoFile?.parentFile?.name)
         },
         check {

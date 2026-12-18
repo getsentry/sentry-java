@@ -64,9 +64,7 @@ class ContinuousProfilerStub() : IContinuousProfiler {
     TODO("Not yet implemented")
   }
 
-  override fun close(isTerminating: Boolean) {
-    TODO("Not yet implemented")
-  }
+  override fun close(isTerminating: Boolean) = Unit
 
   override fun reevaluateSampling() {
     TODO("Not yet implemented")
