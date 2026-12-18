@@ -184,23 +184,32 @@ class EnvelopeSenderTest {
   }
 
   @Test
-  fun `processes crash envelopes before regular envelopes and invokes callback before regular ones`() {
+  fun `processes crash envelopes newest-first before regular envelopes and invokes callback after newest crash`() {
     val regular1 = File(tempDirectory.toFile(), "a-regular${EnvelopeCache.SUFFIX_ENVELOPE_FILE}")
     val regular2 = File(tempDirectory.toFile(), "z-regular${EnvelopeCache.SUFFIX_ENVELOPE_FILE}")
-    val crash1 =
+    val crashA =
       File(
         tempDirectory.toFile(),
-        "${EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE}1${EnvelopeCache.SUFFIX_ENVELOPE_FILE}",
+        "${EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE}a${EnvelopeCache.SUFFIX_ENVELOPE_FILE}",
       )
-    val crash2 =
+    val crashB =
       File(
         tempDirectory.toFile(),
-        "${EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE}2${EnvelopeCache.SUFFIX_ENVELOPE_FILE}",
+        "${EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE}b${EnvelopeCache.SUFFIX_ENVELOPE_FILE}",
+      )
+    val crashC =
+      File(
+        tempDirectory.toFile(),
+        "${EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE}c${EnvelopeCache.SUFFIX_ENVELOPE_FILE}",
       )
     regular1.writeText("regular1")
     regular2.writeText("regular2")
-    crash1.writeText("crash1")
-    crash2.writeText("crash2")
+    crashA.writeText("crash-a")
+    crashB.writeText("crash-b")
+    crashC.writeText("crash-c")
+    crashA.setLastModified(2_000L)
+    crashB.setLastModified(3_000L)
+    crashC.setLastModified(1_000L)
 
     val events = mutableListOf<String>()
     val callbackCount = AtomicInteger(0)
@@ -230,10 +239,11 @@ class EnvelopeSenderTest {
     sut.processDirectory(tempDirectory.toFile())
 
     assertThat(callbackCount.get()).isEqualTo(1)
-    assertThat(events).hasSize(5)
-    assertThat(events.subList(0, 2)).containsExactly("crash1", "crash2")
-    assertThat(events[2]).isEqualTo("CALLBACK")
-    assertThat(events.subList(3, 5)).containsExactly("regular1", "regular2")
+    assertThat(events).hasSize(6)
+    assertThat(events.subList(0, 4))
+      .containsExactly("crash-b", "CALLBACK", "crash-a", "crash-c")
+      .inOrder()
+    assertThat(events.subList(4, 6)).containsExactly("regular1", "regular2")
   }
 
   @Test

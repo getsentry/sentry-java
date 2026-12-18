@@ -10,6 +10,7 @@ import io.sentry.hints.SubmissionResult;
 import io.sentry.transport.RateLimiter;
 import io.sentry.util.HintUtils;
 import java.io.File;
+import java.util.Arrays;
 import java.util.Queue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -112,7 +113,7 @@ abstract class DirectoryProcessor {
         final Hint hint = HintUtils.createWithTypeCheckHint(cachedHint);
         processFile(file, hint);
 
-        if (i + 1 == priorityCount && !priorityCallbackInvoked) {
+        if (i < priorityCount && !priorityCallbackInvoked) {
           invokePriorityCallback();
           priorityCallbackInvoked = true;
         }
@@ -149,6 +150,12 @@ abstract class DirectoryProcessor {
         }
         priorityCount++;
       }
+    }
+    if (priorityCount > 1) {
+      // Send the newest priority file first when multiple offline crashes are queued so the
+      // latest startup crash has the best chance to finish within the startup flush timeout.
+      Arrays.sort(
+          files, 0, priorityCount, (f1, f2) -> Long.compare(f2.lastModified(), f1.lastModified()));
     }
     return priorityCount;
   }
