@@ -24,7 +24,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
- *               │               (see the NavEventTranslator KDoc for more details)
+ *               │               (see the NavEventSource KDoc for more details)
  *               ↓
  *         shared IScope
  * ```
@@ -46,8 +46,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * 1. Create a `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavEventTranslator] instance to all `NavScopes` whose effects must be
- *    coordinated (i.e., that target the same `IScope`).
+ * 2. Pass the same [NavEventSource] instance to all `NavScopes` whose effects must be coordinated
+ *    (i.e., that target the same `IScope`).
  *
  * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
  *
@@ -62,7 +62,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val eventTranslator: NavEventTranslator,
+  private val eventSource: NavEventSource,
 ) : INavScopes {
 
   override val options: SentryOptions
@@ -70,7 +70,7 @@ internal class NavScopes(
 
   private var attachedLifecycle: Lifecycle? = null
 
-  /** This instance's registration with [eventTranslator], while it's attached. */
+  /** This instance's registration with [eventSource], while it's attached. */
   private var registration: NavRootRegistration? = null
 
   private val stagedNavState = StagedNavState(delegate, onUnregistered = ::detach)
@@ -103,7 +103,7 @@ internal class NavScopes(
     }
 
     attachedLifecycle = incomingLifecycle
-    registration = eventTranslator.register(delegate, rootInfo, stagedNavState)
+    registration = eventSource.register(delegate, rootInfo, stagedNavState)
   }
 
   /**

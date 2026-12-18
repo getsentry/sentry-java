@@ -25,8 +25,8 @@ internal class NavRootPublisher(
 ) {
 
   /**
-   * The currently [registered][NavEventTranslator.register] nav roots, each with the nav state to
-   * be published while the root is selected.
+   * The currently [registered][NavEventSource.register] nav roots, each with the nav state to be
+   * published while the root is selected.
    */
   private val registeredNavRoots = mutableListOf<RegisteredNavRoot>()
 
@@ -35,7 +35,7 @@ internal class NavRootPublisher(
 
   fun handle(event: NavEvent, selectedRoot: NavRoot?) {
     when (event) {
-      // Roots are added via NavEventTranslator.register(), so we're careful not to update the
+      // Roots are added via NavEventSource.register(), so we're careful not to update the
       // shared IScope here. If updating the scope threw, register() would re-throw the exception
       // before returning a registration, preventing the caller from disposing the registration and
       // (wrongly) keeping it eligible for re-publishing. (Deferring reconciliation is safe because

@@ -796,7 +796,7 @@ class NavScopesTest {
   private class Fixture private constructor() {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val eventTranslator = NavEventTranslator()
+    val eventSource = NavEventSource()
     val logger = mock<ILogger>()
 
     /**
@@ -859,7 +859,7 @@ class NavScopesTest {
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
-    fun navScopes(): NavScopes = NavScopes(scopes, eventTranslator)
+    fun navScopes(): NavScopes = NavScopes(scopes, eventSource)
 
     fun lifecycle(state: Lifecycle.State = Lifecycle.State.CREATED): LifecycleRegistry =
       TestLifecycleOwner(state).also(lifecycleOwners::add).lifecycle

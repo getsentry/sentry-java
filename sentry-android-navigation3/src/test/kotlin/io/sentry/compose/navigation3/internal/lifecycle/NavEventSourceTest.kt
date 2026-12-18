@@ -27,14 +27,14 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Covers what [NavEventTranslator] does with each callback, including when one is missing or comes
+ * Covers what [NavEventSource] does with each callback, including when one is missing or comes
  * late, when there's no scope, and when the host app's code throws.
  *
  * [NavRootSelectorTest] covers the policy on its own, and [NavRootPublisherGoldenTest] covers whole
  * scenarios.
  */
 @Suppress("LargeClass")
-class NavEventTranslatorTest {
+class NavEventSourceTest {
 
   // region registration
 
@@ -44,7 +44,7 @@ class NavEventTranslatorTest {
     val owner = fixture.owner(DESTROYED)
 
     val registration =
-      fixture.eventTranslator.register(
+      fixture.eventSource.register(
         fixture.scopes,
         NavRootInfo(owner.lifecycle, activity = null, name = "root"),
         fixture.navState("root"),
@@ -1328,8 +1328,8 @@ class NavEventTranslatorTest {
      */
     var decisionLogThrows = false
 
-    val eventTranslator =
-      NavEventTranslator(
+    val eventSource =
+      NavEventSource(
         decisionLog = { _, line ->
           check(!decisionLogThrows) { "The host app's logger failed" }
           loggedLines += line()
@@ -1508,7 +1508,7 @@ class NavEventTranslatorTest {
     ): TestRegistration =
       TestRegistration(
         checkNotNull(
-          eventTranslator.register(scopes, NavRootInfo(owner.lifecycle, activity, name), navState),
+          eventSource.register(scopes, NavRootInfo(owner.lifecycle, activity, name), navState),
         ),
         navState,
       )

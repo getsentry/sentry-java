@@ -38,7 +38,7 @@ definition of "nav root".
 
 The policy is to publish the nav root the user is on. Three classes implement it:
 
-- `NavEventTranslator` turns Activity callbacks, nav root lifecycle events, and what `NavScopes` reports into plain `NavEvent`s, filling in
+- `NavEventSource` turns Activity callbacks, nav root lifecycle events, and what `NavScopes` reports into plain `NavEvent`s, filling in
   callbacks Android didn't send, and hands each one to `NavRootSelector`.
 - `NavRootSelector` interprets each event into facts about the host app's Activities and nav roots (what's resumed, and in which order the
   user got there), and selects the nav root the user is on from them: `selectedRoot`. It has no Android types, and recording decides
@@ -221,7 +221,7 @@ The indented lines below it are what the publisher did about it:
 
 If the selected nav root isn't the published one, there was no scope to publish it to.
 
-`NavEventTranslator` ignores what logging throws, since the log calls the host app's logger.
+`NavEventSource` ignores what logging throws, since the log calls the host app's logger.
 
 ### Golden tests
 

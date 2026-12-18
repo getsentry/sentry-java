@@ -161,8 +161,8 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val eventTranslator =
-    NavEventTranslator(
+  private val eventSource =
+    NavEventSource(
       apiLevel = apiLevel,
       decisionLog = { _, line ->
         val logged = line()
@@ -380,7 +380,7 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
      */
     fun attach() {
       registration =
-        eventTranslator.register(
+        eventSource.register(
           scopes,
           NavRootInfo(lifecycle, activity, name, isInDialogWindow),
           RecordedNavState(label),

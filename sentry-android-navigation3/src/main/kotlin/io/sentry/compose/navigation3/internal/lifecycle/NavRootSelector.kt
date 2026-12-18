@@ -3,7 +3,7 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import androidx.lifecycle.Lifecycle
 
 /**
- * Interprets the [NavEvent]s reported by [NavEventTranslator] into facts about the host app's
+ * Interprets the [NavEvent]s reported by [NavEventSource] into facts about the host app's
  * Activities and nav roots. It derives the [selectedRoot] from those facts, i.e., the nav root
  * eligible to publish its data to the globally shared `IScope` (roughly, the nav root the user is
  * currently on).

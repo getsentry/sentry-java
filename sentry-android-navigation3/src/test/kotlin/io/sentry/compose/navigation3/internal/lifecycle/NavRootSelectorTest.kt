@@ -221,7 +221,7 @@ class NavRootSelectorTest {
     }
 }
 
-// Helpers that send, for each fact a test sets up, the NavEvent that NavEventTranslator would send.
+// Helpers that send, for each fact a test sets up, the NavEvent that NavEventSource would send.
 // These helpers keep the names these tests used before the selector took events, e.g.,
 // onRootReady sends BackStackUpdated.
 

@@ -21,7 +21,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.IStagedNavState
-import io.sentry.compose.navigation3.internal.lifecycle.NavEventTranslator
+import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
@@ -442,7 +442,7 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val eventTranslator = NavEventTranslator()
+    val eventSource = NavEventSource()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =
@@ -480,7 +480,7 @@ class CoordinatedBackStackObserverTest {
       val navState = PublicationTrackingNavState()
       val other =
         checkNotNull(
-          eventTranslator.register(
+          eventSource.register(
             scopes,
             NavRootInfo(otherLifecycle, activity = null),
             navState,
@@ -503,7 +503,7 @@ class CoordinatedBackStackObserverTest {
             ForwardingBackStackEntryMapper {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
-          eventTranslator = eventTranslator,
+          eventSource = eventSource,
         )
         .apply { attach(NavRootInfo(lifecycle, activity = null)) }
 
