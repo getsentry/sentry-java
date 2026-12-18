@@ -23,8 +23,8 @@ import org.objectweb.asm.Opcodes
  *
  * `parameters_count` must match the parameters of the method descriptor, so a single entry cannot
  * be removed. The attribute goes away for the whole method instead, as soon as one of its entries
- * has no name. Methods whose entries all have a name, e.g. the canonical constructor of a record
- * or anything compiled with `-parameters`, keep the attribute and their names.
+ * has no name. Methods whose entries all have a name, e.g. the canonical constructor of a record or
+ * anything compiled with `-parameters`, keep the attribute and their names.
  */
 internal class StripMethodParameters : Action<Task> {
   override fun execute(task: Task) {

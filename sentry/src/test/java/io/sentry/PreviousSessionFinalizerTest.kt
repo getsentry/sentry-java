@@ -53,10 +53,10 @@ class PreviousSessionFinalizerTest {
         this.flushTimeoutMillis = flushTimeoutMillis
         this.sessionFlushTimeoutMillis = flushTimeoutMillis
         isEnableAutoSessionTracking = sessionTrackingEnabled
-        setEnvelopeDiskCache(EnvelopeCache.create(this))
-        if (!shouldAwait) {
-          (envelopeDiskCache as? EnvelopeCache)?.flushPreviousSession()
-        }
+      }
+      val cache = EnvelopeCache.create(options)
+      if (!shouldAwait) {
+        (cache as? EnvelopeCache)?.flushPreviousSession()
       }
       options.cacheDirPath?.let {
         sessionFile = EnvelopeCache.getPreviousSessionFile(it)
@@ -73,7 +73,7 @@ class PreviousSessionFinalizerTest {
           nativeCrashMarker.writeText(nativeCrashTimestamp.toString())
         }
       }
-      return PreviousSessionFinalizer(options, scopes)
+      return PreviousSessionFinalizer(options, scopes, cache, options.serializer)
     }
 
     fun sessionFromEnvelope(envelope: SentryEnvelope): Session {

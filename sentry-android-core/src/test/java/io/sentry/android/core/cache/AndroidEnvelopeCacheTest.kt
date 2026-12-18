@@ -1,5 +1,6 @@
 package io.sentry.android.core.cache
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.sentry.DateUtils
 import io.sentry.Hint
@@ -16,13 +17,17 @@ import io.sentry.UncaughtExceptionHandlerIntegration.UncaughtExceptionHint
 import io.sentry.android.core.AnrV2Integration.AnrV2Hint
 import io.sentry.android.core.MemoryLimiterIntegration.MemoryLimiterHint
 import io.sentry.android.core.SentryAndroidOptions
+import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.cache.EnvelopeCache
-import io.sentry.transport.ICurrentDateProvider
+import io.sentry.time.Stopwatch
+import io.sentry.time.TestMonotonicTicker
 import io.sentry.util.HintUtils
 import java.io.File
 import java.lang.IllegalArgumentException
+import java.time.Duration
 import java.util.Date
+import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,26 +35,28 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.same
 import org.mockito.kotlin.whenever
+import org.robolectric.shadows.ShadowSystemClock
 
+@RunWith(AndroidJUnit4::class)
 class AndroidEnvelopeCacheTest {
   @get:Rule val tmpDir = TemporaryFolder()
 
   private class Fixture {
     val envelope = mock<SentryEnvelope> { whenever(it.header).thenReturn(mock()) }
     val options = SentryAndroidOptions()
-    val dateProvider = mock<ICurrentDateProvider>()
+    val ticker = TestMonotonicTicker()
     lateinit var startupCrashMarkerFile: File
     lateinit var lastReportedAnrFile: File
     lateinit var lastReportedMemoryLimiterFile: File
 
     fun getSut(
       dir: TemporaryFolder,
-      appStartMillis: Long? = null,
-      currentTimeMillis: Long? = null,
+      sdkInitStarted: Boolean = false,
       optionsCallback: ((SentryOptions) -> Unit)? = null,
     ): AndroidEnvelopeCache {
       options.cacheDirPath = dir.newFolder("sentry-cache").absolutePath
@@ -62,17 +69,11 @@ class AndroidEnvelopeCacheTest {
       lastReportedMemoryLimiterFile =
         File(options.cacheDirPath!!, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT)
 
-      if (appStartMillis != null) {
-        AppStartMetrics.getInstance().apply {
-          appStartTimeSpan.setStartedAt(appStartMillis)
-          sdkInitTimeSpan.setStartedAt(appStartMillis)
-        }
-      }
-      if (currentTimeMillis != null) {
-        whenever(dateProvider.currentTimeMillis).thenReturn(currentTimeMillis)
+      if (sdkInitStarted) {
+        AppStartMetrics.getInstance().setSdkInitStopwatch(Stopwatch.started(ticker))
       }
 
-      return AndroidEnvelopeCache(options, dateProvider)
+      return AndroidEnvelopeCache(options)
     }
   }
 
@@ -93,7 +94,7 @@ class AndroidEnvelopeCacheTest {
   }
 
   @Test
-  fun `when startup time is null, does not write startup crash file`() {
+  fun `when sdk init has not started, does not write startup crash file`() {
     val cache = fixture.getSut(tmpDir)
 
     val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
@@ -104,7 +105,21 @@ class AndroidEnvelopeCacheTest {
 
   @Test
   fun `when time since sdk init is more than duration threshold, does not write startup crash file`() {
-    val cache = fixture.getSut(dir = tmpDir, appStartMillis = 1000L, currentTimeMillis = 5000L)
+    val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
+    fixture.ticker.advance(4, SECONDS)
+
+    val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
+    cache.storeEnvelope(fixture.envelope, hints)
+
+    assertFalse(fixture.startupCrashMarkerFile.exists())
+  }
+
+  @Test
+  fun `when the device slept through the threshold since sdk init, does not write startup crash file`() {
+    val cache = fixture.getSut(dir = tmpDir)
+    AppStartMetrics.getInstance()
+      .setSdkInitStopwatch(Stopwatch.started(AndroidMonotonicTicker.getInstance()))
+    ShadowSystemClock.simulateDeepSleep(Duration.ofHours(5))
 
     val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
     cache.storeEnvelope(fixture.envelope, hints)
@@ -114,7 +129,8 @@ class AndroidEnvelopeCacheTest {
 
   @Test
   fun `when outbox dir is not set, does not write startup crash file`() {
-    val cache = fixture.getSut(dir = tmpDir, appStartMillis = 1000L, currentTimeMillis = 2000L)
+    val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
+    fixture.ticker.advance(1, SECONDS)
 
     fixture.options.cacheDirPath = null
 
@@ -126,7 +142,8 @@ class AndroidEnvelopeCacheTest {
 
   @Test
   fun `when time since sdk init is less than duration threshold, writes startup crash file`() {
-    val cache = fixture.getSut(dir = tmpDir, appStartMillis = 1000L, currentTimeMillis = 2000L)
+    val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
+    fixture.ticker.advance(1, SECONDS)
 
     val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
     cache.storeEnvelope(fixture.envelope, hints)
@@ -136,7 +153,8 @@ class AndroidEnvelopeCacheTest {
 
   @Test
   fun `creates outbox dir when writing startup crash file and dir does not exist yet`() {
-    val cache = fixture.getSut(dir = tmpDir, appStartMillis = 1000L, currentTimeMillis = 2000L)
+    val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
+    fixture.ticker.advance(1, SECONDS)
 
     val outboxDir = File(fixture.options.outboxPath!!)
     assertTrue(outboxDir.deleteRecursively())

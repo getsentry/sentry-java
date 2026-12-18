@@ -123,9 +123,10 @@
       android:exported="false"
       android:theme="@style/AppTheme.Main" />
 
+    <!-- Exported so adb can start performance runs, in release builds too. See Nav3PerformanceLaunch. -->
     <activity
       android:name=".navigation.nav3.Nav3Activity"
-      android:exported="false"
+      android:exported="true"
       android:screenOrientation="portrait"
       android:theme="@style/AppTheme.Main" />
 
@@ -318,11 +319,6 @@
       android:name="io.sentry.attach-view-hierarchy"
       android:value="true" />
 
-    <!--    how to enable the send default pii-->
-    <meta-data
-      android:name="io.sentry.send-default-pii"
-      android:value="true" />
-
     <!--    how to disable sentry -->
     <!--    <meta-data android:name="io.sentry.enabled" android:value="false" /> -->
 
@@ -374,6 +370,9 @@
       android:value="true" />
     <meta-data
       android:name="io.sentry.anr.profiling.sample-rate"
+      android:value="1.0" />
+    <meta-data
+      android:name="io.sentry.anr.non-fatal.sample-rate"
       android:value="1.0" />
     <meta-data
       android:name="io.sentry.anr.enable-fingerprinting"

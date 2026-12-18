@@ -1,17 +1,12 @@
 ##---------------Begin: proguard configuration for android-core  ----------
 
 ##---------------Begin: proguard configuration for androidx.core  ----------
--keep interface androidx.core.view.ScrollingView { *; }
+-keepnames interface androidx.core.view.ScrollingView
 ##---------------End: proguard configuration for androidx.core  ----------
 
 ##---------------Begin: proguard configuration for androidx.lifecycle  ----------
--keep interface androidx.lifecycle.DefaultLifecycleObserver { *; }
--keep class androidx.lifecycle.ProcessLifecycleOwner { <init>(...); }
+-keepnames class androidx.lifecycle.ProcessLifecycleOwner
 ##---------------End: proguard configuration for androidx.lifecycle  ----------
-
-# To mitigate the issue on R8 site (https://issuetracker.google.com/issues/235733922)
-# which comes through AGP 7.3.0-betaX and 7.4.0-alphaX
--keepclassmembers enum io.sentry.** { *; }
 
 # To filter out io.sentry frames from stacktraces
 -keeppackagenames io.sentry.**
@@ -44,29 +39,15 @@
 # disagree. Unused Throwables may still be removed, and retained Throwables may still be obfuscated.
 -keep,allowshrinking,allowobfuscation class * extends java.lang.Throwable
 
-# Keep Classnames for integrations
--keepnames class * implements io.sentry.Integration
-
--dontwarn io.sentry.apollo.SentryApolloInterceptor
--keepnames class io.sentry.apollo.SentryApolloInterceptor
-
--dontwarn io.sentry.apollo3.SentryApollo3HttpInterceptor
--keepnames class io.sentry.apollo3.SentryApollo3HttpInterceptor
-
--dontwarn io.sentry.android.okhttp.SentryOkHttpInterceptor
--keepnames class io.sentry.android.okhttp.SentryOkHttpInterceptor
-
--dontwarn io.sentry.android.navigation.SentryNavigationListener
--keepnames class io.sentry.android.navigation.SentryNavigationListener
-
+# SentryClient logs the processor's class name when it throws
 -keepnames class io.sentry.android.core.ScreenshotEventProcessor
 -keepnames class io.sentry.android.core.ViewHierarchyEventProcessor
 
-# Keep any custom option classes like SentryAndroidOptions, as they're loaded via reflection
-# Also keep method names, as they're e.g. used by native via JNI calls
--keep class * extends io.sentry.SentryOptions { *; }
+# Sentry.init() checks this class by name, and OptionsContainer.create() instantiates it reflectively
+-keep class io.sentry.android.core.SentryAndroidOptions { public <init>(); }
 
 -keepnames class io.sentry.android.core.ApplicationNotResponding
+-keepnames class io.sentry.android.core.NonFatalAnr
 
 
 ##---------------End: proguard configuration for android-core  ----------

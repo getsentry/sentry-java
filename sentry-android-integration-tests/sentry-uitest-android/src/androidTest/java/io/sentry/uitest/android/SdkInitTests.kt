@@ -31,12 +31,14 @@ class SdkInitTests : BaseUiTest() {
     initSentry(false) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
     val transaction = Sentry.startTransaction("e2etests", "testInit")
     val sampleScenario = launchActivity<EmptyActivity>()
     initSentry(false) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
     transaction.finish()
     sampleScenario.moveToState(Lifecycle.State.DESTROYED)
@@ -51,6 +53,7 @@ class SdkInitTests : BaseUiTest() {
     initSentry(true) {
       it.tracesSampleRate = 1.0
       it.profilesSampleRate = 1.0
+      it.isEnableLegacyProfiling = true
       // We use the same executorService before and after closing the SDK
       it.executorService = options.executorService
       it.isDebug = true
@@ -61,6 +64,7 @@ class SdkInitTests : BaseUiTest() {
     initSentry(true) {
       it.tracesSampleRate = 1.0
       it.profilesSampleRate = 1.0
+      it.isEnableLegacyProfiling = true
       // We use the same executorService before and after closing the SDK
       it.executorService = options.executorService
       it.isDebug = true
@@ -125,6 +129,7 @@ class SdkInitTests : BaseUiTest() {
     initSentry(true) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
     val afterRestart = System.currentTimeMillis()
     val restartMs = afterRestart - beforeRestart
@@ -171,6 +176,7 @@ class SdkInitTests : BaseUiTest() {
     initSentry(true) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
     val afterRestart = System.currentTimeMillis()
     val restartMs = afterRestart - beforeRestart
@@ -225,6 +231,7 @@ class SdkInitTests : BaseUiTest() {
       initSentry(false) { options: SentryAndroidOptions ->
         options.tracesSampleRate = 1.0
         options.profilesSampleRate = 1.0
+        options.isEnableLegacyProfiling = true
       }
     }
     activityScenario.moveToState(Lifecycle.State.DESTROYED)
@@ -245,6 +252,7 @@ class SdkInitTests : BaseUiTest() {
         initSentry(false) { options: SentryAndroidOptions ->
           options.tracesSampleRate = 1.0
           options.profilesSampleRate = 1.0
+          options.isEnableLegacyProfiling = true
         }
         initLatch.countDown()
       }

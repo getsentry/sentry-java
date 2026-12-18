@@ -15,7 +15,6 @@ import io.sentry.protocol.Feedback
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.SentryTransaction
 import io.sentry.protocol.User
-import io.sentry.test.DeferredExecutorService
 import io.sentry.test.callMethod
 import io.sentry.test.createSentryClientMock
 import io.sentry.test.createTestScopes
@@ -47,6 +46,7 @@ import org.mockito.kotlin.check
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -1961,8 +1961,7 @@ class ScopesTest {
   }
 
   @Test
-  fun `Scopes should close the sentry executor processor, profiler and performance collector on close call`() {
-    val executor = mock<ISentryExecutorService>()
+  fun `Scopes should close the processor, profiler and performance collector on close call`() {
     val profiler = mock<ITransactionProfiler>()
     val backpressureMonitorMock = mock<IBackpressureMonitor>()
     val continuousProfiler = mock<IContinuousProfiler>()
@@ -1971,7 +1970,6 @@ class ScopesTest {
       SentryOptions().apply {
         dsn = "https://key@sentry.io/proj"
         cacheDirPath = file.absolutePath
-        executorService = executor
         setTransactionProfiler(profiler)
         compositePerformanceCollector = performanceCollector
         setContinuousProfiler(continuousProfiler)
@@ -1981,38 +1979,51 @@ class ScopesTest {
     val sut = createScopes(options)
     sut.close()
     verify(backpressureMonitorMock).close()
-    verify(executor).close(any())
     verify(profiler).close()
     verify(continuousProfiler).close(eq(true))
     verify(performanceCollector).close()
   }
 
   @Test
-  fun `Scopes with isRestarting true should close the sentry executor in the background`() {
-    val executor = spy(DeferredExecutorService())
-    val options =
-      SentryOptions().apply {
-        dsn = "https://key@sentry.io/proj"
-        executorService = executor
-      }
-    val sut = createScopes(options)
-    sut.close(true)
-    verify(executor, never()).close(any())
-    executor.runAll()
-    verify(executor).close(any())
-  }
-
-  @Test
-  fun `Scopes with isRestarting false should close the sentry executor in the background`() {
+  fun `Scopes close shuts down the executor before the client`() {
     val executor = mock<ISentryExecutorService>()
     val options =
       SentryOptions().apply {
         dsn = "https://key@sentry.io/proj"
         executorService = executor
       }
-    val sut = createScopes(options)
-    sut.close(false)
-    verify(executor).close(any())
+    val client = createSentryClientMock()
+    val sut = createTestScopes(options).also { it.bindClient(client) }
+
+    sut.close()
+
+    val inOrder = inOrder(executor, client)
+    inOrder.verify(executor).close(any())
+    inOrder.verify(client).close(eq(false))
+  }
+
+  @Test
+  fun `closing a Scopes built outside Sentry init leaves the SDK's executor running`() {
+    val sdkExecutor = mock<ISentryExecutorService>()
+    initForTest {
+      it.dsn = "https://key@sentry.io/proj"
+      it.executorService = sdkExecutor
+    }
+    val ownExecutor = mock<ISentryExecutorService>()
+    val ownOptions =
+      SentryOptions().apply {
+        dsn = "https://key@sentry.io/proj"
+        executorService = ownExecutor
+      }
+    val sut =
+      Scopes(Scope(ownOptions), Scope(ownOptions), Scope(ownOptions), "test").also {
+        it.bindClient(createSentryClientMock())
+      }
+
+    sut.close()
+
+    verify(ownExecutor).close(any())
+    verify(sdkExecutor, never()).close(any())
   }
 
   @Test
@@ -3091,46 +3102,7 @@ class ScopesTest {
   }
 
   @Test
-  fun `adds user fields to log attributes if sendDefaultPii is true`() {
-    val (sut, mockClient) =
-      getEnabledScopes {
-        it.distinctId = "distinctId"
-        it.isSendDefaultPii = true
-      }
-
-    sut.configureScope { scope ->
-      scope.user =
-        User().also {
-          it.id = "usrid"
-          it.username = "usrname"
-          it.email = "user@sentry.io"
-        }
-    }
-    sut.logger().log(SentryLogLevel.WARN, "log message")
-
-    verify(mockClient)
-      .captureLog(
-        check {
-          assertEquals("log message", it.body)
-
-          val userId = it.attributes?.get("user.id")!!
-          assertEquals("usrid", userId.value)
-          assertEquals("string", userId.type)
-
-          val userName = it.attributes?.get("user.name")!!
-          assertEquals("usrname", userName.value)
-          assertEquals("string", userName.type)
-
-          val userEmail = it.attributes?.get("user.email")!!
-          assertEquals("user@sentry.io", userEmail.value)
-          assertEquals("string", userEmail.type)
-        },
-        anyOrNull(),
-      )
-  }
-
-  @Test
-  fun `adds user fields to log attributes even if sendDefaultPii is false`() {
+  fun `adds user fields to log attributes`() {
     val (sut, mockClient) =
       getEnabledScopes {
         it.distinctId = "distinctId"
@@ -3212,11 +3184,7 @@ class ScopesTest {
 
   @Test
   fun `missing user fields do not break attributes`() {
-    val (sut, mockClient) =
-      getEnabledScopes {
-        it.isSendDefaultPii = true
-        it.distinctId = "distinctId"
-      }
+    val (sut, mockClient) = getEnabledScopes { it.distinctId = "distinctId" }
 
     sut.configureScope { scope -> scope.user = User() }
     sut.logger().log(SentryLogLevel.WARN, "log message")
@@ -4094,47 +4062,7 @@ class ScopesTest {
   }
 
   @Test
-  fun `adds user fields to metric attributes if sendDefaultPii is true`() {
-    val (sut, mockClient) =
-      getEnabledScopes {
-        it.distinctId = "distinctId"
-        it.isSendDefaultPii = true
-      }
-
-    sut.configureScope { scope ->
-      scope.user =
-        User().also {
-          it.id = "usrid"
-          it.username = "usrname"
-          it.email = "user@sentry.io"
-        }
-    }
-    sut.metrics().count("metric name")
-
-    verify(mockClient)
-      .captureMetric(
-        check {
-          assertEquals("metric name", it.name)
-
-          val userId = it.attributes?.get("user.id")!!
-          assertEquals("usrid", userId.value)
-          assertEquals("string", userId.type)
-
-          val userName = it.attributes?.get("user.name")!!
-          assertEquals("usrname", userName.value)
-          assertEquals("string", userName.type)
-
-          val userEmail = it.attributes?.get("user.email")!!
-          assertEquals("user@sentry.io", userEmail.value)
-          assertEquals("string", userEmail.type)
-        },
-        anyOrNull(),
-        anyOrNull(),
-      )
-  }
-
-  @Test
-  fun `adds user fields to metric attributes even if sendDefaultPii is false`() {
+  fun `adds user fields to metric attributes`() {
     val (sut, mockClient) = getEnabledScopes { it.distinctId = "distinctId" }
 
     sut.configureScope { scope ->
@@ -4210,11 +4138,7 @@ class ScopesTest {
 
   @Test
   fun `missing user fields do not break attributes for metrics`() {
-    val (sut, mockClient) =
-      getEnabledScopes {
-        it.isSendDefaultPii = true
-        it.distinctId = "distinctId"
-      }
+    val (sut, mockClient) = getEnabledScopes { it.distinctId = "distinctId" }
 
     sut.configureScope { scope -> scope.user = User() }
     sut.metrics().count("metric name")

@@ -1,7 +1,6 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import org.jetbrains.dokka.gradle.DokkaTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
@@ -17,28 +16,17 @@ plugins {
   id("io.sentry.publish.multiplatform")
   id("io.sentry.api-validation")
   id("io.sentry.robolectric")
+  id("io.sentry.dependency-matrix")
 }
 
 kotlin {
   explicitApi()
 
   androidTarget {
-    compilerOptions {
-      jvmTarget.set(JvmTarget.JVM_11)
-      apiVersion.set(KotlinVersion.KOTLIN_1_9)
-      languageVersion.set(KotlinVersion.KOTLIN_1_9)
-    }
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
     publishLibraryVariants("release")
   }
-  jvm("desktop") {
-    compilerOptions {
-      jvmTarget.set(JvmTarget.JVM_11)
-      apiVersion.set(KotlinVersion.KOTLIN_1_9)
-      languageVersion.set(KotlinVersion.KOTLIN_1_9)
-    }
-  }
-
-  coreLibrariesVersion = "1.8"
+  jvm("desktop") { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }
 
   sourceSets.all {
     // Allow all experimental APIs, since MPP projects are themselves experimental
@@ -49,12 +37,6 @@ kotlin {
   }
 
   sourceSets {
-    getByName("commonMain") {
-      compilerOptions {
-        apiVersion.set(KotlinVersion.KOTLIN_1_9)
-        languageVersion.set(KotlinVersion.KOTLIN_1_9)
-      }
-    }
     getByName("androidMain") {
       dependencies {
         api(projects.sentry)
@@ -128,6 +110,22 @@ android {
   androidComponents.beforeVariants {
     it.enable = !Config.Android.shouldSkipDebugVariant(it.buildType)
   }
+}
+
+// The gesture and view hierarchy integrations read Compose internals, which change between Compose
+// versions. .github/workflows/android-integration-matrix.yml runs each version's task.
+dependencyMatrix {
+  androidUnitTests(
+    name = "composeUi",
+    groups =
+      listOf(
+        "androidx.compose.ui",
+        "androidx.compose.foundation",
+        "androidx.compose.animation",
+        "androidx.compose.runtime",
+      ),
+    versionsFile = "compose-ui-versions.json",
+  )
 }
 
 // The default detekt source set is src/{main,test}, which doesn't exist in a multiplatform module.

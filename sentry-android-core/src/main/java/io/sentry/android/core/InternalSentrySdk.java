@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import io.sentry.DateUtils;
+import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.IScope;
 import io.sentry.IScopes;
@@ -16,6 +17,7 @@ import io.sentry.ObjectWriter;
 import io.sentry.PropagationContext;
 import io.sentry.ScopeType;
 import io.sentry.ScopesAdapter;
+import io.sentry.Sentry;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryEvent;
@@ -26,6 +28,9 @@ import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.App;
 import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
@@ -48,8 +53,32 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Sentry SDK internal API methods meant for being used by the Sentry Hybrid SDKs. */
+@HybridSdkApi
 @ApiStatus.Internal
 public final class InternalSentrySdk {
+
+  /** Configures both the options and the internal services a hybrid SDK may set. */
+  public interface OptionsAndServicesConfiguration {
+    void configure(
+        @NotNull SentryAndroidOptions options,
+        @NotNull InternalServices.HybridSdkServices services);
+  }
+
+  /**
+   * Like {@link SentryAndroid#init(Context, ILogger, Sentry.OptionsConfiguration)}, but also lets
+   * the hybrid SDK set the SDK's internal services.
+   */
+  public static void init(
+      final @NotNull Context context,
+      final @NotNull ILogger logger,
+      final @NotNull OptionsAndServicesConfiguration configuration) {
+    SentryAndroid.init(context, logger, configuration);
+  }
+
+  /** The SDK's internal services, or {@code null} before init and after close. */
+  public static @Nullable InternalServices getInternalServices() {
+    return InternalServices.getCurrent();
+  }
 
   /**
    * Returns a copy of the current scopes's topmost scope, or null in case the scopes is disabled.
@@ -180,7 +209,7 @@ public final class InternalSentrySdk {
     }
 
     try {
-      final @NotNull ISerializer serializer = options.getSerializer();
+      final @NotNull ISerializer serializer = LegacyOptionsBridge.serializerOf(options);
       final @NotNull EnvelopeEventState eventState = eventStateOf(envelope, serializer);
 
       final @NotNull List<SentryEnvelopeItem> envelopeItems = new ArrayList<>();
@@ -258,7 +287,7 @@ public final class InternalSentrySdk {
 
     final @NotNull EnvelopeEventState eventState;
     try {
-      eventState = eventStateOf(envelope, options.getSerializer());
+      eventState = eventStateOf(envelope, LegacyOptionsBridge.serializerOf(options));
     } catch (Exception e) {
       // getEvent reads through a Callable, whose call() declares Exception
       options.getLogger().log(SentryLevel.ERROR, "Failed to inspect envelope events", e);
@@ -301,6 +330,9 @@ public final class InternalSentrySdk {
   private static void updateSessionNonTerminating(final boolean unhandled) {
     final @NotNull IScopes scopes = ScopesAdapter.getInstance();
     final @NotNull SentryOptions options = scopes.getOptions();
+    final @Nullable InternalServices services = InternalServices.getCurrent();
+    final @Nullable IEnvelopeCache cache =
+        services != null ? services.getEnvelopeDiskCache() : null;
     scopes.configureScope(scope ->
         scope.withSession(session -> {
           if (session == null) {
@@ -315,8 +347,8 @@ public final class InternalSentrySdk {
               unhandled
                   ? session.recordNonTerminatingUnhandledError()
                   : session.update(null, null, true, null);
-          if (recorded && options.getEnvelopeDiskCache() instanceof EnvelopeCache) {
-            ((EnvelopeCache) options.getEnvelopeDiskCache()).persistCurrentSession(session);
+          if (recorded && cache instanceof EnvelopeCache) {
+            ((EnvelopeCache) cache).persistCurrentSession(session);
           }
         }));
   }
@@ -418,8 +450,7 @@ public final class InternalSentrySdk {
       final @NotNull SentryOptions options, boolean isSync) {
     if (!isSync) {
       try {
-        options
-            .getExecutorService()
+        LegacyOptionsBridge.executorOf(options)
             .submit(() -> {
               deleteCurrentSessionFile(options);
             });

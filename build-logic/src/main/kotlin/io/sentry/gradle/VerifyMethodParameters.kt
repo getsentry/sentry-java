@@ -51,7 +51,7 @@ abstract class VerifyMethodParameters : DefaultTask() {
     if (offenders.isNotEmpty()) {
       throw GradleException(
         "${offenders.size} method(s) keep a MethodParameters entry without a name, which makes " +
-          "the D8 of AGP 8.0 and older fail. See StripMethodParameters.\n$summary"
+          "the D8 of AGP 8.0 and older fail. See StripMethodParameters.\n$summary",
       )
     }
     logger.info("verifyMethodParameters: $summary")

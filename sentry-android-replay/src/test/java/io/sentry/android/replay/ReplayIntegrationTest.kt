@@ -1,9 +1,11 @@
 package io.sentry.android.replay
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat.JPEG
 import android.graphics.Bitmap.Config.ARGB_8888
+import android.graphics.Color
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,7 +46,6 @@ import io.sentry.android.replay.util.MainLooperHandler
 import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
-import io.sentry.cache.tape.QueueFile
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
@@ -57,6 +58,7 @@ import io.sentry.transport.CurrentDateProvider
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
 import io.sentry.util.thread.IThreadChecker
+import io.sentry.vendor.tape.QueueFile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Date
@@ -86,8 +88,10 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric.buildActivity
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30], shadows = [ReplayShadowMediaCodec::class])
@@ -1505,10 +1509,7 @@ class ReplayIntegrationTest {
           BufferCaptureStrategy(
             fixture.options,
             fixture.scopes,
-            // make time jump so session strategy will immediately cut a segment on next frame
-            ICurrentDateProvider {
-              System.currentTimeMillis() + fixture.options.sessionReplay.sessionSegmentDuration
-            },
+            CurrentDateProvider.getInstance(),
             fixture.options.monotonicTicker,
             // run tasks synchronously in tests
             mock {
@@ -1974,6 +1975,184 @@ class ReplayIntegrationTest {
 
     assertTrue(replay.replayExecutor.isShutdown)
     assertTrue(replay.persistingExecutor.isShutdown)
+  }
+
+  @Test
+  fun `records with the recorder set with setRecorder`() {
+    val recorder = mock<Recorder>()
+    val replay = fixture.getSut(context)
+    replay.setRecorder(recorder)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    verify(recorder).start()
+  }
+
+  @Test
+  fun `setRecorder after register keeps the registered recorder`() {
+    val registered = mock<Recorder>()
+    val late = mock<Recorder>()
+    val replay = fixture.getSut(context)
+    replay.setRecorder(registered)
+    replay.register(fixture.scopes, fixture.options)
+
+    replay.setRecorder(late)
+    replay.start()
+
+    verify(registered).start()
+    verify(late, never()).start()
+  }
+
+  @Test
+  fun `sizes the recorder set with setRecorder from the app's window on each start`() {
+    val recorder = mock<Recorder>()
+    val replay =
+      fixture.getSut(context, replayCaptureStrategyProvider = { mock<CaptureStrategy>() })
+    replay.setRecorder(recorder)
+    replay.register(fixture.scopes, fixture.options)
+    val root = buildActivity(Activity::class.java).setup().get().window.decorView
+    val config =
+      ScreenshotRecorderConfig.fromSize(
+        context,
+        fixture.options.sessionReplay,
+        root.width,
+        root.height,
+      )
+
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+    replay.stop()
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+
+    verify(recorder, times(2)).onConfigurationChanged(config)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `pixel frames are stored as frames of their size`() {
+    val frames = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      val bitmap = it.arguments[0] as Bitmap
+      frames += bitmap.copy(bitmap.config!!, false)
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    fixture.scopes.configureScope { it.screen = "MainActivity" }
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    // Red and blue equal in both colours: Robolectric's native bitmaps use the host's byte order.
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    val callback: ScreenshotRecorderCallback = replay
+    callback.onScreenshotRecorded(green + white, 2, 1)
+    callback.onScreenshotRecorded(white + green, 1, 2)
+
+    verify(fixture.replayCache, times(2))
+      .addFrame(any<Bitmap>(), eq(1720693523997), eq("MainActivity"))
+    assertThat(frames.map { it.width to it.height }).containsExactly(2 to 1, 1 to 2).inOrder()
+    assertThat(frames[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(frames[0].getPixel(1, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 1)).isEqualTo(Color.GREEN)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `pixel frames of the same size reuse one bitmap`() {
+    val stored = mutableListOf<Bitmap>()
+    val copies = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      val bitmap = it.arguments[0] as Bitmap
+      stored += bitmap
+      copies += bitmap.copy(bitmap.config!!, false)
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    replay.onScreenshotRecorded(green + white, 2, 1)
+    replay.onScreenshotRecorded(white + green, 2, 1)
+
+    assertThat(stored).hasSize(2)
+    assertThat(stored[1]).isSameInstanceAs(stored[0])
+    assertThat(stored[1].isRecycled).isFalse()
+    assertThat(copies[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(copies[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(copies[1].getPixel(1, 0)).isEqualTo(Color.GREEN)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `stop releases the pixel frames' bitmap after the queued frames`() {
+    val stored = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      stored += it.arguments[0] as Bitmap
+    }
+    lateinit var replay: ReplayIntegration
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            val store = it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit
+            replay.replayExecutor.submit { store(fixture.replayCache, 1720693523997) }
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val executorHeld = CountDownLatch(1)
+    replay.replayExecutor.submit { executorHeld.await(10, TimeUnit.SECONDS) }
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+
+    replay.stop()
+    executorHeld.countDown()
+    replay.replayExecutor.submit {}!!.get(10, TimeUnit.SECONDS)
+
+    assertThat(stored).hasSize(1)
+    assertThat(stored[0].isRecycled).isTrue()
+  }
+
+  @Test
+  fun `pixel frames are dropped while stopped or paused, or of the wrong size`() {
+    val captureStrategy = mock<CaptureStrategy>()
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+    replay.start()
+    replay.onScreenshotRecorded(ByteArray(4), 2, 1)
+    replay.onScreenshotRecorded(ByteArray(0), 0, 0)
+    replay.pause()
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+
+    verify(captureStrategy, never()).onScreenshotRecorded(anyOrNull<Bitmap>(), any())
   }
 
   private fun getSessionCaptureStrategy(options: SentryOptions): SessionCaptureStrategy =

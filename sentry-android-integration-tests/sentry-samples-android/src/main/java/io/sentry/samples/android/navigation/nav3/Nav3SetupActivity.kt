@@ -36,6 +36,7 @@ class Nav3SetupActivity : AppCompatActivity() {
             val previousOptions = currentNavigationSampleConfigSnapshot()
             configuration.applyToCurrentOptions()
             NavigationTransactionHistory.startSession()
+            NavigationSessionLog.startSession(application, configuration)
             startActivity(nav3LaunchIntent(configuration, previousOptions))
           },
         )

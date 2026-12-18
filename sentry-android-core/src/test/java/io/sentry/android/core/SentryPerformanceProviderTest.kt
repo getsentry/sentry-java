@@ -103,9 +103,11 @@ class SentryPerformanceProviderTest {
   @Test
   fun `provider starts appStartTimeSpan`() {
     assertTrue(AppStartMetrics.getInstance().sdkInitTimeSpan.hasNotStarted())
+    assertNull(AppStartMetrics.getInstance().sdkInitStopwatch)
     assertTrue(AppStartMetrics.getInstance().appStartTimeSpan.hasNotStarted())
     fixture.getSut()
     assertTrue(AppStartMetrics.getInstance().sdkInitTimeSpan.hasStarted())
+    assertNotNull(AppStartMetrics.getInstance().sdkInitStopwatch)
     assertTrue(AppStartMetrics.getInstance().appStartTimeSpan.hasStarted())
   }
 
@@ -164,6 +166,21 @@ class SentryPerformanceProviderTest {
         eq(SentryLevel.WARNING),
         eq(
           "Unable to deserialize the SentryAppStartProfilingOptions. App start profiling will not start.",
+        ),
+      )
+  }
+
+  @Test
+  fun `when legacy profiling is disabled, profiler is not started`() {
+    fixture.getSut { config -> writeConfig(config, enableLegacyProfiling = false) }
+    assertNull(AppStartMetrics.getInstance().appStartProfiler)
+    assertNull(AppStartMetrics.getInstance().appStartContinuousProfiler)
+    verify(fixture.logger)
+      .log(
+        eq(SentryLevel.WARNING),
+        eq(
+          "App start profiling is unavailable below API 35 unless the deprecated " +
+            "enableLegacyProfiling option is explicitly set to true.",
         ),
       )
   }
@@ -325,6 +342,7 @@ class SentryPerformanceProviderTest {
     continuousProfileSampled: Boolean = true,
     isEnableAppStartProfiling: Boolean = true,
     isStartProfilerOnAppStart: Boolean = true,
+    enableLegacyProfiling: Boolean = true,
     profilingTracesDirPath: String = traceDir.absolutePath,
   ) {
     val appStartProfilingOptions = SentryAppStartProfilingOptions()
@@ -339,6 +357,7 @@ class SentryPerformanceProviderTest {
     appStartProfilingOptions.profilingTracesHz = 101
     appStartProfilingOptions.isEnableAppStartProfiling = isEnableAppStartProfiling
     appStartProfilingOptions.isStartProfilerOnAppStart = isStartProfilerOnAppStart
+    appStartProfilingOptions.isEnableLegacyProfiling = enableLegacyProfiling
     JsonSerializer(SentryOptions.empty())
       .serialize(appStartProfilingOptions, FileWriter(configFile))
   }

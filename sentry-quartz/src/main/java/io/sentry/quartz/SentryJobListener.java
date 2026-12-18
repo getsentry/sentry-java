@@ -45,8 +45,8 @@ public final class SentryJobListener implements JobListener {
   public static final String SENTRY_SCOPE_LIFECYCLE_TOKEN_KEY = "sentry-scope-lifecycle";
 
   /**
-   * Job or trigger data key. Set it to {@code "true"} to send the trigger's schedule with
-   * check-ins, so Sentry creates or updates the monitor.
+   * Job or trigger data key. The trigger's schedule is sent with check-ins by default, so Sentry
+   * creates or updates the monitor. Set it to {@code "false"} to not send the schedule.
    */
   public static final String SENTRY_UPSERT_MONITOR_CONFIG_KEY = "sentry-upsert-monitor-config";
 
@@ -118,10 +118,10 @@ public final class SentryJobListener implements JobListener {
   private boolean shouldUpsertMonitorConfig(final @NotNull JobExecutionContext context) {
     final @Nullable JobDataMap jobDataMap = context.getMergedJobDataMap();
     if (jobDataMap == null) {
-      return false;
+      return true;
     }
     final @Nullable Object o = jobDataMap.get(SENTRY_UPSERT_MONITOR_CONFIG_KEY);
-    return o != null && "true".equalsIgnoreCase(o.toString().trim());
+    return o == null || "true".equalsIgnoreCase(o.toString().trim());
   }
 
   private @Nullable MonitorConfig monitorConfigFromTrigger(

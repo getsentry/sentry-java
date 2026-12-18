@@ -9,6 +9,7 @@ import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 public interface ISerializer {
 
   <T, R> @Nullable T deserializeCollection(

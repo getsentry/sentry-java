@@ -7,6 +7,7 @@ import io.sentry.SentryEnvelopeItem;
 import io.sentry.SentryItemType;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.protocol.SentrySpan;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.util.ExceptionUtils;
@@ -44,7 +45,9 @@ public final class ClientReportRecorder implements IClientReportRecorder {
         items.add(item);
       }
 
-      items.add(SentryEnvelopeItem.fromClientReport(options.getSerializer(), clientReport));
+      items.add(
+          SentryEnvelopeItem.fromClientReport(
+              LegacyOptionsBridge.serializerOf(options), clientReport));
 
       return new SentryEnvelope(envelope.getHeader(), items);
     } catch (Throwable e) {
@@ -59,12 +62,8 @@ public final class ClientReportRecorder implements IClientReportRecorder {
       return;
     }
 
-    try {
-      for (final SentryEnvelopeItem item : envelope.getItems()) {
-        recordLostEnvelopeItem(reason, item);
-      }
-    } catch (Throwable e) {
-      options.getLogger().log(SentryLevel.ERROR, e, "Unable to record lost envelope.");
+    for (final SentryEnvelopeItem item : envelope.getItems()) {
+      recordLostEnvelopeItem(reason, item);
     }
   }
 
@@ -79,7 +78,8 @@ public final class ClientReportRecorder implements IClientReportRecorder {
       final @NotNull SentryItemType itemType = envelopeItem.getHeader().getType();
       if (SentryItemType.ClientReport.equals(itemType)) {
         try {
-          final ClientReport clientReport = envelopeItem.getClientReport(options.getSerializer());
+          final ClientReport clientReport =
+              envelopeItem.getClientReport(LegacyOptionsBridge.serializerOf(options));
           restoreCountsFromClientReport(clientReport);
         } catch (Exception e) {
           options
@@ -90,7 +90,7 @@ public final class ClientReportRecorder implements IClientReportRecorder {
         final @NotNull DataCategory itemCategory = categoryFromItemType(itemType);
         if (itemCategory.equals(DataCategory.Transaction)) {
           final @Nullable SentryTransaction transaction =
-              envelopeItem.getTransaction(options.getSerializer());
+              envelopeItem.getTransaction(LegacyOptionsBridge.serializerOf(options));
           if (transaction != null) {
             final @NotNull List<SentrySpan> spans = transaction.getSpans();
             // When a transaction is dropped, we also record its spans as dropped plus one,
@@ -141,12 +141,8 @@ public final class ClientReportRecorder implements IClientReportRecorder {
   @Override
   public void recordLostEvent(
       @NotNull DiscardReason reason, @NotNull DataCategory category, long count) {
-    try {
-      recordLostEventInternal(reason.getReason(), category.getCategory(), count);
-      executeOnDiscard(reason, category, count);
-    } catch (Throwable e) {
-      options.getLogger().log(SentryLevel.ERROR, e, "Unable to record lost event.");
-    }
+    recordLostEventInternal(reason.getReason(), category.getCategory(), count);
+    executeOnDiscard(reason, category, count);
   }
 
   private void executeOnDiscard(
@@ -176,6 +172,7 @@ public final class ClientReportRecorder implements IClientReportRecorder {
 
   @Nullable
   ClientReport resetCountsAndGenerateClientReport() {
+    @SuppressWarnings("deprecation")
     final Date currentDate = DateUtils.getCurrentDateTime();
     final List<DiscardedEvent> discardedEvents = storage.resetCountsAndGet();
 

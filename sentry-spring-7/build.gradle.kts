@@ -5,7 +5,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 plugins {
   `java-library`
   id("io.sentry.javadoc")
-  id("io.sentry.spring-boot-matrix")
+  id("io.sentry.dependency-matrix")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.errorprone)
   alias(libs.plugins.gradle.versions)
@@ -23,7 +23,6 @@ tasks.named<JavaCompile>("compileJava") { options.release.set(17) }
 tasks.named<KotlinCompile>("compileKotlin") {
   compilerOptions {
     jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
     freeCompilerArgs.add("-Xjsr305=strict")
   }
 }
@@ -149,7 +148,12 @@ testing {
 }
 
 // The suites on each Spring Boot 4 version the CI matrix tests.
-springBootMatrix {
-  versions(line = 4)
-  test("integrationTest")
+dependencyMatrix {
+  jvmTestSuites(
+    name = "springBoot",
+    groups = listOf("org.springframework.boot"),
+    versionsFile = "spring-boot-4-versions.json",
+  ) {
+    test("integrationTest")
+  }
 }

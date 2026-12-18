@@ -841,7 +841,7 @@ class BackStackObserverTest {
   }
 
   private companion object {
-    const val NAVIGATION_CONTEXT_KEY = "Navigation"
-    const val BACKSTACK_KEY = "Back Stack"
+    const val NAVIGATION_CONTEXT_KEY = "android_navigation"
+    const val BACKSTACK_KEY = "back_stack"
   }
 }

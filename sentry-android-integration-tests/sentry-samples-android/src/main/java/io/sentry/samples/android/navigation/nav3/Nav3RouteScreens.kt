@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ import io.sentry.samples.android.navigation.common.RouteWorkApi
 import io.sentry.samples.android.navigation.common.RouteWorkOption
 import io.sentry.samples.android.navigation.common.displayArguments
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
@@ -92,6 +94,14 @@ internal fun TracedNav3Route(
   // lifecycle, so they only resume once its earlier observers have handled the resume.
   LifecycleResumeEffect(route, scenario, hostName, activityName) {
     tagCurrentNav3Scenario(route, scenario, hostName, activityName)
+    onPauseOrDispose {}
+  }
+  // Not keyed on the scenario, so switching tabs doesn't record the outgoing screen again. A new
+  // navigation or a new host instance composes this screen anew, so only a resume of the same
+  // composition counts as shown again.
+  val shownBefore = remember(route, hostName) { AtomicBoolean(false) }
+  LifecycleResumeEffect(route, hostName) {
+    NavigationSessionLog.recordScreenShown(route, hostName, shownBefore.getAndSet(true))
     onPauseOrDispose {}
   }
   SentryTraced(

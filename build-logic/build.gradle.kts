@@ -9,6 +9,8 @@ dependencies {
   implementation(libs.vanniktechMavenPublishLib)
   implementation(libs.asm)
   compileOnly(libs.kotlin.gradle.plugin)
+  // KGP stopped bringing the ABI tools API onto the build classpath in 2.4.
+  implementation(libs.kotlin.abi.tools.api)
   compileOnly(libs.android.gradle.plugin)
 }
 
@@ -41,10 +43,6 @@ gradlePlugin {
     register("sentryRobolectric") {
       id = "io.sentry.robolectric"
       implementationClass = "io.sentry.gradle.SentryRobolectricPlugin"
-    }
-    register("sentrySpringBootMatrix") {
-      id = "io.sentry.spring-boot-matrix"
-      implementationClass = "io.sentry.gradle.SpringBootMatrixPlugin"
     }
     register("sentryDependencyMatrix") {
       id = "io.sentry.dependency-matrix"

@@ -9,12 +9,17 @@ import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import io.sentry.CompositePerformanceCollector;
 import io.sentry.DeduplicateMultithreadedEventProcessor;
 import io.sentry.DefaultCompositePerformanceCollector;
 import io.sentry.DefaultVersionDetector;
+import io.sentry.HybridSdkApi;
 import io.sentry.IContinuousProfiler;
+import io.sentry.IDebugManager;
 import io.sentry.ILogger;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.ITransactionProfiler;
 import io.sentry.NoOpCompositePerformanceCollector;
@@ -30,8 +35,15 @@ import io.sentry.SendFireAndForgetOutboxSender;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOpenTelemetryMode;
 import io.sentry.android.core.anr.AnrProfileRotationHelper;
+import io.sentry.android.core.anr.AnrProfileStore;
 import io.sentry.android.core.anr.AnrProfilingIntegration;
 import io.sentry.android.core.cache.AndroidEnvelopeCache;
+import io.sentry.android.core.hang.HandlerThreadPoster;
+import io.sentry.android.core.hang.HangCollectorSetup;
+import io.sentry.android.core.hang.HangManager;
+import io.sentry.android.core.hang.ThreadHangSignal;
+import io.sentry.android.core.hang.ThreadPoster;
+import io.sentry.android.core.hang.ThreadSampleCollector;
 import io.sentry.android.core.internal.debugmeta.AssetsDebugMetaLoader;
 import io.sentry.android.core.internal.gestures.AndroidViewGestureTargetLocator;
 import io.sentry.android.core.internal.modules.AssetsModulesLoader;
@@ -48,13 +60,16 @@ import io.sentry.cache.PersistingOptionsObserver;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.compose.gestures.ComposeGestureTargetLocator;
 import io.sentry.compose.viewhierarchy.ComposeViewHierarchyExporter;
+import io.sentry.internal.InternalServices;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.gestures.GestureTargetLocator;
 import io.sentry.internal.modules.NoOpModulesLoader;
 import io.sentry.internal.viewhierarchy.ViewHierarchyExporter;
 import io.sentry.protocol.SentryId;
+import io.sentry.time.EpochClock;
+import io.sentry.time.JavaMonotonicTicker;
+import io.sentry.time.MonotonicTicker;
 import io.sentry.transport.CurrentDateProvider;
-import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.transport.NoOpTransportGate;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.LoadClass;
@@ -62,6 +77,7 @@ import io.sentry.util.Objects;
 import io.sentry.util.thread.NoOpThreadChecker;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -147,36 +163,32 @@ final class AndroidOptionsInitializer {
     options.activate();
   }
 
-  @TestOnly
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
-      final @NotNull Context context,
-      final @NotNull LoadClass loadClass,
-      final boolean isReplayAvailable) {
-    initializeIntegrationsAndProcessors(
-        options, context, new BuildInfoProvider(new AndroidLogger()), loadClass, isReplayAvailable);
-  }
-
-  static void initializeIntegrationsAndProcessors(
-      final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
+      final @NotNull InternalServices.Builder services,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull LoadClass loadClass,
       final boolean isReplayAvailable) {
 
-    if (options.getCacheDirPath() != null
-        && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
-      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options));
+    if (options.getCacheDirPath() != null && !services.hasEnvelopeDiskCache()) {
+      services.envelopeDiskCache(new AndroidEnvelopeCache(options));
     }
 
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {
       options.setConnectionStatusProvider(
           new AndroidConnectionStatusProvider(
-              context, options, buildInfoProvider, options.getMonotonicTicker()));
+              context,
+              options,
+              buildInfoProvider,
+              options.getMonotonicTicker(),
+              null,
+              executorService));
     }
 
     if (options.getCacheDirPath() != null) {
-      options.addScopeObserver(new PersistingScopeObserver(options));
+      options.addScopeObserver(new PersistingScopeObserver(options, executorService));
       options.addOptionsObserver(new PersistingOptionsObserver(options));
       final PackageInfo packageInfo = ContextUtils.getPackageInfo(context, buildInfoProvider);
       if (packageInfo != null && packageInfo.lastUpdateTime > 0) {
@@ -210,7 +222,8 @@ final class AndroidOptionsInitializer {
     options.setAppStartExtender(appStartMetrics.getAppStartExtension());
 
     if (options.getModulesLoader() instanceof NoOpModulesLoader) {
-      options.setModulesLoader(new AssetsModulesLoader(context, options));
+      options.setModulesLoader(
+          new AssetsModulesLoader(context, options.getLogger(), executorService));
     }
     if (options.getDebugMetaLoader() instanceof NoOpDebugMetaLoader) {
       options.setDebugMetaLoader(new AssetsDebugMetaLoader(context, options.getLogger()));
@@ -252,9 +265,12 @@ final class AndroidOptionsInitializer {
     if (options.getThreadChecker() instanceof NoOpThreadChecker) {
       options.setThreadChecker(AndroidThreadChecker.getInstance());
     }
-    if (options.getDebugManager() == null) {
-      options.setDebugManager(new AndroidDebugManager());
+    @Nullable IDebugManager debugManager = options.getDebugManager();
+    if (debugManager == null) {
+      debugManager = new AndroidDebugManager();
+      options.setDebugManager(debugManager);
     }
+    setupHangManager(options, executorService, debugManager);
     if (options.getSocketTagger() instanceof NoOpSocketTagger) {
       options.setSocketTagger(AndroidSocketTagger.getInstance());
     }
@@ -295,6 +311,7 @@ final class AndroidOptionsInitializer {
 
     setupProfiler(
         options,
+        executorService,
         context,
         buildInfoProvider,
         appStartTransactionProfiler,
@@ -304,37 +321,42 @@ final class AndroidOptionsInitializer {
 
   /** Setup the correct profiler (transaction or continuous) based on the options. */
   @SuppressLint("NewApi")
+  @SuppressWarnings("deprecation")
   private static void setupProfiler(
       final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @Nullable ITransactionProfiler appStartTransactionProfiler,
       final @Nullable IContinuousProfiler appStartContinuousProfiler,
       final @NotNull CompositePerformanceCollector performanceCollector) {
-    if (options.isProfilingEnabled() || options.getProfilesSampleRate() != null) {
+    final boolean isPerfettoAvailable =
+        buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM;
+    boolean isTransactionProfilingRequested =
+        options.isProfilingEnabled() || options.getProfilesSampleRate() != null;
+    final @Nullable Double profileSessionSampleRate = options.getProfileSessionSampleRate();
+    if (isPerfettoAvailable
+        && profileSessionSampleRate != null
+        && profileSessionSampleRate > 0
+        && isTransactionProfilingRequested) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "Both transaction and UI profiling are configured. UI profiling takes precedence "
+                  + "on API 35 and newer. profilesSampleRate and profilesSampler will be ignored.");
+      options.setProfilesSampleRate(null);
+      options.setProfilesSampler(null);
+      isTransactionProfilingRequested = false;
+    }
+    if (isTransactionProfilingRequested && options.isEnableLegacyProfiling()) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "The legacy Android profiler is enabled. It is deprecated and will be removed "
+                  + "in version 10.");
       options.setContinuousProfiler(NoOpContinuousProfiler.getInstance());
-      // Transaction-based profiling always relies on the legacy Debug-based profiler, so it is
-      // disabled together with legacy profiling. Perfetto profiling only supports continuous
-      // profiling.
-      if (!options.isEnableLegacyProfiling()) {
-        options
-            .getLogger()
-            .log(
-                SentryLevel.WARNING,
-                "Transaction-based profiling (profilesSampleRate/profilesSampler) is disabled "
-                    + "because enableLegacyProfiling is false. Transaction-based profiling always "
-                    + "uses the legacy profiler and is not supported by Perfetto. No profiling "
-                    + "data will be collected. Use profileSessionSampleRate for continuous "
-                    + "profiling instead.");
-        options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
-        if (appStartTransactionProfiler != null) {
-          appStartTransactionProfiler.close();
-        }
-        if (appStartContinuousProfiler != null) {
-          appStartContinuousProfiler.close(true);
-        }
-        return;
-      }
       // This is a safeguard, but it should never happen, as the app start profiler should be the
       // continuous one.
       if (appStartContinuousProfiler != null) {
@@ -346,60 +368,90 @@ final class AndroidOptionsInitializer {
         options.setTransactionProfiler(
             new AndroidTransactionProfiler(
                 context,
-                options,
                 buildInfoProvider,
                 Objects.requireNonNull(
                     options.getFrameMetricsCollector(),
-                    "options.getFrameMetricsCollector is required")));
+                    "options.getFrameMetricsCollector is required"),
+                options.getLogger(),
+                options.getProfilingTracesDirPath(),
+                options.isProfilingEnabled(),
+                options.getProfilingTracesHz(),
+                executorService,
+                options.getEpochClock(),
+                options.getMonotonicTicker()));
+      }
+      return;
+    }
+
+    options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
+    if (appStartTransactionProfiler != null) {
+      appStartTransactionProfiler.close();
+    }
+    if (isTransactionProfilingRequested) {
+      options
+          .getLogger()
+          .log(
+              SentryLevel.WARNING,
+              "Transaction-based profiling (profilesSampleRate/profilesSampler) is disabled "
+                  + "because enableLegacyProfiling is false. Transaction-based profiling always "
+                  + "uses the legacy profiler and is not supported by Perfetto. To continue "
+                  + "using it, explicitly set enableLegacyProfiling to true. The legacy profiler "
+                  + "is deprecated and will be removed in version 10.");
+    }
+
+    if (appStartContinuousProfiler != null && options.isEnableLegacyProfiling()) {
+      options.setContinuousProfiler(appStartContinuousProfiler);
+      // If the profiler is running, we start the performance collector too, otherwise we'd miss
+      // measurements in app launch profiles
+      final @NotNull SentryId chunkId = appStartContinuousProfiler.getChunkId();
+      if (appStartContinuousProfiler.isRunning() && !chunkId.equals(SentryId.EMPTY_ID)) {
+        performanceCollector.start(chunkId.toString());
       }
     } else {
-      options.setTransactionProfiler(NoOpTransactionProfiler.getInstance());
-      // This is a safeguard, but it should never happen, as the app start profiler should be the
-      // transaction one.
-      if (appStartTransactionProfiler != null) {
-        appStartTransactionProfiler.close();
-      }
       if (appStartContinuousProfiler != null) {
-        options.setContinuousProfiler(appStartContinuousProfiler);
-        // If the profiler is running, we start the performance collector too, otherwise we'd miss
-        // measurements in app launch profiles
-        final @NotNull SentryId chunkId = appStartContinuousProfiler.getChunkId();
-        if (appStartContinuousProfiler.isRunning() && !chunkId.equals(SentryId.EMPTY_ID)) {
-          performanceCollector.start(chunkId.toString());
-        }
-      } else {
-        final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
-            Objects.requireNonNull(
-                options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
-        if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        appStartContinuousProfiler.close(true);
+      }
+      final @NotNull SentryFrameMetricsCollector frameMetricsCollector =
+          Objects.requireNonNull(
+              options.getFrameMetricsCollector(), "options.getFrameMetricsCollector is required");
+      if (isPerfettoAvailable) {
+        if (options.isContinuousProfilingEnabled()) {
           final @NotNull Context appContext = ContextUtils.getApplicationContext(context);
           options.setContinuousProfiler(
               new PerfettoContinuousProfiler(
                   options.getLogger(),
                   frameMetricsCollector,
-                  () -> options.getExecutorService(),
-                  () ->
-                      new PerfettoProfiler(
-                          appContext, options.getLogger(), options.getExecutorService())));
+                  () -> executorService,
+                  () -> new PerfettoProfiler(appContext, options.getLogger(), executorService),
+                  options.getEpochClock(),
+                  options.getMonotonicTicker()));
           // Report adoption of the Perfetto continuous profiling backend (API 35+).
           addIntegrationToSdkVersion("PerfettoContinuousProfiling");
-        } else if (options.isEnableLegacyProfiling()) {
-          options.setContinuousProfiler(
-              new AndroidContinuousProfiler(
-                  buildInfoProvider,
-                  frameMetricsCollector,
-                  options.getLogger(),
-                  options.getProfilingTracesDirPath(),
-                  options.getProfilingTracesHz(),
-                  () -> options.getExecutorService()));
-        } else {
-          options
-              .getLogger()
-              .log(
-                  SentryLevel.WARNING,
-                  "enableLegacyProfiling is disabled and device is below API 35. "
-                      + "No profiling data will be collected.");
         }
+      } else if (options.isEnableLegacyProfiling()) {
+        options
+            .getLogger()
+            .log(
+                SentryLevel.WARNING,
+                "The legacy Android profiler is enabled. It is deprecated and will be removed "
+                    + "in version 10.");
+        options.setContinuousProfiler(
+            new AndroidContinuousProfiler(
+                buildInfoProvider,
+                frameMetricsCollector,
+                options.getLogger(),
+                options.getProfilingTracesDirPath(),
+                options.getProfilingTracesHz(),
+                () -> executorService,
+                options.getEpochClock(),
+                options.getMonotonicTicker()));
+      } else if (options.isContinuousProfilingEnabled()) {
+        options
+            .getLogger()
+            .log(
+                SentryLevel.WARNING,
+                "Continuous profiling is unavailable below API 35 unless the deprecated "
+                    + "enableLegacyProfiling option is explicitly set to true.");
       }
     }
   }
@@ -464,6 +516,10 @@ final class AndroidOptionsInitializer {
     options.addIntegration(AnrIntegrationFactory.create(context, buildInfoProvider));
 
     options.addIntegration(new AnrProfilingIntegration());
+    // Below API 30, AnrIntegration reports the same hangs.
+    if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.R) {
+      options.addIntegration(new NonFatalAnrIntegration());
+    }
 
     // registerActivityLifecycleCallbacks is only available if Context is an AppContext
     if (context instanceof Application) {
@@ -491,6 +547,8 @@ final class AndroidOptionsInitializer {
     options.addIntegration(new SystemEventsBreadcrumbsIntegration(context));
     options.addIntegration(new NetworkBreadcrumbsIntegration(context, buildInfoProvider));
     if (isReplayAvailable) {
+      // TODO [v9]: Remove ICurrentDateProvider from ReplayIntegration (JAVA-827).
+      @SuppressWarnings("deprecation")
       final ReplayIntegration replay =
           new ReplayIntegration(context, CurrentDateProvider.getInstance());
       options.addIntegration(replay);
@@ -504,6 +562,41 @@ final class AndroidOptionsInitializer {
     options
         .getFeedbackOptions()
         .setFormHandler(new SentryAndroidOptions.AndroidUserFeedbackFormHandler());
+  }
+
+  private static void setupHangManager(
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull ISentryExecutorService executorService,
+      final @NotNull IDebugManager debugManager) {
+    if (options.getCacheDirPath() == null || options.getHangManager() != null) {
+      return;
+    }
+    final @NotNull Looper mainLooper = Looper.getMainLooper();
+    final @NotNull ThreadPoster mainThreadPoster = new HandlerThreadPoster(new Handler(mainLooper));
+    // options.getMonotonicTicker() counts device sleep, which would read as a hang.
+    final @NotNull MonotonicTicker ticker = JavaMonotonicTicker.getInstance();
+    final @NotNull EpochClock epochClock = options.getEpochClock();
+    final @NotNull HangManager manager =
+        new HangManager(
+            options,
+            executorService,
+            AppState.getInstance(),
+            ticker,
+            epochClock,
+            HangManager.DEFAULT_POLLING_INTERVAL_MS,
+            HangManager.DEFAULT_MAX_RECORDING_TIME_MS,
+            HangManager.DEFAULT_EXECUTOR_FACTORY,
+            new ThreadHangSignal(
+                ticker,
+                debugManager,
+                mainThreadPoster,
+                HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS),
+            Collections.singletonList(
+                new HangCollectorSetup<>(
+                    new ThreadSampleCollector(mainLooper.getThread()),
+                    (stackTrace, record) -> record.addStackTrace(stackTrace),
+                    new AnrProfileStore(options))));
+    options.setHangManager(manager);
   }
 
   /**
@@ -560,6 +653,7 @@ final class AndroidOptionsInitializer {
    *
    * @param context the Application context
    */
+  @HybridSdkApi
   static @NotNull File getCacheDir(final @NotNull Context context) {
     return new File(context.getCacheDir(), "sentry");
   }

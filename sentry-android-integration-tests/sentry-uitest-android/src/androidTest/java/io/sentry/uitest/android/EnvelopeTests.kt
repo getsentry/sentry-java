@@ -48,6 +48,7 @@ class EnvelopeTests : BaseUiTest() {
     initSentry(true) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
 
     relayIdlingResource.increment()
@@ -201,6 +202,7 @@ class EnvelopeTests : BaseUiTest() {
       options.dsn = "https://640fae2f19ac4ba78ad740175f50195f@o1137848.ingest.sentry.io/6191083"
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
 
     val transaction = Sentry.startTransaction("e2etests", "testProfile")

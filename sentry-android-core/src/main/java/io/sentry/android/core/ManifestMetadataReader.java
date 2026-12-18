@@ -115,8 +115,6 @@ final class ManifestMetadataReader {
   static final String COLLECT_ADDITIONAL_CONTEXT = "io.sentry.additional-context";
   static final String COLLECT_EXTERNAL_STORAGE_CONTEXT = "io.sentry.external-storage-context";
 
-  static final String SEND_DEFAULT_PII = "io.sentry.send-default-pii";
-
   static final String DATA_COLLECTION_USER_INFO = "io.sentry.data-collection.user-info";
   static final String DATA_COLLECTION_HTTP_BODIES = "io.sentry.data-collection.http-bodies";
   static final String DATA_COLLECTION_COOKIES = "io.sentry.data-collection.cookies";
@@ -232,6 +230,8 @@ final class ManifestMetadataReader {
   static final String SCREENSHOT_MASK_ALL_IMAGES = "io.sentry.screenshot.mask-all-images";
 
   static final String ANR_PROFILING_SAMPLE_RATE = "io.sentry.anr.profiling.sample-rate";
+  static final String NON_FATAL_ANR_SAMPLE_RATE = "io.sentry.anr.non-fatal.sample-rate";
+  static final String NON_FATAL_ANR_THRESHOLD_MS = "io.sentry.anr.non-fatal.threshold-ms";
 
   static final String ENABLE_ANR_FINGERPRINTING = "io.sentry.anr.enable-fingerprinting";
 
@@ -564,9 +564,6 @@ final class ManifestMetadataReader {
         sdkInfo.setVersion(readStringNotNull(metadata, logger, SDK_VERSION, sdkInfo.getVersion()));
         options.setSdkVersion(sdkInfo);
 
-        options.setSendDefaultPii(
-            readBool(metadata, logger, SEND_DEFAULT_PII, options.isSendDefaultPii()));
-
         // sdkInfo.addIntegration();
 
         @Nullable
@@ -827,6 +824,20 @@ final class ManifestMetadataReader {
           if (anrProfilingSampleRate != -1) {
             options.setAnrProfilingSampleRate(anrProfilingSampleRate);
           }
+        }
+
+        if (options.getNonFatalAnrSampleRate() == null) {
+          final double nonFatalAnrSampleRate =
+              readDouble(metadata, logger, NON_FATAL_ANR_SAMPLE_RATE);
+          if (nonFatalAnrSampleRate != -1) {
+            options.setNonFatalAnrSampleRate(nonFatalAnrSampleRate);
+          }
+        }
+
+        final long nonFatalAnrThresholdMs =
+            readLong(metadata, logger, NON_FATAL_ANR_THRESHOLD_MS, -1);
+        if (nonFatalAnrThresholdMs != -1) {
+          options.setNonFatalAnrThresholdMs(nonFatalAnrThresholdMs);
         }
 
         options.setEnableAnrFingerprinting(

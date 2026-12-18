@@ -103,6 +103,7 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
     this.throwable = throwable;
   }
 
+  @SuppressWarnings("deprecation")
   public SentryEvent() {
     this(new SentryId(), DateUtils.getCurrentDateTime());
   }
@@ -312,6 +313,7 @@ public final class SentryEvent extends SentryBaseEvent implements JsonUnknown, J
     this.unknown = unknown;
   }
 
+  @HybridSdkApi
   public static final class Deserializer implements JsonDeserializer<SentryEvent> {
 
     @SuppressWarnings("unchecked")

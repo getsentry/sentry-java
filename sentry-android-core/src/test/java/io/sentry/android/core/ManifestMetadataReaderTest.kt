@@ -1482,37 +1482,14 @@ class ManifestMetadataReaderTest {
   }
 
   @Test
-  fun `applyMetadata reads send default pii and keep default value if not found`() {
-    // Arrange
-    val context = fixture.getContext()
-
-    // Act
-    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
-
-    // Assert
-    assertFalse(fixture.options.isSendDefaultPii)
-  }
-
-  @Test
-  fun `applyMetadata reads send default pii to options`() {
-    // Arrange
-    val bundle = bundleOf(ManifestMetadataReader.SEND_DEFAULT_PII to true)
-    val context = fixture.getContext(metaData = bundle)
-
-    // Act
-    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
-
-    // Assert
-    assertTrue(fixture.options.isSendDefaultPii)
-  }
-
-  @Test
-  fun `applyMetadata preserves legacy data collection when metadata is absent`() {
+  fun `applyMetadata uses data collection defaults when metadata is absent`() {
     val context = fixture.getContext()
 
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
-    assertThat(fixture.options.dataCollectionResolver.isDataCollectionConfigured()).isFalse()
+    assertThat(fixture.options.dataCollectionResolver.isUserInfo).isTrue()
+    assertThat(fixture.options.dataCollectionResolver.cookies)
+      .isEqualTo(KeyValueCollectionBehavior.denyList())
   }
 
   @Test
@@ -1606,31 +1583,13 @@ class ManifestMetadataReaderTest {
   }
 
   @Test
-  fun `applyMetadata data collection takes precedence over send default pii`() {
-    val bundle =
-      bundleOf(
-        ManifestMetadataReader.SEND_DEFAULT_PII to false,
-        ManifestMetadataReader.DATA_COLLECTION_COOKIES + ".mode" to "off",
-      )
-    val context = fixture.getContext(metaData = bundle)
-
-    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
-
-    assertThat(fixture.options.isSendDefaultPii).isFalse()
-    assertThat(fixture.options.dataCollectionResolver.isDataCollectionConfigured()).isTrue()
-    assertThat(fixture.options.dataCollectionResolver.isUserInfo).isTrue()
-    assertThat(fixture.options.dataCollectionResolver.cookies)
-      .isEqualTo(KeyValueCollectionBehavior.off())
-  }
-
-  @Test
   fun `applyMetadata ignores invalid data collection body type`() {
     val bundle = bundleOf(ManifestMetadataReader.DATA_COLLECTION_HTTP_BODIES to "invalid")
     val context = fixture.getContext(metaData = bundle)
 
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
-    assertThat(fixture.options.dataCollectionResolver.isDataCollectionConfigured()).isFalse()
+    assertThat(fixture.options.dataCollection.httpBodies).isNull()
   }
 
   @Test
@@ -1640,7 +1599,7 @@ class ManifestMetadataReaderTest {
 
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
-    assertThat(fixture.options.dataCollectionResolver.isDataCollectionConfigured()).isFalse()
+    assertThat(fixture.options.dataCollection.cookies).isNull()
   }
 
   @Test
@@ -1861,14 +1820,14 @@ class ManifestMetadataReaderTest {
   @Test
   fun `applyMetadata reads enableLegacyProfiling flag to options`() {
     // Arrange
-    val bundle = bundleOf(ManifestMetadataReader.ENABLE_LEGACY_PROFILING to false)
+    val bundle = bundleOf(ManifestMetadataReader.ENABLE_LEGACY_PROFILING to true)
     val context = fixture.getContext(metaData = bundle)
 
     // Act
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
     // Assert
-    assertFalse(fixture.options.isEnableLegacyProfiling)
+    assertTrue(fixture.options.isEnableLegacyProfiling)
   }
 
   @Test
@@ -1880,7 +1839,7 @@ class ManifestMetadataReaderTest {
     ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
 
     // Assert
-    assertTrue(fixture.options.isEnableLegacyProfiling)
+    assertFalse(fixture.options.isEnableLegacyProfiling)
   }
 
   @Test
@@ -2535,6 +2494,31 @@ class ManifestMetadataReaderTest {
 
     // Assert
     assertNull(fixture.options.anrProfilingSampleRate)
+  }
+
+  @Test
+  fun `applyMetadata reads non fatal anr options`() {
+    val bundle =
+      bundleOf(
+        ManifestMetadataReader.NON_FATAL_ANR_SAMPLE_RATE to 0.25f,
+        ManifestMetadataReader.NON_FATAL_ANR_THRESHOLD_MS to 1500,
+      )
+    val context = fixture.getContext(metaData = bundle)
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertEquals(0.25, fixture.options.nonFatalAnrSampleRate!!, 0.01)
+    assertEquals(1500L, fixture.options.nonFatalAnrThresholdMs)
+  }
+
+  @Test
+  fun `applyMetadata keeps non fatal anr defaults when not set in manifest`() {
+    val context = fixture.getContext()
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertNull(fixture.options.nonFatalAnrSampleRate)
+    assertEquals(700L, fixture.options.nonFatalAnrThresholdMs)
   }
 
   @Test

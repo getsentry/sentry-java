@@ -358,9 +358,6 @@ public class SentryOptions implements RateLimiterConfig {
   /** SdkVersion object that contains the Sentry Client Name and its version */
   private @Nullable SdkVersion sdkVersion;
 
-  /** whether to send personal identifiable information along with events */
-  private boolean sendDefaultPii = false;
-
   private @NotNull DataCollection dataCollection = new DataCollection();
 
   private final @NotNull DataCollectionResolver dataCollectionResolver =
@@ -446,6 +443,9 @@ public class SentryOptions implements RateLimiterConfig {
 
   /** Profiler that runs continuously until stopped. */
   private @NotNull IContinuousProfiler continuousProfiler = NoOpContinuousProfiler.getInstance();
+
+  /** The continuous profiler that {@link Sentry#init} loaded, as opposed to one the user set. */
+  private @Nullable IContinuousProfiler sdkLoadedContinuousProfiler;
 
   /** Profiler that runs continuously until stopped. */
   private @NotNull IProfileConverter profilerConverter = NoOpProfileConverter.getInstance();
@@ -636,8 +636,6 @@ public class SentryOptions implements RateLimiterConfig {
 
   private @Nullable Cron cron = null;
 
-  private final @NotNull ExperimentalOptions experimental;
-
   private @NotNull ReplayController replayController = NoOpReplayController.getInstance();
 
   private @NotNull IDistributionApi distributionController = NoOpDistributionApi.getInstance();
@@ -693,12 +691,11 @@ public class SentryOptions implements RateLimiterConfig {
   private boolean startProfilerOnAppStart = false;
 
   /**
-   * When false, the legacy {@code Debug}-based profiler is disabled on API &lt; 35 devices. On API
+   * When true, the legacy {@code Debug}-based profiler is enabled on API &lt; 35 devices. On API
    * 35+ devices, Android's {@code ProfilingManager} (Perfetto-based stack sampling) is always used
-   * regardless of this setting. This option will be deprecated in the next major release and
-   * removed in the one after.
+   * regardless of this setting.
    */
-  private boolean enableLegacyProfiling = true;
+  private boolean enableLegacyProfiling = false;
 
   /**
    * Controls the deadline timeout in milliseconds for automatic transactions. When set to a
@@ -935,6 +932,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the serializer
    */
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
   }
@@ -966,6 +964,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.maxDepth = maxDepth;
   }
 
+  @HybridSdkApi
   public @NotNull IEnvelopeReader getEnvelopeReader() {
     return envelopeReader.getValue();
   }
@@ -1125,11 +1124,13 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the cache dir. path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getCacheDirPath() {
     if (cacheDirPath == null || cacheDirPath.isEmpty()) {
       return null;
     }
 
+    // Unity takes the last path segment as the DSN hash folder that holds the persisted scope.
     return dsnHash != null ? new File(cacheDirPath, dsnHash).getAbsolutePath() : cacheDirPath;
   }
 
@@ -1156,6 +1157,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the outbox path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getOutboxPath() {
     final String cacheDirPath = getCacheDirPath();
     if (cacheDirPath == null) {
@@ -1616,7 +1618,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the SentryExecutorService
    *
    * @return the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @NotNull
   public ISentryExecutorService getExecutorService() {
@@ -1627,7 +1631,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the SentryExecutorService
    *
    * @param executorService the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setExecutorService(final @NotNull ISentryExecutorService executorService) {
@@ -1702,6 +1708,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the EnvelopeCache object
    */
+  @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
   }
@@ -1768,6 +1775,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param sdkVersion the SdkVersion object or null
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setSdkVersion(final @Nullable SdkVersion sdkVersion) {
     final @Nullable SdkVersion replaySdkVersion = getSessionReplay().getSdkVersion();
@@ -1778,28 +1786,6 @@ public class SentryOptions implements RateLimiterConfig {
       getSessionReplay().setSdkVersion(sdkVersion);
     }
     this.sdkVersion = sdkVersion;
-  }
-
-  /**
-   * Returns whether personally identifiable information is sent by default.
-   *
-   * @deprecated use {@link #getDataCollection()} instead. This option will be removed in 9.0.
-   */
-  @ApiStatus.ScheduledForRemoval(inVersion = "9.0")
-  @Deprecated
-  public boolean isSendDefaultPii() {
-    return sendDefaultPii;
-  }
-
-  /**
-   * Sets whether personally identifiable information is sent by default.
-   *
-   * @deprecated use {@link #getDataCollection()} instead. This option will be removed in 9.0.
-   */
-  @ApiStatus.ScheduledForRemoval(inVersion = "9.0")
-  @Deprecated
-  public void setSendDefaultPii(boolean sendDefaultPii) {
-    this.sendDefaultPii = sendDefaultPii;
   }
 
   /**
@@ -1815,9 +1801,8 @@ public class SentryOptions implements RateLimiterConfig {
   /**
    * Replaces the configuration for data that the SDK collects automatically.
    *
-   * <p>This discards any Data Collection options already configured on this instance. To opt into
-   * the documented defaults while preserving them, call {@link
-   * DataCollection#forceDataCollection()} on the object returned by {@link #getDataCollection()}.
+   * <p>This discards any Data Collection options already configured on this instance. Options that
+   * are not explicitly configured use the documented defaults.
    */
   public void setDataCollection(final @NotNull DataCollection dataCollection) {
     if (dataCollection != null) {
@@ -2094,16 +2079,6 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Checks if the type of exception given by parameter is ignored.
-   *
-   * @param throwable the throwable
-   * @return if the type of exception is ignored
-   */
-  boolean containsIgnoredExceptionForType(final @NotNull Throwable throwable) {
-    return this.ignoredExceptionsForType.contains(throwable.getClass());
-  }
-
-  /**
    * Returns the list of strings/regex patterns that `event.message`, `event.formatted`, and
    * `{event.throwable.class.name}: {event.throwable.message}` are checked against to determine if
    * an event shall be sent to Sentry or ignored.
@@ -2274,6 +2249,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the continuous profiler.
    */
+  @HybridSdkApi
   public @NotNull IContinuousProfiler getContinuousProfiler() {
     return continuousProfiler;
   }
@@ -2289,6 +2265,20 @@ public class SentryOptions implements RateLimiterConfig {
         && continuousProfiler != null) {
       this.continuousProfiler = continuousProfiler;
     }
+  }
+
+  void setSdkLoadedContinuousProfiler(
+      final @Nullable IContinuousProfiler sdkLoadedContinuousProfiler) {
+    this.sdkLoadedContinuousProfiler = sdkLoadedContinuousProfiler;
+  }
+
+  /** Unsets the continuous profiler if {@link Sentry#init} loaded it, keeping one the user set. */
+  @SuppressWarnings("ReferenceEquality")
+  void resetSdkLoadedContinuousProfiler() {
+    if (continuousProfiler == sdkLoadedContinuousProfiler) {
+      continuousProfiler = NoOpContinuousProfiler.getInstance();
+    }
+    sdkLoadedContinuousProfiler = null;
   }
 
   /**
@@ -2359,9 +2349,9 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Returns the session sample rate. Default is null (disabled). ProfilesSampleRate takes
-   * precedence over this. To enable continuous profiling, don't set profilesSampleRate or
-   * profilesSampler, or set them to null.
+   * Returns the session sample rate. Default is null (disabled). On Android API 35 and newer, a
+   * positive session sample rate takes precedence over {@code profilesSampleRate} and {@code
+   * profilesSampler}. On other platforms, transaction profiling takes precedence.
    *
    * @return the sample rate
    */
@@ -2370,9 +2360,9 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Set the session sample rate. Default is null (disabled). ProfilesSampleRate takes precedence
-   * over this. To enable continuous profiling, don't set profilesSampleRate or profilesSampler, or
-   * set them to null.
+   * Set the session sample rate. Default is null (disabled). On Android API 35 and newer, a
+   * positive session sample rate takes precedence over {@code profilesSampleRate} and {@code
+   * profilesSampler}. On other platforms, transaction profiling takes precedence.
    */
   public void setProfileSessionSampleRate(final @Nullable Double profileSessionSampleRate) {
     if (!SampleRateUtils.isValidContinuousProfilesSampleRate(profileSessionSampleRate)) {
@@ -2425,26 +2415,33 @@ public class SentryOptions implements RateLimiterConfig {
    * used for continuous profiling regardless of this setting) as well as transaction-based
    * profiling ({@code profilesSampleRate}/{@code profilesSampler}) on all devices, since
    * transaction-based profiling always relies on the legacy profiler and is not supported by
-   * Perfetto. This option will be deprecated in the next major release and removed in the one
-   * after.
+   * Perfetto. When both profiling modes are configured on API 35 and newer, continuous profiling
+   * takes precedence.
    *
-   * @return true if legacy profiling is enabled (default).
+   * @return true if legacy profiling is enabled. The default is false.
+   * @deprecated The legacy profiler can cause Android Runtime crashes and will be removed in
+   *     version 10. Transaction-based profiling on all API levels and continuous profiling below
+   *     API 35 will no longer be supported after its removal.
    */
+  @Deprecated
   public boolean isEnableLegacyProfiling() {
     return enableLegacyProfiling;
   }
 
   /**
-   * Set whether the legacy {@code Debug}-based profiler is enabled. Set to {@code false} to disable
-   * continuous profiling on devices below API 35 (on API 35+ devices, Android's {@code
-   * ProfilingManager} / Perfetto is always used for continuous profiling and this setting has no
-   * effect) as well as transaction-based profiling ({@code profilesSampleRate}/{@code
-   * profilesSampler}) on all devices, since transaction-based profiling always relies on the legacy
-   * profiler and is not supported by Perfetto. This option will be deprecated in the next major
-   * release and removed in the one after.
+   * Set whether the legacy {@code Debug}-based profiler is enabled. Set to {@code true} to enable
+   * continuous profiling on devices below API 35 as well as transaction-based profiling ({@code
+   * profilesSampleRate}/{@code profilesSampler}) on all devices. On API 35+ devices, Android's
+   * {@code ProfilingManager} / Perfetto is always used for continuous profiling and this setting
+   * has no effect on it. When both profiling modes are configured on API 35 and newer, continuous
+   * profiling takes precedence.
    *
-   * @param enableLegacyProfiling false to disable legacy profiling.
+   * @param enableLegacyProfiling true to enable legacy profiling.
+   * @deprecated The legacy profiler can cause Android Runtime crashes and will be removed in
+   *     version 10. Transaction-based profiling on all API levels and continuous profiling below
+   *     API 35 will no longer be supported after its removal.
    */
+  @Deprecated
   public void setEnableLegacyProfiling(final boolean enableLegacyProfiling) {
     this.enableLegacyProfiling = enableLegacyProfiling;
   }
@@ -2800,6 +2797,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the performance collector.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull CompositePerformanceCollector getCompositePerformanceCollector() {
     return compositePerformanceCollector;
@@ -3259,6 +3257,7 @@ public class SentryOptions implements RateLimiterConfig {
    * <p>Android overrides this with a {@code SystemClock.elapsedRealtimeNanos()}-backed ticker,
    * which this module cannot reference. On the JVM there is no suspend state to account for.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull MonotonicTicker getMonotonicTicker() {
     return JavaMonotonicTicker.getInstance();
@@ -3290,11 +3289,13 @@ public class SentryOptions implements RateLimiterConfig {
     return performanceCollectors;
   }
 
+  @HybridSdkApi
   @NotNull
   public IConnectionStatusProvider getConnectionStatusProvider() {
     return connectionStatusProvider;
   }
 
+  @HybridSdkApi
   public void setConnectionStatusProvider(
       final @NotNull IConnectionStatusProvider connectionStatusProvider) {
     this.connectionStatusProvider = connectionStatusProvider;
@@ -3405,15 +3406,12 @@ public class SentryOptions implements RateLimiterConfig {
     this.cron = cron;
   }
 
-  @NotNull
-  public ExperimentalOptions getExperimental() {
-    return experimental;
-  }
-
+  @HybridSdkApi
   public @NotNull ReplayController getReplayController() {
     return replayController;
   }
 
+  @HybridSdkApi
   public void setReplayController(final @Nullable ReplayController replayController) {
     this.replayController =
         replayController != null ? replayController : NoOpReplayController.getInstance();
@@ -3741,7 +3739,6 @@ public class SentryOptions implements RateLimiterConfig {
    */
   private SentryOptions(final boolean empty) {
     final @NotNull SdkVersion sdkVersion = createSdkVersion();
-    experimental = new ExperimentalOptions(empty, sdkVersion);
     sessionReplay = new SentryReplayOptions(empty, sdkVersion);
     feedbackOptions =
         new SentryFeedbackOptions(
@@ -3924,9 +3921,6 @@ public class SentryOptions implements RateLimiterConfig {
     }
     if (options.getMaxRequestBodySize() != null) {
       setMaxRequestBodySize(options.getMaxRequestBodySize());
-    }
-    if (options.isSendDefaultPii() != null) {
-      setSendDefaultPii(options.isSendDefaultPii());
     }
     if (options.getDataCollection() != null) {
       mergeDataCollection(options.getDataCollection());

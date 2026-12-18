@@ -56,7 +56,7 @@ class OtelAgentTestsPlugin : Plugin<Project> {
     project.dependencies.add(
       OTEL_AGENT_JAR,
       project.dependencies.project(
-        mapOf("path" to ":sentry-opentelemetry:sentry-opentelemetry-agent")
+        mapOf("path" to ":sentry-opentelemetry:sentry-opentelemetry-agent"),
       ),
     )
 
@@ -77,12 +77,10 @@ class OtelAgentTestsPlugin : Plugin<Project> {
 }
 
 /** Registers both OpenTelemetry agent test tasks on each Spring Boot version of the matrix. */
-fun SpringBootMatrixExtension.otelAgentTests() {
-  test(SUITE) { version ->
-    runAgentFixture(autoInit = true, runtimeClasspath(AGENT_FIXTURE, version))
-  }
-  test(SUITE, name = WITHOUT_AUTO_INIT) { version ->
-    runAgentFixture(autoInit = false, runtimeClasspath(AGENT_FIXTURE, version))
+fun JvmTestSuitesMatrix.otelAgentTests() {
+  test(SUITE) { runAgentFixture(autoInit = true, runtimeClasspath(AGENT_FIXTURE)) }
+  test(SUITE, testName = WITHOUT_AUTO_INIT) {
+    runAgentFixture(autoInit = false, runtimeClasspath(AGENT_FIXTURE))
   }
 }
 
@@ -96,7 +94,7 @@ private fun Test.runAgentFixture(autoInit: Boolean, appClasspath: FileCollection
     project.objects.newInstance(ChildJvmTestArguments::class.java).apply {
       agentJar.from(project.configurations.getByName(OTEL_AGENT_JAR))
       this.appClasspath.from(appClasspath)
-    }
+    },
   )
   systemProperty("sentry.test.agentAutoInit", autoInit)
 }

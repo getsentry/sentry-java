@@ -10,6 +10,7 @@ import io.sentry.SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForget
 import io.sentry.SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory
 import io.sentry.SentryExecutorService
 import io.sentry.SentryLevel.DEBUG
+import io.sentry.internal.InternalServices
 import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.transport.RateLimiter
@@ -35,6 +36,7 @@ class SendCachedEnvelopeIntegrationTest {
     val factory = mock<SendFireAndForgetFactory>()
     val flag = AtomicBoolean(true)
     val sender = mock<SendFireAndForget>()
+    lateinit var services: InternalServices
 
     fun getSut(
       cacheDirPath: String? = "abc",
@@ -47,7 +49,10 @@ class SendCachedEnvelopeIntegrationTest {
       options.cacheDirPath = cacheDirPath
       options.setLogger(logger)
       options.isDebug = true
-      options.executorService = mockExecutorService ?: SentryExecutorService()
+      services =
+        InternalServices.builder()
+          .executorService(mockExecutorService ?: SentryExecutorService())
+          .buildForTest()
 
       whenever(sender.send()).then {
         Thread.sleep(delaySend)
@@ -76,7 +81,7 @@ class SendCachedEnvelopeIntegrationTest {
   fun `when cacheDirPath is not set, does nothing`() {
     val sut = fixture.getSut(cacheDirPath = null)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.factory, never()).create(any(), any())
   }
@@ -85,7 +90,7 @@ class SendCachedEnvelopeIntegrationTest {
   fun `when factory returns null, does nothing`() {
     val sut = fixture.getSut(hasSender = false, mockExecutorService = ImmediateExecutorService())
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.factory).create(any(), any())
     verify(fixture.sender, never()).send()
@@ -95,7 +100,7 @@ class SendCachedEnvelopeIntegrationTest {
   fun `when has factory and cacheDirPath set, submits task into queue`() {
     val sut = fixture.getSut(mockExecutorService = ImmediateExecutorService())
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     await.untilFalse(fixture.flag)
     verify(fixture.sender).send()
@@ -104,7 +109,7 @@ class SendCachedEnvelopeIntegrationTest {
   @Test
   fun `when executorService is fake, does nothing`() {
     val sut = fixture.getSut(mockExecutorService = mock())
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     verify(fixture.factory, never()).create(any(), any())
     verify(fixture.sender, never()).send()
@@ -114,7 +119,7 @@ class SendCachedEnvelopeIntegrationTest {
   fun `when has startup crash marker, awaits the task on the calling thread`() {
     val sut = fixture.getSut(hasStartupCrashMarker = true)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     // we do not need to await here, because it's executed synchronously
     verify(fixture.sender).send()
@@ -125,7 +130,7 @@ class SendCachedEnvelopeIntegrationTest {
     val sut = fixture.getSut(hasStartupCrashMarker = true, delaySend = 1000)
     fixture.options.startupCrashFlushTimeoutMillis = 100
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     // first wait until synchronous send times out and check that the logger was hit in the catch
     // block
@@ -145,7 +150,7 @@ class SendCachedEnvelopeIntegrationTest {
 
     Thread.currentThread().interrupt()
     try {
-      sut.register(fixture.scopes, fixture.options)
+      sut.register(fixture.scopes, fixture.options, fixture.services)
 
       assertThat(Thread.currentThread().isInterrupted).isTrue()
     } finally {
@@ -170,7 +175,7 @@ class SendCachedEnvelopeIntegrationTest {
     val connectionStatusProvider = mock<IConnectionStatusProvider>()
     fixture.options.connectionStatusProvider = connectionStatusProvider
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(connectionStatusProvider).addConnectionStatusObserver(any())
   }
 
@@ -183,7 +188,7 @@ class SendCachedEnvelopeIntegrationTest {
 
     whenever(connectionStatusProvider.connectionStatus).thenReturn(ConnectionStatus.DISCONNECTED)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(fixture.sender, never()).send()
   }
 
@@ -200,7 +205,7 @@ class SendCachedEnvelopeIntegrationTest {
 
     whenever(connectionStatusProvider.connectionStatus).thenReturn(ConnectionStatus.UNKNOWN)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(fixture.factory).create(any(), any())
   }
 
@@ -215,7 +220,7 @@ class SendCachedEnvelopeIntegrationTest {
     val connectionStatusProvider = mock<IConnectionStatusProvider>()
     fixture.options.connectionStatusProvider = connectionStatusProvider
     whenever(connectionStatusProvider.connectionStatus).thenReturn(ConnectionStatus.DISCONNECTED)
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     // when there's no connection no factory create call should be done
     verify(fixture.sender, never()).send()
@@ -244,7 +249,7 @@ class SendCachedEnvelopeIntegrationTest {
       mock<RateLimiter> { whenever(mock.isActiveForCategory(any())).thenReturn(true) }
     whenever(fixture.scopes.rateLimiter).thenReturn(rateLimiter)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
 
     // no factory call should be done if there's rate limiting active
     verify(fixture.sender, never()).send()
@@ -255,7 +260,7 @@ class SendCachedEnvelopeIntegrationTest {
     val deferredExecutorService = DeferredExecutorService()
     val sut = fixture.getSut(mockExecutorService = deferredExecutorService)
 
-    sut.register(fixture.scopes, fixture.options)
+    sut.register(fixture.scopes, fixture.options, fixture.services)
     verify(fixture.sender, never()).send()
     sut.close()
 

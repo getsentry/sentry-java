@@ -27,7 +27,7 @@ jobs:
         run: sed -i 's/^org.gradle.configuration-cache=.*/org.gradle.configuration-cache=false/' gradle.properties
 
       - name: 'Enforce License Compliance'
-        uses: getsentry/action-enforce-license-compliance@48236a773346cb6552a7bda1ee370d2797365d87 # main
+        uses: getsentry/action-enforce-license-compliance@67612a11ed3f7818ba2ca84440c42c7bdb623a69 # main
         with:
           skip_checkout: 'true'
           fossa_test_timeout_seconds: 3600

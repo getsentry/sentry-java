@@ -47,6 +47,7 @@ class ProfilingActivity : ComponentActivity() {
     val options = remember { Sentry.getCurrentScopes().options }
     val isPerfetto = remember { Build.VERSION.SDK_INT >= 35 }
     val isContinuousEnabled = remember { options.isContinuousProfilingEnabled }
+    val isLegacyEnabled = remember { options.isEnableLegacyProfiling }
 
     var showProgress by remember { mutableStateOf(false) }
     var manualActive by remember { mutableStateOf(false) }
@@ -55,7 +56,8 @@ class ProfilingActivity : ComponentActivity() {
       when {
         !isContinuousEnabled -> stringResource(R.string.profiling_status_none)
         isPerfetto -> stringResource(R.string.profiling_status_perfetto)
-        else -> stringResource(R.string.profiling_status_legacy)
+        isLegacyEnabled -> stringResource(R.string.profiling_status_legacy)
+        else -> stringResource(R.string.profiling_status_none)
       }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Profiling") }) }) { innerPadding ->
