@@ -94,10 +94,16 @@ file. If the device check found a new kind of error, add it under
 
 ## Event orders that scenarios must get right
 
-A golden scenario's steps are an event order written by hand, so a scenario is only as accurate as its author's understanding of Android.
-This section lists the event orders that scenarios have gotten wrong, so that you know what to check when you write or review a scenario.
-Add an error to the matching subsection when a [device check](#device-check) finds a new kind, or add a subsection if no existing one
-matches.
+Which nav root is published depends on the policy and on the order of events it's fed. The policy is ordinary deterministic code in one
+place (`NavRootSelector.selectedRoot`), which `NavRootSelectorTest` and the golden scenarios check well. The event order is where mistakes
+happen: when the golden scenarios were first checked against a device, every error found was in a scenario's event order, not in the policy.
+
+A golden scenario's steps are an event order written by hand, so a scenario is only as accurate as its author's understanding of Android. If
+Android never produces a scenario's order, its golden test passes while pinning behavior no user sees. That's worse than a missing test,
+because it looks verified. This section lists the event orders that scenarios have gotten wrong, so that you know what to check when you
+write or review a scenario. Add an error to the matching subsection when a
+[device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) finds a new kind, or add a subsection if no
+existing one matches.
 
 Each subsection covers one event order. It says what Android does, whether a Robolectric test with real Activities and Fragments would
 reproduce that order, and which errors device checks have found in scenarios. A JVM scenario reproduces none of these orders, and only a
@@ -181,37 +187,23 @@ lines are permitted. To change them:
 2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
    or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
 
-3. Run a [device check](#device-check) of each affected scenario, and check that each new or changed line appears in logcat as it does in
-   the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check fail.
+3. Run a [device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) of each affected scenario, and check
+   that each new or changed line appears in logcat as it does in the golden file. A line that appears only on the JVM, or that differs
+   between the JVM and a device, makes the device check fail.
 
 ### Best Practices
 
-1. Take event orders from a device. When adding or changing a scenario, run a [device check](#device-check) of the matching flow, and match
-   the scenario's steps to the decision log the device writes. Say in the scenario's description where its order comes from when it isn't
-   from a device, e.g., because no app flow produces it.
+1. Take event orders from a device. When adding or changing a scenario, run a
+   [device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) of the matching flow, and match the scenario's
+   steps to the decision log the device writes. Say in the scenario's description where its order comes from when it isn't from a device,
+   e.g., because no app flow produces it.
 
-2. Check golden files against a device after changing the policy or a scenario. A device check catches a scenario that has drifted from what
+2. Review a change to a scenario's steps as carefully as a change to the policy.
+
+3. Check golden files against a device after changing the policy or a scenario. A device check catches a scenario that has drifted from what
    Android does. A more realistic simulation only narrows that gap.
 
-3. Test each part where it's simplest to. A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any Android
+4. Test each part where it's simplest to. A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any Android
    types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootPublisherTest`, where a
    scenario's realism doesn't matter. Its fixture still fires an Activity's callbacks in the order Android does, as a test that skips one
    can pass for the wrong reason.
-
-## Limitations
-
-Which nav root is published depends on two things:
-
-- The policy, which takes a sequence of events (lifecycle changes, Activity callbacks, back stack updates) and selects the nav root the user
-  is taken to be on. The policy is ordinary deterministic code in one place (`NavRootSelector.selectedRoot`), and `NavRootSelectorTest` and
-  the golden scenarios check it well.
-- The order of events Android produces. The policy is only as good as the sequence it's fed, and Android doesn't document that sequence. It
-  differs by API level, by component (Activity, Fragment, dialog window, Compose composition), and by gesture.
-
-In practice, the second is where mistakes happen. When the golden scenarios were first checked against a device, every error found was in a
-scenario's event order, not in the policy.
-
-A golden scenario is a sequence of events written by hand, from someone's understanding of Android, and its golden file pins what the policy
-does with that sequence. If Android never produces the sequence, the test passes while pinning behavior no user sees. That's worse than a
-missing test, because it looks verified. So a scenario's event order is a claim that must be checked separately from the policy's output,
-and a change to a scenario's steps must be reviewed as carefully as a change to the policy.
