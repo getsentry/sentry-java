@@ -98,18 +98,18 @@ class MemoryLimiterIntegrationTest {
           )
           .buildForTest()
 
-      options.cacheDirPath?.let { cacheDirPath ->
-        val cacheDir = File(cacheDirPath).also { it.mkdirs() }
+      if (options.cacheDirPath != null) {
+        val exitMarkersDir = AndroidEnvelopeCache.getExitMarkersDir(context).apply { mkdirs() }
         lastReportedMemoryLimiterFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT).apply {
             writeText(lastReportedTimestamp.toString())
           }
         lastReportedAnrFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_ANR_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_ANR_REPORT).apply {
             writeText(anrReportedTimestamp.toString())
           }
         lastReportedTombstoneFile =
-          File(cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT).apply {
+          File(exitMarkersDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT).apply {
             writeText(tombstoneReportedTimestamp.toString())
           }
       }

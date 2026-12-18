@@ -1,5 +1,7 @@
 package io.sentry.android.core.cache
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.sentry.DateUtils
@@ -24,7 +26,6 @@ import io.sentry.time.Stopwatch
 import io.sentry.time.TestMonotonicTicker
 import io.sentry.util.HintUtils
 import java.io.File
-import java.lang.IllegalArgumentException
 import java.time.Duration
 import java.util.Date
 import java.util.concurrent.TimeUnit.SECONDS
@@ -49,6 +50,7 @@ class AndroidEnvelopeCacheTest {
   private class Fixture {
     val envelope = mock<SentryEnvelope> { whenever(it.header).thenReturn(mock()) }
     val options = SentryAndroidOptions()
+    val context = ApplicationProvider.getApplicationContext<Context>()
     val ticker = TestMonotonicTicker()
     lateinit var startupCrashMarkerFile: File
     lateinit var lastReportedAnrFile: File
@@ -65,15 +67,16 @@ class AndroidEnvelopeCacheTest {
       outboxDir.mkdirs()
 
       startupCrashMarkerFile = File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE)
-      lastReportedAnrFile = File(options.cacheDirPath!!, AndroidEnvelopeCache.LAST_ANR_REPORT)
+      val exitMarkersDir = AndroidEnvelopeCache.getExitMarkersDir(context).apply { mkdirs() }
+      lastReportedAnrFile = File(exitMarkersDir, AndroidEnvelopeCache.LAST_ANR_REPORT)
       lastReportedMemoryLimiterFile =
-        File(options.cacheDirPath!!, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT)
+        File(exitMarkersDir, AndroidEnvelopeCache.LAST_MEMORY_LIMITER_REPORT)
 
       if (sdkInitStarted) {
         AppStartMetrics.getInstance().setSdkInitStopwatch(Stopwatch.started(ticker))
       }
 
-      return AndroidEnvelopeCache(options)
+      return AndroidEnvelopeCache(options, context)
     }
   }
 
@@ -226,21 +229,6 @@ class AndroidEnvelopeCacheTest {
   }
 
   @Test
-  fun `when cache dir is not set, does not write last anr report file`() {
-    val cache = fixture.getSut(tmpDir)
-
-    fixture.options.cacheDirPath = null
-
-    val hints =
-      HintUtils.createWithTypeCheckHint(
-        AnrV2Hint(0, NoOpLogger.getInstance(), 12345678L, false, false),
-      )
-    cache.storeEnvelope(fixture.envelope, hints)
-
-    assertFalse(fixture.lastReportedAnrFile.exists())
-  }
-
-  @Test
   fun `when AnrV2 hint exists, writes last anr report timestamp into file`() {
     val cache = fixture.getSut(tmpDir)
 
@@ -255,23 +243,19 @@ class AndroidEnvelopeCacheTest {
   }
 
   @Test
-  fun `when cache dir is not set, throws upon reading last reported anr file`() {
+  fun `when the cache dir is not set, returns the timestamp from the exit markers dir`() {
     fixture.getSut(tmpDir)
-
+    fixture.lastReportedAnrFile.writeText("87654321")
     fixture.options.cacheDirPath = null
 
-    try {
-      AndroidEnvelopeCache.lastReportedAnr(fixture.options)
-    } catch (e: Throwable) {
-      assertTrue { e is IllegalArgumentException }
-    }
+    assertEquals(87654321L, AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options))
   }
 
   @Test
   fun `when last reported anr file does not exist, returns null upon reading`() {
     fixture.getSut(tmpDir)
 
-    val lastReportedAnr = AndroidEnvelopeCache.lastReportedAnr(fixture.options)
+    val lastReportedAnr = AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options)
 
     assertEquals(null, lastReportedAnr)
   }
@@ -281,7 +265,7 @@ class AndroidEnvelopeCacheTest {
     fixture.getSut(tmpDir)
     fixture.lastReportedAnrFile.writeText("87654321")
 
-    val lastReportedAnr = AndroidEnvelopeCache.lastReportedAnr(fixture.options)
+    val lastReportedAnr = AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options)
 
     assertEquals(87654321L, lastReportedAnr)
   }
@@ -364,6 +348,70 @@ class AndroidEnvelopeCacheTest {
 
     assertEquals("12345678", fixture.lastReportedAnrFile.readText())
     assertEquals("23456789", fixture.lastReportedMemoryLimiterFile.readText())
+  }
+
+  @Test
+  fun `when exit markers dir does not exist yet, creates it for the last reported marker`() {
+    val cache = fixture.getSut(tmpDir)
+    AndroidEnvelopeCache.getExitMarkersDir(fixture.context).deleteRecursively()
+
+    cache.storeEnvelope(
+      fixture.envelope,
+      HintUtils.createWithTypeCheckHint(
+        AnrV2Hint(0, NoOpLogger.getInstance(), 12345678L, false, false),
+      ),
+    )
+
+    assertEquals("12345678", fixture.lastReportedAnrFile.readText())
+  }
+
+  @Test
+  fun `exit markers dir is in the no backup files dir`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+
+    assertEquals(
+      File(context.noBackupFilesDir, "sentry"),
+      AndroidEnvelopeCache.getExitMarkersDir(context),
+    )
+  }
+
+  @Test
+  fun `writes last reported markers into the exit markers dir and the cache dir`() {
+    val cache = fixture.getSut(tmpDir)
+
+    cache.storeEnvelope(
+      fixture.envelope,
+      HintUtils.createWithTypeCheckHint(
+        AnrV2Hint(0, NoOpLogger.getInstance(), 12345678L, false, false),
+      ),
+    )
+
+    assertEquals("12345678", fixture.lastReportedAnrFile.readText())
+    assertEquals(
+      "12345678",
+      File(fixture.options.cacheDirPath!!, AndroidEnvelopeCache.LAST_ANR_REPORT).readText(),
+    )
+  }
+
+  @Test
+  fun `when only the cache dir has a last reported marker, returns its timestamp`() {
+    fixture.getSut(tmpDir)
+    File(fixture.options.cacheDirPath!!, AndroidEnvelopeCache.LAST_ANR_REPORT).writeText("12345678")
+
+    assertEquals(12345678L, AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options))
+  }
+
+  @Test
+  fun `when both dirs have a last reported marker, returns the newer timestamp`() {
+    fixture.getSut(tmpDir)
+    val legacyMarker = File(fixture.options.cacheDirPath!!, AndroidEnvelopeCache.LAST_ANR_REPORT)
+
+    fixture.lastReportedAnrFile.writeText("12345678")
+    legacyMarker.writeText("87654321")
+    assertEquals(87654321L, AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options))
+
+    legacyMarker.writeText("1234")
+    assertEquals(12345678L, AndroidEnvelopeCache.lastReportedAnr(fixture.context, fixture.options))
   }
 
   @Test
