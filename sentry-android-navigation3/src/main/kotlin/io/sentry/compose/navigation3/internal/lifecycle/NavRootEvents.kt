@@ -104,12 +104,17 @@ internal class NavRootEvents(
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   /**
-   * An [IScopes] whose options [decisionLog] logs with. We retain a reference so we can continue to
-   * log even if no nav root is registered.
+   * The [IScopes] whose options [decisionLog] uses. We retain a reference so we can continue to log
+   * even when no nav root is registered.
    */
   private var decisionLogScopes: IScopes? = null
 
-  /** How many nav roots have registered under each name, to number them in the [decisionLog]. */
+  /**
+   * The number of nav roots that have been registered so far under each name.
+   *
+   * [register] uses it to number each nav root, e.g., `HomeActivity#2`, so that the [decisionLog]
+   * can tell apart nav roots with the same name, such as a recreated Activity's.
+   */
   private val registrationsByName = mutableMapOf<String, Int>()
 
   private val activityWatcher =
@@ -124,7 +129,8 @@ internal class NavRootEvents(
       onActivityDestroying = { activity ->
         activities[activity]?.let { selector.handle(NavEvent.ActivityDestroying(it)) }
       },
-      // Even an Activity not in [activities] can have a ui.load that blocked a nav transaction.
+      // An Activity not in [activities] can still have a `ui.load` transaction that blocked a nav
+      // transaction, so its destruction is always reported.
       onActivityDestroyed = { activity ->
         val navActivity = activities.remove(activity) ?: NavActivity(activity.debugName)
         selector.handle(NavEvent.ActivityDestroyed(navActivity))
@@ -137,7 +143,7 @@ internal class NavRootEvents(
    * with the [navState] to publish while the user is on it.
    *
    * Publishes nothing itself, so that publishing can't throw before the caller has the registration
-   * to dispose: the nav root is published by its first back stack update.
+   * to dispose. The nav root can first be published when it reports its first back stack update.
    *
    * Returns `null` if the lifecycle is already destroyed.
    */
@@ -172,8 +178,8 @@ internal class NavRootEvents(
         isInDialogWindow = rootInfo.isInDialogWindow,
       )
 
-    // Only report the nav root once addObserver() succeeds, so a failure can't leave behind one
-    // that never observes its nav root's lifecycle.
+    // Only report the nav root once addObserver() succeeds, so that if addObserver() throws, the
+    // selector and publisher aren't left with a nav root whose lifecycle is never observed.
     val registration = Registration(root, activity, lifecycle)
     lifecycle.addObserver(registration)
     registration.isObserving = true
@@ -227,7 +233,10 @@ internal class NavRootEvents(
     private val lifecycle: Lifecycle,
   ) : NavRootRegistration, LifecycleEventObserver {
 
-    /** Set once `addObserver()` has replayed the lifecycle's earlier events. */
+    /**
+     * Set once `addObserver()` returns. A lifecycle in the middle of a dispatch replays its earlier
+     * events after that, so this doesn't mean that the replay is over.
+     */
     var isObserving = false
 
     private val isActivityUnknown = activity == null
@@ -238,8 +247,10 @@ internal class NavRootEvents(
     private var isDisposed = false
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-      // While addObserver() replays earlier events, register() is still running, and reports the
-      // lifecycle's state itself. (If publishing threw here, its caller couldn't dispose this.)
+      // Events that addObserver() replays before it returns are ignored, because register() reports
+      // the lifecycle's state itself. If handling one of them published and publishing threw,
+      // register() would throw before returning the registration, so its caller couldn't dispose
+      // the registration.
       if (!isObserving || isDisposed) {
         return
       }

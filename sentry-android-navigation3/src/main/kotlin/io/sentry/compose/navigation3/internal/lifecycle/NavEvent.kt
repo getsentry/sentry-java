@@ -6,12 +6,12 @@ import io.sentry.IScopes
  * Something that happened to the host app's Activities or nav roots, as [NavRootEvents] reports it
  * to [NavRootSelector], which passes it on to [NavRootPublisher].
  *
- * Each recipient ignores the events it has no use for. Its [toString] is the event's text in the
- * [NavRootDecisionLog].
+ * A recipient may ignore the events it has no use for. Each event's [toString] must be the event's
+ * text in the [NavRootDecisionLog].
  */
 internal sealed interface NavEvent {
 
-  /** How far a nav root's Activity has come when the selector first hears of it. */
+  /** The lifecycle state of a nav root's Activity when [NavRootEvents] first reports it. */
   enum class NewActivityState {
     CREATED,
     RESUMED,
@@ -29,28 +29,32 @@ internal sealed interface NavEvent {
     override fun toString(): String = "$activity paused"
   }
 
-  /** Comes before the Activity's Fragments are destroyed, and before [ActivityDestroyed]. */
+  /** Sent before [activity]'s Fragments are destroyed, and before [ActivityDestroyed]. */
   class ActivityDestroying(val activity: NavActivity) : NavEvent {
     override fun toString(): String = "$activity destroying"
   }
 
-  /** Comes once the Activity is destroyed, after its `ui.load` transaction can have finished. */
+  /**
+   * Sent after [activity] is destroyed, once `ActivityLifecycleIntegration` has removed the
+   * Activity's `ui.load` transaction from the scope.
+   */
   class ActivityDestroyed(val activity: NavActivity) : NavEvent {
     override fun toString(): String = "$activity destroyed"
   }
 
   /**
-   * [root] was registered, with the [navState] to publish to [scopes] while it's selected.
+   * Sent when [root] is registered. The event carries the [navState] to publish to [scopes] while
+   * [root] is selected.
    *
-   * Also reports what the selector can't have heard about [root]'s Activity yet, if this is the
-   * first it hears of it, as it is for an unknown Activity or one whose callbacks came before
-   * watching started.
+   * If [NavRootEvents] hasn't reported [root]'s Activity before, because the Activity is unknown or
+   * its callbacks came before [NavActivityWatcher] started watching, [newActivityState] gives the
+   * Activity's state.
    */
   class RootAdded(
     val root: NavRoot,
     /** The name of the nav root's lifecycle state, for the [NavRootDecisionLog]. */
     val state: String,
-    /** The state of [root]'s Activity if the selector hasn't heard of it yet, or else `null`. */
+    /** The state of [root]'s Activity if this event first reports it, or else `null`. */
     val newActivityState: NewActivityState?,
     val isRootResumed: Boolean,
     val navState: IStagedNavState,
@@ -60,45 +64,60 @@ internal sealed interface NavEvent {
   }
 
   /**
-   * Comes instead of [RootAdded] for a nav root whose lifecycle is already destroyed, which is
-   * never registered.
+   * Sent instead of [RootAdded] when [NavRootEvents.register] refuses a nav root because its
+   * lifecycle is already destroyed. The nav root is never registered.
    */
   class RootRefused(
-    /** The nav root's name. It has no number, as it never becomes a [NavRoot]. */
+    /**
+     * The refused nav root's name. Unlike a [NavRoot]'s name, it has no registration number,
+     * because the nav root is never registered.
+     */
     val name: String,
   ) : NavEvent {
     override fun toString(): String = "$name not registered (its lifecycle is already destroyed)"
   }
 
-  /** Also stands in for the resume of [root]'s Activity, if that callback is missing. */
+  /**
+   * Sent when [root] resumes. If [root]'s Activity isn't resumed yet, e.g., because its own resume
+   * callback is missing, the selector also treats the Activity as resumed.
+   */
   class RootResumed(val root: NavRoot) : NavEvent {
     override fun toString(): String = "$root resumed"
   }
 
   class RootPaused(
     val root: NavRoot,
-    /** Whether [root]'s Activity paused along with it, whether or not its own callback came. */
+    /**
+     * Whether [root]'s Activity was paused when [root] paused, whether or not the Activity's own
+     * pause callback has been reported.
+     */
     val hasActivityPaused: Boolean,
   ) : NavEvent {
     override fun toString(): String = "$root paused"
   }
 
   /**
-   * [root] was created, started, or stopped. Changes no facts, but gives the publisher a chance to
-   * make a switch it skipped without a scope.
+   * Sent when [root] is created, started, or stopped. The selector records nothing for it, but the
+   * publisher reconciles, which makes any switch the publisher skipped while there was no scope.
    */
   class RootLifecycleChanged(val root: NavRoot, private val change: String) : NavEvent {
     override fun toString(): String = "$root $change"
   }
 
-  /** Comes before [root] applies a back stack update. The first one gives it nav state. */
+  /**
+   * Sent before [root] applies a back stack update. From its first one, [root] has nav state to
+   * publish, so the selector may select it.
+   */
   class BackStackUpdated(val root: NavRoot) : NavEvent {
     override fun toString(): String = "$root updates its back stack"
   }
 
   class RootRemoved(
     val root: NavRoot,
-    /** Whether [root]'s Activity is unknown, and so goes with it. */
+    /**
+     * Whether [root]'s Activity is unknown. If so, the selector treats the Activity as destroyed
+     * along with [root].
+     */
     val isActivityUnknown: Boolean,
   ) : NavEvent {
     override fun toString(): String = "$root left"

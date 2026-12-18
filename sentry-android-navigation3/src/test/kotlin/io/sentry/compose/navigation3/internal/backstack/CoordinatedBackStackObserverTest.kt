@@ -522,7 +522,10 @@ class CoordinatedBackStackObserverTest {
         .lifecycle
   }
 
-  /** A competing nav root's staged nav state: nothing to publish, but tracks whether it is. */
+  /**
+   * A competing nav root's staged nav state, which has nothing to publish but tracks whether it's
+   * published.
+   */
   private class PublicationTrackingNavState : IStagedNavState {
     var isPublished = false
 

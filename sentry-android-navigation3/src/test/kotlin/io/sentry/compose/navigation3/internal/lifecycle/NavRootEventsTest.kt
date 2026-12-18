@@ -30,7 +30,7 @@ import org.mockito.kotlin.whenever
  * Covers what [NavRootEvents] does with each callback, including when one is missing or comes late,
  * when there's no scope, and when the host app's code throws.
  *
- * [NavRootSelectorTest] covers the policy on its own, and [NavRootPublisherGoldenTest] whole
+ * [NavRootSelectorTest] covers the policy on its own, and [NavRootPublisherGoldenTest] covers whole
  * scenarios.
  */
 @Suppress("LargeClass")
@@ -1425,7 +1425,10 @@ class NavRootEventsTest {
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
     ): TestNavState = TestNavState(name, onUnpublish)
 
-    /** Records its calls, and tracks whether it's published as `NavScopes` does. */
+    /**
+     * Records the calls made to it, and tracks whether it's published the same way `NavScopes`
+     * does.
+     */
     inner class TestNavState(private val name: String, private val onUnpublish: () -> Unit) :
       IStagedNavState {
 

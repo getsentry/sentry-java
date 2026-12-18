@@ -7,30 +7,34 @@ import io.sentry.IScopes
  * Makes the Android SDK's globally shared [IScope] hold the nav state of the
  * [selected nav root][NavRootSelector.selectedRoot], and only that one's.
  *
- * It's the last link in the chain that starts at [NavRootEvents]: [NavRootSelector] hands it each
- * [NavEvent] with the nav root selected after it. For most events, it reconciles: if the selected
- * nav root isn't the published one, it unpublishes the old one's nav state and publishes the new
- * one's. Three events need more, and [NavEvent.RootRefused] none:
- * - [NavEvent.RootAdded] gives it the nav root's nav state. It publishes nothing then, so that
- *   registering can't call into the scope before its caller has the registration to dispose.
- * - [NavEvent.RootRemoved] reconciles, then lets go of the nav root's nav state even if that
- *   throws.
- * - [NavEvent.ActivityDestroyed] retries the published nav root's nav transaction, which the
- *   Activity's `ui.load` transaction can have blocked.
+ * The publisher is the last link in the chain that starts at [NavRootEvents]: each [NavEvent] is
+ * handed to the publisher by [NavRootSelector], with the nav root selected after the event. For
+ * most events, the publisher reconciles: if the selected nav root isn't the published one, the
+ * publisher unpublishes the published nav root's nav state and publishes the selected one's. Four
+ * events are handled differently:
+ * - [NavEvent.RootAdded] gives the publisher the added nav root's nav state. Nothing is published
+ *   in response, so that registering can't call into the scope before the caller of
+ *   [NavRootEvents.register] has the registration to dispose.
+ * - [NavEvent.RootRemoved]: the publisher reconciles, then lets go of the removed nav root's nav
+ *   state, even if reconciling throws.
+ * - [NavEvent.ActivityDestroyed]: the publisher retries the published nav root's nav transaction,
+ *   which the destroyed Activity's `ui.load` transaction may have blocked.
+ * - [NavEvent.RootRefused] is ignored.
  *
- * A switch without a scope is skipped, and made by the next event that comes with one: it compares
- * the selection with what's published, not with the previous selection.
+ * If there's no scope, e.g., because the SDK is closed, the publisher skips the switch. The next
+ * event that has a scope makes the skipped switch, because the publisher compares the selection
+ * with the published nav root, not with the previous selection.
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
+ * This class is ***not*** thread-safe. All callers must confine their access to the same thread.
  */
 internal class NavRootPublisher(
   /** Logs a line in the [NavRootDecisionLog]. */
   private val log: (line: () -> String) -> Unit,
 ) {
 
-  /** The nav roots with nav state to publish. */
+  /** The registered nav roots, each with the nav state to publish while it's selected. */
   private val entries = mutableListOf<Entry>()
 
   /** The nav root selected after the last event. */
@@ -55,7 +59,10 @@ internal class NavRootPublisher(
     }
   }
 
-  /** Does nothing without a scope, so the next event catches up. */
+  /**
+   * Unpublishes the published nav root's nav state and publishes the selected one's, if they
+   * differ. Does nothing if there's no scope; the next event that has a scope makes the switch.
+   */
   private fun publishSelectedRoot() {
     val selected = selected
     val next = entries.firstOrNull { it.root === selected }
@@ -101,7 +108,10 @@ internal class NavRootPublisher(
     }
   }
 
-  /** Lets go of [root]'s nav state, telling it so even if there's no scope. */
+  /**
+   * Removes [root]'s entry and calls [IStagedNavState.onUnregistered] on its nav state, passing
+   * `null` if there's no scope.
+   */
   private fun remove(root: NavRoot) {
     val entry = entries.firstOrNull { it.root === root } ?: return
     entries -= entry

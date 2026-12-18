@@ -137,7 +137,8 @@ internal class NavScopes(
   }
 
   /**
-   * Binds a shared [IScope] to [stagedNavState], which decides whether to stage or write through.
+   * An [INavScope] that passes each read and write to [stagedNavState], which stages a write or
+   * makes it in [delegate], depending on whether this instance is published.
    */
   private inner class NavScope(private val delegate: IScope) : INavScope {
 

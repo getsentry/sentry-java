@@ -30,9 +30,10 @@ import org.mockito.kotlin.whenever
  * Runs [block] as a scenario against a new [NavRootPublisher] and checks its transcript against the
  * golden file named [name].
  *
- * The transcript lists each step (`▶`). Under each, it nests what the publisher saw (`saw`) and the
- * nav root it then took the user to be on, with what it did about that nested under it (see
- * [NavRootDecisionLog]), and whose nav state is published whenever that changes (`=`).
+ * The transcript lists each step (`▶`). Under each step, it lists the lines the
+ * [NavRootDecisionLog] recorded: each event the selector handled (`saw`), with the nav root
+ * selected after it, followed by the publisher's changes to the scope, indented. The transcript
+ * also shows whose nav state is published whenever that changes (`=`).
  *
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.

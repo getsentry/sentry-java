@@ -7,8 +7,9 @@ package io.sentry.compose.navigation3.internal.lifecycle
  * on).
  *
  * [handle] records what each event says, in any order Android produces, then logs the event with
- * the resulting selection in the [NavRootDecisionLog] and passes both on to [next]. Recording
- * decides nothing, so [selectedRoot] is the only place to look for the policy.
+ * the resulting selection in the [NavRootDecisionLog] and passes both on to [next]. The methods
+ * that record events only store facts and make no decisions, so [selectedRoot] is the only place
+ * where the policy is applied.
  */
 @Suppress("TooManyFunctions")
 internal class NavRootSelector(
@@ -68,7 +69,8 @@ internal class NavRootSelector(
       is NavEvent.RootPaused -> recordRootPaused(event.root, event.hasActivityPaused)
       is NavEvent.BackStackUpdated -> recordBackStackUpdated(event.root)
       is NavEvent.RootRemoved -> recordRootRemoved(event.root, event.isActivityUnknown)
-      // Its ui.load can have blocked a nav transaction, which concerns only the publisher.
+      // ActivityDestroying already recorded the destruction. The destroyed Activity's `ui.load`
+      // transaction may have blocked a nav transaction, which concerns only the publisher.
       is NavEvent.ActivityDestroyed -> Unit
       is NavEvent.RootRefused -> Unit
       is NavEvent.RootLifecycleChanged -> Unit
@@ -109,8 +111,9 @@ internal class NavRootSelector(
   }
 
   private fun recordRootResumed(root: NavRoot) {
-    // A nav root only resumes once its Activity has, whose own callback is missing if the Activity
-    // is unknown, or if it came just before watching started.
+    // A nav root resumes only after its Activity has resumed. If the Activity isn't resumed here,
+    // its resume callback is missing: the Activity is unknown, or it resumed just before watching
+    // started.
     if (!isResumed(root.activity)) {
       selectActivity(root.activity)
     }
@@ -129,7 +132,7 @@ internal class NavRootSelector(
     }
   }
 
-  /** The first back stack update gives [root] nav state to publish. */
+  /** Marks [root] ready on its first back stack update, from which it has nav state to publish. */
   private fun recordBackStackUpdated(root: NavRoot) {
     if (root.isReady) {
       return

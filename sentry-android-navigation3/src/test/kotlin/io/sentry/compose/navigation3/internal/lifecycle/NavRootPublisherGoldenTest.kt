@@ -5,7 +5,8 @@ import org.junit.Test
 /**
  * Checks what [NavRootPublisher] does in whole scenarios against the transcripts in the golden
  * files in `src/test/resources/nav-root-publisher-golden-transcripts`, so that a change to its
- * policy shows up as a diff of what it changes. See [publisherScenario] to update them.
+ * policy shows up as a diff of what it changes. See [publisherScenario] for how to update the
+ * golden files.
  *
  * Scenarios compose content when a device does, as Compose composes a view once it's attached to a
  * window. Content an Activity shows at launch composes once the Activity, and its Fragments, have

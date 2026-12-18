@@ -16,12 +16,13 @@ import java.util.concurrent.TimeUnit
  * A nav root's nav state: staged while the nav root isn't published, and written through to the
  * shared [IScope] while it is.
  *
- * [NavRootPublisher] says which through the [IStagedNavState] methods. The nav root's
- * `SentryNavEffect` writes through the others, by way of [NavScopes].
+ * [NavRootPublisher] calls the [IStagedNavState] methods to publish and unpublish it. The nav
+ * root's `SentryNavEffect` calls the other methods, through [NavScopes], to read and write nav
+ * data.
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
+ * This class is ***not*** thread-safe. All callers must confine their access to the same thread.
  */
 @Suppress("TooManyFunctions")
 internal class StagedNavState(
@@ -33,7 +34,10 @@ internal class StagedNavState(
   private val data = StagedNavData()
   private val transaction = StagedNavTransaction(scopes, scopes.options.monotonicTicker)
 
-  /** Whether this nav state is in the shared [IScope], as the publisher last said. */
+  /**
+   * Whether this nav state is in the shared [IScope], according to the publisher's last call to
+   * [publishTo], [unpublishFrom], or [onUnregistered].
+   */
   var isPublished = false
     private set
 
@@ -100,9 +104,9 @@ internal class StagedNavState(
   }
 
   /**
-   * Starts and binds a nav transaction if published, or defers it until it is (see
-   * [StagedNavTransaction]). Callers must [finish][finishNavTransaction] the previous nav
-   * transaction first.
+   * Starts and binds a nav transaction if this nav state is published, or defers the transaction
+   * until this nav state is published (see [StagedNavTransaction]). Callers must
+   * [finish][finishNavTransaction] the previous nav transaction first.
    *
    * **Deferred transactions may mis-parent spans generated before publication**
    *

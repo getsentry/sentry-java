@@ -408,9 +408,9 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavRootEvents] it
- * registers with acts on the nav root's lifecycle callbacks, and the Android framework invokes
- * those callbacks from the main thread.
+ * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavRootEvents] that
+ * its [NavScopes] registers with acts on the nav root's lifecycle callbacks, and the Android
+ * framework invokes those callbacks from the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,
@@ -449,7 +449,8 @@ internal class CoordinatedBackStackObserver<T : Any>(
  *
  * - `SentryNavEffect` resolves the current scopes on every call;
  *
- * - while the SDK is closed, bookkeeping continues without a scope; and
+ * - while the SDK is closed, [NavRootEvents] keeps tracking Activities and nav roots, but publishes
+ *   nothing, since there's no scope; and
  *
  * - unpublishing compares by reference, so values published to an earlier scope don't affect the
  *   current one.

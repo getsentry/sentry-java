@@ -220,7 +220,9 @@ class NavRootSelectorTest {
     }
 }
 
-// The events NavRootEvents would send for each fact, named as the facts were recorded before.
+// Helpers that send, for each fact a test sets up, the NavEvent that NavRootEvents would send.
+// These helpers keep the names these tests used before the selector took events, e.g.,
+// onRootReady sends BackStackUpdated.
 
 private fun NavRootSelector.onActivityCreated(activity: NavActivity) =
   handle(NavEvent.ActivityCreated(activity))
