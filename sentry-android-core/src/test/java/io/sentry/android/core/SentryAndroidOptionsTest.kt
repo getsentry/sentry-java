@@ -13,11 +13,11 @@ import org.mockito.kotlin.mock
 
 class SentryAndroidOptionsTest {
   @Test
-  fun `init should raise maxCacheItems and maxQueueSize to 100`() {
+  fun `init should raise maxCacheItems to 100 and keep maxQueueSize at 30`() {
     val sentryOptions = SentryAndroidOptions()
 
     assertEquals(100, sentryOptions.maxCacheItems)
-    assertEquals(100, sentryOptions.maxQueueSize)
+    assertEquals(30, sentryOptions.maxQueueSize)
   }
 
   @Test

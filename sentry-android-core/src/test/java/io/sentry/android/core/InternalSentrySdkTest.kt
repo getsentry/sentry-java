@@ -21,6 +21,7 @@ import io.sentry.SentryItemType
 import io.sentry.SentryOptions
 import io.sentry.Session
 import io.sentry.SpanId
+import io.sentry.UncaughtExceptionHandlerIntegration.UncaughtExceptionHint
 import io.sentry.android.core.performance.ActivityLifecycleTimeSpan
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.cache.EnvelopeCache
@@ -33,6 +34,7 @@ import io.sentry.protocol.User
 import io.sentry.test.createTestScopes
 import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
+import io.sentry.util.HintUtils
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
@@ -56,6 +58,7 @@ class InternalSentrySdkTest {
 
   class Fixture {
     val capturedEnvelopes = mutableListOf<SentryEnvelope>()
+    val capturedHints = mutableListOf<Hint>()
     lateinit var options: SentryOptions
 
     fun init(context: Context) {
@@ -74,6 +77,7 @@ class InternalSentrySdkTest {
 
             override fun send(envelope: SentryEnvelope, hint: Hint) {
               capturedEnvelopes.add(envelope)
+              capturedHints.add(hint)
             }
 
             override fun flush(timeoutMillis: Long) {
@@ -94,6 +98,7 @@ class InternalSentrySdkTest {
       await.until { cache.waitPreviousSessionFlush() }
 
       capturedEnvelopes.clear()
+      capturedHints.clear()
     }
 
     fun captureEnvelopeWithEvent(
@@ -506,6 +511,52 @@ class InternalSentrySdkTest {
 
     // and the local session should be a new session
     assertNotEquals(capturedSession.sessionId, scopeRef.get().session!!.sessionId)
+  }
+
+  @Test
+  fun `captureEnvelope with unhandled exception and maybeStartNewSession false passes UncaughtExceptionHint`() {
+    val fixture = Fixture()
+    fixture.init(context)
+
+    fixture.captureEnvelopeWithEvent(
+      fixture.createSentryEventWithUnhandledException(),
+      maybeStartNewSession = false,
+    )
+
+    assertThat(fixture.capturedHints).hasSize(1)
+    assertThat(HintUtils.hasType(fixture.capturedHints[0], UncaughtExceptionHint::class.java))
+      .isTrue()
+  }
+
+  @Test
+  fun `captureEnvelope with unhandled exception and maybeStartNewSession true does not pass UncaughtExceptionHint`() {
+    val fixture = Fixture()
+    fixture.init(context)
+
+    fixture.captureEnvelopeWithEvent(
+      fixture.createSentryEventWithUnhandledException(),
+      maybeStartNewSession = true,
+    )
+
+    assertThat(
+        fixture.capturedHints.any { HintUtils.hasType(it, UncaughtExceptionHint::class.java) },
+      )
+      .isFalse()
+  }
+
+  @Test
+  fun `captureEnvelope with handled exception does not pass UncaughtExceptionHint`() {
+    val fixture = Fixture()
+    fixture.init(context)
+
+    fixture.captureEnvelopeWithEvent(
+      fixture.createSentryEventWithHandledException(),
+      maybeStartNewSession = false,
+    )
+
+    assertThat(fixture.capturedHints).hasSize(1)
+    assertThat(HintUtils.hasType(fixture.capturedHints[0], UncaughtExceptionHint::class.java))
+      .isFalse()
   }
 
   @Test
