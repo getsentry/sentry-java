@@ -63,7 +63,8 @@ after the Activity resumes. Until then, errors carry no nav data, and spans atta
 bound, or else to no transaction. The incoming Activity is what's running in this gap, so the gap is consistent with (2). The empty
 transaction slot is also what lets the Activity's `ui.load` transaction bind on API 29+.
 
-The golden transcript `activity-over-activity.txt` shows this sequence event by event (see [Golden tests](#golden-tests) below).
+The golden transcript `activity-over-activity.txt` shows this sequence event by event (see
+[Golden tests](TESTING.md#golden-tests) in TESTING.md).
 
 ### When the incoming nav root leaves early
 
@@ -200,37 +201,5 @@ If the selected nav root isn't the published one, there was no scope to publish 
 
 `NavEventSource` ignores what logging throws, since the log calls the host app's logger.
 
-### Golden tests
-
-`NavRootPublisherGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
-through a `NavEventSource` and checks their transcripts against the golden files in
-`src/test/resources/nav-root-publisher-golden-transcripts`. A change to the policy will fail these tests, with a diff of the transcripts it
-changes. If the change is intended, regenerate the golden files and review their diff as part of the change:
-
-```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens
-```
-
-If you rename or delete a scenario, delete its golden file too. `NavRootPublisherGoldenFilesTest` fails if a golden file has no scenario.
-
-In a transcript:
-
-- `▶` marks a step the scenario takes.
-- `saw` marks an event line, nested under the step that caused the event.
-- Change lines are nested under the event line they respond to.
-- `=` marks the published nav root, after each step that changes it.
-
-```
-▶ Android resumes HomeActivity
-    saw HomeActivity resumed; selected: HomeActivity#1 in HomeActivity
-      unpublish DetailActivity#1
-      publish HomeActivity#1
-    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
-    = published: HomeActivity#1
-```
-
-Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
-transcript if both API levels agree, or one transcript per API level if they don't.
-
-Each scenario spells out the order of its lifecycle events by hand, so a passing golden test only shows that the policy handles that order.
-See [TESTING.md](TESTING.md) for why that order must be checked against a device, and how to check it.
+The golden tests compare the decision logs of whole scenarios with golden files. [TESTING.md](TESTING.md) describes them, and how to check
+their scenarios against a device.

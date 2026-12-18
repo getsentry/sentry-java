@@ -1,7 +1,40 @@
 # Verifying changes to which nav root is published
 
 This note is about how to tell whether a change to this package is right, and why some ways of checking are more trustworthy than
-others. The [README](README.md) describes the policy itself and how its decision log and golden tests work.
+others. The [README](README.md) describes the policy itself and its decision log.
+
+## Golden tests
+
+`NavRootPublisherGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
+through a `NavEventSource`. A scenario's transcript lists its steps, with the [decision log](README.md#decision-log) lines that each step
+produced nested under the step. The test checks each transcript against a golden file in
+`src/test/resources/nav-root-publisher-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
+changes. If the change is intended, regenerate the golden files and review their diff as part of the change:
+
+```
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens
+```
+
+If you rename or delete a scenario, delete its golden file too. `NavRootPublisherGoldenFilesTest` fails if a golden file has no scenario.
+
+In a transcript:
+
+- `▶` marks a step the scenario takes.
+- `saw` marks an event line, nested under the step that caused the event.
+- Change lines are nested under the event line they respond to.
+- `=` marks the published nav root, after each step that changes it.
+
+```
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed; selected: HomeActivity#1 in HomeActivity
+      unpublish DetailActivity#1
+      publish HomeActivity#1
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
+    = published: HomeActivity#1
+```
+
+Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
+transcript if both API levels agree, or one transcript per API level if they don't.
 
 ## Two things can be wrong
 
@@ -62,7 +95,7 @@ The golden tests and the device check both compare the lines in `NavRootDecision
 `NavRootPublisher` logs is a change in behavior, even if no nav state is published differently. The `NavRootDecisionLog` KDoc states which
 lines are permitted. To change them:
 
-1. Regenerate the golden files with the command in the README's [Golden tests](README.md#golden-tests) section.
+1. Regenerate the golden files with the command in [Golden tests](#golden-tests).
 2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
    or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
 3. Run the affected flows in the sample app with the SDK's debug option on, and check that each new or changed line appears in logcat as
