@@ -19,6 +19,10 @@
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
 - Core: Remove the empty `ExperimentalOptions` class and `SentryOptions.getExperimental()` ([#6959](https://github.com/getsentry/sentry-java/pull/6959))
 
+### Improvements
+
+- Core: Promote the remaining experimental APIs to stable: Spring WebFlux integration, App Distribution (`Sentry.distribution()`, `DistributionIntegration`, `DistributionOptions`), `SentryCoroutineExceptionHandler`, and the `ignoredTransactions`, `maxSpans`, `enableScreenTracking` and `fatalLogger` options ([#6958](https://github.com/getsentry/sentry-java/pull/6958))
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes

@@ -22,7 +22,6 @@ import io.sentry.protocol.TransactionNameSource;
 import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
 import java.util.List;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -35,7 +34,6 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /** Manages {@link IScope} in Webflux request processing. */
-@ApiStatus.Experimental
 public final class SentryWebFilter implements WebFilter {
   public static final String SENTRY_SCOPES_KEY = "sentry-scopes";
 
