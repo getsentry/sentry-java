@@ -31,8 +31,9 @@ import io.sentry.protocol.SentryId
 import io.sentry.rrweb.RRWebEvent
 import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
+import io.sentry.time.EpochClock
 import io.sentry.time.TestMonotonicTicker
-import io.sentry.transport.ICurrentDateProvider
+import io.sentry.time.Timestamp
 import io.sentry.transport.RateLimiter
 import java.io.File
 import java.util.concurrent.ScheduledExecutorService
@@ -193,7 +194,7 @@ class BufferCaptureStrategyTest {
     }
 
     fun getSut(
-      dateProvider: ICurrentDateProvider = ICurrentDateProvider { now },
+      nowMillis: () -> Long = { now },
       replayCacheDir: File? = null,
       replayExecutor: ScheduledExecutorService = mock {
         whenever(it.submit(any<Runnable>())).doAnswer { invocation ->
@@ -206,7 +207,7 @@ class BufferCaptureStrategyTest {
       return BufferCaptureStrategy(
         options,
         scopes,
-        dateProvider,
+        EpochClock { Timestamp.ofEpochNanos(MILLISECONDS.toNanos(nowMillis())) },
         ticker,
         replayExecutor,
         mock {
@@ -308,7 +309,7 @@ class BufferCaptureStrategyTest {
   @Test
   fun `onScreenshotRecorded adds screenshot to cache`() {
     val now = System.currentTimeMillis() + (fixture.options.sessionReplay.errorReplayDuration * 5)
-    val strategy = fixture.getSut(dateProvider = { now })
+    val strategy = fixture.getSut(nowMillis = { now })
     strategy.start()
 
     strategy.onScreenshotRecorded(mock<Bitmap>()) { frameTimestamp ->
@@ -319,7 +320,7 @@ class BufferCaptureStrategyTest {
   @Test
   fun `onScreenshotRecorded rotates screenshots when out of buffer bounds`() {
     val now = System.currentTimeMillis() + (fixture.options.sessionReplay.errorReplayDuration * 5)
-    val strategy = fixture.getSut(dateProvider = { now })
+    val strategy = fixture.getSut(nowMillis = { now })
     strategy.start()
 
     strategy.onScreenshotRecorded(mock<Bitmap>()) { frameTimestamp ->
@@ -403,7 +404,7 @@ class BufferCaptureStrategyTest {
   @Test
   fun `createCurrentSegment uses first frame timestamp when available`() {
     val now = System.currentTimeMillis()
-    val strategy = fixture.getSut(dateProvider = { now })
+    val strategy = fixture.getSut(nowMillis = { now })
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
@@ -437,7 +438,7 @@ class BufferCaptureStrategyTest {
   @Test
   fun `createCurrentSegment falls back to buffer start when no frames`() {
     val now = System.currentTimeMillis()
-    val strategy = fixture.getSut(dateProvider = { now })
+    val strategy = fixture.getSut(nowMillis = { now })
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 

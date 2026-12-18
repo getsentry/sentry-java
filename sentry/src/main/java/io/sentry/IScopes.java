@@ -154,6 +154,7 @@ public interface IScopes {
    * @param hint SDK specific but provides high level information about the origin of the event
    * @return The Id (SentryId object) of the event
    */
+  @HybridSdkApi
   @NotNull
   SentryId captureEnvelope(@NotNull SentryEnvelope envelope, @Nullable Hint hint);
 
@@ -163,6 +164,7 @@ public interface IScopes {
    * @param envelope the SentryEnvelope to send.
    * @return The Id (SentryId object) of the event
    */
+  @HybridSdkApi
   default @NotNull SentryId captureEnvelope(@NotNull SentryEnvelope envelope) {
     return captureEnvelope(envelope, new Hint());
   }
@@ -475,6 +477,7 @@ public interface IScopes {
    *
    * @return scope
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   @NotNull
   IScope getScope();
@@ -484,6 +487,7 @@ public interface IScopes {
    *
    * @return isolation scope
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   @NotNull
   IScope getIsolationScope();
@@ -493,6 +497,7 @@ public interface IScopes {
    *
    * @return global scope
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   @NotNull
   IScope getGlobalScope();

@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import android.os.Trace;
 import io.sentry.ILogger;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.Integration;
 import io.sentry.Sentry;
@@ -20,6 +21,8 @@ import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.android.fragment.FragmentLifecycleIntegration;
 import io.sentry.android.timber.SentryTimberIntegration;
+import io.sentry.internal.InternalServices;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.time.Stopwatch;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.FileUtils;
@@ -118,6 +121,8 @@ public final class SentryAndroid {
     // even if acquire() throws.
     Trace.beginSection("SentryAndroid.init");
     try (final @NotNull ISentryLifecycleToken ignored = staticLock.acquire()) {
+      final @NotNull InternalServices.Builder services =
+          InternalServices.builder().monotonicTicker(AndroidMonotonicTicker.getInstance());
       Sentry.init(
           new SentryAndroidOptionsContainer(),
           options -> {
@@ -192,8 +197,14 @@ public final class SentryAndroid {
               appStartMetrics.setSdkInitStopwatch(sdkInitStopwatch);
             }
 
+            // Created before the integrations and processors, which start using it right away.
+            final @NotNull ISentryExecutorService executorService =
+                LegacyOptionsBridge.executorOrNew(options);
+            services.executorService(executorService);
+
             AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
                 options,
+                executorService,
                 context,
                 buildInfoProvider,
                 loadClass,
@@ -202,6 +213,7 @@ public final class SentryAndroid {
 
             deduplicateIntegrations(options, isFragmentAvailable, isTimberAvailable);
           },
+          services,
           true);
 
       final @NotNull IScopes scopes = Sentry.getCurrentScopes();

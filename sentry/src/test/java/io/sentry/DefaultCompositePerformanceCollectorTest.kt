@@ -265,6 +265,18 @@ class DefaultCompositePerformanceCollectorTest {
   }
 
   @Test
+  fun `samples carry the options ticker's tick`() {
+    val collector = fixture.getSut()
+    collector.start(fixture.transaction1)
+    fixture.ticker.advance(5, TimeUnit.SECONDS)
+    fixture.executorService.advanceBy(100)
+
+    val data = collector.stop(fixture.transaction1)
+
+    assertEquals(TimeUnit.SECONDS.toNanos(5), data!!.single().tickNanos)
+  }
+
+  @Test
   fun `collector times out after 30 seconds`() {
     val mockCollector = mock<IPerformanceContinuousCollector>()
     val collector = fixture.getSut { it.addPerformanceCollector(mockCollector) }

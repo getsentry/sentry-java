@@ -241,6 +241,7 @@ public final class SentryReplayOptions extends SentryMaskingOptions {
 
   @ApiStatus.Experimental private @Nullable ReplayFrameObserver frameObserver;
 
+  @HybridSdkApi
   public SentryReplayOptions(final boolean empty, final @Nullable SdkVersion sdkVersion) {
     if (!empty) {
       // Add default mask classes directly without setting usingCustomMasking flag
@@ -374,6 +375,7 @@ public final class SentryReplayOptions extends SentryMaskingOptions {
     return trackConfiguration;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setTrackConfiguration(final boolean trackConfiguration) {
     this.trackConfiguration = trackConfiguration;
@@ -384,6 +386,7 @@ public final class SentryReplayOptions extends SentryMaskingOptions {
     return sdkVersion;
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setSdkVersion(final @Nullable SdkVersion sdkVersion) {
     this.sdkVersion = sdkVersion;

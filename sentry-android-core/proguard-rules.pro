@@ -35,6 +35,10 @@
 # keep the name of the class the presence check looks up, so it still finds it in minified apps
 -keepnames class androidx.webkit.ScriptHandler
 
+# AnrWarningResult was added in API 37 and is only used on API 37+, so apps that compile
+# against an older compileSdk don't have it in their android.jar
+-dontwarn android.app.AnrWarningResult
+
 # To ensure that stack traces is unambiguous
 # https://developer.android.com/studio/build/shrink-code#decode-stack-trace
 -keepattributes LineNumberTable,SourceFile
@@ -53,6 +57,7 @@
 -keep class * extends io.sentry.SentryOptions { *; }
 
 -keepnames class io.sentry.android.core.ApplicationNotResponding
+-keepnames class io.sentry.android.core.NonFatalAnr
 
 
 ##---------------End: proguard configuration for android-core  ----------

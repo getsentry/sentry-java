@@ -6,11 +6,12 @@ version = 1
 # getsentry Warden CI only provides WARDEN_OPENROUTER_API_KEY; pinning an
 # anthropic/* model fails auth.
 
+# PR review runs in Junior through the java-sdk-review skill, which reads the whole
+# PR at once. Warden keeps the org security review and check-code-attribution.
+#
 # Warden's schema does not support per-skill chunking config; these patterns apply
 # to every skill. They were tuned for check-code-attribution, which needs the full
-# file header and a NOTICES cross-check — not isolated diff hunks. java-sdk-review
-# also benefits from whole files: its rules depend on fields, locks and callers
-# outside the changed lines.
+# file header and a NOTICES cross-check — not isolated diff hunks.
 [[defaults.chunking.filePatterns]]
 pattern = "**/*.api"
 mode = "skip"
@@ -37,6 +38,10 @@ mode = "whole-file"
 
 [[defaults.chunking.filePatterns]]
 pattern = "THIRD_PARTY_NOTICES.md"
+mode = "whole-file"
+
+[[defaults.chunking.filePatterns]]
+pattern = "**/proguard-rules.pro"
 mode = "whole-file"
 
 # Coalesce hunks aggressively for any remaining per-hunk files
@@ -98,33 +103,6 @@ enabled = false
 [[skills.triggers]]
 type = "pull_request"
 actions = ["opened", "synchronize"]
-requestChanges = false
-failCheck = false
-
-[[skills.triggers]]
-type = "local"
-
-# sentry-java conventions and contracts that need reading beyond the changed lines.
-# Rules that a model can check from one file belong in decision-model-linter instead.
-[[skills]]
-name = "java-sdk-review"
-paths = ["**/src/main/**", "**/src/androidMain/**"]
-ignorePaths = [
-  # Samples and test helpers ship no SDK API.
-  "sentry-samples/**",
-  "sentry-android-integration-tests/**",
-  "sentry-test-support/**",
-  "sentry-system-test-support/**",
-]
-incremental = true
-maxTurns = 30
-# Report only: Warden comments on PRs but does not block merges.
-failOn = "off"
-reportOn = "medium"
-
-[[skills.triggers]]
-type = "pull_request"
-actions = ["opened", "synchronize", "reopened"]
 requestChanges = false
 failCheck = false
 

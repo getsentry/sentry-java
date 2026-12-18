@@ -6,6 +6,7 @@ import java.io.Writer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 public final class JsonObjectWriter implements ObjectWriter {
 
   private final @NotNull JsonWriter jsonWriter;

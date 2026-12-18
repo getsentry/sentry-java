@@ -4,13 +4,17 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import io.sentry.CompositePerformanceCollector
 import io.sentry.DefaultCompositePerformanceCollector
 import io.sentry.IConnectionStatusProvider
 import io.sentry.IContinuousProfiler
+import io.sentry.IDebugManager
 import io.sentry.ILogger
+import io.sentry.IScopes
 import io.sentry.ISocketTagger
 import io.sentry.ITransaction
 import io.sentry.ITransactionProfiler
@@ -18,9 +22,20 @@ import io.sentry.MainEventProcessor
 import io.sentry.NoOpContinuousProfiler
 import io.sentry.NoOpTransactionProfiler
 import io.sentry.SentryIntegrationPackageStorage
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroidOptions.AndroidUserFeedbackFormHandler
+import io.sentry.android.core.anr.AnrProfileStore
+import io.sentry.android.core.anr.AnrStackTrace
 import io.sentry.android.core.cache.AndroidEnvelopeCache
+import io.sentry.android.core.hang.HangCollectorSetup
+import io.sentry.android.core.hang.HangDataCollector
+import io.sentry.android.core.hang.HangManager
+import io.sentry.android.core.hang.HangRecord
+import io.sentry.android.core.hang.HangRecordWriter
+import io.sentry.android.core.hang.HangSignal
+import io.sentry.android.core.hang.ThreadHangSignal
+import io.sentry.android.core.hang.ThreadSampleCollector
 import io.sentry.android.core.internal.debugmeta.AssetsDebugMetaLoader
 import io.sentry.android.core.internal.gestures.AndroidViewGestureTargetLocator
 import io.sentry.android.core.internal.modules.AssetsModulesLoader
@@ -30,14 +45,19 @@ import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.android.fragment.FragmentLifecycleIntegration
 import io.sentry.android.replay.ReplayIntegration
 import io.sentry.android.timber.SentryTimberIntegration
+import io.sentry.cache.EnvelopeCache
 import io.sentry.cache.IEnvelopeCache
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
 import io.sentry.compose.gestures.ComposeGestureTargetLocator
+import io.sentry.internal.InternalServices
 import io.sentry.internal.debugmeta.IDebugMetaLoader
 import io.sentry.internal.modules.IModulesLoader
 import io.sentry.protocol.SentryId
+import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
+import io.sentry.test.getProperty
+import io.sentry.time.JavaMonotonicTicker
 import io.sentry.transport.ITransportGate
 import io.sentry.util.thread.IThreadChecker
 import java.io.File
@@ -117,7 +137,9 @@ class AndroidOptionsInitializerTest {
       sentryOptions.configureOptions()
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
+        sentryOptions.executorService,
         if (useRealContext) context else mockContext,
+        BuildInfoProvider(AndroidLogger()),
         loadClass,
         activityFramesTracker,
         false,
@@ -166,6 +188,7 @@ class AndroidOptionsInitializerTest {
 
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
+        sentryOptions.executorService,
         context,
         buildInfo,
         loadClass,
@@ -424,18 +447,38 @@ class AndroidOptionsInitializerTest {
 
   @Config(sdk = [35])
   @Test
-  fun `init on API 35+ always sets PerfettoContinuousProfiler`() {
-    fixture.initSut()
+  fun `init on API 35+ sets PerfettoContinuousProfiler when continuous profiling is enabled`() {
+    fixture.initSut(configureOptions = { profileSessionSampleRate = 1.0 })
     assertTrue(fixture.sentryOptions.continuousProfiler is PerfettoContinuousProfiler)
   }
 
   @Config(sdk = [35])
   @Test
-  fun `init on API 35+ reports PerfettoContinuousProfiling integration`() {
+  fun `init on API 35+ noops continuous profiler when continuous profiling is disabled`() {
+    fixture.initSut()
+    assertEquals(NoOpContinuousProfiler.getInstance(), fixture.sentryOptions.continuousProfiler)
+  }
+
+  @Config(sdk = [35])
+  @Test
+  fun `init on API 35+ reports PerfettoContinuousProfiling integration when continuous profiling is enabled`() {
+    SentryIntegrationPackageStorage.getInstance().clearStorage()
+    fixture.initSut(configureOptions = { profileSessionSampleRate = 1.0 })
+
+    assertTrue(
+      SentryIntegrationPackageStorage.getInstance()
+        .integrations
+        .contains("PerfettoContinuousProfiling"),
+    )
+  }
+
+  @Config(sdk = [35])
+  @Test
+  fun `init on API 35+ does not report PerfettoContinuousProfiling integration when continuous profiling is disabled`() {
     SentryIntegrationPackageStorage.getInstance().clearStorage()
     fixture.initSut()
 
-    assertTrue(
+    assertFalse(
       SentryIntegrationPackageStorage.getInstance()
         .integrations
         .contains("PerfettoContinuousProfiling"),
@@ -673,6 +716,56 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `AnrWarningListenerIntegration added to integrations list for API 37 and above`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(37)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNotNull(integration)
+  }
+
+  @Test
+  fun `AnrWarningListenerIntegration not added to integrations list below API 37`() {
+    val options = SentryAndroidOptions()
+    val buildInfo = mock<BuildInfoProvider>()
+    whenever(buildInfo.sdkInfoVersion).thenReturn(36)
+    val loadClass = LoadClass()
+    val activityFramesTracker = ActivityFramesTracker(loadClass, options)
+
+    AndroidOptionsInitializer.installDefaultIntegrations(
+      fixture.context,
+      options,
+      buildInfo,
+      loadClass,
+      activityFramesTracker,
+      false,
+      false,
+      false,
+      false,
+    )
+
+    val integration = options.integrations.firstOrNull { it is AnrWarningListenerIntegration }
+
+    assertNull(integration)
+  }
+
+  @Test
   fun `AnrIntegration is added after AppLifecycleIntegration`() {
     fixture.initSut()
 
@@ -680,6 +773,100 @@ class AndroidOptionsInitializerTest {
       fixture.sentryOptions.integrations.indexOfFirst { it is AppLifecycleIntegration }
     val anrIndex = fixture.sentryOptions.integrations.indexOfFirst { it is AnrIntegration }
     assertTrue { appLifecycleIndex < anrIndex }
+  }
+
+  @Test
+  fun `HangManager is created and stored in the options`() {
+    fixture.initSut()
+
+    val manager = fixture.sentryOptions.hangManager
+    assertThat(manager).isNotNull()
+    assertThat(manager!!.getProperty<Any>("appStateProvider"))
+      .isSameInstanceAs(AppState.getInstance())
+    assertThat(manager.getProperty<Any>("ticker"))
+      .isSameInstanceAs(JavaMonotonicTicker.getInstance())
+    assertThat(manager.getProperty<Any>("epochClock"))
+      .isSameInstanceAs(fixture.sentryOptions.epochClock)
+    assertThat(manager.getProperty<Long>("pollingIntervalMs"))
+      .isEqualTo(HangManager.DEFAULT_POLLING_INTERVAL_MS)
+    assertThat(manager.getProperty<Long>("maxRecordingTimeMs"))
+      .isEqualTo(HangManager.DEFAULT_MAX_RECORDING_TIME_MS)
+    assertThat(manager.getProperty<Any>("executorFactory"))
+      .isSameInstanceAs(HangManager.DEFAULT_EXECUTOR_FACTORY)
+  }
+
+  @Test
+  fun `HangManager signal is a ThreadHangSignal with the AndroidDebugManager`() {
+    fixture.initSut()
+
+    val signal = fixture.sentryOptions.hangManager!!.getProperty<HangSignal>("signal")
+    assertThat(signal).isInstanceOf(ThreadHangSignal::class.java)
+    assertThat(signal.getProperty<Any>("debugManager"))
+      .isSameInstanceAs(fixture.sentryOptions.debugManager)
+    assertThat(fixture.sentryOptions.debugManager).isInstanceOf(AndroidDebugManager::class.java)
+    assertThat(signal.getProperty<Long>("suspiciousThresholdMs"))
+      .isEqualTo(HangManager.DEFAULT_SUSPICIOUS_THRESHOLD_MS)
+  }
+
+  @Test
+  fun `HangManager signal uses a debug manager that is already set`() {
+    val debugManager = IDebugManager { false }
+    fixture.sentryOptions.debugManager = debugManager
+
+    fixture.initSut()
+
+    val signal = fixture.sentryOptions.hangManager!!.getProperty<HangSignal>("signal")
+    assertThat(signal.getProperty<Any>("debugManager")).isSameInstanceAs(debugManager)
+  }
+
+  @Test
+  fun `HangManager collector samples the main thread into the ANR profile store`() {
+    fixture.initSut()
+
+    val setup =
+      fixture.sentryOptions.hangManager!!
+        .getProperty<List<HangCollectorSetup<*>>>("collectors")
+        .single()
+    val collector = setup.getProperty<HangDataCollector<*>>("collector")
+    assertThat(collector).isInstanceOf(ThreadSampleCollector::class.java)
+    assertThat(collector.getProperty<Thread>("thread"))
+      .isSameInstanceAs(Looper.getMainLooper().thread)
+    val store = setup.getProperty<Any>("store")
+    assertThat(store).isInstanceOf(AnrProfileStore::class.java)
+    assertThat(store.getProperty<Any>("options")).isSameInstanceAs(fixture.sentryOptions)
+  }
+
+  @Test
+  fun `HangManager writes the main thread samples into the record as stack traces`() {
+    fixture.initSut()
+    val setup =
+      fixture.sentryOptions.hangManager!!
+        .getProperty<List<HangCollectorSetup<*>>>("collectors")
+        .single()
+    val writer = setup.getProperty<HangRecordWriter<AnrStackTrace>>("writer")
+    val stackTrace = AnrStackTrace(1, emptyArray())
+    val builder = HangRecord.Builder()
+
+    writer.write(stackTrace, builder)
+
+    assertThat(builder.build().stackTraces).containsExactly(stackTrace)
+  }
+
+  @Test
+  fun `HangManager that is already set is kept`() {
+    val existing = mock<HangManager>()
+    fixture.sentryOptions.hangManager = existing
+
+    fixture.initSut()
+
+    assertThat(fixture.sentryOptions.hangManager).isSameInstanceAs(existing)
+  }
+
+  @Test
+  fun `HangManager is not created when cacheDirPath is null`() {
+    fixture.initSut(configureOptions = { cacheDirPath = null })
+
+    assertThat(fixture.sentryOptions.hangManager).isNull()
   }
 
   @Test
@@ -698,6 +885,37 @@ class AndroidOptionsInitializerTest {
     val actual =
       fixture.sentryOptions.integrations.firstOrNull { it is SendCachedEnvelopeIntegration }
     assertNotNull(actual)
+  }
+
+  @Test
+  fun `outbox SendCachedEnvelopeIntegration does not block on startup crash marker`() {
+    fixture.initSut(
+      configureOptions = {
+        isDebug = true
+        setLogger(fixture.logger)
+        startupCrashFlushTimeoutMillis = 100
+      },
+    )
+    val outboxDir = File(fixture.sentryOptions.outboxPath!!)
+    outboxDir.mkdirs()
+    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).writeText("crash.envelope")
+
+    val sendIntegrations =
+      fixture.sentryOptions.integrations.filterIsInstance<SendCachedEnvelopeIntegration>()
+    assertThat(sendIntegrations).hasSize(2)
+
+    val services =
+      InternalServices.builder().executorService(DeferredExecutorService()).buildForTest()
+    val scopes = mock<IScopes>()
+
+    // Register outbox integration while the startup crash marker exists and the executor does not
+    // run submitted tasks; if outbox blocked on the marker it would log and hit the flush timeout.
+    sendIntegrations[1].register(scopes, fixture.sentryOptions, services)
+
+    verify(fixture.logger, never())
+      .log(eq(SentryLevel.DEBUG), eq("Startup Crash marker exists, blocking flush."))
+    verify(fixture.logger, never())
+      .log(eq(SentryLevel.DEBUG), eq("Synchronous send timed out, continuing in the background."))
   }
 
   @Test
@@ -1050,6 +1268,22 @@ class AndroidOptionsInitializerTest {
 
     val anrv1Integration = fixture.sentryOptions.integrations.firstOrNull { it is AnrIntegration }
     assertNull(anrv1Integration)
+  }
+
+  @Config(sdk = [30])
+  @Test
+  fun `NonFatalAnrIntegration added to integrations list for API 30 and above`() {
+    fixture.initSut(useRealContext = true)
+
+    assertNotNull(fixture.sentryOptions.integrations.firstOrNull { it is NonFatalAnrIntegration })
+  }
+
+  @Config(sdk = [29])
+  @Test
+  fun `NonFatalAnrIntegration not added to integrations list below API 30`() {
+    fixture.initSut(useRealContext = true)
+
+    assertNull(fixture.sentryOptions.integrations.firstOrNull { it is NonFatalAnrIntegration })
   }
 
   @Test

@@ -8,6 +8,13 @@ import org.junit.Test
 class SentryNavOptionsTest {
 
   @Test
+  fun `captures up to five back stack entries by default`() {
+    val options = SentryNavOptions()
+
+    assertThat(options.maxCapturedBackStackEntries).isEqualTo(5)
+  }
+
+  @Test
   fun `accepts positive max captured backstack entries`() {
     val options = SentryNavOptions { maxCapturedBackStackEntries = 1 }
 
@@ -19,6 +26,20 @@ class SentryNavOptionsTest {
     val options = SentryNavOptions { maxCapturedBackStackEntries = 0 }
 
     assertThat(options.maxCapturedBackStackEntries).isEqualTo(0)
+  }
+
+  @Test
+  fun `accepts 25 max captured backstack entries`() {
+    val options = SentryNavOptions { maxCapturedBackStackEntries = 25 }
+
+    assertThat(options.maxCapturedBackStackEntries).isEqualTo(25)
+  }
+
+  @Test
+  fun `captures at most 25 back stack entries when more are requested`() {
+    val options = SentryNavOptions { maxCapturedBackStackEntries = 26 }
+
+    assertThat(options.maxCapturedBackStackEntries).isEqualTo(25)
   }
 
   @Test
