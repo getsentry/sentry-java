@@ -52,8 +52,10 @@ class NavRootEventsTest {
 
     assertThat(registration).isNull()
     assertThat(owner.lifecycle.observerCount).isEqualTo(0)
-    assertThat(fixture.trace)
-      .containsExactly("root not registered (its lifecycle is already destroyed)")
+    assertThat(fixture.notes)
+      .containsExactly(
+        "root not registered (its lifecycle is already destroyed); selected: no nav root in no Activity",
+      )
   }
 
   @Test
@@ -557,14 +559,14 @@ class NavRootEventsTest {
     home.stop()
     detail.pause()
     fixture.calls.clear()
-    fixture.trace.clear()
+    fixture.notes.clear()
 
     // Android calls onActivityResumed before it dispatches ON_RESUME to the Activity's lifecycle.
     fixture.callbacks.single().onActivityResumed(home.activity)
 
     assertThat(homeRoot.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("unpublish detail", "publish home").inOrder()
-    assertThat(fixture.trace)
+    assertThat(fixture.notes)
       .containsExactly(
         "HomeActivity resumed; selected: home#1 in HomeActivity",
         "  unpublish detail#1",
@@ -856,7 +858,7 @@ class NavRootEventsTest {
 
     fixture.callbacks.single().onActivityPostDestroyed(closing.activity)
     assertThat(fixture.calls).containsExactly("retry home")
-    assertThat(fixture.trace)
+    assertThat(fixture.notes)
       .contains(
         "  retry the nav transaction of home#1 if the ui.load of DetailActivity blocked it",
       )
@@ -1152,9 +1154,9 @@ class NavRootEventsTest {
   }
 
   @Test
-  fun `nav roots are published, unpublished, and unregistered while tracing throws`() {
+  fun `nav roots are published, unpublished, and unregistered while the decision log throws`() {
     val fixture = Fixture.create()
-    fixture.traceThrows = true
+    fixture.decisionLogThrows = true
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home)
     home.pause()
@@ -1180,10 +1182,10 @@ class NavRootEventsTest {
 
   // endregion
 
-  // region tracing
+  // region decision log
 
   @Test
-  fun `traces each event with the nav root selected after it, and what it changed in the scope`() {
+  fun `notes each event with the nav root selected after it, and what it changed in the scope`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home)
@@ -1192,7 +1194,7 @@ class NavRootEventsTest {
     val registration = fixture.registerReady("detail", detail)
     registration.dispose()
 
-    assertThat(fixture.trace)
+    assertThat(fixture.notes)
       .containsExactly(
         "home#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity",
         "home#1 updates its back stack; selected: home#1 in HomeActivity",
@@ -1211,16 +1213,16 @@ class NavRootEventsTest {
   }
 
   @Test
-  fun `traces activities while no nav root is registered`() {
+  fun `notes activities while no nav root is registered`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     fixture.registerReady("home", home).dispose()
     home.pause()
-    fixture.trace.clear()
+    fixture.notes.clear()
 
     home.destroy()
 
-    assertThat(fixture.trace)
+    assertThat(fixture.notes)
       .containsExactly(
         "HomeActivity destroying; selected: no nav root in no Activity",
         "HomeActivity destroyed; selected: no nav root in no Activity",
@@ -1236,7 +1238,7 @@ class NavRootEventsTest {
     fixture.registerInUnknownActivity("root", fixture.owner(CREATED))
     fixture.registerInUnknownActivity(name = null, fixture.owner(CREATED))
 
-    assertThat(fixture.trace.map { it.substringBefore(";") })
+    assertThat(fixture.notes.map { it.substringBefore(";") })
       .containsExactly(
         "root#1 registered (CREATED, in the unknown Activity of root#1)",
         "root#2 registered (CREATED, in the unknown Activity of root#2)",
@@ -1317,17 +1319,17 @@ class NavRootEventsTest {
 
   private class Fixture private constructor(private val apiLevel: Int) {
 
-    /** Lines the publisher traced, in order. */
-    val trace = mutableListOf<String>()
+    /** Lines the selector and publisher noted in the decision log, in order. */
+    val notes = mutableListOf<String>()
 
-    /** Whether tracing throws, as a host app's logger can, instead of recording to [trace]. */
-    var traceThrows = false
+    /** Whether the decision log throws, as a host app's logger can, instead of keeping [notes]. */
+    var decisionLogThrows = false
 
     val events =
       NavRootEvents(
-        tracer = { _, line ->
-          check(!traceThrows) { "The host app's logger failed" }
-          trace += line()
+        decisionLog = { _, line ->
+          check(!decisionLogThrows) { "The host app's logger failed" }
+          notes += line()
         },
         apiLevel = apiLevel,
       )

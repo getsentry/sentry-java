@@ -68,16 +68,16 @@ import java.util.WeakHashMap
  *               │       NavRootSelector        │
  *               │                              │
  *               │    interprets events and     │
- *               │    derives selectedRoot      │─ trace events ──┐
+ *               │    derives selectedRoot      │─ notes events ──┐
  *               └───────────────┬──────────────┘                 │
  *                               │                                ▼
- *                      NavEvent + selectedRoot           ┌───────────────┐
- *                               │                        │ NavRootTracer │
- *                               ▼                        └───────────────┘
+ *                      NavEvent + selectedRoot        ┌────────────────────┐
+ *                               │                     │ NavRootDecisionLog │
+ *                               ▼                     └────────────────────┘
  *               ┌──────────────────────────────┐                 ▲
  *               │       NavRootPublisher       │                 │
  *               │                              │                 │
- *               │   unpublishes the old nav    │─ trace updates ─┘
+ *               │   unpublishes the old nav    │─ notes updates ─┘
  *               │  root's state and publishes  │
  *               │   the new nav root's state   │
  *               └───────────────┬──────────────┘
@@ -93,23 +93,23 @@ import java.util.WeakHashMap
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavRootEvents(
-  private val tracer: NavRootTracer = LoggerNavRootTracer,
+  private val decisionLog: NavRootDecisionLog = LoggerNavRootDecisionLog,
   /** The API level that decides which Activity lifecycle callbacks we should expect. */
   @VisibleForTesting apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
-  private val selector = NavRootSelector(::trace, NavRootPublisher(::trace)::handle)
+  private val selector = NavRootSelector(::note, NavRootPublisher(::note)::handle)
 
   /** Weak, as `NavRootEvents` outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   /**
-   * An [IScopes] used by [NavRootTracer] for logging. We retain a reference so we can continue to
-   * trace even if no nav root is registered.
+   * An [IScopes] whose options [decisionLog] notes with. We retain a reference so we can continue
+   * to note even if no nav root is registered.
    */
-  private var tracingScopes: IScopes? = null
+  private var decisionLogScopes: IScopes? = null
 
-  /** How many nav roots have registered under each name, to number them in traces. */
+  /** How many nav roots have registered under each name, to number them in the [decisionLog]. */
   private val registrationsByName = mutableMapOf<String, Int>()
 
   private val activityWatcher =
@@ -149,10 +149,10 @@ internal class NavRootEvents(
     val lifecycle = rootInfo.lifecycle
     val activity = rootInfo.activity
     val name = rootInfo.name ?: "NavRoot"
-    tracingScopes = scopes
+    decisionLogScopes = scopes
 
     if (lifecycle.currentState == Lifecycle.State.DESTROYED) {
-      trace { "$name not registered (its lifecycle is already destroyed)" }
+      selector.handle(NavEvent.RootRefused(name))
       return null
     }
 
@@ -204,16 +204,17 @@ internal class NavRootEvents(
     activities.getOrPut(this) { NavActivity(debugName) }
 
   /**
-   * Traces the line [line] builds, with the options of the scopes last registered with.
+   * Notes the line [line] builds in the [decisionLog], with the options of the scopes last
+   * registered with.
    *
-   * Ignores what tracing throws: the trace calls the host app's logger, which must not keep nav
-   * state from being published.
+   * Ignores what noting throws: the log calls the host app's logger, which must not keep nav state
+   * from being published.
    */
   @Suppress("TooGenericExceptionCaught")
-  private fun trace(line: () -> String) {
-    val scopes = tracingScopes ?: return
+  private fun note(line: () -> String) {
+    val scopes = decisionLogScopes ?: return
     try {
-      tracer.trace(scopes.options, line)
+      decisionLog.note(scopes.options, line)
     } catch (t: Throwable) {
       ExceptionUtils.rethrowIfFatal(t)
     }

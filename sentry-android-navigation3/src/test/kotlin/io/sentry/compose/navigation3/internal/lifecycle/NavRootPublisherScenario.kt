@@ -32,7 +32,7 @@ import org.mockito.kotlin.whenever
  *
  * The transcript lists each step (`▶`). Under each, it nests what the publisher saw (`saw`) and the
  * nav root it then took the user to be on, with what it did about that nested under it (see
- * [NavRootTracer]), and whose nav state is published whenever that changes (`=`).
+ * [NavRootDecisionLog]), and whose nav state is published whenever that changes (`=`).
  *
  * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
  * file holds one transcript if both runs agree, or one per API level if they don't.
@@ -163,10 +163,10 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
   private val events =
     NavRootEvents(
       apiLevel = apiLevel,
-      tracer = { _, line ->
-        val traced = line()
+      decisionLog = { _, line ->
+        val noted = line()
         // The publisher indents its decisions under the event they respond to.
-        lines += if (traced.startsWith(" ")) "    $traced" else "    saw $traced"
+        lines += if (noted.startsWith(" ")) "    $noted" else "    saw $noted"
       },
     )
 
@@ -418,8 +418,8 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
 }
 
 /**
- * Base class of the Activities scenarios mock, named after their class in traces. Its lifecycle is
- * stubbed with the scenario's [LifecycleRegistry].
+ * Base class of the Activities scenarios mock, named after their class in the decision log. Its
+ * lifecycle is stubbed with the scenario's [LifecycleRegistry].
  */
 internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
   override val lifecycle: Lifecycle

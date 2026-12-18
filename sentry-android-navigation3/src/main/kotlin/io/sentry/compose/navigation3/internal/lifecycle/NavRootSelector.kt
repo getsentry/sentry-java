@@ -6,14 +6,14 @@ package io.sentry.compose.navigation3.internal.lifecycle
  * publish its data to the globally shared `IScope` (roughly, the nav root the user is currently
  * on).
  *
- * [handle] records what each event says, in any order Android produces, then traces the event with
- * the resulting selection and passes both on to [next]. Recording decides nothing, so
- * [selectedRoot] is the only place to look for the policy.
+ * [handle] records what each event says, in any order Android produces, then notes the event with
+ * the resulting selection in the [NavRootDecisionLog] and passes both on to [next]. Recording
+ * decides nothing, so [selectedRoot] is the only place to look for the policy.
  */
 @Suppress("TooManyFunctions")
 internal class NavRootSelector(
-  /** Traces a line, e.g., to the debug log. */
-  private val trace: (line: () -> String) -> Unit,
+  /** Notes a line in the [NavRootDecisionLog]. */
+  private val note: (line: () -> String) -> Unit,
   /** Receives each event once it's recorded, with the nav root selected after it. */
   private val next: (event: NavEvent, selectedRoot: NavRoot?) -> Unit,
 ) {
@@ -50,7 +50,7 @@ internal class NavRootSelector(
   fun handle(event: NavEvent) {
     record(event)
     val selected = selectedRoot
-    trace {
+    note {
       val activity = selected?.activity ?: selectedActivity
       "$event; selected: ${selected ?: "no nav root"} in ${activity ?: "no Activity"}"
     }
@@ -70,6 +70,7 @@ internal class NavRootSelector(
       is NavEvent.RootRemoved -> recordRootRemoved(event.root, event.isActivityUnknown)
       // Its ui.load can have blocked a nav transaction, which concerns only the publisher.
       is NavEvent.ActivityDestroyed -> Unit
+      is NavEvent.RootRefused -> Unit
       is NavEvent.RootLifecycleChanged -> Unit
     }
   }

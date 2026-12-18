@@ -6,7 +6,8 @@ import io.sentry.IScopes
  * Something that happened to the host app's Activities or nav roots, as [NavRootEvents] reports it
  * to [NavRootSelector], which passes it on to [NavRootPublisher].
  *
- * Each recipient ignores the events it has no use for. Its [toString] is the event's trace text.
+ * Each recipient ignores the events it has no use for. Its [toString] is the event's text in the
+ * [NavRootDecisionLog].
  */
 internal sealed interface NavEvent {
 
@@ -47,7 +48,7 @@ internal sealed interface NavEvent {
    */
   class RootAdded(
     val root: NavRoot,
-    /** The name of the nav root's lifecycle state, for the trace. */
+    /** The name of the nav root's lifecycle state, for the [NavRootDecisionLog]. */
     val state: String,
     /** The state of [root]'s Activity if the selector hasn't heard of it yet, or else `null`. */
     val newActivityState: NewActivityState?,
@@ -56,6 +57,17 @@ internal sealed interface NavEvent {
     val scopes: IScopes,
   ) : NavEvent {
     override fun toString(): String = "$root registered ($state, in ${root.activity})"
+  }
+
+  /**
+   * Comes instead of [RootAdded] for a nav root whose lifecycle is already destroyed, which is
+   * never registered.
+   */
+  class RootRefused(
+    /** The nav root's name. It has no number, as it never becomes a [NavRoot]. */
+    val name: String,
+  ) : NavEvent {
+    override fun toString(): String = "$name not registered (its lifecycle is already destroyed)"
   }
 
   /** Also stands in for the resume of [root]'s Activity, if that callback is missing. */

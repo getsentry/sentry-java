@@ -195,10 +195,11 @@ An Activity's `onActivityResumed` callbacks run before its `Lifecycle` dispatche
 Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
 throw.
 
-## Tracing
+## Decision log
 
-`NavRootSelector` and `NavRootPublisher` trace each event through a `NavRootTracer`. By default, `LoggerNavRootTracer` logs each line at DEBUG
-level through the SDK's logger, so the trace is in logcat whenever the SDK's `debug` option is on:
+`NavRootSelector` and `NavRootPublisher` note each event in a `NavRootDecisionLog`. By default, `LoggerNavRootDecisionLog` logs each line at
+DEBUG level through the SDK's logger, so the log is in logcat whenever the SDK's `debug` option is on. The `NavRootDecisionLog` KDoc says
+what may be noted in it:
 
 ```
 Nav3 root: HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
@@ -208,7 +209,7 @@ Nav3 root:   unpublish HomeActivity#1
 ```
 
 An unindented line is an event the selector saw, followed by the nav root the user is taken to be on after it and that nav root's
-Activity. An event that changes nothing has one too, so the trace shows what the policy made of every event. A name with `#n` is a nav root,
+Activity. An event that changes nothing has one too, so the log shows what the policy made of every event. A name with `#n` is a nav root,
 named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated Activity's nav root shows up as, e.g.,
 `HomeActivity#2`. A name without `#n` is an Activity.
 
@@ -220,14 +221,14 @@ The indented lines below it are what the publisher did about it:
 
 If the selected nav root isn't the published one, there was no scope to publish it to.
 
-The publisher ignores what tracing throws, since the trace calls the host app's logger.
+`NavRootEvents` ignores what noting throws, since the log calls the host app's logger.
 
 ### Golden transcripts
 
-`NavRootPublisherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
-against the publisher and checks their traces against golden transcripts in `src/test/resources/nav-root-publisher-goldens`. A change to the
-policy fails these tests with a diff of what it changes. If the change is intended, regenerate the transcripts and review their diff as part
-of the change:
+`NavRootPublisherGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and
+others) against the publisher and checks their decision logs against golden transcripts in `src/test/resources/nav-root-publisher-goldens`.
+A change to the policy fails these tests with a diff of what it changes. If the change is intended, regenerate the transcripts and review
+their diff as part of the change:
 
 ```
 ./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens

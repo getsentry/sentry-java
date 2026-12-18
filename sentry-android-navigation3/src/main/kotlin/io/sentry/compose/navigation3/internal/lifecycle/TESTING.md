@@ -1,7 +1,7 @@
 # Verifying changes to which nav root is published
 
 This note is about how to tell whether a change to this package is right, and why some ways of checking are more trustworthy than
-others. The [README](README.md) describes the policy itself and how its trace and golden tests work.
+others. The [README](README.md) describes the policy itself and how its decision log and golden tests work.
 
 ## Two things can be wrong
 
@@ -43,13 +43,13 @@ Only a device makes every row real.
 1. **Treat golden scenarios as the policy's spec, and their event orders as claims.** Review a change to a scenario's steps as carefully
    as a change to the policy.
 2. **Take event orders from a device.** When adding or changing a scenario, run the matching flow in the sample app with the SDK's debug
-   log on and match the scenario to the device's trace. Say in the scenario's description where its order comes from when it isn't
+   log on and match the scenario to the device's decision log. Say in the scenario's description where its order comes from when it isn't
    from a device, e.g., because no app flow produces it.
 3. **Check goldens against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
 4. **Run scenarios at every API level whose callbacks differ.** `NavRootPublisherGoldenTest` runs each scenario below API 29 and on
    API 29+.
-5. **Trace what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
+5. **Note what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
    and a golden can't show that the policy took an event differently until something is published because of it.
 6. **Test each part where it's simplest to.** A rule of the policy belongs in `NavRootSelectorTest`, which states facts without any
    Android types. Events no app flow produces, such as missing scopes, missing callbacks, and exceptions, belong in `NavRootPublisherTest`,

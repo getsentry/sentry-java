@@ -10,13 +10,13 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
-class LoggerNavRootTracerTest {
+class LoggerNavRootDecisionLogTest {
 
   @Test
-  fun `logs each line at debug level with the trace message template`() {
+  fun `logs each line at debug level with the decision log's message template`() {
     val logger = mock<ILogger>()
 
-    LoggerNavRootTracer.trace(options(logger, debug = true)) { "owner#1 resumed" }
+    LoggerNavRootDecisionLog.note(options(logger, debug = true)) { "owner#1 resumed" }
 
     verify(logger).log(SentryLevel.DEBUG, "Nav3 root: %s", "owner#1 resumed")
   }
@@ -26,7 +26,7 @@ class LoggerNavRootTracerTest {
     val logger = mock<ILogger>()
     var built = false
 
-    LoggerNavRootTracer.trace(options(logger, debug = false)) {
+    LoggerNavRootDecisionLog.note(options(logger, debug = false)) {
       built = true
       "owner#1 resumed"
     }

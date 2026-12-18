@@ -10,7 +10,7 @@ import io.sentry.IScopes
  * It's the last link in the chain that starts at [NavRootEvents]: [NavRootSelector] hands it each
  * [NavEvent] with the nav root selected after it. For most events, it reconciles: if the selected
  * nav root isn't the published one, it unpublishes the old one's nav state and publishes the new
- * one's. Three events need more:
+ * one's. Three events need more, and [NavEvent.RootRefused] none:
  * - [NavEvent.RootAdded] gives it the nav root's nav state. It publishes nothing then, so that
  *   registering can't call into the scope before its caller has the registration to dispose.
  * - [NavEvent.RootRemoved] reconciles, then lets go of the nav root's nav state even if that
@@ -26,8 +26,8 @@ import io.sentry.IScopes
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
 internal class NavRootPublisher(
-  /** Traces a line, e.g., to the debug log. */
-  private val trace: (line: () -> String) -> Unit,
+  /** Notes a line in the [NavRootDecisionLog]. */
+  private val note: (line: () -> String) -> Unit,
 ) {
 
   /** The nav roots with nav state to publish. */
@@ -50,6 +50,7 @@ internal class NavRootPublisher(
           remove(event.root)
         }
       is NavEvent.ActivityDestroyed -> retryNavTransactionAfter(event.activity)
+      is NavEvent.RootRefused -> Unit
       else -> publishSelectedRoot()
     }
   }
@@ -72,13 +73,13 @@ internal class NavRootPublisher(
         // switch still unpublishes the next nav root's state, rather than never unpublishing it.
         published = next
         previous?.let {
-          trace { "  unpublish ${it.root}" }
+          note { "  unpublish ${it.root}" }
           it.navState.unpublishFrom(scope)
         }
       } == true
     if (hasScope) {
       next?.withScope { scope ->
-        trace { "  publish ${next.root}" }
+        note { "  publish ${next.root}" }
         next.navState.publishTo(scope)
       }
     }
@@ -92,7 +93,7 @@ internal class NavRootPublisher(
     val published = published ?: return
     if (published.root.activity !== activity) {
       published.withScope { scope ->
-        trace {
+        note {
           "  retry the nav transaction of ${published.root} if the ui.load of $activity blocked it"
         }
         published.navState.retryTransactionPublication(scope)
