@@ -5,7 +5,7 @@ during Activity or Fragment transitions) don't clobber one another's screen name
 
 This package is meant to encapsulate knowledge about the possibility of multiple `SentryNavEffect`s and the shared mutable state issues it
 raises. Addressing those concerns is complicated. Confining them here makes them easier to reason about and easier to swap for alternative
-logic should we someday need to.
+implementations should we someday need to.
 
 ## Dependencies
 
@@ -84,16 +84,16 @@ it's what lets the Activity's `ui.load` transaction bind on API 29+.
 
 Both Activities have a `SentryNavEffect`.
 
-| Event | Selected Activity | Published | What happens to the scope |
-|---|---|---|---|
-| A resumes and applies its first back stack update | A | A | A's nav data is set, and A's nav transaction is started and bound |
-| A pauses | A | A | Nothing |
-| B is created | B | – | A's nav data is cleared, and its nav transaction is unbound but keeps running. B's `ui.load` transaction can bind (API 29+) |
-| B resumes and applies its first back stack update | B | B | B's nav data is set. B's nav transaction is started and bound, unless B's `ui.load` transaction holds the slot |
-| A stops | B | B | Nothing |
-| B pauses | B | B | Nothing |
-| A resumes | A | A | B's nav data is cleared, and its nav transaction is unbound. A's nav data is set again, and [its nav transaction is bound again or replaced](#returning-to-a-nav-root) |
-| B is destroyed | A | A | B's nav transaction is finished if it's still running. If B's `ui.load` transaction kept A's from being bound, A tries once more |
+| Event                                             | Selected Activity | Published | What happens to the scope                                                                                                                                              |
+|---------------------------------------------------|-------------------|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| A resumes and applies its first back stack update | A                 | A         | A's nav data is set, and A's nav transaction is started and bound                                                                                                      |
+| A pauses                                          | A                 | A         | Nothing                                                                                                                                                                |
+| B is created                                      | B                 | –         | A's nav data is cleared, and its nav transaction is unbound but keeps running. B's `ui.load` transaction can bind (API 29+)                                            |
+| B resumes and applies its first back stack update | B                 | B         | B's nav data is set. B's nav transaction is started and bound, unless B's `ui.load` transaction holds the slot                                                         |
+| A stops                                           | B                 | B         | Nothing                                                                                                                                                                |
+| B pauses                                          | B                 | B         | Nothing                                                                                                                                                                |
+| A resumes                                         | A                 | A         | B's nav data is cleared, and its nav transaction is unbound. A's nav data is set again, and [its nav transaction is bound again or replaced](#returning-to-a-nav-root) |
+| B is destroyed                                    | A                 | A         | B's nav transaction is finished if it's still running. If B's `ui.load` transaction kept A's from being bound, A tries once more                                       |
 
 When B is a Fragment in A's Activity instead, e.g., a dialog over A, the selected Activity stays the same, so there's no gap: B is
 published in place of A on its first back stack update, and A in place of B as soon as B pauses or leaves.

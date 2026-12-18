@@ -22,9 +22,9 @@ import java.util.WeakHashMap
  * Converts signals from host app Activities, [nav roots][NavRootInfo], and `SentryNavEffect` into
  * [NavEvent]s.
  *
- * Those events can be used to designate a single nav root as "selected", and to update which root
- * is selected as new events arrive. The selected root is the only root authorized to publish its
- * nav data to the Android SDK's globally shared [IScope].
+ * Those events can be used to designate a single nav root as currently "selected". The selected
+ * root is the only root authorized to publish its nav data to the Android SDK's globally shared
+ * [IScope]. All other roots must stage their data until they're selected.
  *
  * **The nav state publishing subsystem**
  *
@@ -33,9 +33,8 @@ import java.util.WeakHashMap
  * `SentryNavEffects` active at the same time.
  *
  * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
- * interfere with one another; it does so by allowing at most one effect to publish to the globally
- * shared `IScope` at a time. The nav publishing subsystem implements the actual coordinating logic,
- * including the rules for deciding which effect can publish and when.
+ * interfere with one another. The nav publishing subsystem implements the actual coordinating
+ * logic, including the rules for deciding which effect can publish and when.
  *
  * Here are the moving parts:
  * ```text
@@ -77,16 +76,16 @@ import java.util.WeakHashMap
  *               ┌──────────────────────────────┐                 ▲
  *               │       NavRootPublisher       │                 │
  *               │                              │                 │
- *               │   unpublishes the old nav    │─ logs updates ──┘
- *               │  root's state and publishes  │
- *               │   the new nav root's state   │
+ *               │   unpublishes old selected   │─ logs updates ──┘
+ *               │   root state and publishes   │
+ *               │   new selected root state    │
  *               └───────────────┬──────────────┘
  *                               │
  *                               ▼
  *                         shared IScope
  * ```
  *
- * See the package README for details about the selection policy and its rationales.
+ * See the package README for details about the selection policy and its rationale.
  *
  * **Thread safety**
  *
@@ -100,13 +99,12 @@ internal class NavEventSource(
 
   private val selector = NavRootSelector(::log, NavRootPublisher(::log)::handle)
 
-  /** Weak, as `NavEventSource` outlives the Activities. */
-  private val activities = WeakHashMap<Activity, NavActivity>()
+  private val activities = WeakHashMap<Activity, TrackedActivity>()
 
   private val activityWatcher =
     NavActivityWatcher(
-      onActivityCreated = { selector.handle(NavEvent.ActivityCreated(it.asNavActivity())) },
-      onActivityResumed = { selector.handle(NavEvent.ActivityResumed(it.asNavActivity())) },
+      onActivityCreated = { selector.handle(NavEvent.ActivityCreated(it.asTrackedActivity())) },
+      onActivityResumed = { selector.handle(NavEvent.ActivityResumed(it.asTrackedActivity())) },
       // Activities missing from `activities` are unknown to the selector, so they can't be
       // selected, and their pause or destruction is skipped.
       onActivityPaused = { activity ->
@@ -118,8 +116,8 @@ internal class NavEventSource(
       // An Activity not in [activities] can still have a `ui.load` transaction that blocked a nav
       // transaction, so its destruction is always reported.
       onActivityDestroyed = { activity ->
-        val navActivity = activities.remove(activity) ?: NavActivity(activity.debugName)
-        selector.handle(NavEvent.ActivityDestroyed(navActivity))
+        val trackedActivity = activities.remove(activity) ?: TrackedActivity(activity.debugName)
+        selector.handle(NavEvent.ActivityDestroyed(trackedActivity))
       },
       apiLevel = apiLevel,
     )
@@ -133,8 +131,11 @@ internal class NavEventSource(
   private val registrationsByName = mutableMapOf<String, Int>()
 
   /**
-   * The [IScopes] whose options [decisionLog] uses. We retain a reference so we can continue to log
-   * even when no nav root is registered.
+   * The [IScopes] whose options [decisionLog] uses. Retained so that logging continues while no nav
+   * root is registered.
+   *
+   * `IScopes` is kept rather than its options, so that each line is logged with the options current
+   * at that moment, e.g., after `Sentry.init` has run.
    */
   private var decisionLogScopes: IScopes? = null
 
@@ -167,10 +168,10 @@ internal class NavEventSource(
     val isActivityNew = activity == null || activity !in activities
 
     val root =
-      NavRoot(
+      TrackedNavRoot(
         name = "$name#$number",
         activity =
-          activity?.asNavActivity() ?: NavActivity("the unknown Activity of $name#$number"),
+          activity?.asTrackedActivity() ?: TrackedActivity("the unknown Activity of $name#$number"),
         // An unknown Activity's lifecycle comes entirely from the nav root's lifecycle, so the nav
         // root counts as its Activity.
         isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
@@ -203,8 +204,8 @@ internal class NavEventSource(
     return registration
   }
 
-  private fun Activity.asNavActivity(): NavActivity =
-    activities.getOrPut(this) { NavActivity(debugName) }
+  private fun Activity.asTrackedActivity(): TrackedActivity =
+    activities.getOrPut(this) { TrackedActivity(debugName) }
 
   /** Logs [line] with the [decisionLog]. */
   @Suppress("TooGenericExceptionCaught")
@@ -221,7 +222,7 @@ internal class NavEventSource(
 
   /** Reports [root]'s lifecycle events until this registration is [disposed][dispose]. */
   private inner class LifecycleNavRootRegistration(
-    private val root: NavRoot,
+    private val root: TrackedNavRoot,
     private val lifecycle: Lifecycle,
     activity: Activity?,
   ) : NavRootRegistration, LifecycleEventObserver {

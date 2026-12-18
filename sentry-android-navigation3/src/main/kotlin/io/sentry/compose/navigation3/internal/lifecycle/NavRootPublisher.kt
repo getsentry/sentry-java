@@ -39,7 +39,7 @@ internal class NavRootPublisher(
    * Includes the `selectedRoot` chosen based on that `event` (possibly unchanged from the previous
    * invocation).
    */
-  fun handle(event: NavEvent, selectedRoot: NavRoot?) {
+  fun handle(event: NavEvent, selectedRoot: TrackedNavRoot?) {
     when (event) {
       // Roots are added via NavEventSource.register(), so we're careful not to update the
       // shared IScope here. If updating the scope threw, register() would re-throw the exception
@@ -77,7 +77,7 @@ internal class NavRootPublisher(
    * No-ops if there's no scope, e.g., because `Sentry.close()` has been called. [published] then
    * remains unchanged. The next event that has a scope will trigger reconciliation.
    */
-  private fun publish(selectedRoot: NavRoot?) {
+  private fun publish(selectedRoot: TrackedNavRoot?) {
     val next = registeredNavRoots.firstOrNull { it.root === selectedRoot }
     val previous = published
     if (next === previous) {
@@ -113,7 +113,7 @@ internal class NavRootPublisher(
    *
    * The published nav root's staged nav state decides whether a retry is needed.
    */
-  private fun retryNavTransactionAfter(activity: NavActivity) {
+  private fun retryNavTransactionAfter(activity: TrackedActivity) {
     val published = published ?: return
     if (published.root.activity !== activity) {
       published.withScope { scope ->
@@ -131,7 +131,7 @@ internal class NavRootPublisher(
    * Calls [IStagedNavState.onUnregistered] on the root's nav state, passing `null` if there's no
    * scope.
    */
-  private fun remove(root: NavRoot) {
+  private fun remove(root: TrackedNavRoot) {
     val entry = registeredNavRoots.firstOrNull { it.root === root } ?: return
     registeredNavRoots -= entry
     if (published === entry) {
@@ -146,7 +146,7 @@ internal class NavRootPublisher(
   private fun logChange(line: () -> String) = log { CHANGE_LINE_PREFIX + line() }
 
   private class RegisteredNavRoot(
-    val root: NavRoot,
+    val root: TrackedNavRoot,
     val navState: IStagedNavState,
     val scopes: IScopes,
   ) {

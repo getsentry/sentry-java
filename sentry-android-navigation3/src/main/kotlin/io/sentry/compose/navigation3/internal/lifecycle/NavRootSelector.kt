@@ -14,10 +14,10 @@ internal class NavRootSelector(
   /**
    * Called by this selector for every [NavEvent] it handles.
    *
-   * Passes the `selectedRoot` that was chosen based on `event`. The `selectedRoot` may or may not
-   * change between invocations.
+   * Is passed the `selectedRoot` that was chosen based on `event`. The `selectedRoot` may or may
+   * not change between invocations.
    */
-  private val next: (event: NavEvent, selectedRoot: NavRoot?) -> Unit,
+  private val next: (event: NavEvent, selectedRoot: TrackedNavRoot?) -> Unit,
 ) {
 
   /**
@@ -28,7 +28,7 @@ internal class NavRootSelector(
    * `SentryNavEffect`, on a screen whose `SentryNavEffect` hasn't sent its first back stack update,
    * or before any Activity has been [selected][selectedActivity].
    */
-  val selectedRoot: NavRoot?
+  val selectedRoot: TrackedNavRoot?
     get() = activitiesTheUserMayBeIn().firstNotNullOfOrNull { it.selectedRoot }
 
   /**
@@ -38,7 +38,7 @@ internal class NavRootSelector(
    * destroyed, if no other Activity is resumed then, until another Activity is created or resumed.
    */
   @VisibleForTesting
-  val selectedActivity: NavActivity?
+  val selectedActivity: TrackedActivity?
     get() = activitiesTheUserMayBeIn().firstOrNull()
 
   /**
@@ -46,7 +46,7 @@ internal class NavRootSelector(
    *
    * While an Activity is resumed, this field is ignored and may be out of date.
    */
-  private var lastActivity: NavActivity? = null
+  private var lastActivity: TrackedActivity? = null
 
   /**
    * Activities reported by incoming [NavEvent]s that are currently resumed (as far as the events
@@ -55,7 +55,7 @@ internal class NavRootSelector(
    * Ordered based on when each Activity last resumed (or the nav root in it), with the last entry
    * being the Activity that resumed most recently.
    */
-  private val resumedActivities = mutableListOf<NavActivity>()
+  private val resumedActivities = mutableListOf<TrackedActivity>()
 
   /** How many times the user has arrived at a nav root. */
   private var arrivals = 0L
@@ -90,19 +90,19 @@ internal class NavRootSelector(
     }
   }
 
-  private fun recordActivityCreated(activity: NavActivity) {
+  private fun recordActivityCreated(activity: TrackedActivity) {
     if (resumedActivities.isEmpty()) {
       lastActivity = activity
     }
   }
 
   /** A paused Activity stays selected unless another is resumed, e.g., in split screen. */
-  private fun recordActivityPaused(activity: NavActivity) {
+  private fun recordActivityPaused(activity: TrackedActivity) {
     lastActivity = selectedActivity
     resumedActivities -= activity
   }
 
-  private fun recordActivityDestroyed(activity: NavActivity) {
+  private fun recordActivityDestroyed(activity: TrackedActivity) {
     if (selectedActivity === activity || lastActivity === activity) {
       lastActivity = null
     }
@@ -123,7 +123,7 @@ internal class NavRootSelector(
     }
   }
 
-  private fun recordRootResumed(root: NavRoot) {
+  private fun recordRootResumed(root: TrackedNavRoot) {
     // A nav root resumes only after its Activity has resumed. If the Activity isn't resumed here,
     // its resume callback is missing: the Activity is unknown, or it resumed just before watching
     // started.
@@ -134,7 +134,7 @@ internal class NavRootSelector(
     recordArrival(root)
   }
 
-  private fun recordRootPaused(root: NavRoot, hasActivityPaused: Boolean) {
+  private fun recordRootPaused(root: TrackedNavRoot, hasActivityPaused: Boolean) {
     if (hasActivityPaused) {
       recordActivityPaused(root.activity)
     }
@@ -146,7 +146,7 @@ internal class NavRootSelector(
   }
 
   /** Marks [root] ready on its first back stack update, from which it has nav state to publish. */
-  private fun recordBackStackUpdated(root: NavRoot) {
+  private fun recordBackStackUpdated(root: TrackedNavRoot) {
     if (root.isReady) {
       return
     }
@@ -158,17 +158,17 @@ internal class NavRootSelector(
     }
   }
 
-  private fun recordRootRemoved(root: NavRoot, isActivityUnknown: Boolean) {
+  private fun recordRootRemoved(root: TrackedNavRoot, isActivityUnknown: Boolean) {
     root.activity.roots -= root
     if (isActivityUnknown) {
       recordActivityDestroyed(root.activity)
     }
   }
 
-  private fun isResumed(activity: NavActivity): Boolean = activity in resumedActivities
+  private fun isResumed(activity: TrackedActivity): Boolean = activity in resumedActivities
 
   /** Records that the user arrived at [root], unless they're already on it. */
-  private fun recordArrival(root: NavRoot) {
+  private fun recordArrival(root: TrackedNavRoot) {
     if (root.arrival == null) {
       root.arrival = ++arrivals
       if (isResumed(root.activity)) {
@@ -178,30 +178,30 @@ internal class NavRootSelector(
   }
 
   /** Records that the user moved to [resumedActivity], which makes it the last resumed Activity. */
-  private fun recordMovedTo(resumedActivity: NavActivity) {
+  private fun recordMovedTo(resumedActivity: TrackedActivity) {
     resumedActivities -= resumedActivity
     resumedActivities += resumedActivity
   }
 
   /** The Activities in which to look for the [selectedRoot], in priority order. */
-  private fun activitiesTheUserMayBeIn(): List<NavActivity> =
+  private fun activitiesTheUserMayBeIn(): List<TrackedActivity> =
     // Prioritize the resumed Activities with the most recently resumed first. If none is resumed,
     // return the lastActivity if non-null.
     resumedActivities.asReversed().ifEmpty { listOfNotNull(lastActivity) }
 }
 
 /** An Activity as [NavRootSelector] sees it. */
-internal class NavActivity(private val name: String) {
+internal class TrackedActivity(private val name: String) {
 
-  val roots = mutableListOf<NavRoot>()
+  val roots = mutableListOf<TrackedNavRoot>()
 
   /**
-   * Of this Activity's [current][NavRoot.isCurrent] nav roots, the one the user arrived at most
-   * recently, preferring nav roots in a dialog window.
+   * Of this Activity's [current][TrackedNavRoot.isCurrent] nav roots, the one the user arrived at
+   * most recently, preferring nav roots in a dialog window.
    *
    * `null` if this Activity has no current nav root.
    */
-  val selectedRoot: NavRoot?
+  val selectedRoot: TrackedNavRoot?
     get() =
       roots
         .filter { it.isCurrent }
@@ -211,14 +211,22 @@ internal class NavActivity(private val name: String) {
 }
 
 /** A [nav root][NavRootInfo] as [NavRootSelector] sees it. */
-internal class NavRoot(
-  // TODO ADAM: KDoc.
+internal class TrackedNavRoot(
+  /** The nav root's name in the [NavRootDecisionLog], e.g., HomeFragment#2. */
   private val name: String,
-  // TODO ADAM: KDoc (esp w/r/t isActivity below).
-  val activity: NavActivity,
+  /**
+   * The Activity that displays the nav root's content, or, if the nav root is an Activity, the nav
+   * root itself.
+   *
+   * If that Activity is unknown, a stand-in that only this nav root belongs to.
+   */
+  val activity: TrackedActivity,
   /** Whether the nav root is its Activity, rather than a Fragment the Activity hosts. */
   val isActivity: Boolean = false,
-  // TODO ADAM: KDoc.
+  /**
+   * Whether the nav root's content is in a window of its own above its Activity's window, as a
+   * `DialogFragment`'s content is.
+   */
   val isInDialogWindow: Boolean = false,
 ) {
 
@@ -236,8 +244,9 @@ internal class NavRoot(
   var arrival: Long? = null
 
   /**
-   * Whether the user is on this nav root within its Activity: it's ready, and they've arrived at
-   * it.
+   * Whether the user is on this nav root, or was on it when its Activity paused, and it has nav
+   * state to publish. Only a current nav root may be its Activity's
+   * [selected root][TrackedActivity.selectedRoot].
    */
   val isCurrent: Boolean
     get() = isReady && arrival != null

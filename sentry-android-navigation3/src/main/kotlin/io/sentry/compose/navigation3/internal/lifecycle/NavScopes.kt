@@ -29,22 +29,23 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *         shared IScope
  * ```
  *
- * **Only the published instance starts nav transactions or writes nav data to the scope**
+ * **Publishing nav data**
  *
- * At any time, at most one `NavScopes` instance is published, i.e., may start nav transactions and
- * write its nav data to the shared `IScope`: that of the nav root the user is on, as selected by
- * [NavRootSelector], and published by [NavRootPublisher], which tells each instance's
- * [StagedNavState] whether it's published.
+ * Each `NavScopes` instance does one of two things with the nav state its `SentryNavEffect`
+ * generates:
  *
- * The others stage their transaction and data in their [StagedNavState], which lets them preserve
- * their latest updates without overwriting the published instance's transaction or data. When an
- * instance is published, it writes its staged transaction and data to the shared `IScope` (subject
- * to any publishing conditions, e.g., staged transactions are dropped if another transaction is
- * already bound to the shared `IScope`).
+ * 1. publishes the nav state directly to the shared `IScope`, or
+ *
+ * 2. writes the nav state to a staging area until its effect has the right to publish to the
+ *    `IScope`.
+ *
+ * The decision as to which (single) effect is allowed to publish at a given moment – and therefore
+ * which effects need to stage their data – is made by the nav state publishing subsystem rooted at
+ * [NavEventSource]. See its KDoc for more details.
  *
  * **Usage**
  *
- * 1. Create a `NavScopes` instance per `SentryNavEffect`.
+ * 1. Create one `NavScopes` instance per `SentryNavEffect`.
  *
  * 2. Pass the same [NavEventSource] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).

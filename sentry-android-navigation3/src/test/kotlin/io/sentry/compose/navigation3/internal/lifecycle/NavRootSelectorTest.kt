@@ -10,8 +10,8 @@ import org.mockito.kotlin.mock
 class NavRootSelectorTest {
 
   private val selector = NavRootSelector(log = {}, next = { _, _ -> })
-  private val home = NavActivity("Home")
-  private val detail = NavActivity("Detail")
+  private val home = TrackedActivity("Home")
+  private val detail = TrackedActivity("Detail")
 
   @Test
   fun `an activity without a nav root has no selected root, even over one that has`() {
@@ -195,7 +195,7 @@ class NavRootSelectorTest {
   @Test
   fun `a nav root isn't selected until it has nav state to publish`() {
     selector.onActivityResumed(home)
-    val root = NavRoot("root", home)
+    val root = TrackedNavRoot("root", home)
     selector.onRootAdded(root)
     selector.onRootResumed(root)
     assertThat(selector.selectedRoot).isNull()
@@ -207,12 +207,12 @@ class NavRootSelectorTest {
 
   /** A nav root that has been added to [activity] and has nav state to publish. */
   private fun root(
-    activity: NavActivity,
+    activity: TrackedActivity,
     isActivity: Boolean = false,
     isInDialogWindow: Boolean = false,
     isResumed: Boolean = true,
-  ): NavRoot =
-    NavRoot("root", activity, isActivity, isInDialogWindow).also {
+  ): TrackedNavRoot =
+    TrackedNavRoot("root", activity, isActivity, isInDialogWindow).also {
       selector.onRootAdded(it)
       if (isResumed) {
         selector.onRootResumed(it)
@@ -225,19 +225,19 @@ class NavRootSelectorTest {
 // These helpers keep the names these tests used before the selector took events, e.g.,
 // onRootReady sends BackStackUpdated.
 
-private fun NavRootSelector.onActivityCreated(activity: NavActivity) =
+private fun NavRootSelector.onActivityCreated(activity: TrackedActivity) =
   handle(NavEvent.ActivityCreated(activity))
 
-private fun NavRootSelector.onActivityResumed(activity: NavActivity) =
+private fun NavRootSelector.onActivityResumed(activity: TrackedActivity) =
   handle(NavEvent.ActivityResumed(activity))
 
-private fun NavRootSelector.onActivityPaused(activity: NavActivity) =
+private fun NavRootSelector.onActivityPaused(activity: TrackedActivity) =
   handle(NavEvent.ActivityPaused(activity))
 
-private fun NavRootSelector.onActivityDestroyed(activity: NavActivity) =
+private fun NavRootSelector.onActivityDestroyed(activity: TrackedActivity) =
   handle(NavEvent.ActivityDestroying(activity))
 
-private fun NavRootSelector.onRootAdded(root: NavRoot) =
+private fun NavRootSelector.onRootAdded(root: TrackedNavRoot) =
   handle(
     NavEvent.RootAdded(
       root = root,
@@ -248,14 +248,15 @@ private fun NavRootSelector.onRootAdded(root: NavRoot) =
     ),
   )
 
-private fun NavRootSelector.onRootResumed(root: NavRoot) = handle(NavEvent.RootResumed(root))
+private fun NavRootSelector.onRootResumed(root: TrackedNavRoot) = handle(NavEvent.RootResumed(root))
 
-private fun NavRootSelector.onRootPaused(root: NavRoot) =
+private fun NavRootSelector.onRootPaused(root: TrackedNavRoot) =
   handle(NavEvent.RootPaused(root, hasActivityPaused = false))
 
-private fun NavRootSelector.onRootReady(root: NavRoot) = handle(NavEvent.BackStackUpdated(root))
+private fun NavRootSelector.onRootReady(root: TrackedNavRoot) =
+  handle(NavEvent.BackStackUpdated(root))
 
-private fun NavRootSelector.onRootRemoved(root: NavRoot) =
+private fun NavRootSelector.onRootRemoved(root: TrackedNavRoot) =
   handle(NavEvent.RootRemoved(root, isActivityUnknown = false))
 
 private object NoOpStagedNavState : IStagedNavState {

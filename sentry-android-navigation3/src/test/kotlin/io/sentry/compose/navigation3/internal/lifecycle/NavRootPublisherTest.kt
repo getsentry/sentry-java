@@ -20,10 +20,10 @@ import org.mockito.kotlin.whenever
 class NavRootPublisherTest {
 
   private val fixture = Fixture()
-  private val home = NavActivity("HomeActivity")
-  private val detail = NavActivity("DetailActivity")
-  private val homeRoot = NavRoot("home#1", home)
-  private val detailRoot = NavRoot("detail#1", detail)
+  private val home = TrackedActivity("HomeActivity")
+  private val detail = TrackedActivity("DetailActivity")
+  private val homeRoot = TrackedNavRoot("home#1", home)
+  private val detailRoot = TrackedNavRoot("detail#1", detail)
 
   @Test
   fun `doesn't publish a nav root when it's added, even if it's selected`() {
@@ -132,7 +132,7 @@ class NavRootPublisherTest {
           .configureScope(any())
       }
 
-    fun add(root: NavRoot, selected: NavRoot?, unpublishThrows: Boolean = false) {
+    fun add(root: TrackedNavRoot, selected: TrackedNavRoot?, unpublishThrows: Boolean = false) {
       publisher.handle(
         NavEvent.RootAdded(
           root = root,

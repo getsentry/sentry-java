@@ -14,20 +14,20 @@ import io.sentry.IScopes
  */
 internal sealed interface NavEvent {
 
-  class ActivityCreated(val activity: NavActivity) : NavEvent {
+  class ActivityCreated(val activity: TrackedActivity) : NavEvent {
     override fun toString(): String = "$activity created"
   }
 
-  class ActivityResumed(val activity: NavActivity) : NavEvent {
+  class ActivityResumed(val activity: TrackedActivity) : NavEvent {
     override fun toString(): String = "$activity resumed"
   }
 
-  class ActivityPaused(val activity: NavActivity) : NavEvent {
+  class ActivityPaused(val activity: TrackedActivity) : NavEvent {
     override fun toString(): String = "$activity paused"
   }
 
   /** Event sent before [activity]'s Fragments are destroyed, and before [ActivityDestroyed]. */
-  class ActivityDestroying(val activity: NavActivity) : NavEvent {
+  class ActivityDestroying(val activity: TrackedActivity) : NavEvent {
     override fun toString(): String = "$activity destroying"
   }
 
@@ -35,7 +35,7 @@ internal sealed interface NavEvent {
    * Event sent after [activity] is destroyed, once `ActivityLifecycleIntegration` has removed the
    * Activity's `ui.load` transaction from the scope.
    */
-  class ActivityDestroyed(val activity: NavActivity) : NavEvent {
+  class ActivityDestroyed(val activity: TrackedActivity) : NavEvent {
     override fun toString(): String = "$activity destroyed"
   }
 
@@ -49,7 +49,7 @@ internal sealed interface NavEvent {
    * sent. Otherwise, [newActivityState] will be `null`.
    */
   class RootAdded(
-    val root: NavRoot,
+    val root: TrackedNavRoot,
     /** [root]'s lifecycle state when [root] is registered. */
     val rootState: Lifecycle.State,
     /**
@@ -72,20 +72,20 @@ internal sealed interface NavEvent {
    */
   class RootRefused(
     /**
-     * The refused nav root's name. Unlike a [NavRoot]'s name, it has no registration number because
-     * the nav root is never registered.
+     * The refused nav root's name. Unlike a [TrackedNavRoot]'s name, it has no registration number
+     * because the nav root is never registered.
      */
     val name: String,
   ) : NavEvent {
     override fun toString(): String = "$name not registered (its lifecycle is already destroyed)"
   }
 
-  class RootResumed(val root: NavRoot) : NavEvent {
+  class RootResumed(val root: TrackedNavRoot) : NavEvent {
     override fun toString(): String = "$root resumed"
   }
 
   class RootPaused(
-    val root: NavRoot,
+    val root: TrackedNavRoot,
     /**
      * Whether [root]'s Activity was paused when [root] paused.
      *
@@ -98,17 +98,17 @@ internal sealed interface NavEvent {
   }
 
   /** Event sent when [root] is created, started, or stopped. */
-  class RootLifecycleChanged(val root: NavRoot, private val change: String) : NavEvent {
+  class RootLifecycleChanged(val root: TrackedNavRoot, private val change: String) : NavEvent {
     override fun toString(): String = "$root $change"
   }
 
   /** Event sent before [root] applies a back stack update. */
-  class BackStackUpdated(val root: NavRoot) : NavEvent {
+  class BackStackUpdated(val root: TrackedNavRoot) : NavEvent {
     override fun toString(): String = "$root updates its back stack"
   }
 
   class RootRemoved(
-    val root: NavRoot,
+    val root: TrackedNavRoot,
     /** Whether [root]'s Activity is unknown. */
     val isActivityUnknown: Boolean,
   ) : NavEvent {
