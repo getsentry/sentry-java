@@ -624,6 +624,78 @@ class BufferCaptureStrategyTest {
     assertEquals("video-2", capturedReplays[1].videoFile!!.readText())
   }
 
+  @Test
+  fun `segment buffered at a wall-clock jump keeps its own video after earlier segment expires`() {
+    val replayId = SentryId()
+    val replayCacheDir = tmpDir.newFolder("replay_$replayId")
+    val strategy = fixture.getSut(replayCacheDir = replayCacheDir)
+    strategy.start(0, replayId)
+    strategy.onConfigurationChanged(fixture.recorderConfig)
+
+    val frames = mutableListOf<Long>()
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenAnswer { frames.firstOrNull() }
+    whenever(fixture.replayCache.rotate(anyLong())).thenAnswer { invocation ->
+      frames.removeAll { it < invocation.getArgument<Long>(0) }
+      null
+    }
+
+    var encodedCount = 0
+    val createdVideos = mutableListOf<File>()
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer { invocation ->
+        val duration = invocation.arguments[0] as Long
+        val from = invocation.arguments[1] as Long
+        val videoFile = invocation.arguments[7] as File
+        videoFile.writeText("video-${encodedCount++}")
+        createdVideos += videoFile
+        frames.removeAll { it < from + duration }
+        GeneratedVideo(videoFile, 1, duration)
+      }
+
+    // Buffer segment 0 on pause (expires at t = 35s)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.elapse(5_000L)
+    strategy.pause()
+
+    // Buffer segment 1 via bufferOldTimeline on wall-clock jump (expires at t = 40s);
+    // currentSegment becomes 2
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+    fixture.elapse(5_000L)
+    fixture.jumpWallClock(-120_000L)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+
+    // Expire segment 0 at t = 36s; segment 1 is renumbered to 0 and currentSegment drops back to 1
+    fixture.elapse(26_000L)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+
+    // Second wall-clock jump buffers via bufferOldTimeline at segmentId 1
+    fixture.elapse(1_000L)
+    fixture.jumpWallClock(-120_000L)
+    strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
+
+    fixture.elapse(1_000L)
+    strategy.captureReplay(false) {}
+
+    assertThat(createdVideos[0].exists()).isFalse()
+    val segments = capturedSegments(count = 3).map { it.first }
+    assertThat(segments.map { it.segmentId }).containsExactly(0, 1, 2).inOrder()
+    assertThat(segments.map { it.videoFile }.distinct()).hasSize(3)
+    assertThat(segments.map { it.videoFile!!.readText() })
+      .containsExactly("video-1", "video-2", "video-3")
+      .inOrder()
+  }
+
   /** The recording payload of every captured segment, in capture order, with its segment id. */
   private fun capturedSegments(count: Int): List<Pair<SentryReplayEvent, List<RRWebEvent>>> {
     val events = argumentCaptor<SentryReplayEvent>()
