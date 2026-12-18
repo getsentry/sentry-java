@@ -47,11 +47,11 @@ In a transcript:
     = published: HomeActivity#1
 ```
 
-## Device checks: Verifying golden transcripts against actual device behavior
+## Device checks
 
-A golden test shows what the policy does with a scenario's event order, but not whether Android produces that order. A device check shows
-the latter: it compares a scenario's golden transcript with the decision log a device writes during the same flow. Run one after adding or
-changing a scenario, after changing the policy, and after changing a decision log line.
+A device check verifies a golden transcript against actual device behavior, by comparing the transcript with the decision log a device
+writes during the same flow. A golden test shows what the policy does with a scenario's event order, but only a device check shows whether
+Android produces that order. Run one after adding or changing a scenario, after changing the policy, and after changing a decision log line.
 
 To check a scenario:
 
@@ -99,11 +99,10 @@ place (`NavRootSelector.selectedRoot`), which `NavRootSelectorTest` and the gold
 happen: when the golden scenarios were first checked against a device, every error found was in a scenario's event order, not in the policy.
 
 A golden scenario's steps are an event order written by hand, so a scenario is only as accurate as its author's understanding of Android. If
-Android never produces a scenario's order, its golden test passes while pinning behavior no user sees. That's worse than a missing test,
-because it looks verified. This section lists the event orders that scenarios have gotten wrong, so that you know what to check when you
-write or review a scenario. Add an error to the matching subsection when a
-[device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) finds a new kind, or add a subsection if no
-existing one matches.
+Android never produces a scenario's order, its golden test passes while pinning behavior users don't actually see. That's worse than a
+missing test because it looks verified. This section lists the event orders that scenarios have gotten wrong in the past, so that you know
+what to check when you write or review a scenario. Add an error to the matching subsection when a [device check](#device-checks) finds a new
+kind, or add a subsection if no existing one matches.
 
 Each subsection covers one event order. It says what Android does, whether a Robolectric test with real Activities and Fragments would
 reproduce that order, and which errors device checks have found in scenarios. A JVM scenario reproduces none of these orders, and only a
@@ -187,16 +186,14 @@ lines are permitted. To change them:
 2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publish`, `unpublish`,
    or `retry` line changed, the policy changed too, and the change must be reviewed as a change to the policy.
 
-3. Run a [device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) of each affected scenario, and check
-   that each new or changed line appears in logcat as it does in the golden file. A line that appears only on the JVM, or that differs
-   between the JVM and a device, makes the device check fail.
+3. Run a [device check](#device-checks) of each affected scenario, and check that each new or changed line appears in logcat as it does in
+   the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check fail.
 
 ### Best Practices
 
-1. Take event orders from a device. When adding or changing a scenario, run a
-   [device check](#device-checks-verifying-golden-transcripts-against-actual-device-behavior) of the matching flow, and match the scenario's
-   steps to the decision log the device writes. Say in the scenario's description where its order comes from when it isn't from a device,
-   e.g., because no app flow produces it.
+1. Take event orders from a device. When adding or changing a scenario, run a [device check](#device-checks) of the matching flow, and match
+   the scenario's steps to the decision log the device writes. Say in the scenario's description where its order comes from when it isn't
+   from a device, e.g., because no app flow produces it.
 
 2. Review a change to a scenario's steps as carefully as a change to the policy.
 

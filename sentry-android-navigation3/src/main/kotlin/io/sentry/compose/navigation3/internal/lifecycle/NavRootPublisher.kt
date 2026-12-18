@@ -3,9 +3,6 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import io.sentry.IScope
 import io.sentry.IScopes
 
-// TODO ADAM: /write-tests pass (remove redundancies, add needed coverage, reconcile test names,
-//  variable names, etc. to final SUT names and terminology).
-
 /**
  * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the Android
  * SDK's globally shared [IScope], and unpublishes stale state. (Referred to as "reconciliation".)
