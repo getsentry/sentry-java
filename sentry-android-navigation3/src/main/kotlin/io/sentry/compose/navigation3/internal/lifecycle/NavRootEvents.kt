@@ -139,13 +139,11 @@ internal class NavRootEvents(
   private var decisionLogScopes: IScopes? = null
 
   /**
-   * Registers the nav root [rootInfo] describes until it's disposed or its lifecycle is destroyed,
-   * with the [navState] to publish while the user is on it.
+   * Registers a [nav root][rootInfo] until the returned registration is
+   * [disposed][NavRootRegistration.dispose]. The nav root's [navState] will published whenever the
+   * nav root is selected and the registration remains active.
    *
-   * Publishes nothing itself, so that publishing can't throw before the caller has the registration
-   * to dispose. The nav root can first be published when it reports its first back stack update.
-   *
-   * Returns `null` if the lifecycle is already destroyed.
+   * Returns `null` if the nav root's lifecycle has already been destroyed.
    */
   fun register(
     scopes: IScopes,
@@ -173,14 +171,15 @@ internal class NavRootEvents(
         name = "$name#$number",
         activity =
           activity?.asNavActivity() ?: NavActivity("the unknown Activity of $name#$number"),
-        // Without a known Activity, the nav root's own lifecycle stands in for its Activity's.
+        // An unknown Activity's lifecycle comes entirely from the nav root's, so the nav root
+        // counts as its Activity.
         isActivity = activity == null || (activity as? LifecycleOwner)?.lifecycle === lifecycle,
         isInDialogWindow = rootInfo.isInDialogWindow,
       )
 
     // Only report the nav root once addObserver() succeeds, so that if addObserver() throws, the
-    // selector and publisher aren't left with a nav root whose lifecycle is never observed.
-    val registration = Registration(root, activity, lifecycle)
+    // selector and publisher aren't left with a nav root whose lifecycle won't be observed.
+    val registration = LifecycleNavRootRegistration(root, activity, lifecycle)
     lifecycle.addObserver(registration)
     registration.isObserving = true
 
@@ -209,25 +208,21 @@ internal class NavRootEvents(
   private fun Activity.asNavActivity(): NavActivity =
     activities.getOrPut(this) { NavActivity(debugName) }
 
-  /**
-   * Logs the line [line] builds in the [decisionLog], with the options of the scopes last
-   * registered with.
-   *
-   * Ignores what logging throws: the log calls the host app's logger, which must not keep nav state
-   * from being published.
-   */
+  /** Logs [line] with the [decisionLog]. */
   @Suppress("TooGenericExceptionCaught")
   private fun log(line: () -> String) {
     val scopes = decisionLogScopes ?: return
     try {
       decisionLog.log(scopes.options, line)
     } catch (t: Throwable) {
+      // The decision log calls the host app's logger, and a failure in that logger shouldn't
+      // prevent nav state from being published.
       ExceptionUtils.rethrowIfFatal(t)
     }
   }
 
   /** Reports the lifecycle of [root] until it's disposed. */
-  private inner class Registration(
+  private inner class LifecycleNavRootRegistration(
     private val root: NavRoot,
     activity: Activity?,
     private val lifecycle: Lifecycle,

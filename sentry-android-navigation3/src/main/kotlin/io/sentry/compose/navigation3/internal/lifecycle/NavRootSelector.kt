@@ -188,6 +188,7 @@ internal class NavActivity(private val name: String) {
   override fun toString(): String = name
 }
 
+// TODO ADAM: Don't love this name.
 /** A nav root as [NavRootSelector] sees it. See [NavRootInfo] for what a nav root is. */
 internal class NavRoot(
   private val name: String,

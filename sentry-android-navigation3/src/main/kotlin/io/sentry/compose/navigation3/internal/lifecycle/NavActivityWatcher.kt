@@ -8,23 +8,27 @@ import android.os.Bundle
 
 /**
  * Watches every Activity of the host application and reports the Activity lifecycle events that
- * [NavRootEvents] acts on, so that it needn't know how they differ across API levels.
+ * [NavRootEvents] acts on. Lets `NavRootsEvents` remain agnostic about Activity lifecycle
+ * differences across API levels.
  *
- * Each event is reported relative to `ActivityLifecycleIntegration`, which binds an Activity's
- * `ui.load` transaction to the scope when the Activity is created and removes it when the Activity
- * is destroyed:
+ * **Creation and destruction events**
  *
- * - [onActivityCreated] is called on API 29+ before `ActivityLifecycleIntegration` tries to bind
- *   the Activity's `ui.load` transaction; below API 29, after. So below API 29, unpublishing the
- *   previous nav root's transaction on creation comes too late for that `ui.load` transaction,
- *   which stays unbound (see "`ui.load` transactions" in the package README).
+ * This watcher reports each Activity's creation as early as Android allows, and each Activity's
+ * destruction as late as Android allows. For the reason, see "`ui.load` transactions" in the
+ * package README.
  *
- * - [onActivityDestroyed] is called when an Activity is destroyed, after
- *   `ActivityLifecycleIntegration` has removed the Activity's `ui.load` transaction from the scope.
+ * - On API 29+, [onActivityCreated] is called from `onActivityPreCreated`, before any callback's
+ *   `onActivityCreated`, and [onActivityDestroyed] from `onActivityPostDestroyed`, after every
+ *   callback's `onActivityDestroyed`.
+ *
+ * - Below API 29, [onActivityCreated] and [onActivityDestroyed] are called from `onActivityCreated`
+ *   and `onActivityDestroyed`, after the same callbacks of every callback set registered before the
+ *   watcher's. That includes `ActivityLifecycleIntegration`'s, which are registered during
+ *   `SentryAndroid.init`, unless the SDK is initialized again after the watcher starts watching.
  *
  * **Android ordering assumptions**
  *
- * The watcher relies on the following callback orders, which Android doesn't document but AOSP has
+ * This watcher relies on the following callback orders, which Android doesn't document but AOSP has
  * historically upheld:
  *
  * - `Application` calls `ActivityLifecycleCallbacks` in registration order. Below API 29,
@@ -48,31 +52,37 @@ internal class NavActivityWatcher(
   /** Called before the Activity's Fragments are destroyed, and before [onActivityDestroyed]. */
   private val onActivityDestroying: (activity: Activity) -> Unit,
   private val onActivityDestroyed: (activity: Activity) -> Unit,
-  /** The API level whose callbacks to rely on. Only tests pass one other than the device's. */
+  /** The API level that decides which Activity lifecycle callbacks we should expect. */
   private val apiLevel: Int = Build.VERSION.SDK_INT,
 ) {
 
   private var isWatching = false
 
-  /** Starts watching the Activities of [application]. Does nothing if already watching. */
+  /** Starts watching the Activities of [application]. No-ops if already watching. */
   fun watch(application: Application) {
     if (isWatching) {
       return
     }
     isWatching = true
-    application.registerActivityLifecycleCallbacks(Callbacks())
+    application.registerActivityLifecycleCallbacks(ForwardingActivityLifecycleCallbacks())
   }
 
-  private inner class Callbacks : ActivityLifecycleCallbacks {
+  private inner class ForwardingActivityLifecycleCallbacks : ActivityLifecycleCallbacks {
 
     // Only called on API 29+, before any callback's onActivityCreated.
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
       this@NavActivityWatcher.onActivityCreated(activity)
     }
 
-    // Covers API levels below 29, as they don't call onActivityPreCreated. Runs after
-    // ActivityLifecycleIntegration's onActivityCreated, which finds the slot taken and never binds
-    // the Activity's ui.load transaction. This is a known limitation (see the package README).
+    // Covers API levels below 29, which don't call onActivityPreCreated. This callback runs after
+    // ActivityLifecycleIntegration's onActivityCreated, because ActivityLifecycleIntegration
+    // registers its callbacks first, during SentryAndroid.init().
+    //
+    // By the time this callback runs, ActivityLifecycleIntegration will have already tried to bind
+    // the Activity's ui.load transaction. If the scope held a transaction at that point, such as a
+    // nav root's nav transaction, the ui.load transaction won't have been bound, and
+    // ActivityLifecycleIntegration won't try again. This is a known limitation (see "`ui.load`
+    // transactions" in the package README).
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
       if (apiLevel < Build.VERSION_CODES.Q) {
         this@NavActivityWatcher.onActivityCreated(activity)
