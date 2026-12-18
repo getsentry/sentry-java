@@ -4,14 +4,16 @@ import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 
 /**
- * Records the decisions of the nav root selection policy: each event that [NavRootSelector]
+ * Records the decisions of the nav root selection policy, viz., each event that [NavRootSelector]
  * handles, with the nav root selected after it, and each change that [NavRootPublisher] makes to
  * the scope as a result.
  *
- * The golden tests compare the recorded lines, line by line, with the transcripts in
- * `src/test/resources/nav-root-publisher-goldens`. The device check described in the package's
- * `TESTING.md` compares a device's lines with the same transcripts. Every line must therefore
- * follow the rules below.
+ * The recorded lines are also the expected output of this package's regression tests (aka, "golden
+ * tests"). Each golden test runs a scenario, such as an Activity opening over another, and compares
+ * the lines recorded during the test with a transcript stored in
+ * `src/test/resources/nav-root-publisher-goldens`. A device check, described in the package's
+ * `TESTING.md`, compares the lines a device logs during the same flow with the same transcripts.
+ * Every line must therefore follow the rules below.
  *
  * **Permitted lines**
  *
