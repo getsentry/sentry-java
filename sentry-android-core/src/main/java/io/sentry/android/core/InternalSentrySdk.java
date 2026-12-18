@@ -197,6 +197,7 @@ public final class InternalSentrySdk {
         envelopeItems.add(sessionItem);
         deleteCurrentSessionFile(
             options,
+            session.getSessionId(),
             // should be sync if going to crash or already not a main thread
             !maybeStartNewSession || !scopes.getOptions().getThreadChecker().isMainThread());
         if (maybeStartNewSession) {
@@ -412,24 +413,29 @@ public final class InternalSentrySdk {
 
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void deleteCurrentSessionFile(
-      final @NotNull SentryOptions options, boolean isSync) {
+      final @NotNull SentryOptions options, final @Nullable String sessionId, boolean isSync) {
     if (!isSync) {
       try {
         LegacyOptionsBridge.executorOf(options)
-            .submit(() -> {
-              deleteCurrentSessionFile(options);
-            });
+            .submit(() -> deleteCurrentSessionFile(options, sessionId));
       } catch (Throwable e) {
         options
             .getLogger()
             .log(WARNING, "Submission of deletion of the current session file rejected.", e);
       }
     } else {
-      deleteCurrentSessionFile(options);
+      deleteCurrentSessionFile(options, sessionId);
     }
   }
 
-  private static void deleteCurrentSessionFile(final @NotNull SentryOptions options) {
+  private static void deleteCurrentSessionFile(
+      final @NotNull SentryOptions options, final @Nullable String sessionId) {
+    final IEnvelopeCache cache = options.getEnvelopeDiskCache();
+    if (cache instanceof EnvelopeCache) {
+      ((EnvelopeCache) cache).deleteCurrentSessionFile(sessionId);
+      return;
+    }
+
     final String cacheDirPath = options.getCacheDirPath();
     if (cacheDirPath == null) {
       options.getLogger().log(INFO, "Cache dir is not set, not deleting the current session.");
