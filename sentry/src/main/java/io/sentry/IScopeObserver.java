@@ -6,13 +6,15 @@ import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
 import java.util.Collection;
 import java.util.Map;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A Scope observer that tracks changes on Scope. All methods are "default", so implementors can
- * subscribe to only those properties, that they are interested in.
+ * A Scope observer that tracks changes on Scope. Extend {@link ScopeObserverAdapter} to subscribe
+ * to only those properties that you are interested in.
  */
+@ApiStatus.NonExtendable
 public interface IScopeObserver {
   void setUser(@Nullable User user);
 
