@@ -13,7 +13,6 @@ import kotlin.test.assertTrue
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.same
 import org.mockito.kotlin.verify
 
 class MovePreviousSessionTest {
@@ -35,7 +34,7 @@ class MovePreviousSessionTest {
       options.cacheDirPath = cacheDirPath
       options.isEnableAutoSessionTracking = isEnableSessionTracking
       options.setEnvelopeDiskCache(envelopeCache ?: EnvelopeCache.create(options))
-      return MovePreviousSession(options, NoOpScopes.getInstance())
+      return MovePreviousSession(options)
     }
 
     fun cleanup() {
@@ -61,20 +60,8 @@ class MovePreviousSessionTest {
 
     sut.run()
 
-    verify(fixture.cache, never()).movePreviousSession(any(), any(), any())
+    verify(fixture.cache, never()).movePreviousSession(any(), any())
     verify(fixture.cache, never()).flushPreviousSession()
-  }
-
-  @Test
-  fun `passes its scopes to the cache so the live session is not moved`() {
-    val scopes = mock<IScopes>()
-    fixture.options.cacheDirPath = fixture.tempDir.toAbsolutePath().toFile().absolutePath
-    fixture.options.setEnvelopeDiskCache(fixture.cache)
-
-    MovePreviousSession(fixture.options, scopes).run()
-
-    verify(fixture.cache).movePreviousSession(any(), any(), same(scopes))
-    verify(fixture.cache).flushPreviousSession()
   }
 
   @Test
@@ -101,7 +88,7 @@ class MovePreviousSessionTest {
 
     sut.run()
 
-    verify(fixture.cache, never()).movePreviousSession(any(), any(), any())
+    verify(fixture.cache, never()).movePreviousSession(any(), any())
     verify(fixture.cache, never()).flushPreviousSession()
   }
 

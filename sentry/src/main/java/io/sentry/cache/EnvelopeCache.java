@@ -9,7 +9,6 @@ import static java.lang.String.format;
 import com.jakewharton.nopen.annotation.Open;
 import io.sentry.DateUtils;
 import io.sentry.Hint;
-import io.sentry.IScopes;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryCrashLastRunState;
 import io.sentry.SentryEnvelope;
@@ -51,7 +50,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -83,6 +81,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
    * which bypasses the transport queue that every other write to that file goes through.
    */
   private @Nullable String lastPersistedSessionId;
+
+  // Under sessionLock, the first writer can handle the last run before the init task runs.
+  private boolean previousSessionHandled;
 
   public static @NotNull IEnvelopeCache create(final @NotNull SentryOptions options) {
     final String cacheDirPath = options.getCacheDirPath();
@@ -126,9 +127,12 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     final File previousSessionFile = getPreviousSessionFile(directoryPath);
 
     if (HintUtils.hasType(hint, SessionEnd.class)) {
-      final @Nullable Session endedSession = readSessionFromEnvelope(envelope);
-      deleteCurrentSessionFile(
-          currentSessionFile, endedSession != null ? endedSession.getSessionId() : null);
+      try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
+        lastPersistedSessionId = null;
+        if (!currentSessionFile.delete()) {
+          options.getLogger().log(WARNING, "Current envelope doesn't exist.");
+        }
+      }
     }
 
     if (HintUtils.hasType(hint, AbnormalExit.class)
@@ -140,9 +144,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
       try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
         final @Nullable Session startingSession = readSessionFromEnvelope(envelope);
         if (!isAlreadyPersisted(startingSession)) {
-          movePreviousSession(currentSessionFile, previousSessionFile);
-          if (startingSession != null) {
-            writeSessionToDisk(currentSessionFile, startingSession);
+          rotateSession(currentSessionFile, previousSessionFile);
+          if (startingSession != null && writeSessionToDisk(currentSessionFile, startingSession)) {
+            previousSessionHandled = true;
           }
         }
       }
@@ -290,9 +294,12 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   }
 
   private @Nullable Session readSessionFromEnvelope(final @NotNull SentryEnvelope envelope) {
-    // a SessionStart or SessionEnd envelope has a single session item, but a crash envelope
-    // (UncaughtExceptionHint, which is a SessionEnd) has the event first and the session after it
-    for (final SentryEnvelopeItem item : envelope.getItems()) {
+    final Iterable<SentryEnvelopeItem> items = envelope.getItems();
+
+    // we know that an envelope with a SessionStart hint has a single item inside
+    if (items.iterator().hasNext()) {
+      final SentryEnvelopeItem item = items.iterator().next();
+
       if (SentryItemType.Session.equals(item.getHeader().getType())) {
         try (final Reader reader =
             new BufferedReader(
@@ -311,9 +318,17 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
         } catch (Throwable e) {
           options.getLogger().log(ERROR, "Item failed to process.", e);
         }
+      } else {
+        options
+            .getLogger()
+            .log(
+                INFO,
+                "Current envelope has a different envelope type %s",
+                item.getHeader().getType());
       }
+    } else {
+      options.getLogger().log(INFO, "Current envelope is empty.");
     }
-    options.getLogger().log(INFO, "Current envelope has no session item.");
     return null;
   }
 
@@ -357,8 +372,10 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   }
 
   private boolean writeSessionToDisk(final @NotNull File file, final @NotNull Session session) {
+    boolean opened = false;
     try (final OutputStream outputStream = new FileOutputStream(file);
         final Writer writer = new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
+      opened = true;
       options
           .getLogger()
           .log(DEBUG, "Overwriting session to offline storage: %s", session.getSessionId());
@@ -368,6 +385,12 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
       options
           .getLogger()
           .log(ERROR, e, "Error writing Session to offline storage: %s", session.getSessionId());
+      // A delayed SessionStart must not rotate a truncated file over the recovered session.
+      if (opened
+          && file.getName().equals(PREFIX_CURRENT_SESSION_FILE + SUFFIX_SESSION_FILE)
+          && !file.delete()) {
+        options.getLogger().log(WARNING, "Unable to delete the incomplete session file.");
+      }
       return false;
     }
     return true;
@@ -376,74 +399,16 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   @ApiStatus.Internal
   public void persistCurrentSession(final @NotNull Session session) {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      final String directoryPath = directory.getOrCreate().getAbsolutePath();
-      final File currentSessionFile = getCurrentSessionFile(directoryPath);
-      final @Nullable String sessionId = session.getSessionId();
-      // This can run before the init-time move, while the file still holds the last run's
-      // session. Move that session first instead of overwriting it. Once the previous session is
-      // handled, any other session in the file is an earlier one of this process, and moving it
-      // would leave a stale previous session file for the next launch to send again. The file is
-      // only read in that startup window, and only when we did not write this session to it last.
-      boolean moveFailed = false;
-      if (previousSessionLatch.getCount() > 0
-          && (sessionId == null || !sessionId.equals(lastPersistedSessionId))) {
-        final @Nullable String fileSessionId = readSessionId(currentSessionFile);
-        if (fileSessionId != null && !fileSessionId.equals(sessionId)) {
-          moveFailed =
-              !moveCurrentToPreviousSession(
-                  currentSessionFile, getPreviousSessionFile(directoryPath));
-        }
+      final String path = directory.getOrCreate().getAbsolutePath();
+      final File current = getCurrentSessionFile(path);
+      if (!previousSessionHandled) {
+        rotateSession(current, getPreviousSessionFile(path));
       }
-      // If the move failed, this still writes: a rename that fails keeps failing, and the next
-      // SessionStart would write over the last run's session anyway.
-      final boolean written = writeSessionToDisk(currentSessionFile, session);
-      // After a failed write, delete the file so a later move does not put it over the last run's
-      // session. If the move failed, the file is the last run's session: it is intact if the write
-      // failed to open it (a read-only file, for example), so it stays for a later move to retry.
-      // If the write opened it before it failed, it is truncated and lost either way; a later move
-      // then turns it into a previous session file that PreviousSessionFinalizer cannot parse and
-      // deletes.
-      if (!written && !moveFailed && !currentSessionFile.delete()) {
-        options
-            .getLogger()
-            .log(WARNING, "Unable to delete the current session file after a failed write.");
-      }
-      lastPersistedSessionId = written ? sessionId : null;
-    }
-  }
-
-  /**
-   * Deletes the current session file for a session that ended, unless the file holds a different
-   * session.
-   *
-   * @param endedSessionId the id of the session that ended, or null to delete the file anyway
-   */
-  @ApiStatus.Internal
-  public void deleteCurrentSessionFile(final @Nullable String endedSessionId) {
-    deleteCurrentSessionFile(
-        getCurrentSessionFile(directory.getFile().getAbsolutePath()), endedSessionId);
-  }
-
-  /**
-   * The end of a session is stored on the transport thread, but a hybrid {@link
-   * #persistCurrentSession(Session)} writes on the caller's thread. So the file can already hold
-   * the next session, or, before the init-time move, the last run's session. Then it must stay.
-   */
-  private void deleteCurrentSessionFile(
-      final @NotNull File currentSessionFile, final @Nullable String endedSessionId) {
-    try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      if (endedSessionId != null) {
-        final @Nullable String fileSessionId = readSessionId(currentSessionFile);
-        if (fileSessionId != null && !fileSessionId.equals(endedSessionId)) {
-          options
-              .getLogger()
-              .log(DEBUG, "Current session file holds another session, not deleting it.");
-          return;
-        }
-      }
-      lastPersistedSessionId = null;
-      if (!currentSessionFile.delete()) {
-        options.getLogger().log(WARNING, "Current envelope doesn't exist.");
+      final boolean written = writeSessionToDisk(current, session);
+      lastPersistedSessionId = written ? session.getSessionId() : null;
+      if (written) {
+        // Even if the rename failed, the file now belongs to this run.
+        previousSessionHandled = true;
       }
     }
   }
@@ -558,97 +523,53 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     previousSessionLatch.countDown();
   }
 
-  public void movePreviousSession(
-      final @NotNull File currentSessionFile, final @NotNull File previousSessionFile) {
-    moveCurrentToPreviousSession(currentSessionFile, previousSessionFile);
-  }
-
-  /**
-   * The init-time move of the last run's session to the previous session file. It runs on an
-   * executor, so a hybrid {@link #persistCurrentSession(Session)} or a {@link SessionStart} can
-   * write the live session to the current session file first. Then the file holds the scopes'
-   * session, and it is not moved.
-   */
+  /** A new initialization can reuse this cache when the caller reuses SentryOptions. */
   @ApiStatus.Internal
-  public void movePreviousSession(
-      final @NotNull File currentSessionFile,
-      final @NotNull File previousSessionFile,
-      final @NotNull IScopes scopes) {
+  public void resetPreviousSessionMove() {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      // Read the live session under this lock, so the file cannot get a newer session between the
-      // two reads. If the scopes have no session yet, the file cannot hold a live one.
-      final @Nullable String liveSessionId = liveSessionId(scopes);
-      if (liveSessionId != null && liveSessionId.equals(readSessionId(currentSessionFile))) {
-        options.getLogger().log(DEBUG, "Current session file holds the live session, not moving.");
-        return;
-      }
-      moveCurrentToPreviousSession(currentSessionFile, previousSessionFile);
+      previousSessionHandled = false;
+      lastPersistedSessionId = null;
     }
   }
 
-  /**
-   * Runs under {@link #sessionLock}, so it must stay lock-free: {@link
-   * #persistCurrentSession(Session)} holds a scope's session lock and then takes {@link
-   * #sessionLock}. {@code configureScope} only runs the callback, and {@code getSession()} reads a
-   * volatile field; {@code withSession} would take the scope's session lock and could deadlock.
-   */
-  private static @Nullable String liveSessionId(final @NotNull IScopes scopes) {
-    final @NotNull AtomicReference<String> sessionId = new AtomicReference<>();
-    scopes.configureScope(scope -> {
-      final @Nullable Session session = scope.getSession();
-      sessionId.set(session != null ? session.getSessionId() : null);
-    });
-    return sessionId.get();
-  }
-
-  /** The session id in the file, or null if the file is missing or holds no valid session. */
-  private @Nullable String readSessionId(final @NotNull File sessionFile) {
-    try (final Reader reader =
-        new BufferedReader(new InputStreamReader(new FileInputStream(sessionFile), UTF_8))) {
-      final @Nullable Session session = serializer.getValue().deserialize(reader, Session.class);
-      return session != null ? session.getSessionId() : null;
-    } catch (FileNotFoundException e) {
-      // no file is a normal case, so open it directly instead of checking exists() first
-      return null;
-    } catch (IOException e) {
-      options.getLogger().log(DEBUG, e, "Unable to read the session file: %s", sessionFile);
-      return null;
-    }
-  }
-
-  /**
-   * @return whether the current session file is out of the way: moved, or not there at all
-   */
-  private boolean moveCurrentToPreviousSession(
+  public void movePreviousSession(
       final @NotNull File currentSessionFile, final @NotNull File previousSessionFile) {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      if (!currentSessionFile.exists()) {
-        return true;
+      if (!previousSessionHandled) {
+        rotateSession(currentSessionFile, previousSessionFile);
       }
+    }
+  }
 
-      if (previousSessionFile.exists()) {
-        options.getLogger().log(DEBUG, "Previous session file already exists, deleting it.");
-        if (!previousSessionFile.delete()) {
-          options
-              .getLogger()
-              .log(WARNING, "Unable to delete previous session file: %s", previousSessionFile);
-        }
-      }
+  // Called under sessionLock. Later SessionStart envelopes still rotate different sessions.
+  private void rotateSession(
+      final @NotNull File currentSessionFile, final @NotNull File previousSessionFile) {
+    if (!currentSessionFile.exists()) {
+      previousSessionHandled = true;
+      return;
+    }
 
-      options.getLogger().log(INFO, "Moving current session to previous session.");
-
-      try {
-        final boolean renamed = currentSessionFile.renameTo(previousSessionFile);
-        if (!renamed) {
-          options.getLogger().log(WARNING, "Unable to move current session to previous session.");
-        }
-        return renamed;
-      } catch (Throwable e) {
+    if (previousSessionFile.exists()) {
+      options.getLogger().log(DEBUG, "Previous session file already exists, deleting it.");
+      if (!previousSessionFile.delete()) {
         options
             .getLogger()
-            .log(SentryLevel.ERROR, "Error moving current session to previous session.", e);
-        return false;
+            .log(WARNING, "Unable to delete previous session file: %s", previousSessionFile);
       }
+    }
+
+    options.getLogger().log(INFO, "Moving current session to previous session.");
+
+    try {
+      if (currentSessionFile.renameTo(previousSessionFile)) {
+        previousSessionHandled = true;
+      } else {
+        options.getLogger().log(WARNING, "Unable to move current session to previous session.");
+      }
+    } catch (SecurityException e) {
+      options
+          .getLogger()
+          .log(SentryLevel.ERROR, "Error moving current session to previous session.", e);
     }
   }
 }

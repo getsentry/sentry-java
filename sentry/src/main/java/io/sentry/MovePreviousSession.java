@@ -10,11 +10,9 @@ import org.jetbrains.annotations.NotNull;
 final class MovePreviousSession implements Runnable {
 
   private final @NotNull SentryOptions options;
-  private final @NotNull IScopes scopes;
 
-  MovePreviousSession(final @NotNull SentryOptions options, final @NotNull IScopes scopes) {
+  MovePreviousSession(final @NotNull SentryOptions options) {
     this.options = options;
-    this.scopes = scopes;
   }
 
   @Override
@@ -30,7 +28,7 @@ final class MovePreviousSession implements Runnable {
       final File currentSessionFile = EnvelopeCache.getCurrentSessionFile(cacheDirPath);
       final File previousSessionFile = EnvelopeCache.getPreviousSessionFile(cacheDirPath);
 
-      ((EnvelopeCache) cache).movePreviousSession(currentSessionFile, previousSessionFile, scopes);
+      ((EnvelopeCache) cache).movePreviousSession(currentSessionFile, previousSessionFile);
 
       ((EnvelopeCache) cache).flushPreviousSession();
     }
