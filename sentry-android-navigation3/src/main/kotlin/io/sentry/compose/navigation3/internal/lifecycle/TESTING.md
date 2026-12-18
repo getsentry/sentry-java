@@ -27,13 +27,13 @@ the policy's output.
 
 ## What each way of testing makes real
 
-| Ordering fact | Scenario on the JVM (`NavRootPublisherGoldenTest`) | Robolectric with real Activities and Fragments | Device |
-|---|---|---|---|
-| When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand | Mostly real | Real |
-| What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle | Written by hand | Real | Real |
-| The order in which windows compose. A dialog's window can compose before the content of the Fragment beneath it | Written by hand | Unreliable: Robolectric only approximates windows | Real |
-| How callbacks differ by API level. API 29 added pre- and post- callbacks, and reports an Activity's destruction after its Fragments are destroyed | Written by hand, per API level | Real for the configured SDK level | Real for that device |
-| System-driven transitions between Activities: the order in which A pauses, B is created, and A stops, or a predictive back gesture starting the Activity beneath without resuming it | Written by hand | Written by hand: you drive each Activity yourself | Real |
+| Ordering fact                                                                                                                                                                                                         | Scenario on the JVM (`NavRootPublisherGoldenTest`) | Robolectric with real Activities and Fragments    | Device               |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|---------------------------------------------------|----------------------|
+| When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand                                    | Mostly real                                       | Real                 |
+| What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle                                                                                           | Written by hand                                    | Real                                              | Real                 |
+| The order in which windows compose. A dialog's window can compose before the content of the Fragment beneath it                                                                                                       | Written by hand                                    | Unreliable: Robolectric only approximates windows | Real                 |
+| How callbacks differ by API level. API 29 added pre- and post- callbacks, and reports an Activity's destruction after its Fragments are destroyed                                                                     | Written by hand, per API level                     | Real for the configured SDK level                 | Real for that device |
+| System-driven transitions between Activities: the order in which A pauses, B is created, and A stops, or a predictive back gesture starting the Activity beneath without resuming it                                  | Written by hand                                    | Written by hand: you drive each Activity yourself | Real                 |
 
 Robolectric makes more of each component real, but the order *between* components, the riskiest part, still has to be written by hand.
 Only a device makes every row real.
