@@ -17,9 +17,9 @@ import io.sentry.SentryOptions
  *
  * Each golden test runs a scenario, such as an Activity opening over another, and compares the
  * `line`s recorded during the test with an expected transcript stored in
- * `src/test/resources/nav-root-publisher-golden-transcripts`. A device check compares the lines a
- * device logs during the same flow with the same transcripts. See this package's `TESTING.md` file
- * for more details.
+ * `src/test/resources/nav-root-decision-log-golden-transcripts`. A device check compares the lines
+ * a device logs during the same flow with the same transcripts. See this package's `TESTING.md`
+ * file for more details.
  *
  * To keep those tests working properly, and to prevent the debug logs from becoming garbled over
  * time, `line` generation must follow the rules below.

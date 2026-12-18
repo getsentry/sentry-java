@@ -3,11 +3,11 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import org.junit.Test
 
 /**
- * Checks what [NavRootPublisher] does in whole scenarios against the transcripts in the golden
- * files in `src/test/resources/nav-root-publisher-golden-transcripts`, so that a change to its
- * policy shows up as a diff of what it changes. See [publisherScenario] for how to update the
- * golden files, and this package's `TESTING.md` for how to read a transcript and why a scenario's
- * event order must be checked against a device.
+ * Checks the [NavRootDecisionLog] lines of whole scenarios against the transcripts in the golden
+ * files in `src/test/resources/nav-root-decision-log-golden-transcripts`, so that a change to the
+ * selection or publishing policy shows up as a diff of the decisions it changes. See
+ * [decisionLogScenario] for how to update the golden files, and this package's `TESTING.md` for how
+ * to read a transcript and why a scenario's event order must be checked against a device.
  *
  * Scenarios compose content when a device does, as Compose composes a view once it's attached to a
  * window. Content an Activity shows at launch composes once the Activity, and its Fragments, have
@@ -16,11 +16,11 @@ import org.junit.Test
  * Fragment whose view is destroyed and created again, e.g., when it's replaced and popped back, is
  * a new handle.
  */
-class NavRootPublisherGoldenTest {
+class NavRootDecisionLogGoldenTest {
 
   @Test
   fun `single activity`() =
-    publisherScenario(
+    decisionLogScenario(
       "single-activity",
       "One Activity with a nav root launches, navigates, and goes to the background and back.",
     ) {
@@ -38,7 +38,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity over activity`() =
-    publisherScenario(
+    decisionLogScenario(
       "activity-over-activity",
       "An Activity with a nav root opens over another, then the user goes back to the first.",
     ) {
@@ -65,7 +65,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `incoming activity leaves before the outgoing one stops`() =
-    publisherScenario(
+    decisionLogScenario(
       "incoming-activity-leaves-before-outgoing-stops",
       "An incoming Activity's nav root is published, then its effect leaves while the outgoing " +
         "Activity is still visible. Nothing is published until that Activity resumes.",
@@ -92,7 +92,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity without a nav root over another activity`() =
-    publisherScenario(
+    decisionLogScenario(
       "activity-without-nav-root-over-activity",
       "An Activity without a nav root opens over one with a nav root, then closes, which lets the " +
         "nav root beneath retry a blocked nav transaction.",
@@ -119,7 +119,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `translucent activity over another activity`() =
-    publisherScenario(
+    decisionLogScenario(
       "translucent-activity-over-activity",
       "A translucent Activity with a nav root opens over another, which pauses but never " +
         "stops, then closes.",
@@ -145,7 +145,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity recreated on a configuration change`() =
-    publisherScenario(
+    decisionLogScenario(
       "activity-recreated",
       "An Activity with a nav root is destroyed and recreated, e.g., on a configuration change.",
     ) {
@@ -168,7 +168,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `view pager pages with nav roots`() =
-    publisherScenario(
+    decisionLogScenario(
       "view-pager-pages-with-nav-roots",
       "ViewPager2 shows the first of three pages with nav roots and preloads the second. The " +
         "user swipes to the second page, which preloads the third, and back.",
@@ -201,7 +201,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `view pager page without a nav root`() =
-    publisherScenario(
+    decisionLogScenario(
       "view-pager-page-without-nav-root",
       "ViewPager2 shows a page with a nav root next to one without. The user swipes to the page " +
         "without and back.",
@@ -229,7 +229,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `fragment replaced by another`() =
-    publisherScenario(
+    decisionLogScenario(
       "fragment-replaced",
       "A Fragment with a nav root replaces another in the same Activity, then is popped. The " +
         "replaced Fragment's view is destroyed, so popping back creates a new one.",
@@ -265,7 +265,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `dialog fragment with a nav root over a fragment`() =
-    publisherScenario(
+    decisionLogScenario(
       "dialog-fragment-over-fragment",
       "A DialogFragment with a nav root shows over a Fragment that stays resumed, then is " +
         "dismissed.",
@@ -293,7 +293,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity opens with a dialog fragment over a fragment`() =
-    publisherScenario(
+    decisionLogScenario(
       "dialog-fragment-shown-at-launch",
       "An Activity opens showing a DialogFragment with a nav root over a Fragment with one. The " +
         "dialog's window composes first, then the Fragment underneath, and the user dismisses " +
@@ -321,7 +321,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity with two fragment nav roots goes to the background`() =
-    publisherScenario(
+    decisionLogScenario(
       "two-fragment-roots-backgrounded",
       "An Activity shows two Fragments with nav roots side by side and goes to the background. " +
         "The Activity pauses before its Fragments, which pause in the order they were added.",
@@ -358,7 +358,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `the sdk provides no scope while an activity opens over another`() =
-    publisherScenario(
+    decisionLogScenario(
       "no-scope-while-activity-opens",
       "The SDK provides no scope (e.g., it's closed) while an Activity with a nav root opens over " +
         "another, then provides one again before the user goes back.",
@@ -388,7 +388,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity with a nav root opens in the other pane of a split screen`() =
-    publisherScenario(
+    decisionLogScenario(
       "activity-opens-in-other-pane",
       "An Activity with a nav root opens beside another in split screen. Android resumes the " +
         "first again before the new Activity's content composes. Then the first Activity " +
@@ -413,7 +413,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `activity without a nav root opens in the other pane of a split screen`() =
-    publisherScenario(
+    decisionLogScenario(
       "activity-without-nav-root-opens-in-other-pane",
       "Two Activities with nav roots share a split screen, where both are resumed. An Activity " +
         "without a nav root opens over the one whose nav root isn't published, then closes. The " +
@@ -447,7 +447,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `back to an activity without a nav root`() =
-    publisherScenario(
+    decisionLogScenario(
       "back-to-activity-without-nav-root",
       "An Activity with a nav root opens over one without, then the user goes back. The " +
         "Activity beneath resumes, which unpublishes the nav root of the paused one.",
@@ -474,7 +474,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `the sdk provides a scope again as the outgoing activity stops`() =
-    publisherScenario(
+    decisionLogScenario(
       "scope-returns-as-outgoing-activity-stops",
       "The user goes back from an Activity with a nav root to another while the SDK briefly " +
         "provides no scope, so the returning nav root isn't published when it resumes. The " +
@@ -505,7 +505,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `a fragment's host activity is recreated`() =
-    publisherScenario(
+    decisionLogScenario(
       "fragment-host-recreated",
       "The host Activity of a Fragment with a nav root is destroyed and recreated, e.g., on a " +
         "configuration change. The Activity is destroyed before its Fragment, so below API 29 " +
@@ -540,7 +540,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `an activity is recreated with a dialog fragment showing`() =
-    publisherScenario(
+    decisionLogScenario(
       "dialog-fragment-restored-after-recreation",
       "A DialogFragment with a nav root, opened over a Fragment with one, is published when " +
         "their Activity is recreated, e.g., on a configuration change. Both are restored " +
@@ -587,7 +587,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `an activity is recreated in a preserved window with a dialog fragment showing`() =
-    publisherScenario(
+    decisionLogScenario(
       "dialog-fragment-restored-in-preserved-window",
       "An Activity with a DialogFragment over a Fragment, both with nav roots, is recreated as it " +
         "enters split screen. Android reuses the Activity's window, so the Fragment beneath " +
@@ -612,7 +612,7 @@ class NavRootPublisherGoldenTest {
 
   @Test
   fun `predictive back between activities, cancelled and then committed`() =
-    publisherScenario(
+    decisionLogScenario(
       "predictive-back-between-activities",
       "The user starts a back gesture from an Activity with a nav root to another, which " +
         "starts the Activity beneath without resuming it, cancels the gesture, which stops it " +

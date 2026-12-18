@@ -1,6 +1,6 @@
 # Verifying changes to the nav state publishing system
 
-Our nav state publishing system is responsible for deciding which (single) `SentryNavEffect` may publish to the globally shared `IScope` at
+Our nav state publishing system is responsible for deciding which (single) `SentryNavEffect` may write to the globally shared `IScope` at
 any given time. This document describes how to verify that a change to that system. It covers the regressions tests that guard the system's
 current behavior (the "golden tests"), why a passing golden test might still be wrong following a policy change, and how to check a change
 against a device.
@@ -12,17 +12,17 @@ The [README](README.md) describes the policy and its rationale in detail.
 The golden tests are regression tests for the whole nav state publishing system. They record what the system decides after every event
 in a set of scenarios, and fail if any of those decisions change.
 
-`NavRootPublisherGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
+`NavRootDecisionLogGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
 through a `NavEventSource`. A scenario's transcript lists its steps, with the [decision log](README.md#decision-log) lines that each step
 produced nested under the step. The test checks each transcript against a golden file in
-`src/test/resources/nav-root-publisher-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
+`src/test/resources/nav-root-decision-log-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
 changes. If the change is intended, regenerate the golden files and review their diff as part of the change:
 
 ```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootPublisherGoldenTest*" -Pnav3.updateGoldens
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootDecisionLogGoldenTest*" -Pnav3.updateGoldens
 ```
 
-If you rename or delete a scenario, delete its golden file too. `NavRootPublisherGoldenFilesTest` fails if a golden file has no scenario.
+If you rename or delete a scenario, delete its golden file too. `NavRootDecisionLogGoldenFilesTest` fails if a golden file has no scenario.
 
 In a transcript:
 
@@ -67,13 +67,13 @@ the policy's output.
 
 ## What each way of testing makes real
 
-| Ordering fact                                                                                                                                                                                                         | Scenario on the JVM (`NavRootPublisherGoldenTest`) | Robolectric with real Activities and Fragments    | Device               |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|---------------------------------------------------|----------------------|
-| When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand                                    | Mostly real                                       | Real                 |
-| What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle                                                                                           | Written by hand                                    | Real                                              | Real                 |
-| The order in which windows compose. A dialog's window can compose before the content of the Fragment beneath it                                                                                                       | Written by hand                                    | Unreliable: Robolectric only approximates windows | Real                 |
-| How callbacks differ by API level. API 29 added pre- and post- callbacks, and reports an Activity's destruction after its Fragments are destroyed                                                                     | Written by hand, per API level                     | Real for the configured SDK level                 | Real for that device |
-| System-driven transitions between Activities: the order in which A pauses, B is created, and A stops, or a predictive back gesture starting the Activity beneath without resuming it                                  | Written by hand                                    | Written by hand: you drive each Activity yourself | Real                 |
+| Ordering fact                                                                                                                                                                                                         | Scenario on the JVM (`NavRootDecisionLogGoldenTest`) | Robolectric with real Activities and Fragments    | Device               |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------|---------------------------------------------------|----------------------|
+| When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand                                      | Mostly real                                       | Real                 |
+| What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle                                                                                           | Written by hand                                      | Real                                              | Real                 |
+| The order in which windows compose. A dialog's window can compose before the content of the Fragment beneath it                                                                                                       | Written by hand                                      | Unreliable: Robolectric only approximates windows | Real                 |
+| How callbacks differ by API level. API 29 added pre- and post- callbacks, and reports an Activity's destruction after its Fragments are destroyed                                                                     | Written by hand, per API level                       | Real for the configured SDK level                 | Real for that device |
+| System-driven transitions between Activities: the order in which A pauses, B is created, and A stops, or a predictive back gesture starting the Activity beneath without resuming it                                  | Written by hand                                      | Written by hand: you drive each Activity yourself | Real                 |
 
 Robolectric makes more of each component real, but the order *between* components, the riskiest part, still has to be written by hand.
 Only a device makes every row real.
@@ -87,7 +87,7 @@ Only a device makes every row real.
    from a device, e.g., because no app flow produces it.
 3. **Check golden files against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
-4. **Run scenarios at every API level whose callbacks differ.** `NavRootPublisherGoldenTest` runs each scenario below API 29 and on
+4. **Run scenarios at every API level whose callbacks differ.** `NavRootDecisionLogGoldenTest` runs each scenario below API 29 and on
    API 29+.
 5. **Log what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
    and a golden file can't show that the policy took an event differently until something is published because of it.

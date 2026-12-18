@@ -30,8 +30,8 @@ import org.mockito.kotlin.whenever
  * Covers what [NavEventSource] does with each callback, including when one is missing or comes
  * late, when there's no scope, and when the host app's code throws.
  *
- * [NavRootSelectorTest] covers the policy on its own, and [NavRootPublisherGoldenTest] covers whole
- * scenarios.
+ * [NavRootSelectorTest] covers the policy on its own, and [NavRootDecisionLogGoldenTest] covers
+ * whole scenarios.
  */
 @Suppress("LargeClass")
 class NavEventSourceTest {

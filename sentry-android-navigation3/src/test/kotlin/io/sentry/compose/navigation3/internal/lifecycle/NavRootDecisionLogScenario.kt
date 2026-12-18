@@ -41,10 +41,10 @@ import org.mockito.kotlin.whenever
  * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
  * then review the diff. Updating fails on CI, where it would pass without checking anything.
  */
-internal fun publisherScenario(
+internal fun decisionLogScenario(
   name: String,
   description: String,
-  block: NavRootPublisherScenario.() -> Unit,
+  block: NavRootDecisionLogScenario.() -> Unit,
 ) {
   collectedScenarioNames.get()?.let {
     it += name
@@ -52,7 +52,7 @@ internal fun publisherScenario(
   }
 
   val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavRootPublisherScenario(apiLevel).apply(block).transcript
+    NavRootDecisionLogScenario(apiLevel).apply(block).transcript
   }
   val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
   val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
@@ -86,13 +86,15 @@ internal fun publisherScenario(
 }
 
 /** Relative to the module's directory, the working directory of its unit tests. */
-private const val GOLDEN_DIRECTORY = "src/test/resources/nav-root-publisher-golden-transcripts"
+private const val GOLDEN_DIRECTORY = "src/test/resources/nav-root-decision-log-golden-transcripts"
 
 /** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-/** While set, [publisherScenario] adds its scenario's name here instead of running the scenario. */
+/**
+ * While set, [decisionLogScenario] adds its scenario's name here instead of running the scenario.
+ */
 private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
 
 /** Runs [block] and returns the names of the scenarios it defines, without running them. */
@@ -135,7 +137,7 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * below API 29, the publisher hears of the Activity's destruction before its Fragments', and on API
  * 29+, after.
  */
-internal class NavRootPublisherScenario(private val apiLevel: Int) {
+internal class NavRootDecisionLogScenario(private val apiLevel: Int) {
 
   private val isApi29OrAbove: Boolean
     get() = apiLevel >= Build.VERSION_CODES.Q
@@ -424,7 +426,7 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
  */
 internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
   override val lifecycle: Lifecycle
-    get() = error("Stubbed by NavRootPublisherScenario")
+    get() = error("Stubbed by NavRootDecisionLogScenario")
 }
 
 internal class HomeActivity : ScenarioActivity()
