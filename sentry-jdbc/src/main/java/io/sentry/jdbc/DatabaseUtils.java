@@ -147,7 +147,9 @@ public final class DatabaseUtils {
         || "mysql".equalsIgnoreCase(dbSystem)
         || "postgresql".equalsIgnoreCase(dbSystem)
         || "mongo".equalsIgnoreCase(dbSystem)) {
-      return new DatabaseDetails(dbSystem, uriDbName(url, start));
+      // Read after the system, so a sub-protocol (mysql:loadbalance://host/db) is the URI's scheme
+      // and a short form without host (postgresql:db) is its path.
+      return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
     }
     if ("sqlserver".equalsIgnoreCase(dbSystem)) {
       final int index = indexOfIgnoreCase(url, SQLSERVER_DATABASE_NAME, start);
@@ -197,10 +199,11 @@ public final class DatabaseUtils {
   }
 
   /**
-   * The name of a file or in-memory database: the third {@code :}-separated part of the URL, or the
-   * second if there is no third, cut at the connection properties: {@code ;} (H2, HSQLDB, Derby)
-   * and {@code ?} or {@code #} (SQLite and HSQLDB URIs). The properties can hold a database key or
-   * password, also with a {@code :} in it, so the parts are only looked for before them.
+   * The name of a file or in-memory database: the third {@code :}-separated part of the URL (the
+   * path after it if that part is a Windows drive), or the second if there is no third, cut at the
+   * connection properties: {@code ;} (H2, HSQLDB, Derby) and {@code ?} or {@code #} (SQLite and
+   * HSQLDB URIs). The properties can hold a database key or password, also with a {@code :} in it,
+   * so the parts are only looked for before them.
    */
   private static @Nullable String fileDbName(final @NotNull String url, final int afterSystem) {
     int propertiesStart = afterSystem;
@@ -213,7 +216,12 @@ public final class DatabaseUtils {
     }
     final int secondColon = url.indexOf(':', afterSystem);
     final boolean hasSecondPart = secondColon >= 0 && secondColon < propertiesStart;
-    final int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
+    int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
+    // A Windows drive after a prefix (file:C:/data) is not the name: the path after it is, as for a
+    // URL without the prefix (C:/data).
+    if (hasSecondPart && isWindowsDrive(url, partStart)) {
+      partStart += 2;
+    }
     final int partEnd =
         hasSecondPart ? Math.min(indexOf(url, ':', partStart), propertiesStart) : propertiesStart;
     return partEnd == partStart ? null : lowercase(url, partStart, partEnd);
@@ -368,6 +376,17 @@ public final class DatabaseUtils {
   private static @NotNull String lowercase(
       final @NotNull String url, final int start, final int end) {
     return url.substring(start, end).toLowerCase(Locale.ROOT);
+  }
+
+  /** Whether {@code url} has a drive such as {@code C:/} or {@code C:\} at {@code from}. */
+  private static boolean isWindowsDrive(final @NotNull String url, final int from) {
+    if (from + 2 >= url.length()) {
+      return false;
+    }
+    final char separator = url.charAt(from + 2);
+    return isAsciiLetter(url.charAt(from))
+        && url.charAt(from + 1) == ':'
+        && (separator == '/' || separator == '\\');
   }
 
   private static boolean isAsciiLetter(final char c) {

@@ -36,6 +36,7 @@
 
 - JDBC, Android SQLite: Keep connection properties out of `db.name`. JDBC URLs of file-based databases (H2, HSQLDB, Derby, SQLite) now end the name at `;`, `?`, or `#`, and Android SQLite reports only the database file name, without its path or URI parameters ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
 - JDBC: Report the database system and name of each statement's own connection, instead of those of the first datasource used ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
+- JDBC: Report `db.name` for MySQL and MariaDB URLs with a sub-protocol such as `loadbalance:`, PostgreSQL URLs without a host such as `jdbc:postgresql:orders`, and file databases on a Windows drive behind a prefix such as `jdbc:h2:file:C:/data/sample`, which reported `c` ([#6980](https://github.com/getsentry/sentry-java/pull/6980))
 
 ## 9.0.0-alpha.1
 
