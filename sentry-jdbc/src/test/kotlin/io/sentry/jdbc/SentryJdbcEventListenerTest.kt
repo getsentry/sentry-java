@@ -119,6 +119,22 @@ class SentryJdbcEventListenerTest {
   }
 
   @Test
+  fun `keeps double-quoted identifiers of a Cassandra statement`() {
+    // CQL reads double quotes as case-sensitive identifiers and single quotes as strings.
+    val sut = fixture.getListener()
+
+    sut.execute(
+      "jdbc:cassandra://localhost:9042/shop",
+      "SELECT \"userId\" FROM \"Users\" WHERE a = 'x'",
+    )
+
+    val span = fixture.tx.children.single()
+    assertThat(span.description).isEqualTo("SELECT \"userId\" FROM \"Users\" WHERE a = ?")
+    assertThat(span.data)
+      .containsAtLeast(DB_SYSTEM_KEY, "cassandra", DB_SYSTEM_NAME_KEY, "cassandra")
+  }
+
+  @Test
   fun `does not read the statement when the jdbc span origin is ignored`() {
     // OpenTelemetry's AGENT and AGENTLESS_SPRING modes ignore auto.db.jdbc by default
     val sut = fixture.getListener()
