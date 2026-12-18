@@ -19,6 +19,24 @@
   - Crons with fixed non-zero seconds, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. If you need more room, set the check-in margin on the monitor in Sentry.
 - Core: Remove the empty `ExperimentalOptions` class and `SentryOptions.getExperimental()` ([#6959](https://github.com/getsentry/sentry-java/pull/6959))
 
+### Behavioral Changes
+
+- JDBC, Android SQLite: Sanitize SQL queries on database spans. Span descriptions now contain the query with most literal values replaced by `?`, instead of the query as executed ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
+  - Sanitizing reduces the data queries send, but doesn't guarantee that no sensitive data is sent. Known gaps:
+    - Comments are kept as written.
+    - User and role names are kept, as are unquoted values in statements such as `ALTER USER ... PASSWORD`, `SET`, or SQLite `PRAGMA key`.
+    - Some literals are kept, such as PostgreSQL `ARRAY['...']` elements, literals after an Oracle `q'...'` quote, and the parts of a statement the parser doesn't recognize.
+
+    Pass sensitive values as bind parameters, and use `beforeSendTransaction` to drop or scrub spans that may still contain them.
+  - Queries are parsed with OpenTelemetry's SQL grammar, in the dialect of the database the span reports.
+  - Spans also get `db.query.text`, `db.query.summary` and, for stored procedure calls, `db.stored_procedure.name`, plus `db.system.name` and `db.namespace` next to `db.system` and `db.name`.
+  - The sanitized query is cut at 32 KiB for JDBC and 8 KiB for Android SQLite. A query that can't be sanitized is not sent: the span gets no description.
+
+### Fixes
+
+- JDBC, Android SQLite: Keep connection properties out of `db.name`. JDBC URLs of file-based databases (H2, HSQLDB, Derby, SQLite) now end the name at `;`, `?`, or `#`, and Android SQLite reports only the database file name, without its path or URI parameters ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
+- JDBC: Report the database system and name of each statement's own connection, instead of those of the first datasource used ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
