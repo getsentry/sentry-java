@@ -358,7 +358,7 @@ class SessionCaptureStrategyTest {
     val strategy = fixture.getSut()
     strategy.start()
 
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     verify(fixture.scopes, never()).captureReplay(any(), any())
   }
@@ -369,7 +369,7 @@ class SessionCaptureStrategyTest {
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
 
     verify(fixture.scopes)
       .captureReplay(argThat { event -> event is SentryReplayEvent && event.segmentId == 0 }, any())
@@ -402,7 +402,7 @@ class SessionCaptureStrategyTest {
     fixture.elapse(fixture.options.sessionReplay.sessionSegmentDuration * 2)
 
     strategy.onScreenshotRecorded(mock<Bitmap>()) {}
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     tasks.forEach(Runnable::run)
 
     assertThat(segmentIds).containsExactly(0, 1).inOrder()
@@ -427,7 +427,7 @@ class SessionCaptureStrategyTest {
     fixture.elapse(fixture.options.sessionReplay.sessionSegmentDuration)
     val requestedAt = fixture.now
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     fixture.elapse(fixture.options.sessionReplay.sessionSegmentDuration)
     tasks.forEach(Runnable::run)
 
@@ -512,7 +512,7 @@ class SessionCaptureStrategyTest {
     strategy.start()
     fixture.elapse(fixture.options.sessionReplay.sessionSegmentDuration * 5)
 
-    strategy.captureReplay(true) {}
+    strategy.captureReplay(true) { _, _ -> }
     strategy.onScreenshotRecorded(mock<Bitmap>()) {}
 
     verify(fixture.scopes, never()).captureReplay(any(), any())
@@ -951,7 +951,7 @@ class SessionCaptureStrategyTest {
     verify(fixture.replayCache).encodedVideoOf(5_000, segmentStart, 0)
 
     fixture.elapse(2_000)
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     val nextSegmentStart = segmentStart + Fixture.VIDEO_DURATION
     verify(fixture.replayCache).encodedVideoOf(fixture.now - nextSegmentStart, nextSegmentStart, 1)
   }
@@ -1148,7 +1148,7 @@ class SessionCaptureStrategyTest {
     strategy.recordFrame()
     fixture.elapse(2_000)
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     fixture.runQueuedTasks()
 
     verify(fixture.replayCache).encodedVideoOf(2_000, newTimelineStart, 0)
@@ -1189,7 +1189,7 @@ class SessionCaptureStrategyTest {
     // task first
     fixture.beforeNextSubmit = { strategy.recordFrame() }
 
-    strategy.flush {}
+    strategy.flush { _, _ -> }
     fixture.elapse(500)
     fixture.runQueuedTasks()
 
@@ -1209,7 +1209,7 @@ class SessionCaptureStrategyTest {
     fixture.jumpWallClock(-120_000)
     val newTimelineStart = fixture.now
     // the frame restarts the clock, then a flush on another thread queues its task first
-    fixture.beforeNextSubmit = { strategy.flush {} }
+    fixture.beforeNextSubmit = { strategy.flush { _, _ -> } }
 
     strategy.recordFrame()
     fixture.elapse(500)
