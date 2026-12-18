@@ -26,14 +26,14 @@ import java.util.WeakHashMap
  * root is the only root authorized to publish its nav data to the Android SDK's globally shared
  * [IScope]. All other roots must stage their data until they're selected.
  *
- * **The nav state publishing subsystem**
+ * **The nav state publishing system**
  *
  * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only
  * `SentryNavEffect` in the host app's process. In reality, however, a host app might have multiple
  * `SentryNavEffects` active at the same time.
  *
  * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
- * interfere with one another. The nav publishing subsystem implements the actual coordinating
+ * interfere with one another. The nav state publishing system implements the actual coordinating
  * logic, including the rules for deciding which effect can publish and when.
  *
  * Here are the moving parts:

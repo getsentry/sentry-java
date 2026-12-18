@@ -12,17 +12,17 @@ The [README](README.md) describes the policy and its rationale in detail.
 The golden tests are regression tests for the whole nav state publishing system. They record what the system decides after every event
 in a set of scenarios, and fail if any of those decisions change.
 
-`NavRootDecisionLogGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
+`NavStatePublishingGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
 through a `NavEventSource`. A scenario's transcript lists its steps, with the [decision log](README.md#decision-log) lines that each step
 produced nested under the step. The test checks each transcript against a golden file in
-`src/test/resources/nav-root-decision-log-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
+`src/test/resources/nav-state-publishing-golden-transcripts`, so a change to the policy will fail the test, with a diff of the transcripts it
 changes. If the change is intended, regenerate the golden files and review their diff as part of the change:
 
 ```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavRootDecisionLogGoldenTest*" -Pnav3.updateGoldens
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavStatePublishingGoldenTest*" -Pnav3.updateGoldens
 ```
 
-If you rename or delete a scenario, delete its golden file too. `NavRootDecisionLogGoldenFilesTest` fails if a golden file has no scenario.
+If you rename or delete a scenario, delete its golden file too. `NavStatePublishingGoldenFilesTest` fails if a golden file has no scenario.
 
 In a transcript:
 
@@ -67,7 +67,7 @@ the policy's output.
 
 ## What each way of testing makes real
 
-| Ordering fact                                                                                                                                                                                                         | Scenario on the JVM (`NavRootDecisionLogGoldenTest`) | Robolectric with real Activities and Fragments    | Device               |
+| Ordering fact                                                                                                                                                                                                         | Scenario on the JVM (`NavStatePublishingGoldenTest`) | Robolectric with real Activities and Fragments    | Device               |
 |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------|---------------------------------------------------|----------------------|
 | When a composition's effects run relative to lifecycle events. Compose composes once a view is attached to a window, and `LifecycleRegistry` replays earlier events to a new observer only after the current dispatch | Written by hand                                      | Mostly real                                       | Real                 |
 | What `FragmentManager` does to views. A replaced Fragment's view is destroyed, so popping back creates a new view lifecycle                                                                                           | Written by hand                                      | Real                                              | Real                 |
@@ -87,7 +87,7 @@ Only a device makes every row real.
    from a device, e.g., because no app flow produces it.
 3. **Check golden files against a device after changing the policy or a scenario.** A device check catches a scenario that has drifted from
    what Android does. A more realistic simulation only narrows that gap.
-4. **Run scenarios at every API level whose callbacks differ.** `NavRootDecisionLogGoldenTest` runs each scenario below API 29 and on
+4. **Run scenarios at every API level whose callbacks differ.** `NavStatePublishingGoldenTest` runs each scenario below API 29 and on
    API 29+.
 5. **Log what's selected after every event, including one that changes nothing.** Otherwise, different paths produce the same transcript,
    and a golden file can't show that the policy took an event differently until something is published because of it.

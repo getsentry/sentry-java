@@ -40,7 +40,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *    `IScope`.
  *
  * The decision as to which (single) effect is allowed to publish at a given moment – and therefore
- * which effects need to stage their data – is made by the nav state publishing subsystem rooted at
+ * which effects need to stage their data – is made by the nav state publishing system rooted at
  * [NavEventSource]. See its KDoc for more details.
  *
  * **Usage**
