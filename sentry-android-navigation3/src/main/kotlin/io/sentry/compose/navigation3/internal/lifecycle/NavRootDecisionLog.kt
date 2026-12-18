@@ -8,23 +8,26 @@ import io.sentry.SentryOptions
  * handles, with the nav root selected after it, and each change that [NavRootPublisher] makes to
  * the scope as a result.
  *
- * The recorded `line`s are also the expected output of this package's regression tests (aka, "golden
- * tests"). Each golden test runs a scenario, such as an Activity opening over another, and compares
- * the lines recorded during the test with a transcript stored in
+ * The recorded `line`s are also the expected output of this package's regression tests (aka,
+ * "golden tests"). Each golden test runs a scenario, such as an Activity opening over another, and
+ * compares the lines recorded during the test with a transcript stored in
  * `src/test/resources/nav-root-publisher-goldens`. A device check, described in the package's
  * `TESTING.md`, compares the lines a device logs during the same flow with the same transcripts.
  * Every `line` must therefore follow the rules below.
  *
  * **Permitted lines**
  *
- * The log contains two kinds of line, and no other class may add lines:
- * 1. Event lines. [NavRootSelector] writes one for every [NavEvent] it handles, including events
- *    that don't change the selection, in the format `<event>; selected: <nav root, or no nav root>
- *    in <Activity, or no Activity>`.
- * 2. Change lines. [NavRootPublisher] writes one indented line for each `unpublish`, `publish`, or
- *    `retry` call it makes on a nav root's nav state, below the event line that caused it, in call
- *    order. It writes the line before making the call, so that the line is recorded even if the
- *    call throws. The line describes the request, not its outcome.
+ * The log contains two kinds of line. Only [NavRootSelector] and [NavRootPublisher] may write them.
+ * Other classes, including [NavRootEvents], which passes their lines to the log, must not write
+ * lines of their own.
+ *
+ * 1. Event lines. [NavRootSelector] must write one for every [NavEvent] it handles, including
+ *    events that don't change the selection, in the format `<event>; selected: <nav root, or no nav
+ *    root> in <Activity, or no Activity>`.
+ * 2. Change lines. [NavRootPublisher] must write one indented line for each `unpublish`, `publish`,
+ *    or `retry` call it makes on a nav root's nav state, below the event line that caused it, in
+ *    call order. It must write the line before making the call, so that the line is recorded even
+ *    if the call throws. The line must describe the request, not its outcome.
  *
  * **Excluded content**
  * - Warnings, errors, and reports of misuse. Log these through [SentryOptions.getLogger] at the
@@ -39,9 +42,10 @@ import io.sentry.SentryOptions
  *   and on a device.
  *
  * **Requirements**
- * - Callers build each line inside the `line` lambda passed to [note]. Implementations must invoke
- *   `line` only if they keep its result, so that no line is built while it would be discarded.
- * - Each call records exactly one line.
+ * - Callers must build each line inside the `line` lambda passed to [note]. Implementations must
+ *   invoke `line` only if they keep its result, so that no line is built while it would be
+ *   discarded.
+ * - Each call must record exactly one line.
  * - A change to the recorded lines is a change in behavior. Regenerate the transcripts with
  *   `-Pnav3.updateGoldens`, review the diff, and confirm that any new line also appears on a
  *   device.
