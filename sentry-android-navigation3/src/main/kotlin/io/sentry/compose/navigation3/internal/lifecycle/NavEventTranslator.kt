@@ -55,7 +55,7 @@ import java.util.WeakHashMap
  *                               │
  *                               ▼
  *               ┌──────────────────────────────┐
- *               │        NavRootEvents         │
+ *               │      NavEventTranslator      │
  *               │                              │
  *               │ turns Android's signals into │
  *               │       plain NavEvents        │
@@ -92,7 +92,7 @@ import java.util.WeakHashMap
  *
  * This class is ***not*** thread-safe. All callers should confine their access to the same thread.
  */
-internal class NavRootEvents(
+internal class NavEventTranslator(
   private val decisionLog: NavRootDecisionLog = DefaultNavRootDecisionLog,
   /** The API level that decides which Activity lifecycle callbacks we should expect. */
   @VisibleForTesting apiLevel: Int = Build.VERSION.SDK_INT,
@@ -100,7 +100,7 @@ internal class NavRootEvents(
 
   private val selector = NavRootSelector(::log, NavRootPublisher(::log)::handle)
 
-  /** Weak, as `NavRootEvents` outlives the Activities. */
+  /** Weak, as `NavEventTranslator` outlives the Activities. */
   private val activities = WeakHashMap<Activity, NavActivity>()
 
   private val activityWatcher =
@@ -299,8 +299,8 @@ internal class NavRootEvents(
 }
 
 /**
- * A nav root's registration with [NavRootEvents], from [NavRootEvents.register] until it's
- * [disposed][dispose] or the nav root's lifecycle is destroyed.
+ * A nav root's registration with [NavEventTranslator], from [NavEventTranslator.register] until
+ * it's [disposed][dispose] or the nav root's lifecycle is destroyed.
  */
 internal interface NavRootRegistration {
 

@@ -15,7 +15,7 @@ import org.mockito.kotlin.whenever
 
 /**
  * Covers what [NavRootPublisher] does with each event, given the selection it comes with.
- * [NavRootEventsTest] covers the whole chain, from Android's callbacks on.
+ * [NavEventTranslatorTest] covers the whole chain, from Android's callbacks on.
  */
 class NavRootPublisherTest {
 

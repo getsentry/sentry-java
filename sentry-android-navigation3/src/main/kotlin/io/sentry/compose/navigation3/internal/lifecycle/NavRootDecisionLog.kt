@@ -38,7 +38,8 @@ import io.sentry.SentryOptions
  * **Permitted writers**
  *
  * Only [NavRootSelector] and [NavRootPublisher] may write `line`s. Other classes, including
- * [NavRootEvents], which passes their lines to the decision log, must not write lines of their own.
+ * [NavEventTranslator], which passes their lines to the decision log, must not write lines of their
+ * own.
  *
  * **Permitted lines**
  *

@@ -8,7 +8,7 @@ import android.os.Bundle
 
 /**
  * Watches every Activity of the host application and reports the Activity lifecycle events that
- * [NavRootEvents] acts on. Lets `NavRootsEvents` remain agnostic about Activity lifecycle
+ * [NavEventTranslator] acts on. Lets `NavEventTranslator` remain agnostic about Activity lifecycle
  * differences across API levels.
  *
  * **Creation and destruction events**
@@ -41,8 +41,8 @@ import android.os.Bundle
  * **Lifetime**
  *
  * The callbacks are registered at most once per watcher and never unregistered. Like
- * `defaultNavRootEvents`, which owns the watcher used in practice, they're meant to live as long as
- * the process.
+ * `defaultNavEventTranslator`, which owns the watcher used in practice, they're meant to live as
+ * long as the process.
  */
 internal class NavActivityWatcher(
   private val onActivityCreated: (activity: Activity) -> Unit,

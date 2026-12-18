@@ -25,7 +25,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
 import io.sentry.compose.navigation3.internal.lifecycle.INavScope
 import io.sentry.compose.navigation3.internal.lifecycle.INavScopes
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootEvents
+import io.sentry.compose.navigation3.internal.lifecycle.NavEventTranslator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavTransactionRequest
@@ -404,22 +404,22 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
  *
- * Instances targeting the same [IScope] must be created with the same [NavRootEvents].
+ * Instances targeting the same [IScope] must be created with the same [NavEventTranslator].
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavRootEvents] that
- * its [NavScopes] registers with acts on the nav root's lifecycle callbacks, and the Android
+ * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavEventTranslator]
+ * that its [NavScopes] registers with acts on the nav root's lifecycle callbacks, and the Android
  * framework invokes those callbacks from the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,
   options: SentryNavOptions,
   entryMapper: ForwardingBackStackEntryMapper<T>,
-  events: NavRootEvents,
+  eventTranslator: NavEventTranslator,
 ) {
 
-  private val navScopes = NavScopes(scopes, events)
+  private val navScopes = NavScopes(scopes, eventTranslator)
   private val observer = BackStackObserver(navScopes, options, entryMapper)
 
   fun attach(rootInfo: NavRootInfo) {
@@ -440,7 +440,7 @@ internal class CoordinatedBackStackObserver<T : Any>(
 }
 
 /**
- * The [NavRootEvents] shared by default by all [CoordinatedBackStackObserver]s.
+ * The [NavEventTranslator] shared by default by all [CoordinatedBackStackObserver]s.
  *
  * **Lifetime**
  *
@@ -449,8 +449,8 @@ internal class CoordinatedBackStackObserver<T : Any>(
  *
  * - `SentryNavEffect` resolves the current scopes on every call;
  *
- * - while the SDK is closed, [NavRootEvents] keeps tracking Activities and nav roots, but publishes
- *   nothing, since there's no scope; and
+ * - while the SDK is closed, [NavEventTranslator] keeps tracking Activities and nav roots, but
+ *   publishes nothing, since there's no scope; and
  *
  * - unpublishing compares by reference, so values published to an earlier scope don't affect the
  *   current one.
@@ -459,4 +459,4 @@ internal class CoordinatedBackStackObserver<T : Any>(
  * be bound to the new scope the next time it's published, although its client has been closed.
  * Spans then attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultNavRootEvents: NavRootEvents = NavRootEvents()
+internal val defaultNavEventTranslator: NavEventTranslator = NavEventTranslator()

@@ -13,8 +13,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavRootEvents
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootEvents
+import io.sentry.compose.navigation3.internal.backstack.defaultNavEventTranslator
+import io.sentry.compose.navigation3.internal.lifecycle.NavEventTranslator
 import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
@@ -98,7 +98,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    events = defaultNavRootEvents,
+    eventTranslator = defaultNavEventTranslator,
   )
 }
 
@@ -108,7 +108,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  events: NavRootEvents,
+  eventTranslator: NavEventTranslator,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -117,12 +117,12 @@ internal fun <T : Any> SentryNavEffect(
   val view = LocalView.current
 
   val observer =
-    remember(scopes, options, lifecycle, events) {
+    remember(scopes, options, lifecycle, eventTranslator) {
       CoordinatedBackStackObserver(
         scopes = scopes,
         options = options,
         entryMapper = ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value },
-        events = events,
+        eventTranslator = eventTranslator,
       )
     }
 

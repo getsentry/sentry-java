@@ -8,7 +8,7 @@ import io.sentry.IScopes
  * `IScope`. Includes lifecycle callbacks by the host app's Activities or [nav roots][NavRootInfo],
  * back stack updates, etc.
  *
- * Events are reported by [NavRootEvents].
+ * Events are reported by [NavEventTranslator].
  *
  * Each event's [toString] is the event's text in the [NavRootDecisionLog].
  */
@@ -40,13 +40,13 @@ internal sealed interface NavEvent {
   }
 
   /**
-   * Event sent when [root] is [registered][NavRootEvents.register]. The event contains the
+   * Event sent when [root] is [registered][NavEventTranslator.register]. The event contains the
    * [navState] to publish to [scopes] while [root] is selected.
    *
-   * If [NavRootEvents] hasn't reported [root]'s Activity before, because the Activity is unknown or
-   * its callbacks came before [NavActivityWatcher] started watching, [newActivityState] will be the
-   * Activity's state when [root] is registered in place of the Activity events that weren't sent.
-   * Otherwise, [newActivityState] will be `null`.
+   * If [NavEventTranslator] hasn't reported [root]'s Activity before, because the Activity is
+   * unknown or its callbacks came before [NavActivityWatcher] started watching, [newActivityState]
+   * will be the Activity's state when [root] is registered in place of the Activity events that
+   * weren't sent. Otherwise, [newActivityState] will be `null`.
    */
   class RootAdded(
     val root: NavRoot,
@@ -67,8 +67,8 @@ internal sealed interface NavEvent {
   }
 
   /**
-   * Event sent instead of [RootAdded] if [NavRootEvents.register] refuses the nav root because its
-   * lifecycle is already destroyed. The nav root is never registered.
+   * Event sent instead of [RootAdded] if [NavEventTranslator.register] refuses the nav root because
+   * its lifecycle is already destroyed. The nav root is never registered.
    */
   class RootRefused(
     /**
