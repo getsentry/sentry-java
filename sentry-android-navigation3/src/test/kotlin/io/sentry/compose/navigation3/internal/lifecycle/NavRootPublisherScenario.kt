@@ -167,7 +167,7 @@ internal class NavRootPublisherScenario(private val apiLevel: Int) {
       decisionLog = { _, line ->
         val logged = line()
         // The publisher indents its decisions under the event they respond to.
-        lines += if (logged.startsWith(" ")) "    $logged" else "    saw $logged"
+        lines += if (logged.startsWith(CHANGE_LINE_PREFIX)) "    $logged" else "    saw $logged"
       },
     )
 

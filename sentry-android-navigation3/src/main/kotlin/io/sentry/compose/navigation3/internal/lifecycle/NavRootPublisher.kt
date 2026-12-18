@@ -3,6 +3,9 @@ package io.sentry.compose.navigation3.internal.lifecycle
 import io.sentry.IScope
 import io.sentry.IScopes
 
+// TODO ADAM: /write-tests pass (remove redundancies, add needed coverage, reconcile test names,
+//  variable names, etc. to final SUT names and terminology).
+
 /**
  * Publishes the nav state of the [selected nav root][NavRootSelector.selectedRoot] to the Android
  * SDK's globally shared [IScope], and unpublishes stale state. (Referred to as "reconciliation".)
@@ -25,16 +28,12 @@ internal class NavRootPublisher(
    * The currently [registered][NavRootEvents.register] nav roots, each with the nav state to be
    * published while the root is selected.
    */
-  private val entries = mutableListOf<RegisteredNavRoot>()
+  private val registeredNavRoots = mutableListOf<RegisteredNavRoot>()
 
-  /** The nav root selected after the last [NavEvent]. */
-  private var selected: NavRoot? = null
-
-  /** The entry whose nav state is in the globally shared [IScope]. */
+  /** The nav root whose nav state is currently published on the globally shared [IScope]. */
   private var published: RegisteredNavRoot? = null
 
   fun handle(event: NavEvent, selectedRoot: NavRoot?) {
-    selected = selectedRoot
     when (event) {
       // Roots are added via NavRootEvents.register(), so we're careful not to update the shared
       // IScope here. If updating the scope threw, register() would re-throw the exception before
@@ -42,14 +41,14 @@ internal class NavRootPublisher(
       // (wrongly) keeping it eligible for re-publishing. (Deferring reconciliation is safe because
       // we can simply wait for the next reconciling event.)
       is NavEvent.RootAdded ->
-        entries += RegisteredNavRoot(event.root, event.navState, event.scopes)
+        registeredNavRoots += RegisteredNavRoot(event.root, event.navState, event.scopes)
 
       is NavEvent.RootRemoved ->
         try {
-          publishSelectedRoot()
+          publish(selectedRoot)
         } finally {
-          // The entry is removed even if publishing throws so that onUnregistered() is still called
-          // on the disposed nav root's state.
+          // Remove from registeredNavRoots even if publishing throws so that onUnregistered() is
+          // still called on the disposed nav root's state.
           remove(event.root)
         }
 
@@ -61,20 +60,19 @@ internal class NavRootPublisher(
 
       is NavEvent.RootRefused -> Unit
 
-      else -> publishSelectedRoot()
+      else -> publish(selectedRoot)
     }
   }
 
   /**
-   * Publishes the [selected] root's nav state and unpublishes the previously published state, if
+   * Publishes the [selectedRoot]'s nav state and unpublishes the previously published state, if
    * they differ.
    *
    * No-ops if there's no scope, e.g., because `Sentry.close()` has been called. [published] then
    * remains unchanged. The next event that has a scope will trigger reconciliation.
    */
-  private fun publishSelectedRoot() {
-    val selected = selected
-    val next = entries.firstOrNull { it.root === selected }
+  private fun publish(selectedRoot: NavRoot?) {
+    val next = registeredNavRoots.firstOrNull { it.root === selectedRoot }
     val previous = published
     if (next === previous) {
       return
@@ -86,32 +84,35 @@ internal class NavRootPublisher(
     // being unpublished.
     val hasScope =
       (next ?: previous)?.withScope { scope ->
-        // Record the reconciliation before calling into the scope. If unpublishing then throws, the next
-        // reconciliation still unpublishes the next nav root's state, rather than never unpublishing it.
+        // Record the reconciliation before calling into the scope. If unpublishing then throws, the
+        // next reconciliation still unpublishes the next nav root's state, rather than never
+        // unpublishing it.
         published = next
         previous?.let {
-          log { "  unpublish ${it.root}" }
+          logChange { "unpublish ${it.root}" }
           it.navState.unpublishFrom(scope)
         }
       } == true
     if (hasScope) {
       next?.withScope { scope ->
-        log { "  publish ${next.root}" }
+        logChange { "publish ${next.root}" }
         next.navState.publishTo(scope)
       }
     }
   }
 
   /**
-   * Retries the published nav root's nav transaction, in case the `ui.load` transaction of
-   * [activity], which was destroyed, blocked it. Its staged nav state decides whether to.
+   * Retries the published nav root's nav transaction if the destroyed [activity]'s `ui.load`
+   * transaction may have blocked it.
+   *
+   * The published nav root's staged nav state decides whether a retry is needed.
    */
   private fun retryNavTransactionAfter(activity: NavActivity) {
     val published = published ?: return
     if (published.root.activity !== activity) {
       published.withScope { scope ->
-        log {
-          "  retry the nav transaction of ${published.root} if the ui.load of $activity blocked it"
+        logChange {
+          "retry the nav transaction of ${published.root} if the ui.load of $activity blocked it"
         }
         published.navState.retryTransactionPublication(scope)
       }
@@ -119,12 +120,14 @@ internal class NavRootPublisher(
   }
 
   /**
-   * Removes [root]'s entry and calls [IStagedNavState.onUnregistered] on its nav state, passing
-   * `null` if there's no scope.
+   * Removes [root] from the [registeredNavRoots].
+   *
+   * Calls [IStagedNavState.onUnregistered] on the root's nav state, passing `null` if there's no
+   * scope.
    */
   private fun remove(root: NavRoot) {
-    val entry = entries.firstOrNull { it.root === root } ?: return
-    entries -= entry
+    val entry = registeredNavRoots.firstOrNull { it.root === root } ?: return
+    registeredNavRoots -= entry
     if (published === entry) {
       published = null
     }
@@ -132,6 +135,9 @@ internal class NavRootPublisher(
       entry.navState.onUnregistered(null)
     }
   }
+
+  /** Logs a change line, which describes a call made on a nav root's nav state. */
+  private fun logChange(line: () -> String) = log { CHANGE_LINE_PREFIX + line() }
 
   private class RegisteredNavRoot(
     val root: NavRoot,
@@ -169,9 +175,9 @@ internal interface IStagedNavState {
    */
   fun retryTransactionPublication(scope: IScope)
 
-  /** Removes published nav state from [scope], keeping it to be published again later. */
+  /** Removes published nav state from [scope], retaining it to be published again later. */
   fun unpublishFrom(scope: IScope)
 
-  /** Called after unregistering, with the affected [scope] or `null` if none was available. */
+  /** Called after unregistering. Passes the affected [scope] or `null` if none was available. */
   fun onUnregistered(scope: IScope?)
 }

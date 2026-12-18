@@ -48,10 +48,11 @@ import io.sentry.SentryOptions
  *    events that don't change the selection. The format must be `<event>; selected: <nav root, or
  *    no nav root> in <Activity, or no Activity>`.
  *
- * 2. *Change lines*: [NavRootPublisher] must write one indented line for each `unpublish`,
- *    `publish`, or `retry` call it makes on a nav root's nav state, below the event line that
- *    caused it, in call order. It must write the line before making the call, so that the line is
- *    recorded even if the call throws. The line must describe the request, not its outcome.
+ * 2. *Change lines*: [NavRootPublisher] must write one line, beginning with [CHANGE_LINE_PREFIX],
+ *    for each `unpublish`, `publish`, or `retry` call it makes on a nav root's nav state, below the
+ *    event line that caused it, in call order. It must write the line before making the call, so
+ *    that the line is recorded even if the call throws. The line must describe the request, not its
+ *    outcome.
  *
  * **Prohibited content**
  *
@@ -78,6 +79,9 @@ internal fun interface NavRootDecisionLog {
 
 /** Message template of the lines logged by the [NavRootDecisionLog]. */
 internal const val NAV_ROOT_DECISION_MESSAGE: String = "Nav3 root: %s"
+
+/** The prefix of every change line, marking it as a change line rather than an event line. */
+internal const val CHANGE_LINE_PREFIX: String = "  "
 
 internal object DefaultNavRootDecisionLog : NavRootDecisionLog {
 
