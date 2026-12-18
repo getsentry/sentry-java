@@ -1,7 +1,8 @@
 # Verifying changes to which nav root is published
 
-This note is about how to tell whether a change to this package is right, and why some ways of checking are more trustworthy than
-others. The [README](README.md) describes the policy itself and its decision log.
+This document describes how to check a change to this package, which decides which nav root's nav state is in the shared `IScope` when a
+host app has several `SentryNavEffect`s. It covers the golden tests, why a passing golden test can still be wrong, and how to check a
+change against a device. The [README](README.md) describes the policy and its rationale in detail.
 
 ## Golden tests
 
