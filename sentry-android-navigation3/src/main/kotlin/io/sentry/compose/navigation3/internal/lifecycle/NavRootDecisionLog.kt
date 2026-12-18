@@ -46,8 +46,10 @@ import io.sentry.SentryOptions
  * The decision log may only contain two kinds of `line`:
  *
  * 1. *Event lines*: [NavRootSelector] must write one for every [NavEvent] it handles, including
- *    events that don't change the selection. The format must be `<event>; selected: <nav root, or
- *    no nav root> in <Activity, or no Activity>`.
+ *    events that don't change the selection. Otherwise, different sequences of events could produce
+ *    the same transcript, and a golden test couldn't show that the policy handled an event
+ *    differently until a nav root was published differently because of it. The format must be
+ *    `<event>; selected: <nav root, or no nav root> in <Activity, or no Activity>`.
  *
  * 2. *Change lines*: [NavRootPublisher] must write one line, beginning with [CHANGE_LINE_PREFIX],
  *    for each `unpublish`, `publish`, or `retry` call it makes on a nav root's nav state, below the
