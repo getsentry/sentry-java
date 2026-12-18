@@ -32,6 +32,10 @@ overlays are shown. An effect called inside a `NavDisplay` would therefore (wron
 
 ## Publishing
 
+***⚠️ Note: This section and the sections that follow are for the benefit of LLMs so that they understand the policies this package
+implements in detail. Humans will likely be better served by looking at the source code and its (helpful) KDocs. `NavScopes` and
+`NavEventSource` are the natural entry points. ⚠️***
+
 A nav root is an Activity or Fragment whose content calls a `SentryNavEffect` (see `NavRootInfo`). A nav root's "nav state" is its nav data
 (screen name and nav context) and its nav transaction. At most one nav root can have its nav state published to the globally shared `IScope`
 ("the scope"). All other roots must stage their nav state until they're published.
