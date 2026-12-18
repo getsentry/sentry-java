@@ -331,6 +331,7 @@ public final class io/sentry/SentryExecutorService : io/sentry/ISentryExecutorSe
 	public fun <init> ()V
 	public fun <init> (Lio/sentry/SentryOptions;)V
 	public fun close (J)V
+	public static fun createTimerExecutor (Lio/sentry/SentryOptions;)Lio/sentry/SentryExecutorService;
 	public fun isClosed ()Z
 	public static fun isSentryExecutorThread ()Z
 	public fun schedule (Ljava/lang/Runnable;J)Ljava/util/concurrent/Future;

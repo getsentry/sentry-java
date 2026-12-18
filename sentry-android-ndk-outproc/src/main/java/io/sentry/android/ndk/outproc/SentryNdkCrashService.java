@@ -28,6 +28,7 @@ import io.sentry.android.core.SentryAndroidOptions;
 import io.sentry.android.core.TombstoneIntegration;
 import io.sentry.android.core.cache.AndroidEnvelopeCache;
 import io.sentry.android.core.internal.tombstone.TombstoneParser;
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.ndk.SentryNdk.CrashDaemon;
 import io.sentry.time.Deadline;
 import io.sentry.util.ExceptionUtils;
@@ -175,7 +176,7 @@ public final class SentryNdkCrashService extends Service {
               context,
               intent,
               options.getLogger(),
-              options.getTimerExecutorService(),
+              LegacyOptionsBridge.timerExecutorOf(options),
               nativeDatabaseDir.getPath(),
               context.getApplicationInfo().nativeLibraryDir,
               Process.myPid(),
