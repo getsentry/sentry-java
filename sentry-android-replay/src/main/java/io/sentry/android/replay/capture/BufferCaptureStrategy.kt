@@ -86,7 +86,7 @@ constructor(
     super.stop()
   }
 
-  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Int, Date) -> Unit) {
+  override fun captureReplay(isTerminating: Boolean, onSegmentSent: (Int, Date?) -> Unit) {
     if (isTerminating) {
       this.isTerminating.set(true)
       // avoid capturing replay, because the video will be malformed
@@ -118,12 +118,14 @@ constructor(
         // rather than a snapshot taken before queued buffer tasks updated currentSegment
         onSegmentSent(segment.replay.segmentId, segment.replay.timestamp)
       } else if (lastBufferedSegment != null) {
-        onSegmentSent(lastBufferedSegment.replay.segmentId, lastBufferedSegment.replay.timestamp)
+        // Keep the converted strategy's current timeline timestamp instead of rewinding to an
+        // older or pre-jump buffered segment's end time.
+        onSegmentSent(lastBufferedSegment.replay.segmentId, null)
       }
     }
   }
 
-  override fun flush(onSegmentSent: (Int, Date) -> Unit) = captureReplay(false, onSegmentSent)
+  override fun flush(onSegmentSent: (Int, Date?) -> Unit) = captureReplay(false, onSegmentSent)
 
   override fun onScreenshotRecorded(
     bitmap: Bitmap?,

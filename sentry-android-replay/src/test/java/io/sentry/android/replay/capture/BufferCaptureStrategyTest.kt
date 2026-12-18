@@ -539,16 +539,16 @@ class BufferCaptureStrategyTest {
 
     strategy.captureReplay(false) { segmentId, newTimestamp ->
       assertEquals(0, segmentId)
-      assertEquals(oldTimestamp.time + VIDEO_DURATION, newTimestamp.time)
+      assertEquals(oldTimestamp.time + VIDEO_DURATION, newTimestamp?.time)
     }
 
     verify(fixture.scopes).captureReplay(any(), any())
   }
 
   @Test
-  fun `captureReplay calls onSegmentSent with last buffered segment id when current segment fails`() {
+  fun `captureReplay passes last buffered id and null timestamp when current segment fails`() {
     var sentSegmentId = -1
-    var sentTimestamp: java.util.Date? = null
+    var sentTimestamp: java.util.Date? = java.util.Date(0)
     val strategy = fixture.getSut()
     strategy.start()
     strategy.onConfigurationChanged(fixture.recorderConfig)
@@ -575,7 +575,7 @@ class BufferCaptureStrategyTest {
 
     verify(fixture.scopes, times(1)).captureReplay(any(), any())
     assertEquals(0, sentSegmentId)
-    assertTrue(sentTimestamp != null)
+    assertThat(sentTimestamp).isNull()
   }
 
   @Test
@@ -647,7 +647,7 @@ class BufferCaptureStrategyTest {
 
     // Error triggers captureReplay: current segment encodes at segmentId 1
     fixture.elapse(1_000L)
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     assertFalse(createdVideos[0].exists())
     assertEquals(2, capturedReplays.size)
@@ -719,7 +719,7 @@ class BufferCaptureStrategyTest {
     strategy.onScreenshotRecorded(mock<Bitmap>()) { frames += it }
 
     fixture.elapse(1_000L)
-    strategy.captureReplay(false) {}
+    strategy.captureReplay(false) { _, _ -> }
 
     assertThat(createdVideos[0].exists()).isFalse()
     val segments = capturedSegments(count = 3).map { it.first }

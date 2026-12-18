@@ -425,7 +425,7 @@ private constructor(
   private fun captureCurrentReplay(
     expectedGeneration: Long,
     expectedReplayId: SentryId,
-    capture: (CaptureStrategy, (Int, Date) -> Unit) -> Unit,
+    capture: (CaptureStrategy, (Int, Date?) -> Unit) -> Unit,
   ) {
     val current = state.get()
     val strategy = current.captureStrategy
@@ -451,7 +451,10 @@ private constructor(
       // A stale strategy (stopped or restarted replay) is not in the state anymore, so updating it
       // has no effect.
       activeStrategy.currentSegment = sentSegmentId + 1
-      activeStrategy.segmentTimestamp = newTimestamp
+      // Keep the timeline anchor from convert() when only buffered segments were sent.
+      if (newTimestamp != null) {
+        activeStrategy.segmentTimestamp = newTimestamp
+      }
       activeStrategy.isFlushed = true
     }
     val replayId: SentryId? = activeStrategy.currentReplayId
