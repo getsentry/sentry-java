@@ -16,7 +16,6 @@ import io.sentry.SentryEnvelope;
 import io.sentry.SentryExecutorService;
 import io.sentry.SentryIntegrationPackageStorage;
 import io.sentry.SentryOptions;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.Platform;
 import java.io.Closeable;
@@ -81,7 +80,7 @@ public final class SpotlightIntegration
       final HttpURLConnection connection = createConnection(spotlightConnectionUrl);
       try (final OutputStream outputStream = connection.getOutputStream();
           final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-        LegacyOptionsBridge.serializerOf(options).serialize(envelope, gzip);
+        options.getSerializer().serialize(envelope, gzip);
       } catch (Throwable e) {
         // Serializing reads the app's own data, such as attachments and serializable extras, so
         // we can't know what it throws. The envelope is not sent to Spotlight.

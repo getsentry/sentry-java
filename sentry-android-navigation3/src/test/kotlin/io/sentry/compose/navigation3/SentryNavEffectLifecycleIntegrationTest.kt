@@ -39,7 +39,7 @@ import io.sentry.android.core.ActivityLifecycleIntegration
 import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
-import io.sentry.compose.navigation3.internal.lifecycle.NAVIGATION_CONTEXT_KEY
+import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import org.junit.After
 import org.junit.Test
@@ -805,6 +805,79 @@ class SentryNavEffectLifecycleIntegrationTest {
     assertThat(fixture.scope.breadcrumbs.map { it.data["to"] })
       .containsExactly("/Home", "/Picker")
       .inOrder()
+  }
+
+  @Test
+  fun `a dialog fragment shown at launch keeps its own nav data and transaction over the fragment beneath it`() {
+    val fixture = Fixture.create()
+    val host = Robolectric.buildActivity(FragmentHostActivity::class.java).create()
+    PickerDialogFragment().show(host.get().supportFragmentManager, "picker")
+
+    host.start().postCreate(null).resume().visible()
+    fixture.idle()
+    fixture.backStack("Picker") += "Confirmation"
+    fixture.idle()
+
+    // The dialog's window composes first, so the fragment beneath is the last to apply its first
+    // back stack update.
+    assertThat(fixture.events)
+      .containsAtLeast("Picker:composed(RESUMED)", "Home:composed(RESUMED)")
+      .inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.navigationEntries())
+      .containsExactly("/Confirmation", "/Picker")
+      .inOrder()
+  }
+
+  @Test
+  fun `a dialog fragment shown at launch keeps its own nav data and transaction over the activity beneath it`() {
+    val fixture = Fixture.create()
+    val home = Robolectric.buildActivity(HomeActivity::class.java).create()
+    PickerDialogFragment().show(home.get().supportFragmentManager, "picker")
+
+    home.start().postCreate(null).resume().visible()
+    fixture.idle()
+    fixture.backStack("Picker") += "Confirmation"
+    fixture.idle()
+
+    assertThat(fixture.events)
+      .containsAtLeast("Picker:composed(RESUMED)", "Home:composed(RESUMED)")
+      .inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Confirmation")
+    assertThat(fixture.scope.navigationEntries())
+      .containsExactly("/Confirmation", "/Picker")
+      .inOrder()
+  }
+
+  @Test
+  fun `a dialog fragment restored with the fragment beneath it keeps its own nav data until dismissed`() {
+    val fixture = Fixture.create()
+    val host = Robolectric.buildActivity(FragmentHostActivity::class.java).setup()
+    fixture.idle()
+    PickerDialogFragment().show(host.get().supportFragmentManager, "picker")
+    fixture.idle()
+    fixture.events.clear()
+
+    host.recreate()
+    fixture.idle()
+
+    assertThat(fixture.events)
+      .containsAtLeast("Picker:composed(RESUMED)", "Home:composed(RESUMED)")
+      .inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Picker")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Picker")
+    assertThat(fixture.scope.navigationEntries()).containsExactly("/Picker")
+
+    val restoredDialog =
+      host.get().supportFragmentManager.findFragmentByTag("picker") as DialogFragment
+    restoredDialog.dismiss()
+    fixture.idle()
+
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Home")
+    assertThat(fixture.scope.navigationEntries()).containsExactly("/Home")
   }
 
   // Nav roots without a SentryNavEffect

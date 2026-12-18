@@ -27,7 +27,10 @@ public final class CookieUtils {
           "SESSIONID",
           "SID",
           "CSRFTOKEN",
-          "XSRF-TOKEN");
+          "XSRF-TOKEN",
+          // Spring Security remember-me and Spring Session default cookie names
+          "REMEMBER-ME",
+          "SESSION");
 
   public static @Nullable List<String> filterCookiesFromHeader(
       final @Nullable Enumeration<String> headers,

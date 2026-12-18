@@ -28,7 +28,8 @@ directly and fetch related rules such as `options`, `offline`, or `api` as neede
 
 ## Code Review
 
-When reviewing a pull request, follow [`REVIEWS.md`](REVIEWS.md).
+When reviewing a pull request, use the `java-sdk-review` skill. Its rules live in
+[`.agents/skills/java-sdk-review/rules.md`](.agents/skills/java-sdk-review/rules.md).
 
 ## Project Overview
 

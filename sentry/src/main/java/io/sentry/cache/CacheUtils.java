@@ -7,7 +7,6 @@ import static io.sentry.SentryLevel.INFO;
 import io.sentry.JsonDeserializer;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.util.ExceptionUtils;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -46,7 +45,7 @@ public final class CacheUtils {
     final File file = new File(cacheDir, fileName);
     try (final OutputStream outputStream = new FileOutputStream(file);
         final Writer writer = new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-      LegacyOptionsBridge.serializerOf(options).serialize(entity, writer);
+      options.getSerializer().serialize(entity, writer);
     } catch (Throwable e) {
       // Scope values can hold arbitrary app objects that are serialized reflectively, so we can't
       // know what this throws. The value is not persisted for the next launch.
@@ -89,10 +88,9 @@ public final class CacheUtils {
       try (final Reader reader =
           new BufferedReader(new InputStreamReader(new FileInputStream(file), UTF_8))) {
         if (elementDeserializer == null) {
-          return LegacyOptionsBridge.serializerOf(options).deserialize(reader, clazz);
+          return options.getSerializer().deserialize(reader, clazz);
         } else {
-          return LegacyOptionsBridge.serializerOf(options)
-              .deserializeCollection(reader, clazz, elementDeserializer);
+          return options.getSerializer().deserializeCollection(reader, clazz, elementDeserializer);
         }
       } catch (Throwable e) {
         // The file was written by an earlier launch, possibly an older SDK version, and may be

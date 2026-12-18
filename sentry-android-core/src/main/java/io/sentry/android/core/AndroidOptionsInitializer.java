@@ -60,7 +60,6 @@ import io.sentry.cache.PersistingOptionsObserver;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.compose.gestures.ComposeGestureTargetLocator;
 import io.sentry.compose.viewhierarchy.ComposeViewHierarchyExporter;
-import io.sentry.internal.InternalServices;
 import io.sentry.internal.debugmeta.NoOpDebugMetaLoader;
 import io.sentry.internal.gestures.GestureTargetLocator;
 import io.sentry.internal.modules.NoOpModulesLoader;
@@ -69,7 +68,7 @@ import io.sentry.protocol.SentryId;
 import io.sentry.time.EpochClock;
 import io.sentry.time.JavaMonotonicTicker;
 import io.sentry.time.MonotonicTicker;
-import io.sentry.transport.CurrentDateProvider;
+import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.transport.NoOpTransportGate;
 import io.sentry.util.LazyEvaluator;
 import io.sentry.util.LoadClass;
@@ -166,14 +165,14 @@ final class AndroidOptionsInitializer {
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
       final @NotNull ISentryExecutorService executorService,
-      final @NotNull InternalServices.Builder services,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull LoadClass loadClass,
       final boolean isReplayAvailable) {
 
-    if (options.getCacheDirPath() != null && !services.hasEnvelopeDiskCache()) {
-      services.envelopeDiskCache(new AndroidEnvelopeCache(options));
+    if (options.getCacheDirPath() != null
+        && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
+      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options));
     }
 
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {
@@ -469,10 +468,9 @@ final class AndroidOptionsInitializer {
     // Integration MUST NOT cache option values in ctor, as they will be configured later by the
     // user
 
-    // read the startup crash marker here to avoid doing double-IO for the SendCachedEnvelope
-    // integrations below
-    LazyEvaluator<Boolean> startupCrashMarkerEvaluator =
-        new LazyEvaluator<>(() -> AndroidEnvelopeCache.hasStartupCrashMarker(options));
+    // Only AndroidEnvelopeCache writes startup_crash, and its envelopes live in cache/.
+    LazyEvaluator<AndroidEnvelopeCache.StartupCrashMarker> startupCrashMarkerEvaluator =
+        new LazyEvaluator<>(() -> AndroidEnvelopeCache.readStartupCrashMarker(options));
 
     options.addIntegration(
         new SendCachedEnvelopeIntegration(
@@ -502,11 +500,14 @@ final class AndroidOptionsInitializer {
 
     // Send cached envelopes from outbox path
     // this should be executed after NdkIntegration because sentry-native move files on init.
-    // and we'd like to send them right away
+    // and we'd like to send them right away.
+    // Don't share startupCrashMarkerEvaluator here: the marker only names a file in cache/, and
+    // blocking outbox on the same single-threaded executor would stall Sentry.init behind the
+    // background cache drain.
     options.addIntegration(
         new SendCachedEnvelopeIntegration(
             new SendFireAndForgetOutboxSender(() -> options.getOutboxPath()),
-            startupCrashMarkerEvaluator));
+            new LazyEvaluator<>(() -> AndroidEnvelopeCache.StartupCrashMarker.NONE)));
 
     // AppLifecycleIntegration has to be installed before AnrIntegration, because AnrIntegration
     // relies on AppState set by it
@@ -516,6 +517,7 @@ final class AndroidOptionsInitializer {
     options.addIntegration(AnrIntegrationFactory.create(context, buildInfoProvider));
 
     options.addIntegration(new AnrProfilingIntegration());
+    installAnrWarningListenerIntegration(context, options, buildInfoProvider);
     // Below API 30, AnrIntegration reports the same hangs.
     if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.R) {
       options.addIntegration(new NonFatalAnrIntegration());
@@ -547,10 +549,7 @@ final class AndroidOptionsInitializer {
     options.addIntegration(new SystemEventsBreadcrumbsIntegration(context));
     options.addIntegration(new NetworkBreadcrumbsIntegration(context, buildInfoProvider));
     if (isReplayAvailable) {
-      // TODO [v9]: Remove ICurrentDateProvider from ReplayIntegration (JAVA-827).
-      @SuppressWarnings("deprecation")
-      final ReplayIntegration replay =
-          new ReplayIntegration(context, CurrentDateProvider.getInstance());
+      final ReplayIntegration replay = new ReplayIntegration(context);
       options.addIntegration(replay);
       options.setReplayController(replay);
     }
@@ -597,6 +596,18 @@ final class AndroidOptionsInitializer {
                     (stackTrace, record) -> record.addStackTrace(stackTrace),
                     new AnrProfileStore(options))));
     options.setHangManager(manager);
+  }
+
+  // Lint does not recognize the buildInfoProvider check as an API 37 guard, and NewApi cannot be
+  // suppressed on a local variable, so the guarded call gets its own method.
+  @SuppressLint("NewApi")
+  private static void installAnrWarningListenerIntegration(
+      final @NotNull Context context,
+      final @NotNull SentryAndroidOptions options,
+      final @NotNull BuildInfoProvider buildInfoProvider) {
+    if (buildInfoProvider.getSdkInfoVersion() >= Build.VERSION_CODES.CINNAMON_BUN) {
+      options.addIntegration(new AnrWarningListenerIntegration(context, buildInfoProvider));
+    }
   }
 
   /**

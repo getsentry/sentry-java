@@ -3,6 +3,7 @@ package io.sentry;
 import io.sentry.backpressure.BackpressureMonitor;
 import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
+import io.sentry.cache.EnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
@@ -20,6 +21,7 @@ import io.sentry.metrics.IMetricsApi;
 import io.sentry.opentelemetry.OpenTelemetryUtil;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
+import io.sentry.transport.NoOpEnvelopeCache;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.DebugMetaPropertiesApplier;
 import io.sentry.util.FileUtils;
@@ -364,7 +366,7 @@ public final class Sentry {
         getScopesStorage().set(rootScopes);
         initConfigurations(options, services);
 
-        globalScope.bindClient(new SentryClient(options, services.getEnvelopeDiskCache()));
+        globalScope.bindClient(new SentryClient(options));
 
         if (options.getTimerExecutorService().isClosed()) {
           options.setTimerExecutorService(
@@ -411,8 +413,7 @@ public final class Sentry {
 
         finalizePreviousSession(options, services, ScopesAdapter.getInstance());
 
-        handleAppStartProfilingConfig(
-            options, services.getExecutorService(), services.getSerializer());
+        handleAppStartProfilingConfig(options, services.getExecutorService());
 
         options
             .getLogger()
@@ -476,8 +477,7 @@ public final class Sentry {
   @SuppressWarnings("FutureReturnValueIgnored")
   private static void handleAppStartProfilingConfig(
       final @NotNull SentryOptions options,
-      final @NotNull ISentryExecutorService sentryExecutorService,
-      final @NotNull ISerializer serializer) {
+      final @NotNull ISentryExecutorService sentryExecutorService) {
     try {
       sentryExecutorService.submit(() -> {
         final String cacheDirPath = options.getCacheDirPathWithoutDsn();
@@ -526,7 +526,7 @@ public final class Sentry {
                       new FileOutputStream(appStartProfilingConfigFile);
                   final Writer writer =
                       new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
-                serializer.serialize(appStartProfilingOptions, writer);
+                options.getSerializer().serialize(appStartProfilingOptions, writer);
               }
             }
           } catch (Throwable e) {
@@ -561,9 +561,7 @@ public final class Sentry {
       final @NotNull SentryOptions options, final @NotNull InternalServices services) {
     // enqueue a task to move previous unfinished session to its own file
     try {
-      services
-          .getExecutorService()
-          .submit(new MovePreviousSession(options, services.getEnvelopeDiskCache()));
+      services.getExecutorService().submit(new MovePreviousSession(options));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to move previous session.", e);
     }
@@ -578,11 +576,7 @@ public final class Sentry {
     // is single-threaded, this task will be enqueued sequentially after all integrations that have
     // to modify the previous session have done their work, even if they do that async.
     try {
-      services
-          .getExecutorService()
-          .submit(
-              new PreviousSessionFinalizer(
-                  options, scopes, services.getEnvelopeDiskCache(), services.getSerializer()));
+      services.getExecutorService().submit(new PreviousSessionFinalizer(options, scopes));
     } catch (Throwable e) {
       options.getLogger().log(SentryLevel.DEBUG, "Failed to finalize previous session.", e);
     }
@@ -665,6 +659,11 @@ public final class Sentry {
     // observer, native SDK) off the init thread, so we don't stat/mkdir them here.
     if (options.getOutboxPath() == null) {
       logger.log(SentryLevel.INFO, "No outbox dir path is defined in options.");
+    }
+
+    if (options.getCacheDirPath() != null
+        && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
+      options.setEnvelopeDiskCache(EnvelopeCache.create(options));
     }
 
     final String profilingTracesDirPath = options.getProfilingTracesDirPath();

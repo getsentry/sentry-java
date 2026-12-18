@@ -147,7 +147,7 @@ public final class MemoryLimiterIntegration implements InternalIntegration, Clos
                   context,
                   scopes,
                   androidOptions,
-                  services.getEnvelopeDiskCache(),
+                  options.getEnvelopeDiskCache(),
                   new MemoryLimiterPolicy(androidOptions)));
     } catch (Throwable e) {
       ExceptionUtils.rethrowIfFatal(e);

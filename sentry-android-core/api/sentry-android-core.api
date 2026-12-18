@@ -71,6 +71,13 @@ public final class io/sentry/android/core/AnrV2Integration : io/sentry/internal/
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
+public final class io/sentry/android/core/AnrWarningListenerIntegration : io/sentry/internal/InternalIntegration, java/io/Closeable {
+	public fun <init> (Landroid/content/Context;Lio/sentry/android/core/BuildInfoProvider;)V
+	public fun close ()V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;)V
+	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
+}
+
 public final class io/sentry/android/core/AppComponentsBreadcrumbsIntegration : android/content/ComponentCallbacks2, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
@@ -137,10 +144,6 @@ public final class io/sentry/android/core/FeedbackShakeIntegration : android/app
 	public fun register (Lio/sentry/IScopes;Lio/sentry/SentryOptions;Lio/sentry/internal/InternalServices;)V
 }
 
-public abstract interface class io/sentry/android/core/InternalSentrySdk$OptionsAndServicesConfiguration {
-	public abstract fun configure (Lio/sentry/android/core/SentryAndroidOptions;Lio/sentry/internal/InternalServices$HybridSdkServices;)V
-}
-
 public final class io/sentry/android/core/NativeEventCollector$NativeEventData {
 	public fun getEnvelope ()Lio/sentry/SentryEnvelope;
 	public fun getEvent ()Lio/sentry/SentryEvent;
@@ -196,6 +199,7 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun isEnableActivityLifecycleBreadcrumbs ()Z
 	public fun isEnableActivityLifecycleTracingAutoFinish ()Z
 	public fun isEnableAnrFingerprinting ()Z
+	public fun isEnableAnrWarningBreadcrumbs ()Z
 	public fun isEnableAppComponentBreadcrumbs ()Z
 	public fun isEnableAppLifecycleBreadcrumbs ()Z
 	public fun isEnableAutoActivityLifecycleTracing ()Z
@@ -230,6 +234,7 @@ public final class io/sentry/android/core/SentryAndroidOptions : io/sentry/Sentr
 	public fun setEnableActivityLifecycleBreadcrumbs (Z)V
 	public fun setEnableActivityLifecycleTracingAutoFinish (Z)V
 	public fun setEnableAnrFingerprinting (Z)V
+	public fun setEnableAnrWarningBreadcrumbs (Z)V
 	public fun setEnableAppComponentBreadcrumbs (Z)V
 	public fun setEnableAppLifecycleBreadcrumbs (Z)V
 	public fun setEnableAutoActivityLifecycleTracing (Z)V
