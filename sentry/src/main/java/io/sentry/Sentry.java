@@ -4,6 +4,7 @@ import io.sentry.backpressure.BackpressureMonitor;
 import io.sentry.backpressure.IBackpressureMonitor;
 import io.sentry.backpressure.NoOpBackpressureMonitor;
 import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
 import io.sentry.cache.PersistingScopeObserver;
 import io.sentry.config.PropertiesProviderFactory;
 import io.sentry.internal.InternalIntegration;
@@ -371,6 +372,11 @@ public final class Sentry {
 
         final IScopes scopes = getCurrentScopes();
         scopes.close(true);
+
+        final IEnvelopeCache cache = options.getEnvelopeDiskCache();
+        if (cache instanceof EnvelopeCache) {
+          ((EnvelopeCache) cache).resetPreviousSessionMove();
+        }
 
         globalScope.replaceOptions(options);
 

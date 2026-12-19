@@ -340,12 +340,16 @@ class EnvelopeCacheTest {
       .thenThrow(RuntimeException("forced ex"))
     whenever(serializer.deserialize(any(), eq(Session::class.java))).thenReturn(delayedStart)
     val cache = fixture.getSUT { options -> options.setSerializer(serializer) }
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    current.writeText("last run")
 
     cache.persistCurrentSession(liveSession)
 
     val envelope = SentryEnvelope.from(SentryOptions.empty().serializer, delayedStart, null)
     cache.storeEnvelope(envelope, HintUtils.createWithTypeCheckHint(SessionStartHint()))
 
+    assertThat(previous.readText()).isEqualTo("last run")
     verify(serializer).serialize(same(delayedStart), any<Writer>())
   }
 
@@ -874,4 +878,77 @@ class EnvelopeCacheTest {
     assertTrue(previousSessionFile.exists())
     assertEquals("current session content", previousSessionFile.readText())
   }
+
+  @Test
+  fun `SessionStart before the init move keeps both sessions in place`() {
+    val cache = fixture.getSUT()
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    val lastRun = createSession()
+    current.bufferedWriter().use { fixture.options.serializer.serialize(lastRun, it) }
+    val live = createSession()
+
+    cache.storeEnvelope(
+      SentryEnvelope.from(fixture.options.serializer, live, null),
+      HintUtils.createWithTypeCheckHint(SessionStartHint()),
+    )
+    cache.movePreviousSession(current, previous)
+
+    assertThat(readSessionId(previous)).isEqualTo(lastRun.sessionId)
+    assertThat(readSessionId(current)).isEqualTo(live.sessionId)
+  }
+
+  @Test
+  fun `hybrid writes before the init move preserve the last run across a session switch`() {
+    val cache = fixture.getSUT()
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    val lastRun = createSession()
+    current.bufferedWriter().use { fixture.options.serializer.serialize(lastRun, it) }
+    val second = createSession()
+
+    cache.persistCurrentSession(createSession())
+    cache.persistCurrentSession(second)
+    cache.movePreviousSession(current, previous)
+
+    assertThat(readSessionId(previous)).isEqualTo(lastRun.sessionId)
+    assertThat(readSessionId(current)).isEqualTo(second.sessionId)
+  }
+
+  @Test
+  fun `init move with no previous file protects subsequent hybrid writes`() {
+    val cache = fixture.getSUT()
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    cache.movePreviousSession(current, previous)
+    val next = createSession()
+
+    cache.persistCurrentSession(createSession())
+    cache.persistCurrentSession(next)
+
+    assertThat(previous.exists()).isFalse()
+    assertThat(readSessionId(current)).isEqualTo(next.sessionId)
+  }
+
+  @Test
+  fun `failed rename does not prevent a live write or let the init move take it`() {
+    val cache = fixture.getSUT()
+    val current = EnvelopeCache.getCurrentSessionFile(fixture.options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(fixture.options.cacheDirPath!!)
+    current.writeText("last run")
+    assertTrue(File(previous, "blocker").mkdirs())
+    val live = createSession()
+
+    cache.persistCurrentSession(live)
+    assertTrue(previous.deleteRecursively())
+    cache.movePreviousSession(current, previous)
+
+    assertThat(previous.exists()).isFalse()
+    assertThat(readSessionId(current)).isEqualTo(live.sessionId)
+  }
+
+  private fun readSessionId(file: File): String? =
+    file.bufferedReader().use {
+      fixture.options.serializer.deserialize(it, Session::class.java)?.sessionId
+    }
 }
