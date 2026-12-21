@@ -46,6 +46,7 @@ public final class SentryShakeDetector implements SensorEventListener {
 
   private final @NotNull SampleQueue queue = new SampleQueue();
 
+  @HybridSdkApi
   public interface Listener {
     void onShake();
   }
