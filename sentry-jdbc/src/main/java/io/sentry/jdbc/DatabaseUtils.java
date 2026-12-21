@@ -154,7 +154,7 @@ public final class DatabaseUtils {
         return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
       }
       if ("postgresql".equalsIgnoreCase(dbSystem)) {
-        return new DatabaseDetails(dbSystem, plainDbName(url, afterSystem));
+        return new DatabaseDetails(dbSystem, shortFormDbName(url, afterSystem));
       }
       return new DatabaseDetails(dbSystem, null);
     }
@@ -226,17 +226,38 @@ public final class DatabaseUtils {
     int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
     // A Windows drive after a prefix (file:C:/data, or file:/C:/data as File.toURI() writes it) is
     // not the name: the path after it is, as for a URL without the prefix (C:/data).
-    if (hasSecondPart && isWindowsDrive(url, partStart)) {
-      partStart += 2;
-    } else if (hasSecondPart
-        && partStart < url.length()
-        && url.charAt(partStart) == '/'
-        && isWindowsDrive(url, partStart + 1)) {
-      partStart += 3;
+    if (hasSecondPart) {
+      final int driveStart =
+          partStart < url.length() && url.charAt(partStart) == '/' ? partStart + 1 : partStart;
+      if (isWindowsDrive(url, driveStart)) {
+        partStart = driveStart + 2;
+      }
     }
     final int partEnd =
         hasSecondPart ? Math.min(indexOf(url, ':', partStart), propertiesStart) : propertiesStart;
     return partEnd == partStart ? null : lowercase(url, partStart, partEnd);
+  }
+
+  /**
+   * The name of PostgreSQL's short form without host ({@code postgresql:db}): the part of {@code
+   * url} from {@code from} up to a {@code ?} or {@code #}, lowercased, if it is a plain name of
+   * ASCII letters, digits, {@code _}, {@code .}, {@code $} and {@code -}; otherwise {@code null}.
+   * An allowlist, so that a tail of any other shape, such as connection properties with a password,
+   * gives no name.
+   */
+  private static @Nullable String shortFormDbName(final @NotNull String url, final int from) {
+    int end = from;
+    while (end < url.length()) {
+      final char c = url.charAt(end);
+      if (c == '?' || c == '#') {
+        break;
+      }
+      if (!isAsciiLetter(c) && !isAsciiDigit(c) && c != '_' && c != '.' && c != '$' && c != '-') {
+        return null;
+      }
+      end++;
+    }
+    return end == from ? null : lowercase(url, from, end);
   }
 
   /**
@@ -388,27 +409,6 @@ public final class DatabaseUtils {
   private static @NotNull String lowercase(
       final @NotNull String url, final int start, final int end) {
     return url.substring(start, end).toLowerCase(Locale.ROOT);
-  }
-
-  /**
-   * The part of {@code url} from {@code from} up to a {@code ?} or {@code #}, lowercased, if it is
-   * a plain name of ASCII letters, digits, {@code _}, {@code .}, {@code $} and {@code -}; otherwise
-   * {@code null}. An allowlist, so that a tail of any other shape, such as connection properties
-   * with a password, gives no name.
-   */
-  private static @Nullable String plainDbName(final @NotNull String url, final int from) {
-    int end = from;
-    while (end < url.length()) {
-      final char c = url.charAt(end);
-      if (c == '?' || c == '#') {
-        break;
-      }
-      if (!isAsciiLetter(c) && !isAsciiDigit(c) && c != '_' && c != '.' && c != '$' && c != '-') {
-        return null;
-      }
-      end++;
-    }
-    return end == from ? null : lowercase(url, from, end);
   }
 
   /** Whether {@code url} has a drive such as {@code C:/} or {@code C:\} at {@code from}. */

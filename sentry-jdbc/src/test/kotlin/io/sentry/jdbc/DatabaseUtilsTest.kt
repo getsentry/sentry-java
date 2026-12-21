@@ -323,7 +323,7 @@ class DatabaseUtilsTest {
   }
 
   @Test
-  fun `gives no name for a tail without authority that is not a plain name`() {
+  fun `gives no name for key-value tails and non-PostgreSQL hostless URLs`() {
     // key-value URLs, as CData drivers use them, hold the password; the systems but PostgreSQL
     // have no short form without host
     val urls =
