@@ -12,8 +12,9 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 
 /**
- * Runs the default check against the kotlinx.serialization version on the test classpath, which CI
- * also sets to the latest stable release with `-Pnav3TestKotlinx=latestStable`.
+ * Runs the default check against the kotlinx.serialization version on the test classpath, which the
+ * `kotlinxSerializationTest` task sets to each version in
+ * `gradle/kotlinx-serialization-versions.json`.
  */
 class KotlinxCompatibilityCheckTest {
 

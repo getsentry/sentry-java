@@ -3,7 +3,7 @@ package io.sentry.compose.navigation3.internal.common
 /**
  * The oldest `kotlinx-serialization-core` version the built-in `BackStackEntryMapper`s support.
  *
- * Must match `kotlinxSerialization-floor` in `gradle/dependency-matrix.versions.toml`.
+ * Must match the first version in `gradle/kotlinx-serialization-versions.json`.
  */
 internal const val MIN_KOTLINX_SERIALIZATION_VERSION = "1.7.3"
 

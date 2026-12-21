@@ -11,12 +11,21 @@ public final class SendFireAndForgetEnvelopeSender
 
   private final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetDirPath
       sendFireAndForgetDirPath;
+  private final @Nullable Runnable onPriorityFilesProcessed;
 
   public SendFireAndForgetEnvelopeSender(
       final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetDirPath
               sendFireAndForgetDirPath) {
+    this(sendFireAndForgetDirPath, null);
+  }
+
+  public SendFireAndForgetEnvelopeSender(
+      final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetDirPath
+              sendFireAndForgetDirPath,
+      final @Nullable Runnable onPriorityFilesProcessed) {
     this.sendFireAndForgetDirPath =
         Objects.requireNonNull(sendFireAndForgetDirPath, "SendFireAndForgetDirPath is required");
+    this.onPriorityFilesProcessed = onPriorityFilesProcessed;
   }
 
   @Override
@@ -37,7 +46,8 @@ public final class SendFireAndForgetEnvelopeSender
             options.getSerializer(),
             options.getLogger(),
             options.getFlushTimeoutMillis(),
-            options.getMaxQueueSize());
+            options.getMaxQueueSize(),
+            onPriorityFilesProcessed);
 
     return processDir(envelopeSender, dirPath, options.getLogger());
   }

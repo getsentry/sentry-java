@@ -9,6 +9,31 @@
 
 ## Unreleased
 
+### Behavioral Changes
+
+- Jetpack Navigation 3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath
+
+### Fixes
+
+- Jetpack Navigation 3: In split screen, keep attributing events and transactions to the screen of a resumed Activity that calls `SentryNavEffect` when an Activity without a `SentryNavEffect` opens in the other pane
+- Jetpack Navigation 3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can't be found from its `LocalContext` once the user moves to another Activity
+- Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
+- Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
+- Backend: Filter Spring Security's `remember-me` and Spring Session's `SESSION` cookies from events, also with `sendDefaultPii` enabled ([#6970](https://github.com/getsentry/sentry-java/pull/6970))
+- Core: Send outbox attachments, such as NDK minidumps and feedback screenshots, in the same envelope as their event, transaction or feedback, so `beforeSend`, event processors and sampling drop them together with it. Grouped attachments now respect `maxAttachmentSize`, and Sentry now processes a minidump together with its event, so the exceptions and grouping of these native crashes can change ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
+- Android: Keep default `maxQueueSize` at 30 instead of 100 ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
+- Android: Prevent an active transaction during a startup crash from replacing the crash in startup flush prioritization ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
+- Core: Prioritize cached crash envelopes ahead of regular cached envelopes on all offline cache drains ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
+
+## 8.69.0
+
+### Behavioral Changes
+
+- Android: Raise the default `maxCacheItems` from 30 to 100, so offline devices keep more envelopes. `maxQueueSize` also defaults to 100 on Android to match it ([#6608](https://github.com/getsentry/sentry-java/pull/6608))
+- Android: After a startup crash, the crash envelope is sent before the rest of the offline cache, and `Sentry.init` only blocks until that envelope is sent ([#6608](https://github.com/getsentry/sentry-java/pull/6608))
+- Navigation 3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
+- Navigation 3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
+
 ### Features
 
 - Nav3: Add `BackStackEntryMapper.SerialName`, a convenience mapper that names back stack entries after their [serial names](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html) ([#6703](https://github.com/getsentry/sentry-java/pull/6703))
@@ -29,11 +54,6 @@
   - The breadcrumb contains the ANR type, the system description, the timeout, and how much of the timeout was already used.
   - It is enabled by default. To disable it, set `options.isEnableAnrWarningBreadcrumbs = false` or add `<meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />` to your `AndroidManifest.xml`.
 
-### Behavioral Changes
-
-- Nav3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
-- Nav3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath
-- Nav3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
 
 ### Improvements
 
@@ -41,8 +61,6 @@
 
 ### Fixes
 
-- Nav3: In split screen, keep attributing events and transactions to the screen of a resumed Activity that calls `SentryNavEffect` when an Activity without a `SentryNavEffect` opens in the other pane
-- Nav3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can't be found from its `LocalContext` once the user moves to another Activity
 - Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))

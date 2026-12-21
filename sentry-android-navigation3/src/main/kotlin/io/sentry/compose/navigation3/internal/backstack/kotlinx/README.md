@@ -20,17 +20,20 @@ To keep our isolation policy intact:
 
 ## Version floor
 
-The `kotlinxSerialization-floor` in `gradle/dependency-matrix.versions.toml` is the earliest `kotlinx-serialization-core` version our
+The floor, the first version in `gradle/kotlinx-serialization-versions.json`, is the earliest `kotlinx-serialization-core` version our
 built-in mappers support. It matches the oldest supported Nav3 release's dependency, viz., 1.7.3 for `navigation3-runtime` 1.0.0.
 
 Support behavior that only newer `kotlinx-serialization-core` versions need with guarded, version-specific code paths.
 
-CI runs all of `sentry-android-navigation3`'s unit tests against:
+CI runs all of `sentry-android-navigation3`'s unit tests against every version in that file:
 
-1. the `kotlinxSerialization-floor`, and
-2. the latest stable release (bumped by Dependabot).
+1. the floor;
+2. the latest stable release; and
+3. the latest release candidate, if there's one newer than the latest stable release.
 
-For failure handling, see "When a kotlinx.serialization bump fails" in the `nav3-built-in-back-stack-mappers-r8-check` README.
+To run them locally, use `./gradlew :sentry-android-navigation3:kotlinxSerializationTest`.
+
+For failure handling, see "Handle a failing update" in the `nav3-built-in-mappers-r8-app` README.
 
 Recommended rules for raising the floor:
 
@@ -46,7 +49,7 @@ Recommended rules for raising the floor:
 
 ## Minification
 
-The `nav3-built-in-back-stack-mappers-r8-check` verifies the behavior of our built-in mappers after minification.
+The `nav3-built-in-mappers-r8-tests` module verifies the behavior of our built-in mappers after minification.
 
 See the `proguard-rules.pro` file in `sentry-android-navigation3` for info about the minification rules applied by kotlinx.serialization.
 

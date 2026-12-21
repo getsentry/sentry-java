@@ -20,10 +20,10 @@ import io.sentry.util.LazyEvaluator;
 import io.sentry.util.Objects;
 import java.io.Closeable;
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +37,7 @@ final class SendCachedEnvelopeIntegration
   private final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory
       factory;
   private final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator;
+  private final @NotNull CountDownLatch priorityFilesProcessed;
   private final AtomicBoolean startupCrashHandled = new AtomicBoolean(false);
   private @Nullable IConnectionStatusProvider connectionStatusProvider;
   private @Nullable IScopes scopes;
@@ -49,8 +50,17 @@ final class SendCachedEnvelopeIntegration
   public SendCachedEnvelopeIntegration(
       final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory factory,
       final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator) {
+    this(factory, startupCrashMarkerEvaluator, new CountDownLatch(1));
+  }
+
+  public SendCachedEnvelopeIntegration(
+      final @NotNull SendCachedEnvelopeFireAndForgetIntegration.SendFireAndForgetFactory factory,
+      final @NotNull LazyEvaluator<Boolean> startupCrashMarkerEvaluator,
+      final @NotNull CountDownLatch priorityFilesProcessed) {
     this.factory = Objects.requireNonNull(factory, "SendFireAndForgetFactory is required");
     this.startupCrashMarkerEvaluator = startupCrashMarkerEvaluator;
+    this.priorityFilesProcessed =
+        Objects.requireNonNull(priorityFilesProcessed, "priorityFilesProcessed is required");
   }
 
   /**
@@ -154,20 +164,26 @@ final class SendCachedEnvelopeIntegration
               sender.send();
             } catch (Throwable e) {
               options.getLogger().log(SentryLevel.ERROR, "Failed trying to send cached events.", e);
+            } finally {
+              priorityFilesProcessed.countDown();
             }
           });
 
       // startupCrashMarkerEvaluator remains true on subsequent runs, let's ensure we only block on
-      // the very first execution (=app start)
+      // the very first execution (=app start). A cancelled task never runs, so there's nothing to
+      // wait for.
       if (startupCrashMarkerEvaluator.getValue()
-          && startupCrashHandled.compareAndSet(false, true)) {
+          && startupCrashHandled.compareAndSet(false, true)
+          && !future.isCancelled()) {
         options.getLogger().log(SentryLevel.DEBUG, "Startup Crash marker exists, blocking flush.");
         try {
-          future.get(options.getStartupCrashFlushTimeoutMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-          options
-              .getLogger()
-              .log(SentryLevel.DEBUG, "Synchronous send timed out, continuing in the background.");
+          if (!priorityFilesProcessed.await(
+              options.getStartupCrashFlushTimeoutMillis(), TimeUnit.MILLISECONDS)) {
+            options
+                .getLogger()
+                .log(
+                    SentryLevel.DEBUG, "Synchronous send timed out, continuing in the background.");
+          }
         } catch (InterruptedException e) {
           // We don't own the calling thread, so keep its interrupt for the code that does
           Thread.currentThread().interrupt();

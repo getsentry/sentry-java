@@ -193,26 +193,6 @@ class EnvelopeTests : BaseUiTest() {
   }
 
   @Test
-  fun sendProfiledTransaction() {
-    // This is a dogfooding test
-    IdlingRegistry.getInstance().register(ProfilingSampleActivity.scrollingIdlingResource)
-    initSentry(false) { options: SentryAndroidOptions ->
-      options.dsn = "https://640fae2f19ac4ba78ad740175f50195f@o1137848.ingest.sentry.io/6191083"
-      options.tracesSampleRate = 1.0
-      options.profilesSampleRate = 1.0
-    }
-
-    val transaction = Sentry.startTransaction("e2etests", "testProfile")
-    val benchmarkScenario = launchActivity<ProfilingSampleActivity>()
-    swipeList(5)
-    benchmarkScenario.moveToState(Lifecycle.State.DESTROYED)
-    transaction.finish()
-    IdlingRegistry.getInstance().unregister(ProfilingSampleActivity.scrollingIdlingResource)
-    // Let this test send all data, so that it doesn't interfere with other tests
-    Thread.sleep(5000)
-  }
-
-  @Test
   fun sendsNativeTransaction() {
     var optionsRef: SentryAndroidOptions? = null
     initSentry(true) { options ->

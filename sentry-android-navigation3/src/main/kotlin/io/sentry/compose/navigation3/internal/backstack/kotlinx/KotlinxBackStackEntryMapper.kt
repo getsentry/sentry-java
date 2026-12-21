@@ -332,7 +332,7 @@ internal class KotlinxBackStackEntryMapper(
  *
  * The R8 check matches the start of [compatibilityCheckFailed]'s and [incompatibleEncoder]'s
  * messages, so rewording them requires updating `CompatibilityLogChecks.kt`
- * (`sentry-android-integration-tests/nav3-built-in-back-stack-mappers-r8-check`).
+ * (`sentry-android-integration-tests/nav3-built-in-mappers-r8-app`).
  */
 internal class KotlinxMapperDiagnostics(private val logger: () -> ILogger) {
 

@@ -22,6 +22,8 @@ import io.sentry.hints.NativeCrashExit
 import io.sentry.hints.SessionEndHint
 import io.sentry.hints.SessionStartHint
 import io.sentry.protocol.SentryId
+import io.sentry.protocol.SentryTransaction
+import io.sentry.protocol.TransactionInfo
 import io.sentry.util.HintUtils
 import java.io.File
 import java.io.Writer
@@ -436,6 +438,57 @@ class EnvelopeCacheTest {
 
     assertTrue(markerFile.exists())
     assertTrue(didStore)
+  }
+
+  @Test
+  fun `prefixes crash event envelope with crash- and discards it by the same name`() {
+    val cache = fixture.getSUT()
+    val envelope = SentryEnvelope.from(fixture.options.serializer, SentryEvent(), null)
+    val hints =
+      HintUtils.createWithTypeCheckHint(UncaughtExceptionHint(0, NoOpLogger.getInstance()))
+
+    val didStore = cache.storeEnvelope(envelope, hints)
+
+    assertThat(didStore).isTrue()
+    val envelopeFiles =
+      File(fixture.options.cacheDirPath!!).listFiles { _, name ->
+        name.endsWith(EnvelopeCache.SUFFIX_ENVELOPE_FILE)
+      }!!
+    assertThat(envelopeFiles).hasLength(1)
+    assertThat(envelopeFiles[0].name).startsWith(EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE)
+
+    cache.discard(envelope)
+    assertThat(envelopeFiles[0].exists()).isFalse()
+  }
+
+  @Test
+  fun `does not prefix transaction envelope with crash- even with uncaught exception hint`() {
+    val cache = fixture.getSUT()
+    val txEnvelope =
+      SentryEnvelope.from(
+        fixture.options.serializer,
+        SentryTransaction(
+          "app.start",
+          0.0,
+          1.0,
+          emptyList(),
+          emptyMap(),
+          TransactionInfo("custom"),
+        ),
+        null,
+      )
+    val hints =
+      HintUtils.createWithTypeCheckHint(UncaughtExceptionHint(0, NoOpLogger.getInstance()))
+
+    val didStore = cache.storeEnvelope(txEnvelope, hints)
+
+    assertThat(didStore).isTrue()
+    val envelopeFiles =
+      File(fixture.options.cacheDirPath!!).listFiles { _, name ->
+        name.endsWith(EnvelopeCache.SUFFIX_ENVELOPE_FILE)
+      }!!
+    assertThat(envelopeFiles).hasLength(1)
+    assertThat(envelopeFiles[0].name).doesNotContain(EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE)
   }
 
   @Test

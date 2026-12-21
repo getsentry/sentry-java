@@ -260,12 +260,12 @@ class KotlinxMapperDiagnosticsTest {
   // MIN_KOTLINX_SERIALIZATION_VERSION
 
   @Test
-  fun `MIN_KOTLINX_SERIALIZATION_VERSION matches kotlinxSerialization-floor in the dependency matrix catalog`() {
+  fun `MIN_KOTLINX_SERIALIZATION_VERSION matches the oldest version in the dependency matrix`() {
     val floor =
       checkNotNull(System.getProperty(KOTLINX_SERIALIZATION_FLOOR_PROPERTY)) {
         "System property $KOTLINX_SERIALIZATION_FLOOR_PROPERTY is missing. Run this test through " +
-          "Gradle, which sets it from kotlinxSerialization-floor in " +
-          "gradle/dependency-matrix.versions.toml."
+          "Gradle, which sets it from the first version in " +
+          "gradle/kotlinx-serialization-versions.json."
       }
 
     assertThat(MIN_KOTLINX_SERIALIZATION_VERSION).isEqualTo(floor)

@@ -15,8 +15,10 @@ import io.sentry.test.DeferredExecutorService
 import io.sentry.test.ImmediateExecutorService
 import io.sentry.transport.RateLimiter
 import io.sentry.util.LazyEvaluator
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.MILLISECONDS
+import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import org.awaitility.kotlin.await
@@ -45,6 +47,8 @@ class SendCachedEnvelopeIntegrationTest {
       delaySend: Long = 0L,
       taskFails: Boolean = false,
       mockExecutorService: ISentryExecutorService? = null,
+      priorityFilesProcessed: CountDownLatch? = null,
+      onSend: (() -> Unit)? = null,
     ): SendCachedEnvelopeIntegration {
       options.cacheDirPath = cacheDirPath
       options.setLogger(logger)
@@ -55,9 +59,13 @@ class SendCachedEnvelopeIntegrationTest {
           .buildForTest()
 
       whenever(sender.send()).then {
-        Thread.sleep(delaySend)
-        if (taskFails) {
-          throw ExecutionException(RuntimeException("Something went wrong"))
+        if (onSend != null) {
+          onSend.invoke()
+        } else {
+          Thread.sleep(delaySend)
+          if (taskFails) {
+            throw ExecutionException(RuntimeException("Something went wrong"))
+          }
         }
         flag.set(false)
       }
@@ -71,7 +79,15 @@ class SendCachedEnvelopeIntegrationTest {
           },
         )
 
-      return SendCachedEnvelopeIntegration(factory, LazyEvaluator { hasStartupCrashMarker })
+      return if (priorityFilesProcessed != null) {
+        SendCachedEnvelopeIntegration(
+          factory,
+          LazyEvaluator { hasStartupCrashMarker },
+          priorityFilesProcessed,
+        )
+      } else {
+        SendCachedEnvelopeIntegration(factory, LazyEvaluator { hasStartupCrashMarker })
+      }
     }
   }
 
@@ -123,6 +139,60 @@ class SendCachedEnvelopeIntegrationTest {
 
     // we do not need to await here, because it's executed synchronously
     verify(fixture.sender).send()
+  }
+
+  @Test
+  fun `when startup crash marker exists, unblocks once priorityFilesProcessed counts down while rest drains in background`() {
+    val priorityFilesProcessed = CountDownLatch(1)
+    val releaseBacklog = CountDownLatch(1)
+    val sut =
+      fixture.getSut(
+        hasStartupCrashMarker = true,
+        priorityFilesProcessed = priorityFilesProcessed,
+        onSend = {
+          priorityFilesProcessed.countDown()
+          releaseBacklog.await(5, SECONDS)
+        },
+      )
+
+    sut.register(fixture.scopes, fixture.options, fixture.services)
+
+    // register returned before the backlog finished draining
+    assertThat(fixture.flag.get()).isTrue()
+    verify(fixture.logger, never())
+      .log(eq(DEBUG), eq("Synchronous send timed out, continuing in the background."))
+
+    releaseBacklog.countDown()
+    await.untilFalse(fixture.flag)
+    verify(fixture.sender).send()
+  }
+
+  @Test
+  fun `when startup crash marker exists, only blocks on the first run`() {
+    val releaseSecondRun = CountDownLatch(1)
+    val secondRunStarted = CountDownLatch(1)
+    val runCount = java.util.concurrent.atomic.AtomicInteger(0)
+    val sut =
+      fixture.getSut(
+        hasStartupCrashMarker = true,
+        onSend = {
+          if (runCount.incrementAndGet() == 2) {
+            secondRunStarted.countDown()
+            releaseSecondRun.await(5, SECONDS)
+          }
+        },
+      )
+
+    sut.register(fixture.scopes, fixture.options, fixture.services)
+    sut.onConnectionStatusChanged(ConnectionStatus.CONNECTED)
+
+    // reconnect returned without waiting for the second run
+    assertThat(secondRunStarted.await(5, SECONDS)).isTrue()
+    verify(fixture.logger, times(1))
+      .log(eq(DEBUG), eq("Startup Crash marker exists, blocking flush."))
+
+    releaseSecondRun.countDown()
+    await.untilAsserted { verify(fixture.sender, times(2)).send() }
   }
 
   @Test

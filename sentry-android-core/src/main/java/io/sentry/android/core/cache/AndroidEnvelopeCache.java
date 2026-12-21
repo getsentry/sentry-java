@@ -7,7 +7,6 @@ import io.sentry.Hint;
 import io.sentry.SentryEnvelope;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
-import io.sentry.UncaughtExceptionHandlerIntegration;
 import io.sentry.android.core.AnrV2Integration;
 import io.sentry.android.core.MemoryLimiterIntegration;
 import io.sentry.android.core.SentryAndroidOptions;
@@ -68,8 +67,7 @@ public final class AndroidEnvelopeCache extends EnvelopeCache {
     final @Nullable Stopwatch sdkInitStopwatch =
         AppStartMetrics.getInstance().getSdkInitStopwatch();
 
-    if (HintUtils.hasType(hint, UncaughtExceptionHandlerIntegration.UncaughtExceptionHint.class)
-        && sdkInitStopwatch != null) {
+    if (didStore && isCrashEventEnvelope(envelope, hint) && sdkInitStopwatch != null) {
       final long timeSinceSdkInit = sdkInitStopwatch.elapsed(TimeUnit.MILLISECONDS);
       if (timeSinceSdkInit <= STARTUP_CRASH_DURATION_THRESHOLD_MILLIS) {
         options
