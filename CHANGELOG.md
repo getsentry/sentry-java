@@ -9,6 +9,10 @@
 
 ## 8.69.1
 
+### Improvements
+
+- Timber: Skip redundant string formatting, stack trace printing, and allocations in `SentryTimberTree` for dropped and kept logs ([#6934](https://github.com/getsentry/sentry-java/pull/6934))
+
 ### Fixes
 
 - Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
