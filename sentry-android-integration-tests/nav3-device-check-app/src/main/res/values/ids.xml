@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Resource ids, so that FragmentManager and ViewPager2 find their views again after the
+       Activity is recreated. -->
+  <item name="fragment_container" type="id" />
+  <item name="pager" type="id" />
+</resources>

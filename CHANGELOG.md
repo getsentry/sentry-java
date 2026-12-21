@@ -11,12 +11,11 @@
 
 ### Behavioral Changes
 
-- Jetpack Navigation 3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath
+- Nav3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath
 
 ### Fixes
 
-- Jetpack Navigation 3: In split screen, keep attributing events and transactions to the screen of a resumed Activity that calls `SentryNavEffect` when an Activity without a `SentryNavEffect` opens in the other pane
-- Jetpack Navigation 3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can't be found from its `LocalContext` once the user moves to another Activity
+- Nav3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can neither be found from its `LocalContext` nor its `LocalView` once the user moves to another Activity
 - Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
 - Backend: Filter Spring Security's `remember-me` and Spring Session's `SESSION` cookies from events, also with `sendDefaultPii` enabled ([#6970](https://github.com/getsentry/sentry-java/pull/6970))

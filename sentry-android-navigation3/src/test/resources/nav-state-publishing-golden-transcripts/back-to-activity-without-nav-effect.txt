@@ -1,0 +1,34 @@
+# An Activity with a nav effect opens over one without, then the user goes back. The Activity beneath resumes, which unpublishes the nav effect of the paused one.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
+# Same below API 29 and on API 29+.
+
+▶ Android creates SettingsActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+▶ Android pauses SettingsActivity
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw HomeActivity#1 effect updates its back stack; selected: HomeActivity#1 effect in HomeActivity
+      publish HomeActivity#1 effect
+    saw HomeActivity#1 created; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 effect in HomeActivity
+    = published: HomeActivity#1 effect
+▶ Android stops SettingsActivity
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity paused; selected: HomeActivity#1 effect in HomeActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed; selected: no nav effect in SettingsActivity
+      unpublish HomeActivity#1 effect
+    = published: none
+▶ Android stops HomeActivity
+    saw HomeActivity#1 stopped; selected: no nav effect in SettingsActivity
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 effect unregistered; selected: no nav effect in SettingsActivity
+    saw HomeActivity destroying; selected: no nav effect in SettingsActivity
+    saw HomeActivity destroyed; selected: no nav effect in SettingsActivity

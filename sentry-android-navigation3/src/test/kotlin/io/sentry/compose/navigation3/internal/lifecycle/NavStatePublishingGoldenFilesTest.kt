@@ -1,36 +1,36 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /**
- * Checks that the golden files and the scenarios in [NavStatePublishingGoldenTest] match one to
- * one.
+ * Checks the names of the [goldenScenarios] against each other and against the golden files.
+ *
+ * A scenario without a golden file needs no check here: [NavStatePublishingGoldenTest] fails for
+ * it.
  */
 class NavStatePublishingGoldenFilesTest {
 
   @Test
-  fun `every golden file belongs to a scenario, and every scenario has its own name`() {
-    val scenarioNames = collectScenarioNames {
-      val tests = NavStatePublishingGoldenTest()
-      NavStatePublishingGoldenTest::class
-        .java
-        .declaredMethods
-        .filter { it.isAnnotationPresent(Test::class.java) }
-        .forEach { it.invoke(tests) }
-    }
+  fun `every scenario has its own name`() {
+    val scenarioNames = goldenScenarios.map { it.name }
 
     assertWithMessage("Scenario names used more than once")
       .that(scenarioNames)
       .containsNoDuplicates()
+  }
+
+  @Test
+  fun `every golden file belongs to a scenario`() {
+    val scenarioNames = goldenScenarios.map { it.name }
+
+    val goldenFilesWithoutScenario = goldenFileNames() - scenarioNames.toSet()
+
     assertWithMessage(
-        "Golden files without a scenario, e.g., left behind by a renamed or deleted one, or " +
-          "scenarios without a golden file. Delete the first; run the tests with " +
-          "-Pnav3.updateGoldens to create the second.",
+        "Golden files without a scenario, e.g., left behind by a renamed or deleted scenario. " +
+          "Delete them.",
       )
-      .that(goldenFileNames())
-      .containsExactlyElementsIn(scenarioNames)
-    assertThat(scenarioNames).isNotEmpty()
+      .that(goldenFilesWithoutScenario)
+      .isEmpty()
   }
 }

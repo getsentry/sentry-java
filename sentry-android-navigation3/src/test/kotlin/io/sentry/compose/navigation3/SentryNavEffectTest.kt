@@ -2,6 +2,7 @@ package io.sentry.compose.navigation3
 
 import android.app.Application
 import android.content.ComponentName
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,8 +10,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -35,7 +39,8 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,8 +55,10 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
@@ -130,7 +137,7 @@ class SentryNavEffectTest {
       }
     val scope = Scope(options)
     val scopes = mock<IScopes>()
-    val eventSource = NavEventSource()
+    val pipeline = NavStatePipeline()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
@@ -170,7 +177,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
 
@@ -194,7 +201,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -222,7 +229,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -250,7 +257,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -284,7 +291,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -318,7 +325,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions { maxCapturedBackStackEntries = 0 },
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -342,7 +349,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -379,7 +386,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
 
       val currentTop = backStack.last()
@@ -408,7 +415,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -465,7 +472,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -500,7 +507,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -529,7 +536,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -556,7 +563,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -581,7 +588,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -610,7 +617,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = mapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -633,7 +640,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -669,7 +676,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -707,7 +714,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -740,7 +747,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -783,7 +790,7 @@ class SentryNavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -821,7 +828,7 @@ class SentryNavEffectTest {
         options = options.value,
         backStackEntryMapper = defaultEntryMapper,
         scopes = fixture.scopes,
-        eventSource = fixture.eventSource,
+        pipeline = fixture.pipeline,
       )
     }
     composeRule.waitForIdle()
@@ -853,7 +860,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          eventSource = fixture.eventSource,
+          pipeline = fixture.pipeline,
         )
       }
     }
@@ -872,6 +879,174 @@ class SentryNavEffectTest {
   }
 
   @Test
+  fun `an effect whose LocalContext belongs to an activity registers in that activity`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      // The view belongs to no Activity, so only LocalContext can provide one.
+      val applicationContext = LocalContext.current.applicationContext
+      CompositionLocalProvider(LocalView provides remember { View(applicationContext) }) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
+  }
+
+  @Test
+  fun `an effect whose LocalContext belongs to no activity registers in its view's activity`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      CompositionLocalProvider(LocalContext provides LocalContext.current.applicationContext) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
+  }
+
+  @Test
+  fun `an effect whose LocalContext and view belong to no activity registers in an unknown activity`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      WithoutHostActivity(NavTestLifecycle()) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.hostActivity).isNull()
+  }
+
+  @Test
+  fun `an effect in its activity's window registers as not in a dialog window`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = listOf<Any>(HomeRoute()),
+        backStackEntryMapper = defaultEntryMapper,
+        options = SentryNavOptions(),
+        scopes = fixture.scopes,
+        pipeline = pipeline,
+      )
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.isInDialogWindow).isFalse()
+  }
+
+  @Test
+  fun `an effect in a dialog's window registers as in a dialog window`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      Dialog(onDismissRequest = {}) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.isInDialogWindow).isTrue()
+  }
+
+  @Test
+  fun `an effect registers with the lifecycle of its LocalLifecycleOwner`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+    val fragmentViewLifecycleOwner = NavTestLifecycle()
+
+    composeRule.setContent {
+      CompositionLocalProvider(LocalLifecycleOwner provides fragmentViewLifecycleOwner) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.lifecycle).isSameInstanceAs(fragmentViewLifecycleOwner.lifecycle)
+  }
+
+  /**
+   * [NavEffectOwner]'s secondary constructor names an owner in an unknown Activity after the class
+   * of the owner's `LifecycleOwner`. The name therefore shows that the effect creates its owner
+   * with that constructor, and from the `LocalLifecycleOwner` itself, not from another owner of the
+   * same lifecycle.
+   */
+  @Test
+  fun `an effect in an unknown activity registers under the class name of its LocalLifecycleOwner`() {
+    val fixture = Fixture()
+    val pipeline = mock<NavStatePipeline>()
+
+    composeRule.setContent {
+      WithoutHostActivity(NavTestLifecycle()) {
+        SentryNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          pipeline = pipeline,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    val owner = argumentCaptor<NavEffectOwner>()
+    verify(pipeline).register(any(), owner.capture(), any())
+    assertThat(owner.firstValue.name).isEqualTo("NavTestLifecycle")
+  }
+
+  @Test
   fun `effect publishes initial navigation before its lifecycle owner resumes`() {
     val fixture = NavTestFixture()
     val owner = NavTestLifecycle()
@@ -883,7 +1058,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          eventSource = fixture.eventSource,
+          pipeline = fixture.pipeline,
         )
       }
     }
@@ -912,7 +1087,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          eventSource = fixture.eventSource,
+          pipeline = fixture.pipeline,
         )
       }
     }
@@ -940,7 +1115,7 @@ class SentryNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(ownerA) {
-        SentryNavEffect(backStackA, mapper, options, fixture.scopes, fixture.eventSource)
+        SentryNavEffect(backStackA, mapper, options, fixture.scopes, fixture.pipeline)
       }
       if (showB.value) {
         WithoutHostActivity(ownerB) {
@@ -949,7 +1124,7 @@ class SentryNavEffectTest {
             mapper,
             options,
             fixture.scopes,
-            fixture.eventSource,
+            fixture.pipeline,
           )
         }
       }
@@ -1005,7 +1180,7 @@ class SentryNavEffectTest {
           mapper,
           options,
           fixture.scopes,
-          fixture.eventSource,
+          fixture.pipeline,
         )
       }
       if (showTranslucent.value) {
@@ -1015,7 +1190,7 @@ class SentryNavEffectTest {
             mapper,
             options,
             fixture.scopes,
-            fixture.eventSource,
+            fixture.pipeline,
           )
         }
       }
@@ -1051,25 +1226,34 @@ class SentryNavEffectTest {
     val fixture = NavTestFixture()
     fixture.options.isEnableScreenTracking = false
     val owner = NavTestLifecycle(Lifecycle.State.RESUMED)
+    val coveringOwner = NavTestLifecycle()
+    val showCovering = mutableStateOf(false)
     val options = SentryNavOptions()
+    val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        SentryNavEffect(
-          backStack = listOf("Home"),
-          backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
-          options = options,
-          scopes = fixture.scopes,
-          eventSource = fixture.eventSource,
-        )
+        SentryNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.pipeline)
+      }
+      if (showCovering.value) {
+        WithoutHostActivity(coveringOwner) {
+          SentryNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.pipeline)
+        }
       }
     }
-    composeRule.runOnIdle {
-      fixture.scope.screen = "HostScreen"
+    composeRule.runOnIdle { fixture.scope.screen = "HostScreen" }
 
-      // E.g., the app goes to the background and comes back.
+    // Another owner covers this one, and its effect is published instead.
+    composeRule.runOnIdle {
       owner.pause()
-      owner.stop()
-      owner.start()
+      showCovering.value = true
+    }
+    composeRule.runOnIdle {
+      coveringOwner.resume()
+      check(fixture.scope.navigationBackStack()?.map { it["entry"] } == listOf("/Picker"))
+    }
+    // The covering owner closes.
+    composeRule.runOnIdle {
+      coveringOwner.pause()
       owner.resume()
 
       assertThat(fixture.scope.screen).isEqualTo("HostScreen")
@@ -1091,7 +1275,7 @@ class SentryNavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          eventSource = fixture.eventSource,
+          pipeline = fixture.pipeline,
         )
       }
     }
@@ -1116,14 +1300,17 @@ class SentryNavEffectTest {
   /**
    * Provides [owner] to [content] without a host Activity. Useful for tests whose owners stand in
    * for Activities. Otherwise, the compose rule's Activity, which stays resumed, would be treated
-   * as the owner's host. Pausing the owner would then unpublish it, and an owner that isn't resumed
-   * yet couldn't acquire it on its first back stack update.
+   * as the owner's host. Pausing the owner would then unpublish its effect, and the effect of an
+   * owner that isn't resumed yet wouldn't be published on its first back stack update.
    */
   @Composable
   private fun WithoutHostActivity(owner: LifecycleOwner, content: @Composable () -> Unit) {
+    val applicationContext = LocalContext.current.applicationContext
     CompositionLocalProvider(
       LocalLifecycleOwner provides owner,
-      LocalContext provides LocalContext.current.applicationContext,
+      // The effect looks for its Activity in LocalContext, then in the context of LocalView.
+      LocalContext provides applicationContext,
+      LocalView provides remember { View(applicationContext) },
       content = content,
     )
   }
@@ -1196,7 +1383,7 @@ private class NavTestFixture {
   val scope = Scope(options)
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
-  val eventSource = NavEventSource()
+  val pipeline = NavStatePipeline()
 
   init {
     val client = mock<ISentryClient>()

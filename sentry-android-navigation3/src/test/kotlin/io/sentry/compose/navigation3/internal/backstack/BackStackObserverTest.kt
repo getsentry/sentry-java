@@ -23,9 +23,9 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
-import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.protocol.App
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
@@ -118,8 +118,8 @@ class BackStackObserverTest {
     }
 
     /**
-     * Real [NavScopes] that are published for the whole test, so [BackStackObserver] writes
-     * straight through to [scope] without coordination getting in the way.
+     * Real [NavScopes] whose nav effect is published for the whole test, so that
+     * [BackStackObserver] writes straight through to [scope].
      */
     private fun publishedNavScopes(): NavScopes {
       val owner =
@@ -127,9 +127,9 @@ class BackStackObserverTest {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-      return NavScopes(scopes, NavEventSource()).apply {
-        attach(NavRootInfo(owner.lifecycle, activity = null))
-        // The sole resumed owner is published on its first update, and stays so.
+      return NavScopes(scopes, NavStatePipeline()).apply {
+        attach(NavEffectOwner(owner, hostActivity = null))
+        // The only nav effect is published on its first back stack update, and stays published.
         onBackStackUpdate()
       }
     }

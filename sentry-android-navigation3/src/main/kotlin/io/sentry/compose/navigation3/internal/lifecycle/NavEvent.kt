@@ -4,31 +4,46 @@ import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
 
 /**
- * An event that influences which nav root should be able to publish its data to the globally shared
- * `IScope`. Includes lifecycle callbacks by the host app's Activities or [nav roots][NavRootInfo],
- * back stack updates, etc.
+ * An event that influences which nav effect should be able to publish its data to the globally
+ * shared `IScope`. Includes lifecycle events of the host app's Activities and of
+ * [nav effect owners][NavEffectOwner], back stack updates, etc.
  *
  * Events are sent by [NavEventSource].
- *
- * Each event's [toString] is the event's text in the [NavRootDecisionLog].
  */
 internal sealed interface NavEvent {
 
+  /**
+   * The `<event>` part of this event's event line in the [NavDecisionLog], e.g., `HomeActivity
+   * resumed`.
+   *
+   * It must follow the rules for lines described in the [NavDecisionLog] KDoc.
+   */
+  val logText: String
+
   class ActivityCreated(val activity: TrackedActivity) : NavEvent {
-    override fun toString(): String = "$activity created"
+    override val logText: String
+      get() = "$activity created"
   }
 
   class ActivityResumed(val activity: TrackedActivity) : NavEvent {
-    override fun toString(): String = "$activity resumed"
+    override val logText: String
+      get() = "$activity resumed"
   }
 
   class ActivityPaused(val activity: TrackedActivity) : NavEvent {
-    override fun toString(): String = "$activity paused"
+    override val logText: String
+      get() = "$activity paused"
   }
 
-  /** Event sent before [activity]'s Fragments are destroyed, and before [ActivityDestroyed]. */
+  /**
+   * Event sent before [activity]'s Fragments are destroyed, and before [ActivityDestroyed].
+   *
+   * For the stand-in of an unknown Activity, the event is sent before the [EffectUnregistered] of
+   * the stand-in's nav effect, and no [ActivityDestroyed] follows.
+   */
   class ActivityDestroying(val activity: TrackedActivity) : NavEvent {
-    override fun toString(): String = "$activity destroying"
+    override val logText: String
+      get() = "$activity destroying"
   }
 
   /**
@@ -36,24 +51,25 @@ internal sealed interface NavEvent {
    * Activity's `ui.load` transaction from the scope.
    */
   class ActivityDestroyed(val activity: TrackedActivity) : NavEvent {
-    override fun toString(): String = "$activity destroyed"
+    override val logText: String
+      get() = "$activity destroyed"
   }
 
   /**
-   * Event sent when [root] is [registered][NavEventSource.register]. The event contains the
-   * [navState] to publish to [scopes] while [root] is selected.
+   * Event sent when [effect] is [registered][NavEventSource.register]. The event contains the
+   * [navState] to publish to [scopes] while [effect] is selected.
    *
-   * If [NavEventSource] hasn't reported [root]'s Activity before, because the Activity is unknown
+   * If [NavEventSource] hasn't reported [effect]'s Activity before, because the Activity is unknown
    * or its callbacks came before [NavActivityWatcher] started watching, [newActivityState] will be
-   * the Activity's state when [root] is registered in place of the Activity events that weren't
+   * the Activity's state when [effect] is registered in place of the Activity events that weren't
    * sent. Otherwise, [newActivityState] will be `null`.
    */
-  class RootAdded(
-    val root: TrackedNavRoot,
-    /** [root]'s lifecycle state when [root] is registered. */
-    val rootState: Lifecycle.State,
+  class EffectRegistered(
+    val effect: TrackedNavEffect,
+    /** [effect]'s lifecycle state when [effect] is registered. */
+    val lifecycleState: Lifecycle.State,
     /**
-     * The lifecycle state of [root]'s Activity if this event first reports the Activity, or else
+     * The lifecycle state of [effect]'s Activity if this event first reports the Activity, or else
      * `null`.
      *
      * If the Activity's lifecycle state can't be read, because the Activity is unknown or isn't a
@@ -63,61 +79,69 @@ internal sealed interface NavEvent {
     val navState: IStagedNavState,
     val scopes: IScopes,
   ) : NavEvent {
-    override fun toString(): String = "$root registered ($rootState, in ${root.activity})"
+    override val logText: String
+      get() = "$effect registered (owner $lifecycleState, in ${effect.activity})"
   }
 
   /**
-   * Event sent instead of [RootAdded] if [NavEventSource.register] refuses the nav root because its
-   * lifecycle is already destroyed. The nav root is never registered.
+   * Event sent instead of [EffectRegistered] if [NavEventSource.register] refuses the nav effect
+   * because its lifecycle is already destroyed. The nav effect is never registered.
    */
-  class RootRefused(
+  class EffectRefused(
     /**
-     * The refused nav root's name. Unlike a [TrackedNavRoot]'s name, it has no registration number
-     * because the nav root is never registered.
+     * The [name][NavEffectOwner.name] of the nav effect's owner. Unlike a
+     * [TrackedNavEffect.ownerName], it has no number, because an owner may be numbered only when
+     * one of its nav effects is registered.
      */
-    val name: String,
+    val ownerName: String,
   ) : NavEvent {
-    override fun toString(): String = "$name not registered (its lifecycle is already destroyed)"
+    override val logText: String
+      get() = "$ownerName effect not registered (owner already destroyed)"
   }
 
-  class RootResumed(val root: TrackedNavRoot) : NavEvent {
-    override fun toString(): String = "$root resumed"
+  class EffectLifecycleResumed(val effect: TrackedNavEffect) : NavEvent {
+    override val logText: String
+      get() = "${effect.ownerName} resumed"
   }
 
-  class RootPaused(
-    val root: TrackedNavRoot,
+  class EffectLifecyclePaused(
+    val effect: TrackedNavEffect,
     /**
-     * Whether [root]'s Activity was paused when [root] paused.
+     * Whether [effect]'s Activity was paused when [effect] paused.
      *
      * [hasActivityPaused] may be `true` before the Activity's [ActivityPaused] event has been sent,
      * and will always be `true` if the Activity is unknown.
      */
     val hasActivityPaused: Boolean,
   ) : NavEvent {
-    override fun toString(): String = "$root paused"
+    override val logText: String
+      get() = "${effect.ownerName} paused"
   }
 
-  /** Event sent when [root] is created, started, or stopped. */
-  class RootLifecycleChanged(
-    val root: TrackedNavRoot,
-    /** The lifecycle event [root] received: `ON_CREATE`, `ON_START`, or `ON_STOP`. */
+  /** Event sent when [effect] is created, started, or stopped. */
+  class EffectLifecycleChanged(
+    val effect: TrackedNavEffect,
+    /** The lifecycle event [effect] received: `ON_CREATE`, `ON_START`, or `ON_STOP`. */
     val lifecycleEvent: Lifecycle.Event,
   ) : NavEvent {
-    override fun toString(): String =
-      when (lifecycleEvent) {
-        Lifecycle.Event.ON_CREATE -> "$root created"
-        Lifecycle.Event.ON_START -> "$root started"
-        Lifecycle.Event.ON_STOP -> "$root stopped"
-        else -> "$root received $lifecycleEvent"
-      }
+    override val logText: String
+      get() =
+        when (lifecycleEvent) {
+          Lifecycle.Event.ON_CREATE -> "${effect.ownerName} created"
+          Lifecycle.Event.ON_START -> "${effect.ownerName} started"
+          Lifecycle.Event.ON_STOP -> "${effect.ownerName} stopped"
+          else -> "${effect.ownerName} received $lifecycleEvent"
+        }
   }
 
-  /** Event sent before [root] applies a back stack update. */
-  class BackStackUpdated(val root: TrackedNavRoot) : NavEvent {
-    override fun toString(): String = "$root updates its back stack"
+  /** Event sent before [effect] applies a back stack update. */
+  class BackStackUpdated(val effect: TrackedNavEffect) : NavEvent {
+    override val logText: String
+      get() = "$effect updates its back stack"
   }
 
-  class RootRemoved(val root: TrackedNavRoot) : NavEvent {
-    override fun toString(): String = "$root left"
+  class EffectUnregistered(val effect: TrackedNavEffect) : NavEvent {
+    override val logText: String
+      get() = "$effect unregistered"
   }
 }

@@ -1,0 +1,52 @@
+# An Activity shows two Fragments with nav effects side by side, and goes to the background and back. The Activity pauses before its Fragments, which pause in the order they were added. Two Fragments with nav effects that the user can interact with at once are an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises.
+# Device check: none. The device check app shows no two Fragments with nav effects side by side, because that is an unsupported setup.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListPane
+▶ Android creates DetailPane
+▶ Android starts ListPane
+▶ Android starts DetailPane
+▶ Android resumes ListPane
+▶ Android resumes DetailPane
+▶ ListPane's content composes, showing List
+    saw ListPane#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw ListPane#1 effect updates its back stack; selected: ListPane#1 effect in HomeActivity
+      publish ListPane#1 effect
+    saw ListPane#1 created; selected: ListPane#1 effect in HomeActivity
+    saw ListPane#1 started; selected: ListPane#1 effect in HomeActivity
+    saw ListPane#1 resumed; selected: ListPane#1 effect in HomeActivity
+    = published: ListPane#1 effect
+▶ DetailPane's content composes, showing Detail
+    saw DetailPane#1 effect registered (owner RESUMED, in HomeActivity); selected: ListPane#1 effect in HomeActivity
+    saw DetailPane#1 effect updates its back stack; selected: DetailPane#1 effect in HomeActivity
+      unpublish ListPane#1 effect
+      publish DetailPane#1 effect
+    saw DetailPane#1 created; selected: DetailPane#1 effect in HomeActivity
+    saw DetailPane#1 started; selected: DetailPane#1 effect in HomeActivity
+    saw DetailPane#1 resumed; selected: DetailPane#1 effect in HomeActivity
+    = published: DetailPane#1 effect
+▶ Android pauses HomeActivity
+    saw HomeActivity paused; selected: DetailPane#1 effect in HomeActivity
+▶ Android pauses ListPane
+    saw ListPane#1 paused; selected: DetailPane#1 effect in HomeActivity
+▶ Android pauses DetailPane
+    saw DetailPane#1 paused; selected: DetailPane#1 effect in HomeActivity
+▶ Android stops HomeActivity
+▶ Android stops ListPane
+    saw ListPane#1 stopped; selected: DetailPane#1 effect in HomeActivity
+▶ Android stops DetailPane
+    saw DetailPane#1 stopped; selected: DetailPane#1 effect in HomeActivity
+▶ Android starts HomeActivity
+▶ Android starts ListPane
+    saw ListPane#1 started; selected: DetailPane#1 effect in HomeActivity
+▶ Android starts DetailPane
+    saw DetailPane#1 started; selected: DetailPane#1 effect in HomeActivity
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed; selected: DetailPane#1 effect in HomeActivity
+▶ Android resumes ListPane
+    saw ListPane#1 resumed; selected: DetailPane#1 effect in HomeActivity
+▶ Android resumes DetailPane
+    saw DetailPane#1 resumed; selected: DetailPane#1 effect in HomeActivity

@@ -41,14 +41,23 @@ class NavActivityWatcherTest {
   }
 
   @Test
-  fun `on API 29+, an activity is reported created from onActivityPreCreated only`() {
+  fun `on API 29+, an activity is reported created from onActivityPreCreated`() {
     val fixture = Fixture.create(Build.VERSION_CODES.Q)
     val callbacks = fixture.watch()
 
     callbacks.onActivityPreCreated(activity, null)
+
+    assertThat(fixture.reported).containsExactly("created" to activity)
+  }
+
+  @Test
+  fun `on API 29+, an activity isn't reported created from onActivityCreated`() {
+    val fixture = Fixture.create(Build.VERSION_CODES.Q)
+    val callbacks = fixture.watch()
+
     callbacks.onActivityCreated(activity, null)
 
-    assertThat(fixture.reported).containsExactly("created")
+    assertThat(fixture.reported).isEmpty()
   }
 
   @Test
@@ -58,7 +67,47 @@ class NavActivityWatcherTest {
 
     callbacks.onActivityCreated(activity, null)
 
-    assertThat(fixture.reported).containsExactly("created")
+    assertThat(fixture.reported).containsExactly("created" to activity)
+  }
+
+  @Test
+  fun `on API 29+, an activity is reported resumed from onActivityResumed`() {
+    val fixture = Fixture.create(Build.VERSION_CODES.Q)
+    val callbacks = fixture.watch()
+
+    callbacks.onActivityResumed(activity)
+
+    assertThat(fixture.reported).containsExactly("resumed" to activity)
+  }
+
+  @Test
+  fun `below API 29, an activity is reported resumed from onActivityResumed`() {
+    val fixture = Fixture.create(Build.VERSION_CODES.P)
+    val callbacks = fixture.watch()
+
+    callbacks.onActivityResumed(activity)
+
+    assertThat(fixture.reported).containsExactly("resumed" to activity)
+  }
+
+  @Test
+  fun `on API 29+, an activity is reported paused from onActivityPaused`() {
+    val fixture = Fixture.create(Build.VERSION_CODES.Q)
+    val callbacks = fixture.watch()
+
+    callbacks.onActivityPaused(activity)
+
+    assertThat(fixture.reported).containsExactly("paused" to activity)
+  }
+
+  @Test
+  fun `below API 29, an activity is reported paused from onActivityPaused`() {
+    val fixture = Fixture.create(Build.VERSION_CODES.P)
+    val callbacks = fixture.watch()
+
+    callbacks.onActivityPaused(activity)
+
+    assertThat(fixture.reported).containsExactly("paused" to activity)
   }
 
   @Test
@@ -68,7 +117,7 @@ class NavActivityWatcherTest {
 
     callbacks.onActivityDestroyed(activity)
 
-    assertThat(fixture.reported).containsExactly("destroying")
+    assertThat(fixture.reported).containsExactly("destroying" to activity)
   }
 
   @Test
@@ -78,7 +127,7 @@ class NavActivityWatcherTest {
 
     callbacks.onActivityPostDestroyed(activity)
 
-    assertThat(fixture.reported).containsExactly("destroyed")
+    assertThat(fixture.reported).containsExactly("destroyed" to activity)
   }
 
   @Test
@@ -88,18 +137,9 @@ class NavActivityWatcherTest {
 
     callbacks.onActivityDestroyed(activity)
 
-    assertThat(fixture.reported).containsExactly("destroying", "destroyed").inOrder()
-  }
-
-  @Test
-  fun `an activity is reported resumed and paused`() {
-    val fixture = Fixture.create()
-    val callbacks = fixture.watch()
-
-    callbacks.onActivityResumed(activity)
-    callbacks.onActivityPaused(activity)
-
-    assertThat(fixture.reported).containsExactly("resumed", "paused").inOrder()
+    assertThat(fixture.reported)
+      .containsExactly("destroying" to activity, "destroyed" to activity)
+      .inOrder()
   }
 
   @Test
@@ -116,16 +156,19 @@ class NavActivityWatcherTest {
 
   private class Fixture private constructor(apiLevel: Int) {
 
-    /** The Activity lifecycle events the watcher reported, e.g., "created", in order. */
-    val reported = mutableListOf<String>()
+    /**
+     * The Activity lifecycle events that the watcher has reported, e.g., "created", each with the
+     * Activity that the watcher reported it for, in order.
+     */
+    val reported = mutableListOf<Pair<String, Activity>>()
 
     val watcher =
       NavActivityWatcher(
-        onActivityCreated = { reported += "created" },
-        onActivityResumed = { reported += "resumed" },
-        onActivityPaused = { reported += "paused" },
-        onActivityDestroying = { reported += "destroying" },
-        onActivityDestroyed = { reported += "destroyed" },
+        onActivityCreated = { reported += "created" to it },
+        onActivityResumed = { reported += "resumed" to it },
+        onActivityPaused = { reported += "paused" to it },
+        onActivityDestroying = { reported += "destroying" to it },
+        onActivityDestroyed = { reported += "destroyed" to it },
         apiLevel = apiLevel,
       )
 

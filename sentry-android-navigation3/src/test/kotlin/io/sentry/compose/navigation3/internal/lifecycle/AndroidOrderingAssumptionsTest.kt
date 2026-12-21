@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
  * holds for that order.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [28, 29, 30])
+@Config(sdk = [28, 29, 30, 35, 37])
 class AndroidOrderingAssumptionsTest {
 
   private val application: Application = ApplicationProvider.getApplicationContext()
@@ -52,10 +52,10 @@ class AndroidOrderingAssumptionsTest {
 
   @Test
   fun `an activity pauses before its fragments do`() {
-    val activity = Robolectric.buildActivity(HostActivity::class.java).setup()
+    val activityController = Robolectric.buildActivity(HostActivity::class.java).setup()
     recordedEvents.clear()
 
-    activity.pause()
+    activityController.pause()
 
     assertThat(recordedEvents)
       .containsAtLeast("Activity:ON_PAUSE", "Fragment:view:ON_PAUSE")
@@ -66,12 +66,12 @@ class AndroidOrderingAssumptionsTest {
   }
 
   @Test
-  fun `an activity reports its destruction before its fragments are destroyed`() {
-    val activity = Robolectric.buildActivity(HostActivity::class.java).setup()
-    activity.pause().stop()
+  fun `an activity's onActivityDestroyed callbacks run before its fragments are destroyed`() {
+    val activityController = Robolectric.buildActivity(HostActivity::class.java).setup()
+    activityController.pause().stop()
     recordedEvents.clear()
 
-    activity.destroy()
+    activityController.destroy()
 
     assertThat(recordedEvents)
       .containsAtLeast("onActivityDestroyed", "Fragment:view:ON_DESTROY")
@@ -117,7 +117,7 @@ class AndroidOrderingAssumptionsTest {
   }
 
   /**
-   * A Fragment recording its view's lifecycle events, as a nav root's lifecycle is the view's
+   * A Fragment recording its view's lifecycle events, as a nav effect's lifecycle is the view's
    * lifecycle.
    */
   internal class HostedFragment : Fragment() {

@@ -1,4 +1,5 @@
-# An Activity opens showing a DialogFragment with a nav root over a Fragment with one. The dialog's window composes first, then the Fragment underneath, and the user dismisses the dialog.
+# An Activity opens showing a DialogFragment with a nav effect over a Fragment with one. The dialog's window composes first, then the Fragment beneath, and the user dismisses the dialog.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
@@ -11,25 +12,25 @@
 ▶ Android resumes MainFragment
 ▶ Android resumes PickerDialog
 ▶ PickerDialog's content composes, showing Picker
-    saw PickerDialog#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw PickerDialog#1 updates its back stack; selected: PickerDialog#1 in HomeActivity
-      publish PickerDialog#1
-    saw PickerDialog#1 created; selected: PickerDialog#1 in HomeActivity
-    saw PickerDialog#1 started; selected: PickerDialog#1 in HomeActivity
-    saw PickerDialog#1 resumed; selected: PickerDialog#1 in HomeActivity
-    = published: PickerDialog#1
+    saw PickerDialog#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw PickerDialog#1 effect updates its back stack; selected: PickerDialog#1 effect in HomeActivity
+      publish PickerDialog#1 effect
+    saw PickerDialog#1 created; selected: PickerDialog#1 effect in HomeActivity
+    saw PickerDialog#1 started; selected: PickerDialog#1 effect in HomeActivity
+    saw PickerDialog#1 resumed; selected: PickerDialog#1 effect in HomeActivity
+    = published: PickerDialog#1 effect
 ▶ MainFragment's content composes, showing Main
-    saw MainFragment#1 registered (RESUMED, in HomeActivity); selected: PickerDialog#1 in HomeActivity
-    saw MainFragment#1 updates its back stack; selected: PickerDialog#1 in HomeActivity
-    saw MainFragment#1 created; selected: PickerDialog#1 in HomeActivity
-    saw MainFragment#1 started; selected: PickerDialog#1 in HomeActivity
-    saw MainFragment#1 resumed; selected: PickerDialog#1 in HomeActivity
+    saw MainFragment#1 effect registered (owner RESUMED, in HomeActivity); selected: PickerDialog#1 effect in HomeActivity
+    saw MainFragment#1 effect updates its back stack; selected: PickerDialog#1 effect in HomeActivity
+    saw MainFragment#1 created; selected: PickerDialog#1 effect in HomeActivity
+    saw MainFragment#1 started; selected: PickerDialog#1 effect in HomeActivity
+    saw MainFragment#1 resumed; selected: PickerDialog#1 effect in HomeActivity
 ▶ Android pauses PickerDialog
-    saw PickerDialog#1 paused; selected: MainFragment#1 in HomeActivity
-      unpublish PickerDialog#1
-      publish MainFragment#1
-    = published: MainFragment#1
+    saw PickerDialog#1 paused; selected: MainFragment#1 effect in HomeActivity
+      unpublish PickerDialog#1 effect
+      publish MainFragment#1 effect
+    = published: MainFragment#1 effect
 ▶ Android stops PickerDialog
-    saw PickerDialog#1 stopped; selected: MainFragment#1 in HomeActivity
+    saw PickerDialog#1 stopped; selected: MainFragment#1 effect in HomeActivity
 ▶ Android destroys PickerDialog
-    saw PickerDialog#1 left; selected: MainFragment#1 in HomeActivity
+    saw PickerDialog#1 effect unregistered; selected: MainFragment#1 effect in HomeActivity

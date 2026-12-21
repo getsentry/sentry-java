@@ -18,7 +18,7 @@ import io.sentry.protocol.TransactionNameSource
  * Transactions started from a request are named [name] with [TransactionNameSource.ROUTE] as their
  * name source, and have the operation [NAVIGATION_OP].
  *
- * A request may be reused to start a new transaction if the user returns to a nav root after its
+ * A request may be reused to start a new transaction if the user returns to a nav effect after its
  * transaction finishes. Each [start] creates a new transaction for the same destination.
  */
 internal class NavTransactionRequest(

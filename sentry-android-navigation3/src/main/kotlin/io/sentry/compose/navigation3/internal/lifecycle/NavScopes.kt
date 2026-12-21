@@ -17,14 +17,14 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * Needed because all `SentryNavEffect`s mutate a single [IScope] instance by default and will
  * clobber or interleave one another's updates unless properly managed:
  * ```text
- * Nav root (Activity or Fragment)
- *       ↓ owns / calls
- *  SentryNavEffect
+ * Activity or Fragment
+ *       ↓ calls
+ *  SentryNavEffect (a nav effect)
  *       ↓
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
- *               │               (see the NavEventSource KDoc for more details)
+ *               │               (see the NavStatePipeline KDoc for more details)
  *               ↓
  *         shared IScope
  * ```
@@ -40,17 +40,18 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *    `IScope`.
  *
  * The decision as to which (single) effect is allowed to publish at a given moment – and therefore
- * which effects need to stage their data – is made by the nav state publishing system rooted at
- * [NavEventSource]. See its KDoc for more details.
+ * which effects need to stage their data – is made by the nav state pipeline. See the
+ * [NavStatePipeline] KDoc for more details.
  *
  * **Usage**
  *
  * 1. Create one `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavEventSource] instance to all `NavScopes` whose effects must be coordinated
+ * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).
  *
- * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
+ * 3. Call [attach] with the nav effect's [owner][NavEffectOwner] before the first back stack
+ *    update.
  *
  * 4. Call [onBackStackUpdate] before applying each back stack update.
  *
@@ -63,7 +64,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val eventSource: NavEventSource,
+  private val pipeline: NavStatePipeline,
 ) : INavScopes {
 
   override val options: SentryOptions
@@ -71,21 +72,21 @@ internal class NavScopes(
 
   private var attachedLifecycle: Lifecycle? = null
 
-  /** This instance's registration with [eventSource], while it's attached. */
-  private var registration: NavRootRegistration? = null
+  /** This instance's registration with [pipeline], while it's attached. */
+  private var registration: NavEffectRegistration? = null
 
-  private val stagedNavState = StagedNavState(delegate, onUnregistered = ::detach)
+  private val stagedNavState = StagedNavState(delegate, detachFromOwner = ::detach)
 
   /**
-   * Registers this [NavScopes] instance with the lifecycle of the effect's nav root, described by
-   * [rootInfo].
+   * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the nav
+   * effect's [owner].
    *
-   * No-ops if the caller tries to attach more than once or if the nav root has already been
+   * No-ops if the caller tries to attach more than once or if that lifecycle has already been
    * destroyed.
    */
-  fun attach(rootInfo: NavRootInfo) {
+  fun attach(owner: NavEffectOwner) {
     val currentLifecycle = attachedLifecycle
-    val incomingLifecycle = rootInfo.lifecycle
+    val incomingLifecycle = owner.lifecycle
 
     if (currentLifecycle != null) {
       if (currentLifecycle !== incomingLifecycle) {
@@ -101,13 +102,13 @@ internal class NavScopes(
 
     // register() refuses a destroyed lifecycle and logs the refusal, so this instance stays
     // unattached then.
-    registration = eventSource.register(delegate, rootInfo, stagedNavState) ?: return
+    registration = pipeline.register(delegate, owner, stagedNavState) ?: return
     attachedLifecycle = incomingLifecycle
   }
 
   /**
    * Announces that a back stack update is about to be applied, so this instance can be published if
-   * the user is on its nav root.
+   * the user is on its nav effect.
    *
    * Must be called before each update.
    */
@@ -189,7 +190,7 @@ internal sealed interface INavScopes {
  * interface. New operations against the underlying `IScope` instance must be added here. Operations
  * not directly delegable to `IScope` should ***not*** be added. The exception is the nav
  * transaction lifecycle ([startNavTransaction] and [finishNavTransaction]), which depends on
- * whether the nav root is published and so has no `IScope` equivalent.
+ * whether the nav effect is published and so has no `IScope` equivalent.
  */
 internal sealed interface INavScope {
 
@@ -221,13 +222,13 @@ internal sealed interface INavScope {
    * transaction is already bound to it, in which case none is started.
    *
    * (Note: Callers must first [finish][finishNavTransaction] the nav transaction most recently
-   * requested, if any. Otherwise, while the nav root is published, it blocks the new one while it's
-   * bound; while it isn't, it's replaced without being finished.)
+   * requested, if any. Otherwise, while the nav effect is published, it blocks the new one while
+   * it's bound; while it isn't, it's replaced without being finished.)
    *
-   * The start may be deferred until the nav root is published, in which case whether another
+   * The start may be deferred until the nav effect is published, in which case whether another
    * transaction blocks it is decided then (see [StagedNavTransaction.publishTo]). Either way, the
    * request is kept until the next [finishNavTransaction], so that a new transaction can be started
-   * from it if the user returns to the nav root after this one finished.
+   * from it if the user returns to the nav effect after this one finished.
    */
   fun startNavTransaction(request: NavTransactionRequest)
 

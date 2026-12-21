@@ -91,26 +91,32 @@ dependencies {
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
+
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.fragment.ktx)
+  // The oldest androidx.lifecycle that Navigation 3 allows, as a lower bound. We don't bother with
+  // the dependency matrix plugin b/c the ReportFragment order that AndroidOrderingAssumptionsTest
+  // checks is historically stable (it didn't change between androidx.lifecycle 2.3.1 and
+  // 2.12.0-rc01).
+  testImplementation(libs.androidx.lifecycle.runtime)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)
   testImplementation(libs.google.truth)
   testImplementation(libs.kotlin.test.junit)
-  testImplementation(libs.mockito.core)
-  testImplementation(libs.mockito.kotlin)
-  testImplementation(libs.roboelectric)
   testImplementation(libs.kotlinx.serialization.core) {
     version { strictly(kotlinxSerializationFloor) }
   }
+  testImplementation(libs.mockito.core)
+  testImplementation(libs.mockito.kotlin)
+  testImplementation(libs.roboelectric)
 }
 
 // Apps may ship a newer kotlinx.serialization than the one this module compiles against.
 // .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the floor,
 // the latest stable release, and the latest release candidate, if there's a newer one.
 //
-// The Fragment tests check the orders between an Activity and its Fragments that the nav root
+// The Fragment tests check the orders between an Activity and its Fragments that the nav effect
 // selection policy relies on. androidx.fragment ensures those orders, and a release may change
 // them. The same workflow runs the unit tests on each androidx.fragment version, too. Neither this
 // module nor Navigation 3 depends on androidx.fragment, so a host app may use any version. The
@@ -135,10 +141,14 @@ tasks.withType<Detekt>().configureEach {
 }
 
 tasks.withType<Test>().configureEach {
-  // With -Pnav3.updateGoldens, NavStatePublishingGoldenTest writes its transcripts to the golden
-  // files instead of checking them.
+  // With -Pnav3.updateGoldens or -Pnav3.updateGoldens=true, NavStatePublishingGoldenTest writes
+  // its transcripts to the golden files instead of checking them.
   systemProperty(
     "nav3.updateGoldens",
-    providers.gradleProperty("nav3.updateGoldens").isPresent.toString(),
+    providers
+      .gradleProperty("nav3.updateGoldens")
+      .map { it.isEmpty() || it.toBoolean() }
+      .getOrElse(false)
+      .toString(),
   )
 }

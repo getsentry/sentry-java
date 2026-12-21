@@ -6,7 +6,6 @@ import androidx.lifecycle.LifecycleRegistry
 import com.google.common.truth.Truth.assertThat
 import io.sentry.Breadcrumb
 import io.sentry.Hint
-import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ITransaction
 import io.sentry.Scope
@@ -20,9 +19,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.IStagedNavState
-import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -33,19 +32,30 @@ import org.mockito.kotlin.whenever
 class CoordinatedBackStackObserverTest {
 
   @Test
-  fun `onBackStackChanged() - is published before applying the first update`() {
-    val fixture = Fixture()
-    fixture.givenPausedPublishedOwner()
-    val sut = fixture.getSut()
+  fun `onBackStackChanged() - reports the back stack update to the nav state pipeline before applying it`() {
+    val registration = mock<NavEffectRegistration>()
+    val pipeline = mock<NavStatePipeline>()
+    whenever(pipeline.register(any(), any(), any())).thenReturn(registration)
+    val fixture = Fixture(pipeline)
+    val observer = fixture.getSut()
+    val breadcrumbCountsWhenReported = mutableListOf<Int>()
+    doAnswer {
+        breadcrumbCountsWhenReported += fixture.breadcrumbs.size
+        null
+      }
+      .whenever(registration)
+      .onBackStackUpdate()
 
-    sut.onBackStackChanged(listOf("Home"))
+    observer.onBackStackChanged(listOf("Home"))
 
-    // An update applied before that is staged and gets no nav transaction.
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.single())
+    // Applying a back stack update records its breadcrumb, whether or not the nav effect is
+    // published.
+    assertThat(breadcrumbCountsWhenReported).containsExactly(0)
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/Home")
   }
 
   @Test
-  fun `a resumed owner doesn't rebind a nav transaction it retired by navigating while unpublished`() {
+  fun `a resumed nav effect doesn't rebind a nav transaction it retired by navigating while unpublished`() {
     val fixture = Fixture()
     val homeLifecycle = fixture.resumedLifecycle()
     val homeObserver = fixture.getSut(homeLifecycle)
@@ -62,7 +72,7 @@ class CoordinatedBackStackObserverTest {
     homeLifecycle.currentState = Lifecycle.State.RESUMED
 
     assertThat(fixture.scope.screen).isEqualTo("/Result")
-    // "/Result" was reached while unpublished, so its nav transaction starts when the owner
+    // "/Result" was reached while unpublished, so its nav transaction starts when the nav effect
     // is published again, rather than the one retired by navigating to it being rebound.
     assertThat(fixture.scope.transaction).isNotSameInstanceAs(homeTransaction)
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
@@ -391,12 +401,13 @@ class CoordinatedBackStackObserverTest {
   }
 
   @Test
-  fun `dispose() - while unpublished, leaves the published owner's nav data and nav transaction alone`() {
+  fun `dispose() - while unpublished, leaves the published nav effect's nav state alone`() {
     val fixture = Fixture()
     val homeObserver = fixture.getSut()
     val settingsObserver = fixture.getSut()
     homeObserver.onBackStackChanged(listOf("Home"))
-    // The settings observer's owner is also resumed, so it's published instead of the home one.
+    // The settings observer's nav effect is also resumed, so it's published instead of the home
+    // observer's.
     settingsObserver.onBackStackChanged(listOf("Settings"))
     val settingsTransaction = fixture.startedTransaction("/Settings")
 
@@ -410,7 +421,7 @@ class CoordinatedBackStackObserverTest {
   }
 
   @Test
-  fun `dispose() - once its lifecycle is destroyed, leaves the published owner's nav data and transaction alone`() {
+  fun `dispose() - once its lifecycle is destroyed, leaves the published nav effect's nav state alone`() {
     val fixture = Fixture()
     val homeLifecycle = fixture.resumedLifecycle()
     val homeObserver = fixture.getSut(homeLifecycle)
@@ -420,7 +431,7 @@ class CoordinatedBackStackObserverTest {
     settingsObserver.onBackStackChanged(listOf("Settings"))
     val settingsTransaction = fixture.startedTransaction("/Settings")
     // Destroying the lifecycle before the composition is disposed unregisters the home observer's
-    // owner from the publisher ahead of its dispose() call.
+    // nav effect from the nav state pipeline before the home observer's dispose() call.
     homeLifecycle.currentState = Lifecycle.State.DESTROYED
 
     homeObserver.dispose()
@@ -432,7 +443,7 @@ class CoordinatedBackStackObserverTest {
     assertThat(settingsTransaction.isFinished).isFalse()
   }
 
-  private class Fixture {
+  private class Fixture(val pipeline: NavStatePipeline = NavStatePipeline()) {
     val scope =
       Scope(
         SentryOptions.empty().apply {
@@ -442,7 +453,6 @@ class CoordinatedBackStackObserverTest {
           deadlineTimeout = 0
         },
       )
-    val eventSource = NavEventSource()
     val startedTransactions = mutableListOf<SentryTracer>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
     private val scopes =
@@ -474,23 +484,6 @@ class CoordinatedBackStackObserverTest {
       it.name == name
     }
 
-    /** Registers another owner that's published and then pauses, staying published. */
-    fun givenPausedPublishedOwner() {
-      val otherLifecycle = resumedLifecycle()
-      val navState = PublicationTrackingNavState()
-      val other =
-        checkNotNull(
-          eventSource.register(
-            scopes,
-            NavRootInfo(otherLifecycle, activity = null),
-            navState,
-          ),
-        )
-      other.onBackStackUpdate()
-      otherLifecycle.currentState = Lifecycle.State.STARTED
-      check(navState.isPublished)
-    }
-
     fun getSut(
       lifecycle: Lifecycle = resumedLifecycle(),
       options: SentryNavOptions = SentryNavOptions(),
@@ -503,13 +496,21 @@ class CoordinatedBackStackObserverTest {
             ForwardingBackStackEntryMapper {
               BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
             },
-          eventSource = eventSource,
+          pipeline = pipeline,
         )
-        .apply { attach(NavRootInfo(lifecycle, activity = null)) }
+        .apply {
+          attach(
+            NavEffectOwner(
+              lifecycleOwners.single { it.lifecycle === lifecycle },
+              hostActivity = null,
+            ),
+          )
+        }
 
     /**
      * Owners of the lifecycles created by [resumedLifecycle]. `LifecycleRegistry` holds its owner
-     * weakly and throws once it's collected, so the fixture keeps them alive for the test.
+     * weakly and throws once it's collected, so the fixture keeps them alive for the test. [getSut]
+     * attaches its observer to the owner of the lifecycle passed to it.
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
@@ -520,28 +521,6 @@ class CoordinatedBackStackObserverTest {
         }
         .also(lifecycleOwners::add)
         .lifecycle
-  }
-
-  /**
-   * A competing nav root's staged nav state, which has nothing to publish but tracks whether it's
-   * published.
-   */
-  private class PublicationTrackingNavState : IStagedNavState {
-    var isPublished = false
-
-    override fun publishTo(scope: IScope) {
-      isPublished = true
-    }
-
-    override fun retryTransactionPublication(scope: IScope) = Unit
-
-    override fun unpublishFrom(scope: IScope) {
-      isPublished = false
-    }
-
-    override fun onUnregistered(scope: IScope?) {
-      isPublished = false
-    }
   }
 }
 

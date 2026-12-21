@@ -41,8 +41,8 @@ import android.os.Bundle
  * **Lifetime**
  *
  * The callbacks are registered at most once per watcher and never unregistered. Like
- * `defaultNavEventSource`, which owns the watcher used in practice, they're meant to live as long
- * as the process.
+ * `defaultNavStatePipeline`, whose [NavEventSource] owns the watcher used in practice, they're
+ * meant to live as long as the process.
  */
 internal class NavActivityWatcher(
   private val onActivityCreated: (activity: Activity) -> Unit,
@@ -80,7 +80,7 @@ internal class NavActivityWatcher(
     //
     // By the time this callback runs, ActivityLifecycleIntegration will have already tried to bind
     // the Activity's ui.load transaction. If the scope held a transaction at that point, such as a
-    // nav root's nav transaction, the ui.load transaction won't have been bound, and
+    // nav effect's nav transaction, the ui.load transaction won't have been bound, and
     // ActivityLifecycleIntegration won't try again. This is a known limitation (see "`ui.load`
     // transactions" in the package README).
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

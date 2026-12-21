@@ -1,0 +1,56 @@
+# On API 29+, two Activities with nav effects share a split screen, where both are resumed (multi-resume). An Activity without a nav effect opens over the one whose nav effect isn't published, then closes. The published one stays resumed and navigates meanwhile. Multi-resume with a nav effect in each resumed Activity is an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises. Below API 29, Android resumes one Activity at a time unless the device and the app opt in to multi-resume, so a device below API 29 isn't expected to produce this event order. No device below API 29 has been checked for it.
+# Device check: none. The device check script has no multi-resume flow, because multi-resume with a nav effect in each resumed Activity is an unsupported setup. The steps follow a decision log recorded on API 37.
+# Same below API 29 and on API 29+.
+
+▶ Android creates DetailActivity
+▶ Android starts DetailActivity
+▶ Android resumes DetailActivity
+▶ DetailActivity's content composes, showing Detail
+    saw DetailActivity#1 effect registered (owner RESUMED, in DetailActivity); selected: no nav effect in DetailActivity
+    saw DetailActivity#1 effect updates its back stack; selected: DetailActivity#1 effect in DetailActivity
+      publish DetailActivity#1 effect
+    saw DetailActivity#1 created; selected: DetailActivity#1 effect in DetailActivity
+    saw DetailActivity#1 started; selected: DetailActivity#1 effect in DetailActivity
+    saw DetailActivity#1 resumed; selected: DetailActivity#1 effect in DetailActivity
+    = published: DetailActivity#1 effect
+▶ Android creates HomeActivity
+    saw HomeActivity created; selected: DetailActivity#1 effect in DetailActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed; selected: DetailActivity#1 effect in DetailActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity); selected: DetailActivity#1 effect in DetailActivity
+    saw HomeActivity#1 effect updates its back stack; selected: HomeActivity#1 effect in HomeActivity
+      unpublish DetailActivity#1 effect
+      publish HomeActivity#1 effect
+    saw HomeActivity#1 created; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 effect in HomeActivity
+    = published: HomeActivity#1 effect
+▶ Android pauses DetailActivity
+    saw DetailActivity#1 paused; selected: HomeActivity#1 effect in HomeActivity
+    saw DetailActivity paused; selected: HomeActivity#1 effect in HomeActivity
+▶ Android creates SettingsActivity
+    saw SettingsActivity created; selected: HomeActivity#1 effect in HomeActivity
+▶ Android starts SettingsActivity
+▶ Android resumes SettingsActivity
+    saw SettingsActivity resumed; selected: HomeActivity#1 effect in HomeActivity
+▶ Android stops DetailActivity
+    saw DetailActivity#1 stopped; selected: HomeActivity#1 effect in HomeActivity
+▶ HomeActivity#1 effect navigates to List
+    saw HomeActivity#1 effect updates its back stack; selected: HomeActivity#1 effect in HomeActivity
+▶ Android pauses SettingsActivity
+    saw SettingsActivity paused; selected: HomeActivity#1 effect in HomeActivity
+▶ Android starts DetailActivity
+    saw DetailActivity#1 started; selected: HomeActivity#1 effect in HomeActivity
+▶ Android resumes DetailActivity
+    saw DetailActivity resumed; selected: DetailActivity#1 effect in DetailActivity
+      unpublish HomeActivity#1 effect
+      publish DetailActivity#1 effect
+    saw DetailActivity#1 resumed; selected: DetailActivity#1 effect in DetailActivity
+    = published: DetailActivity#1 effect
+▶ Android stops SettingsActivity
+▶ Android destroys SettingsActivity
+    saw SettingsActivity destroying; selected: DetailActivity#1 effect in DetailActivity
+    saw SettingsActivity destroyed; selected: DetailActivity#1 effect in DetailActivity
+      retry the nav transaction of DetailActivity#1 effect if the ui.load of SettingsActivity blocked it

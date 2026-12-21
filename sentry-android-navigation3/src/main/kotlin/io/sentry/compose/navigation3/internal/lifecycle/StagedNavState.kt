@@ -13,11 +13,11 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.TimeUnit
 
 /**
- * A nav root's nav state: staged while the nav root isn't published, and written through to the
- * shared [IScope] while it is.
+ * A `SentryNavEffect`'s nav state. It's staged until the effect is selected to write its data to
+ * the Android SDK's globally shared [IScope].
  *
- * [NavRootPublisher] calls the [IStagedNavState] methods to publish and unpublish it. The nav
- * root's `SentryNavEffect` calls the other methods, through [NavScopes], to read and write nav
+ * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged data.
+ * `SentryNavEffect` calls the other methods via [NavScopes] to read and write the effect's nav
  * data.
  *
  * **Thread safety**
@@ -27,8 +27,11 @@ import java.util.concurrent.TimeUnit
 @Suppress("TooManyFunctions")
 internal class StagedNavState(
   scopes: IScopes,
-  /** Called when the nav root is unregistered, e.g., because its lifecycle was destroyed. */
-  private val onUnregistered: () -> Unit,
+  /**
+   * Detaches the nav effect from its owner. Called when the nav effect is unregistered, e.g.,
+   * because its lifecycle was destroyed.
+   */
+  private val detachFromOwner: () -> Unit,
 ) : IStagedNavState {
 
   private val data = StagedNavData()
@@ -61,13 +64,13 @@ internal class StagedNavState(
   }
 
   override fun onUnregistered(scope: IScope?) {
-    onUnregistered()
+    detachFromOwner()
     isPublished = false
 
     if (scope != null) {
       transaction.finish(scope)
     } else {
-      // Without a scope (e.g., the SDK is disabled), the transaction can't be sent and will time
+      // Without a scope (e.g., if the SDK is disabled), the transaction can't be sent and will time
       // out anyway. Not finishing it immediately lets us ensure the error-handling policy from
       // IScopes.configureScope covers all SDK work.
       transaction.forget()
@@ -110,16 +113,17 @@ internal class StagedNavState(
    *
    * **Deferred transactions may mis-parent spans generated before publication**
    *
-   * A deferred transaction starts when the nav root is published, which may be later than when its
-   * destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an Activity
-   * that navigates from a result callback before it resumes). Spans created in the meantime attach
-   * to whichever transaction is bound to the scope at that time, usually the published nav root's.
+   * A deferred transaction starts when the nav effect is published, which may be later than when
+   * its destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an
+   * Activity that navigates from a result callback before it resumes). Spans created in the
+   * meantime attach to whichever transaction is bound to the scope at that time, usually the
+   * published nav effect's.
    */
   fun startNavTransaction(scope: IScope, request: NavTransactionRequest) {
     transaction.stage(request)
     if (isPublished) {
-      // Don't retry b/c ui.load retry is only for returns to a nav root, not for navigation within
-      // it.
+      // Don't retry b/c ui.load retry is only for returns to a nav effect, not for navigation
+      // within it.
       transaction.publishTo(scope, canRetry = false)
     } else {
       data.deferPropagationContextRotation()
@@ -157,18 +161,18 @@ internal const val UI_LOAD_RETRY_WINDOW_SECONDS: Long = 10
  * Holds a nav transaction staged for publication to a shared [IScope].
  *
  * A [staged][stage] request starts a transaction when it's next [published][publishTo], which
- * happens right away if the caller's nav root is published. An [unpublished][unpublishFrom]
+ * happens right away if the caller's nav effect is published. An [unpublished][unpublishFrom]
  * transaction keeps running and can be rebound. [finish] forgets both the transaction and its
  * request.
  *
  * If a transaction ends on its own, cannot start, or is discarded, its request remains available to
- * start a new transaction when the nav root returns.
+ * start a new transaction when the nav effect returns.
  *
  * **Sampling**
  *
- * Sampled and unsampled transactions behave alike while running. Returning to a nav root reuses its
- * unfinished transaction and sampling decision; starting a new transaction on return makes a new
- * sampling decision.
+ * Sampled and unsampled transactions behave alike while running. Returning to a nav effect reuses
+ * its unfinished transaction and sampling decision; starting a new transaction on return makes a
+ * new sampling decision.
  *
  * **Precedence**
  *
@@ -403,7 +407,7 @@ internal class StagedNavTransaction(
  *
  * Only state that occupies a single slot in the shared `IScope` is staged. Nav events (i.e.,
  * breadcrumbs) are excluded as they only append to the scope and are recorded immediately,
- * irrespective of whether the nav root is published.
+ * irrespective of whether the nav effect is published.
  *
  * Propagation context isn't staged either, since an earlier propagation context mustn't overwrite
  * the scope's current one. Instead, a rotation requested while unpublished, or implied by a nav

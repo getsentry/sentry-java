@@ -25,9 +25,9 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
 import io.sentry.compose.navigation3.internal.lifecycle.INavScope
 import io.sentry.compose.navigation3.internal.lifecycle.INavScopes
-import io.sentry.compose.navigation3.internal.lifecycle.NavEventSource
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.NavTransactionRequest
 import io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion
 import java.lang.ref.WeakReference
@@ -216,7 +216,7 @@ internal class BackStackObserver<T : Any>(
     navContext.update(scope, backStack.capturedEntriesNormalized)
 
     // Keeps the nav context of transactions started later for the same destination (e.g., when the
-    // user returns to the nav root) in step with the back stack.
+    // user returns to the nav effect) in step with the back stack.
     if (areNavigationTransactionsEnabled) {
       scope.updateNavTransactionRequest(navTransactionRequestFor(backStack))
     }
@@ -404,26 +404,27 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
  *
- * Instances targeting the same [IScope] must be created with the same [NavEventSource].
+ * Instances targeting the same [IScope] must be created with the same [NavStatePipeline].
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavEventSource]
- * that its [NavScopes] registers with acts on the nav root's lifecycle callbacks, and the Android
- * framework invokes those callbacks from the main thread.
+ * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavStatePipeline]
+ * that its [NavScopes] registers with acts on the callbacks of the
+ * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner, and the Android framework
+ * invokes those callbacks from the main thread.
  */
 internal class CoordinatedBackStackObserver<T : Any>(
   scopes: IScopes,
   options: SentryNavOptions,
   entryMapper: ForwardingBackStackEntryMapper<T>,
-  eventSource: NavEventSource,
+  pipeline: NavStatePipeline,
 ) {
 
-  private val navScopes = NavScopes(scopes, eventSource)
+  private val navScopes = NavScopes(scopes, pipeline)
   private val observer = BackStackObserver(navScopes, options, entryMapper)
 
-  fun attach(rootInfo: NavRootInfo) {
-    navScopes.attach(rootInfo)
+  fun attach(owner: NavEffectOwner) {
+    navScopes.attach(owner)
   }
 
   fun onBackStackChanged(backStack: List<T>) {
@@ -440,23 +441,28 @@ internal class CoordinatedBackStackObserver<T : Any>(
 }
 
 /**
- * The [NavEventSource] shared by default by all [CoordinatedBackStackObserver]s.
+ * The [NavStatePipeline] shared by default by all [CoordinatedBackStackObserver]s.
  *
  * **Lifetime**
  *
- * The default instance lives as long as the process, since it follows nav root lifecycles rather
+ * The default instance lives as long as the process, since it follows nav effect lifecycles rather
  * than the SDK's. Closing and re-initializing the SDK doesn't require a reset because:
  *
  * - `SentryNavEffect` resolves the current scopes on every call;
  *
- * - while the SDK is closed, [NavEventSource] keeps tracking Activities and nav roots, but
+ * - while the SDK is closed, [NavStatePipeline] keeps tracking Activities and nav effects, but
  *   publishes nothing, since there's no scope; and
  *
  * - unpublishing compares by reference, so values published to an earlier scope don't affect the
  *   current one.
  *
- * Limitation: A nav transaction that's still running when the SDK is closed and re-initialized can
- * be bound to the new scope the next time it's published, although its client has been closed.
- * Spans then attach to it, and are lost, until it times out or the next navigation finishes it.
+ * Not resetting has two limitations:
+ *
+ * - The new scope has no screen name or navigation context until the published nav effect navigates
+ *   or another nav effect is published, because [NavStatePipeline] doesn't detect the new scope.
+ *
+ * - A nav transaction that's still running when the SDK is closed and re-initialized can be bound
+ *   to the new scope the next time it's published, although its client has been closed. Spans then
+ *   attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultNavEventSource: NavEventSource = NavEventSource()
+internal val defaultNavStatePipeline: NavStatePipeline = NavStatePipeline()

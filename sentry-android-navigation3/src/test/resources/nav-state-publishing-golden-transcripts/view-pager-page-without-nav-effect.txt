@@ -1,0 +1,30 @@
+# ViewPager2 shows a page with a nav effect next to one without. The user swipes to the page without and back.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
+# Same below API 29 and on API 29+.
+
+▶ Android creates PagerActivity
+▶ Android starts PagerActivity
+▶ Android resumes PagerActivity
+▶ Android creates FirstPage
+▶ FirstPage's content composes, showing First
+    saw FirstPage#1 effect registered (owner CREATED, in PagerActivity); selected: no nav effect in PagerActivity
+    saw FirstPage#1 effect updates its back stack; selected: no nav effect in PagerActivity
+    saw FirstPage#1 created; selected: no nav effect in PagerActivity
+▶ Android starts FirstPage
+    saw FirstPage#1 started; selected: no nav effect in PagerActivity
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed; selected: FirstPage#1 effect in PagerActivity
+      publish FirstPage#1 effect
+    = published: FirstPage#1 effect
+▶ Android creates PlainPage
+▶ Android starts PlainPage
+▶ Android pauses FirstPage
+    saw FirstPage#1 paused; selected: no nav effect in PagerActivity
+      unpublish FirstPage#1 effect
+    = published: none
+▶ Android resumes PlainPage
+▶ Android pauses PlainPage
+▶ Android resumes FirstPage
+    saw FirstPage#1 resumed; selected: FirstPage#1 effect in PagerActivity
+      publish FirstPage#1 effect
+    = published: FirstPage#1 effect

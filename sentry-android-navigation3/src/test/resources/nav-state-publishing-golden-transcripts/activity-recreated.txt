@@ -1,38 +1,39 @@
-# An Activity with a nav root is destroyed and recreated, e.g., on a configuration change.
+# An Activity with a nav effect is destroyed and recreated, e.g., on a configuration change.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw HomeActivity#1 updates its back stack; selected: HomeActivity#1 in HomeActivity
-      publish HomeActivity#1
-    saw HomeActivity#1 created; selected: HomeActivity#1 in HomeActivity
-    saw HomeActivity#1 started; selected: HomeActivity#1 in HomeActivity
-    saw HomeActivity#1 resumed; selected: HomeActivity#1 in HomeActivity
-    = published: HomeActivity#1
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw HomeActivity#1 effect updates its back stack; selected: HomeActivity#1 effect in HomeActivity
+      publish HomeActivity#1 effect
+    saw HomeActivity#1 created; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 started; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 effect in HomeActivity
+    = published: HomeActivity#1 effect
 ▶ Android pauses HomeActivity
-    saw HomeActivity#1 paused; selected: HomeActivity#1 in HomeActivity
-    saw HomeActivity paused; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 paused; selected: HomeActivity#1 effect in HomeActivity
+    saw HomeActivity paused; selected: HomeActivity#1 effect in HomeActivity
 ▶ Android stops HomeActivity
-    saw HomeActivity#1 stopped; selected: HomeActivity#1 in HomeActivity
+    saw HomeActivity#1 stopped; selected: HomeActivity#1 effect in HomeActivity
 ▶ Android destroys HomeActivity
-    saw HomeActivity#1 left; selected: no nav root in HomeActivity
-      unpublish HomeActivity#1
-    saw HomeActivity destroying; selected: no nav root in no Activity
-    saw HomeActivity destroyed; selected: no nav root in no Activity
+    saw HomeActivity#1 effect unregistered; selected: no nav effect in HomeActivity
+      unpublish HomeActivity#1 effect
+    saw HomeActivity destroying; selected: no nav effect in no Activity
+    saw HomeActivity destroyed; selected: no nav effect in no Activity
     = published: none
 ▶ Android creates HomeActivity
-    saw HomeActivity created; selected: no nav root in HomeActivity
+    saw HomeActivity created; selected: no nav effect in HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed; selected: no nav root in HomeActivity
+    saw HomeActivity resumed; selected: no nav effect in HomeActivity
 ▶ HomeActivity's content composes, showing Home
-    saw HomeActivity#2 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw HomeActivity#2 updates its back stack; selected: HomeActivity#2 in HomeActivity
-      publish HomeActivity#2
-    saw HomeActivity#2 created; selected: HomeActivity#2 in HomeActivity
-    saw HomeActivity#2 started; selected: HomeActivity#2 in HomeActivity
-    saw HomeActivity#2 resumed; selected: HomeActivity#2 in HomeActivity
-    = published: HomeActivity#2
+    saw HomeActivity#2 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw HomeActivity#2 effect updates its back stack; selected: HomeActivity#2 effect in HomeActivity
+      publish HomeActivity#2 effect
+    saw HomeActivity#2 created; selected: HomeActivity#2 effect in HomeActivity
+    saw HomeActivity#2 started; selected: HomeActivity#2 effect in HomeActivity
+    saw HomeActivity#2 resumed; selected: HomeActivity#2 effect in HomeActivity
+    = published: HomeActivity#2 effect

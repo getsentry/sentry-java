@@ -26,87 +26,144 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-/**
- * Runs [block] as a scenario against a new [NavEventSource] and checks its transcript against the
- * golden file named [name].
- *
- * The transcript lists each step (`▶`). Under each step, it lists the lines the
- * [NavRootDecisionLog] recorded: each event the selector handled (`saw`), with the nav root
- * selected after it, followed by the publisher's changes to the scope, indented. The transcript
- * also shows whose nav state is published whenever that changes (`=`).
- *
- * Runs [block] once below API 29 and once on API 29+, whose Activity callbacks differ. The golden
- * file holds one transcript if both runs agree, or one per API level if they don't.
- *
- * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
- * then review the diff. Updating fails on CI, where it would pass without checking anything.
- */
-internal fun publishingScenario(
-  name: String,
-  description: String,
-  block: NavStatePublishingScenario.() -> Unit,
+/** A scenario whose transcript the golden file named [name] holds. */
+internal class GoldenScenario(
+  val name: String,
+  /** What happens in the scenario, for the golden file's header. */
+  private val description: String,
+  /**
+   * Where to find the device checks that have confirmed that Android produces the scenario's event
+   * order, or why there are none (see `TESTING.md`). Also part of the golden file's header.
+   */
+  val deviceCheck: DeviceCheck,
+  private val steps: NavStatePublishingScenario.() -> Unit,
 ) {
-  collectedScenarioNames.get()?.let {
-    it += name
-    return
-  }
 
-  val transcripts = API_LEVELS.associateWith { apiLevel ->
-    NavStatePublishingScenario(apiLevel).apply(block).transcript
-  }
-  val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
-  val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
-  val transcript =
-    if (below29 == from29) {
-      "# $description\n# Same below API 29 and on API 29+.\n\n$below29"
-    } else {
-      "# $description\n\n## Below API 29\n\n$below29\n## API 29+\n\n$from29"
+  /**
+   * Runs the scenario's [steps] against a new [NavStatePipeline] and checks the transcript against
+   * the golden file.
+   *
+   * The transcript lists each step (`▶`). Under each step, it lists the lines that the step wrote
+   * to the [NavDecisionLog]: each event line (`saw`), followed by the event's change lines,
+   * indented. After each step that changes the published nav effect, the transcript also names that
+   * nav effect (`=`).
+   *
+   * Runs the [steps] once below API 29 and once on API 29+, whose Activity callbacks differ. The
+   * golden file holds one transcript if both runs agree, or one per API level if they don't.
+   *
+   * Run the tests with `-Pnav3.updateGoldens` to write the transcripts to the golden files instead,
+   * then review the diff. Updating fails on CI, where it would pass without checking anything.
+   */
+  fun checkTranscript() {
+    val transcripts = API_LEVELS.associateWith { apiLevel ->
+      NavStatePublishingScenario(apiLevel).apply(steps).transcript
     }
-  val file = File(GOLDEN_DIRECTORY, "$name.txt")
+    val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
+    val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
+    val header = "# $description\n# Device check: ${deviceCheck.headerText}"
+    val transcript =
+      if (below29 == from29) {
+        "$header\n# Same below API 29 and on API 29+.\n\n$below29"
+      } else {
+        "$header\n\n$BELOW_API_29_HEADING\n\n$below29\n$API_29_HEADING\n\n$from29"
+      }
+    val file = goldenFile(name)
 
-  if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
-    check(System.getenv("CI") == null) {
-      "-P$UPDATE_GOLDENS_PROPERTY rewrites the golden files instead of checking them, so CI " +
-        "must not set it."
+    if (System.getProperty(UPDATE_GOLDENS_PROPERTY).toBoolean()) {
+      check(System.getenv("CI") == null) {
+        "-P$UPDATE_GOLDENS_PROPERTY rewrites the golden files instead of checking them, so CI " +
+          "must not set it."
+      }
+      file.parentFile.mkdirs()
+      file.writeText(transcript)
+      return
     }
-    file.parentFile.mkdirs()
-    file.writeText(transcript)
-    return
+
+    check(file.exists()) {
+      "No golden file at ${file.path}. Run the tests with -P$UPDATE_GOLDENS_PROPERTY to create it."
+    }
+    assertWithMessage(
+        "The transcript differs from ${file.path}. If the change is intended, run the tests with " +
+          "-P$UPDATE_GOLDENS_PROPERTY and review the diff.",
+      )
+      .that(transcript)
+      .isEqualTo(file.readText())
   }
 
-  check(file.exists()) {
-    "No golden file at ${file.path}. Run the tests with -P$UPDATE_GOLDENS_PROPERTY to create it."
-  }
-  assertWithMessage(
-      "The transcript differs from ${file.path}. If the change is intended, run the tests with " +
-        "-P$UPDATE_GOLDENS_PROPERTY and review the diff.",
-    )
-    .that(transcript)
-    .isEqualTo(file.readText())
+  override fun toString(): String = name
 }
+
+/**
+ * Where to find the device checks that have confirmed that Android produces a scenario's event
+ * order, or why there are none.
+ */
+internal sealed interface DeviceCheck {
+  /** The text of the golden file's `# Device check:` line. It must be a single line. */
+  val headerText: String
+
+  /**
+   * The device check record at [DEVICE_CHECK_RECORD_PATH] must hold a passing device check of each
+   * transcript in the scenario's golden file. The device check script writes the record.
+   */
+  object Recorded : DeviceCheck {
+    override val headerText: String
+      get() = "recorded in ${File(DEVICE_CHECK_RECORD_PATH).name}."
+  }
+
+  /** No device check of the scenario has been recorded, for [reason], a sentence. */
+  class NotChecked(private val reason: String) : DeviceCheck {
+    override val headerText: String
+      get() = "none. $reason"
+  }
+}
+
+/**
+ * The file in which the device check script records the device checks that have passed. Relative to
+ * the module's directory, the working directory of its unit tests.
+ */
+internal const val DEVICE_CHECK_RECORD_PATH =
+  "src/test/resources/nav-state-publishing-device-checks.tsv"
 
 /** Relative to the module's directory, the working directory of its unit tests. */
 private const val GOLDEN_DIRECTORY = "src/test/resources/nav-state-publishing-golden-transcripts"
+
+private const val BELOW_API_29_HEADING = "## Below API 29"
+
+private const val API_29_HEADING = "## API 29+"
+
+/** The text that a transcript puts before an event line of the [NavDecisionLog]. */
+internal const val TRANSCRIPT_EVENT_LINE_PREFIX = "    saw "
+
+/**
+ * The text that a transcript puts before a change line of the [NavDecisionLog], which begins with
+ * [CHANGE_LINE_PREFIX] itself.
+ */
+internal const val TRANSCRIPT_CHANGE_LINE_INDENT = "    "
 
 /** The names of the golden files in [GOLDEN_DIRECTORY], without their extension. */
 internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
-/**
- * While set, [publishingScenario] adds its scenario's name here instead of running the scenario.
- */
-private val collectedScenarioNames = ThreadLocal<MutableList<String>?>()
+private fun goldenFile(name: String): File = File(GOLDEN_DIRECTORY, "$name.txt")
 
-/** Runs [block] and returns the names of the scenarios it defines, without running them. */
-internal fun collectScenarioNames(block: () -> Unit): List<String> {
-  val names = mutableListOf<String>()
-  collectedScenarioNames.set(names)
-  try {
-    block()
-  } finally {
-    collectedScenarioNames.remove()
+/** A transcript in a golden file: its [lines], and the [apiLevels] whose devices it describes. */
+internal class GoldenTranscript(val apiLevels: IntRange, val lines: List<String>)
+
+/**
+ * The transcripts in the golden file named [name]: one for every API level, or one for the API
+ * levels below 29 and one for API 29+.
+ */
+internal fun goldenTranscripts(name: String): List<GoldenTranscript> {
+  val lines = goldenFile(name).readLines()
+  val below29 = lines.indexOf(BELOW_API_29_HEADING)
+  val from29 = lines.indexOf(API_29_HEADING)
+  if (below29 == -1 && from29 == -1) {
+    return listOf(GoldenTranscript(1..Int.MAX_VALUE, lines))
   }
-  return names
+  return listOf(
+    GoldenTranscript(1 until Build.VERSION_CODES.Q, lines.subList(below29 + 1, from29)),
+    GoldenTranscript(Build.VERSION_CODES.Q..Int.MAX_VALUE, lines.subList(from29 + 1, lines.size)),
+  )
 }
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
@@ -118,24 +175,25 @@ private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav root events run against a [NavEventSource].
+ * A sequence of Activity, Fragment, and nav effect events run against a [NavStatePipeline].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
- * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
- * pause its Fragments), so a scenario states the order in which Android dispatches them, and the
- * transcript shows it. Where an Activity step fires both an `ActivityLifecycleCallbacks` call and a
- * lifecycle event, it fires them in the order the package README's "Android ordering assumptions"
- * describe.
+ * effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't pause its
+ * Fragments), so a scenario states the order in which Android dispatches them, and the transcript
+ * shows it. Where an Activity step fires both an `ActivityLifecycleCallbacks` call and a lifecycle
+ * event, it fires them in the order the package README's "Android ordering assumptions" describe.
  *
  * Activity steps fire only the callbacks Android fires at [apiLevel], which [NavActivityWatcher]
- * also relies on. Below API 29, the [NavEventSource] hears of an Activity's creation from
+ * also relies on. Below API 29, the [NavStatePipeline] hears of an Activity's creation from
  * `onActivityCreated` and its destruction from `onActivityDestroyed`; on API 29+, from
  * `onActivityPreCreated` and `onActivityPostDestroyed`.
  *
  * Destroying an Activity also destroys the Fragments it still hosts, as `FragmentActivity` does:
- * after `onActivityDestroyed` and before `onActivityPostDestroyed`, most recently created first. So
- * below API 29, the [NavEventSource] hears of the Activity's destruction before its Fragments', and
- * on API 29+, after.
+ * after `onActivityDestroyed` and before `onActivityPostDestroyed`. DialogFragments are destroyed
+ * first, then the other Fragments, each in creation order: `FragmentManager` destroys a Fragment in
+ * a container only once it has gone through all Fragments and completed their exit effects. So
+ * below API 29, the [NavStatePipeline] hears of the Activity's destruction before its Fragments',
+ * and on API 29+, after.
  */
 internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
@@ -163,23 +221,32 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val eventSource =
-    NavEventSource(
+  private val pipeline =
+    NavStatePipeline(
       apiLevel = apiLevel,
       decisionLog = { line ->
         val logged = line()
-        // The publisher indents its decisions under the event they respond to.
-        lines += if (logged.startsWith(CHANGE_LINE_PREFIX)) "    $logged" else "    saw $logged"
+        // A change line begins with CHANGE_LINE_PREFIX, which nests it under its event line.
+        lines +=
+          if (logged.startsWith(CHANGE_LINE_PREFIX)) {
+            "$TRANSCRIPT_CHANGE_LINE_INDENT$logged"
+          } else {
+            "$TRANSCRIPT_EVENT_LINE_PREFIX$logged"
+          }
       },
     )
 
   private val application = mock<Application>()
   private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
 
-  /** Labels of the nav roots whose nav state is published, in publication order. */
+  /** Labels of the nav effects whose nav state is published, in publication order. */
   private val published = linkedSetOf<String>()
 
-  private val registrationsByName = mutableMapOf<String, Int>()
+  /** The lifecycles of the owners of nav effects so far, by [NavEffectOwner.name]. */
+  private val ownersByName = mutableMapOf<String, MutableSet<Lifecycle>>()
+
+  /** The number of nav effects so far of each owner, by the owner's lifecycle. */
+  private val effectCounts = mutableMapOf<Lifecycle, Int>()
   private var lastState = describeState()
 
   init {
@@ -227,8 +294,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
 
-    /** Whether this handle's content is in a dialog window above [activity]'s own window. */
-    open val isInDialogWindow: Boolean = false
+    /** This handle, as the owner of a nav effect that [compose] returns. */
+    protected abstract fun navEffectOwner(): NavEffectOwner
 
     open fun create() = move("creates", CREATED)
 
@@ -244,28 +311,29 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     /**
      * Composes this handle's content, whose `SentryNavEffect` first shows [destination], and
-     * returns its nav root.
+     * returns its nav effect.
      *
      * Models how Compose composes content into a window: the composition observes this handle's
      * lifecycle and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's added.
-     * The effect therefore attaches, and applies its first back stack update, while that ON_CREATE
-     * is being dispatched, and `LifecycleRegistry` replays later events to the [NavEventSource]
-     * only after it returns. Content composed before its lifecycle is created composes on
-     * ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the effect.
+     * The nav effect therefore attaches, and applies its first back stack update, while that
+     * ON_CREATE is being dispatched, and `LifecycleRegistry` replays later events to the
+     * [NavStatePipeline] only after that dispatch returns. Content composed before its lifecycle is
+     * created composes on ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the
+     * nav effect.
      */
-    fun compose(destination: String): NavRoot {
-      val root = NavRoot(name, lifecycle, activity, isInDialogWindow)
+    fun compose(destination: String): NavEffect {
+      val effect = NavEffect(navEffectOwner())
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
-          Lifecycle.Event.ON_CREATE -> root.attach()
-          Lifecycle.Event.ON_DESTROY -> root.dispose()
+          Lifecycle.Event.ON_CREATE -> effect.attach()
+          Lifecycle.Event.ON_DESTROY -> effect.dispose()
           else -> Unit
         }
       }
       step("$name's content composes, showing $destination") {
         lifecycle.addObserver(composition)
       }
-      return root
+      return effect
     }
 
     /**
@@ -279,22 +347,27 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   }
 
   /**
-   * An Activity whose `ActivityLifecycleCallbacks` reach the [NavEventSource]'s
+   * An Activity whose `ActivityLifecycleCallbacks` reach the [NavStatePipeline]'s
    * [NavActivityWatcher].
    */
   inner class ActivityHandle(type: KClass<out ScenarioActivity>) :
     LifecycleHandle(type.java.simpleName) {
 
-    private val owner: ScenarioActivity = Mockito.mock(type.java)
+    override val activity: ScenarioActivity = Mockito.mock(type.java)
 
-    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(owner)
-
-    override val activity: Activity = owner
+    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(activity)
 
     init {
-      whenever(owner.application).thenReturn(application)
-      whenever(owner.lifecycle).thenReturn(lifecycle)
+      whenever(activity.application).thenReturn(application)
+      whenever(activity.lifecycle).thenReturn(lifecycle)
     }
+
+    /**
+     * An owner named by [NavEffectOwner]'s secondary constructor, as the owner of an Activity's
+     * `SentryNavEffect` is.
+     */
+    override fun navEffectOwner(): NavEffectOwner =
+      NavEffectOwner(lifecycleOwner = activity, hostActivity = activity)
 
     /** Pre-created (API 29+) and created callbacks, then ON_CREATE. */
     override fun create() =
@@ -325,7 +398,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         lifecycle.currentState = DESTROYED
         callbacks.toList().forEach { it.onActivityDestroyed(activity) }
         fragments
-          .asReversed()
+          // Stable, so that the Fragments of each kind stay in creation order.
+          .sortedByDescending { it.isInDialogWindow }
           .filter { it.lifecycle.currentState.isAtLeast(CREATED) }
           .forEach { it.lifecycle.currentState = DESTROYED }
         if (isApi29OrAbove) {
@@ -348,65 +422,75 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   inner class FragmentHandle(
     name: String,
     host: ActivityHandle,
-    override val isInDialogWindow: Boolean = false,
+    /** Whether this Fragment's content is in a dialog window above [activity]'s own window. */
+    val isInDialogWindow: Boolean = false,
   ) : LifecycleHandle(name) {
 
-    private val owner =
+    /**
+     * The `LifecycleOwner` of this Fragment's view, kept here because [lifecycle] holds it weakly.
+     */
+    private val viewLifecycleOwner =
       object : LifecycleOwner {
         override val lifecycle: Lifecycle
           get() = this@FragmentHandle.lifecycle
       }
 
-    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(owner)
+    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(viewLifecycleOwner)
 
     override val activity: Activity = host.activity
+
+    /**
+     * An owner named after this Fragment, e.g., `PickerDialog`, so that a transcript tells the
+     * scenario's Fragments apart. [NavEffectOwner]'s secondary constructor would name each Fragment
+     * `Fragment` or `Dialog`.
+     */
+    override fun navEffectOwner(): NavEffectOwner =
+      NavEffectOwner(name, lifecycle, activity, isInDialogWindow)
   }
 
-  /** A nav root and the `SentryNavEffect` in its content, which records its navigation. */
-  inner class NavRoot(
-    private val name: String,
-    private val lifecycle: Lifecycle,
-    private val activity: Activity,
-    private val isInDialogWindow: Boolean,
-  ) {
+  /** A nav effect, which records the navigation of the content that calls it. */
+  inner class NavEffect(private val owner: NavEffectOwner) {
 
+    /** The nav effect's label in the decision log, e.g., `HomeActivity#1 effect`. */
     val label: String
 
-    private var registration: NavRootRegistration? = null
+    private var registration: NavEffectRegistration? = null
 
     init {
-      val number = (registrationsByName[name] ?: 0) + 1
-      registrationsByName[name] = number
-      label = "$name#$number"
+      val owners = ownersByName.getOrPut(owner.name) { linkedSetOf() }
+      owners += owner.lifecycle
+      val effectCount = (effectCounts[owner.lifecycle] ?: 0) + 1
+      effectCounts[owner.lifecycle] = effectCount
+
+      val ownerName = "${owner.name}#${owners.indexOf(owner.lifecycle) + 1}"
+      label = if (effectCount == 1) "$ownerName effect" else "$ownerName effect $effectCount"
     }
 
     /**
-     * Attaches the effect and applies its first back stack update, as its first composition does.
+     * Attaches the nav effect and applies its first back stack update, as its first composition
+     * does.
      */
     fun attach() {
-      registration =
-        eventSource.register(
-          scopes,
-          NavRootInfo(lifecycle, activity, isInDialogWindow, name),
-          RecordedNavState(label),
-        )
+      registration = pipeline.register(scopes, owner, RecordedNavState(label))
       registration?.onBackStackUpdate()
     }
 
-    /** A back stack update, as the effect applies one when the app navigates. */
+    /** A back stack update, as the nav effect applies one when the app navigates. */
     fun navigate(destination: String) =
       step("$label navigates to $destination") { registration?.onBackStackUpdate() }
 
-    /** Removes the effect from the composition while its host stays, e.g., behind a condition. */
-    fun leave() = step("$label's effect leaves the composition") { dispose() }
+    /**
+     * Removes the nav effect from the composition while its owner stays, e.g., behind a condition.
+     */
+    fun leave() = step("$label leaves the composition") { dispose() }
 
-    /** Disposes the effect, as disposing its composition does. */
+    /** Disposes the nav effect, as disposing its composition does. */
     fun dispose() {
       registration?.dispose()
     }
   }
 
-  /** Tracks which nav roots' nav state is published. */
+  /** Tracks which nav effects' nav state is published. */
   private inner class RecordedNavState(private val label: String) : IStagedNavState {
 
     override fun publishTo(scope: IScope) {
@@ -432,9 +516,14 @@ internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
     get() = error("Stubbed by NavStatePublishingScenario")
 }
 
+// The device check app (sentry-android-integration-tests/nav3-device-check-app) has an Activity
+// with each of these names, so that a device's decision log names Activities as the transcripts do.
+
 internal class HomeActivity : ScenarioActivity()
 
 internal class DetailActivity : ScenarioActivity()
+
+internal class TranslucentDetailActivity : ScenarioActivity()
 
 internal class SettingsActivity : ScenarioActivity()
 

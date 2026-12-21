@@ -23,11 +23,11 @@ class NavScopesIntegrationTest {
     val fixture = Fixture.create()
     val incumbentOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
     val incumbent = fixture.navScopes()
-    incumbent.attach(NavRootInfo(incumbentOwner.lifecycle, activity = null))
+    incumbent.attach(NavEffectOwner(incumbentOwner, hostActivity = null))
     incumbent.onBackStackUpdate()
     val incomingOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
     val incoming = fixture.navScopes()
-    incoming.attach(NavRootInfo(incomingOwner.lifecycle, activity = null))
+    incoming.attach(NavEffectOwner(incomingOwner, hostActivity = null))
     incoming.onBackStackUpdate()
     val contextBeforeResume = fixture.scope.propagationContext
     val contextsAtSampling = mutableListOf<PropagationContext>()
@@ -35,6 +35,7 @@ class NavScopesIntegrationTest {
       contextsAtSampling += fixture.scope.propagationContext
       1.0
     }
+
     incoming.configureScope {
       it.startNavTransaction(
         NavTransactionRequest(
@@ -52,6 +53,7 @@ class NavScopesIntegrationTest {
     assertThat(contextsAtSampling.single()).isNotSameInstanceAs(contextBeforeResume)
     assertThat(contextsAtSampling.single()).isSameInstanceAs(fixture.scope.propagationContext)
     assertThat(fixture.scope.transaction?.name).isEqualTo("/Checkout")
+
     incoming.dispose()
     incumbent.dispose()
   }
@@ -69,7 +71,7 @@ class NavScopesIntegrationTest {
       }
     val scope = Scope(options)
     private val scopes = Scopes(scope, Scope(options), Scope(options), "navigation sampling test")
-    private val eventSource = NavEventSource()
+    private val pipeline = NavStatePipeline()
 
     init {
       val client = mock<ISentryClient>()
@@ -77,7 +79,7 @@ class NavScopesIntegrationTest {
       scopes.bindClient(client)
     }
 
-    fun navScopes(): NavScopes = NavScopes(scopes, eventSource)
+    fun navScopes(): NavScopes = NavScopes(scopes, pipeline)
 
     companion object {
       fun create(): Fixture = Fixture()

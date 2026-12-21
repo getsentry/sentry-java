@@ -1,4 +1,5 @@
-# The host Activity of a Fragment with a nav root is destroyed and recreated, e.g., on a configuration change. The Activity is destroyed before its Fragment, so below API 29 the publisher hears of it while the Fragment's nav root is still published.
+# The host Activity of a Fragment with a nav effect is destroyed and recreated, e.g., on a configuration change. The Activity is destroyed before its Fragment, so below API 29 the nav state pipeline hears of the Activity's destruction while the Fragment's nav effect is still published.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 
 ## Below API 29
 
@@ -9,42 +10,42 @@
 ▶ Android starts ListFragment
 ▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
-    saw ListFragment#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw ListFragment#1 updates its back stack; selected: ListFragment#1 in HomeActivity
-      publish ListFragment#1
-    saw ListFragment#1 created; selected: ListFragment#1 in HomeActivity
-    saw ListFragment#1 started; selected: ListFragment#1 in HomeActivity
-    saw ListFragment#1 resumed; selected: ListFragment#1 in HomeActivity
-    = published: ListFragment#1
+    saw ListFragment#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw ListFragment#1 effect updates its back stack; selected: ListFragment#1 effect in HomeActivity
+      publish ListFragment#1 effect
+    saw ListFragment#1 created; selected: ListFragment#1 effect in HomeActivity
+    saw ListFragment#1 started; selected: ListFragment#1 effect in HomeActivity
+    saw ListFragment#1 resumed; selected: ListFragment#1 effect in HomeActivity
+    = published: ListFragment#1 effect
 ▶ Android pauses HomeActivity
-    saw HomeActivity paused; selected: ListFragment#1 in HomeActivity
+    saw HomeActivity paused; selected: ListFragment#1 effect in HomeActivity
 ▶ Android pauses ListFragment
-    saw ListFragment#1 paused; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 paused; selected: ListFragment#1 effect in HomeActivity
 ▶ Android stops HomeActivity
 ▶ Android stops ListFragment
-    saw ListFragment#1 stopped; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 stopped; selected: ListFragment#1 effect in HomeActivity
 ▶ Android destroys HomeActivity
-    saw HomeActivity destroying; selected: no nav root in no Activity
-      unpublish ListFragment#1
-    saw HomeActivity destroyed; selected: no nav root in no Activity
-    saw ListFragment#1 left; selected: no nav root in no Activity
+    saw HomeActivity destroying; selected: no nav effect in no Activity
+      unpublish ListFragment#1 effect
+    saw HomeActivity destroyed; selected: no nav effect in no Activity
+    saw ListFragment#1 effect unregistered; selected: no nav effect in no Activity
     = published: none
 ▶ Android creates HomeActivity
-    saw HomeActivity created; selected: no nav root in HomeActivity
+    saw HomeActivity created; selected: no nav effect in HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed; selected: no nav root in HomeActivity
+    saw HomeActivity resumed; selected: no nav effect in HomeActivity
 ▶ Android creates ListFragment
 ▶ Android starts ListFragment
 ▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
-    saw ListFragment#2 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw ListFragment#2 updates its back stack; selected: ListFragment#2 in HomeActivity
-      publish ListFragment#2
-    saw ListFragment#2 created; selected: ListFragment#2 in HomeActivity
-    saw ListFragment#2 started; selected: ListFragment#2 in HomeActivity
-    saw ListFragment#2 resumed; selected: ListFragment#2 in HomeActivity
-    = published: ListFragment#2
+    saw ListFragment#2 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw ListFragment#2 effect updates its back stack; selected: ListFragment#2 effect in HomeActivity
+      publish ListFragment#2 effect
+    saw ListFragment#2 created; selected: ListFragment#2 effect in HomeActivity
+    saw ListFragment#2 started; selected: ListFragment#2 effect in HomeActivity
+    saw ListFragment#2 resumed; selected: ListFragment#2 effect in HomeActivity
+    = published: ListFragment#2 effect
 
 ## API 29+
 
@@ -55,39 +56,39 @@
 ▶ Android starts ListFragment
 ▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
-    saw ListFragment#1 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw ListFragment#1 updates its back stack; selected: ListFragment#1 in HomeActivity
-      publish ListFragment#1
-    saw ListFragment#1 created; selected: ListFragment#1 in HomeActivity
-    saw ListFragment#1 started; selected: ListFragment#1 in HomeActivity
-    saw ListFragment#1 resumed; selected: ListFragment#1 in HomeActivity
-    = published: ListFragment#1
+    saw ListFragment#1 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw ListFragment#1 effect updates its back stack; selected: ListFragment#1 effect in HomeActivity
+      publish ListFragment#1 effect
+    saw ListFragment#1 created; selected: ListFragment#1 effect in HomeActivity
+    saw ListFragment#1 started; selected: ListFragment#1 effect in HomeActivity
+    saw ListFragment#1 resumed; selected: ListFragment#1 effect in HomeActivity
+    = published: ListFragment#1 effect
 ▶ Android pauses HomeActivity
-    saw HomeActivity paused; selected: ListFragment#1 in HomeActivity
+    saw HomeActivity paused; selected: ListFragment#1 effect in HomeActivity
 ▶ Android pauses ListFragment
-    saw ListFragment#1 paused; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 paused; selected: ListFragment#1 effect in HomeActivity
 ▶ Android stops HomeActivity
 ▶ Android stops ListFragment
-    saw ListFragment#1 stopped; selected: ListFragment#1 in HomeActivity
+    saw ListFragment#1 stopped; selected: ListFragment#1 effect in HomeActivity
 ▶ Android destroys HomeActivity
-    saw HomeActivity destroying; selected: no nav root in no Activity
-      unpublish ListFragment#1
-    saw ListFragment#1 left; selected: no nav root in no Activity
-    saw HomeActivity destroyed; selected: no nav root in no Activity
+    saw HomeActivity destroying; selected: no nav effect in no Activity
+      unpublish ListFragment#1 effect
+    saw ListFragment#1 effect unregistered; selected: no nav effect in no Activity
+    saw HomeActivity destroyed; selected: no nav effect in no Activity
     = published: none
 ▶ Android creates HomeActivity
-    saw HomeActivity created; selected: no nav root in HomeActivity
+    saw HomeActivity created; selected: no nav effect in HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
-    saw HomeActivity resumed; selected: no nav root in HomeActivity
+    saw HomeActivity resumed; selected: no nav effect in HomeActivity
 ▶ Android creates ListFragment
 ▶ Android starts ListFragment
 ▶ Android resumes ListFragment
 ▶ ListFragment's content composes, showing List
-    saw ListFragment#2 registered (RESUMED, in HomeActivity); selected: no nav root in HomeActivity
-    saw ListFragment#2 updates its back stack; selected: ListFragment#2 in HomeActivity
-      publish ListFragment#2
-    saw ListFragment#2 created; selected: ListFragment#2 in HomeActivity
-    saw ListFragment#2 started; selected: ListFragment#2 in HomeActivity
-    saw ListFragment#2 resumed; selected: ListFragment#2 in HomeActivity
-    = published: ListFragment#2
+    saw ListFragment#2 effect registered (owner RESUMED, in HomeActivity); selected: no nav effect in HomeActivity
+    saw ListFragment#2 effect updates its back stack; selected: ListFragment#2 effect in HomeActivity
+      publish ListFragment#2 effect
+    saw ListFragment#2 created; selected: ListFragment#2 effect in HomeActivity
+    saw ListFragment#2 started; selected: ListFragment#2 effect in HomeActivity
+    saw ListFragment#2 resumed; selected: ListFragment#2 effect in HomeActivity
+    = published: ListFragment#2 effect

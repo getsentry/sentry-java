@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application
+    android:label="Nav3 device check"
+    android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+
+    <!-- The host doesn't exist: the device checks read logcat and need no event to be sent. -->
+    <meta-data android:name="io.sentry.dsn" android:value="https://key@localhost/1" />
+    <!-- With the default diagnostic level, DEBUG, the decision log reaches logcat. -->
+    <meta-data android:name="io.sentry.debug" android:value="true" />
+    <meta-data android:name="io.sentry.traces.sample-rate" android:value="1.0" />
+
+    <!-- The device check script starts a scenario's first Activity with `am start`, so the
+         Activities that a scenario starts in are exported. -->
+    <activity android:name=".HomeActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".SettingsActivity" android:exported="true" />
+    <activity android:name=".PagerActivity" android:exported="true" />
+    <activity android:name=".DetailActivity" android:exported="false" />
+    <!-- A see-through window, so that the Activity beneath stays visible: it pauses but doesn't
+         stop. -->
+    <activity
+      android:name=".TranslucentDetailActivity"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+  </application>
+</manifest>
