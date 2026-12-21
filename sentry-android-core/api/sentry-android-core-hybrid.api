@@ -36,6 +36,11 @@ public final class io/sentry/android/core/AppState : io/sentry/android/core/AppS
 	public fun unregisterLifecycleObserver ()V
 }
 
+public abstract interface class io/sentry/android/core/AppState$AppStateListener {
+	public abstract fun onBackground ()V
+	public abstract fun onForeground ()V
+}
+
 public final class io/sentry/android/core/ApplicationNotResponding : java/lang/RuntimeException {
 	public fun <init> (Ljava/lang/String;)V
 	public fun getThread ()Ljava/lang/Thread;
@@ -118,6 +123,10 @@ public final class io/sentry/android/core/SentryShakeDetector : android/hardware
 	public fun onSensorChanged (Landroid/hardware/SensorEvent;)V
 	public fun start (Landroid/content/Context;Lio/sentry/android/core/SentryShakeDetector$Listener;)V
 	public fun stop ()V
+}
+
+public abstract interface class io/sentry/android/core/SentryShakeDetector$Listener {
+	public abstract fun onShake ()V
 }
 
 public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable {
@@ -209,6 +218,10 @@ public final class io/sentry/android/core/internal/util/SentryFrameMetricsCollec
 	public fun prepare ()V
 	public fun startCollection (Lio/sentry/android/core/internal/util/SentryFrameMetricsCollector$FrameMetricsCollectorListener;)Ljava/lang/String;
 	public fun stopCollection (Ljava/lang/String;)V
+}
+
+public abstract interface class io/sentry/android/core/internal/util/SentryFrameMetricsCollector$FrameMetricsCollectorListener {
+	public abstract fun onFrameMetricCollected (JJJJZZF)V
 }
 
 public final class io/sentry/android/core/performance/ActivityLifecycleTimeSpan : java/lang/Comparable {
