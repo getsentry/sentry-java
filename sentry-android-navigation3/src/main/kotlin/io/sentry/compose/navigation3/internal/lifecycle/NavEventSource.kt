@@ -25,6 +25,9 @@ import java.util.WeakHashMap
  * root is the only root authorized to publish its nav data to the Android SDK's globally shared
  * [IScope]. All other roots must stage their data until they're selected.
  *
+ * Note: This class also manages the nav state publishing pipeline described below. Doing so here
+ * lets us avoid some callback boilerplate. Change that going forward as needed.
+ *
  * **The nav state publishing system**
  *
  * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only

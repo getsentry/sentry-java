@@ -98,7 +98,8 @@ internal class DefaultNavRootDecisionLog(
   /**
    * Returns the SDK's current options.
    *
-   * Called for each line to ensure the most recent options are used (e.g., after re-invoking `Sentry.init`).
+   * Called for each line to ensure the most recent options are used (e.g., after re-invoking
+   * `Sentry.init`).
    */
   private val options: () -> SentryOptions = { ScopesAdapter.getInstance().options },
 ) : NavRootDecisionLog {
