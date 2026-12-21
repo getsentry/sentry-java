@@ -9,6 +9,10 @@
 
 ## 8.69.1
 
+### Improvements
+
+- Android: Reduce per-frame CPU and allocation overhead in frame metrics collection by replacing `ConcurrentSkipListSet` with ring buffers ([#6933](https://github.com/getsentry/sentry-java/pull/6933))
+
 ### Fixes
 
 - Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
