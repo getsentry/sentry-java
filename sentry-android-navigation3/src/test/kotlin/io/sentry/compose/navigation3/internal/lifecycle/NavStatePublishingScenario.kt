@@ -27,7 +27,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Runs [block] as a scenario against a new [NavRootPublisher] and checks its transcript against the
+ * Runs [block] as a scenario against a new [NavEventSource] and checks its transcript against the
  * golden file named [name].
  *
  * The transcript lists each step (`▶`). Under each step, it lists the lines the
@@ -118,7 +118,7 @@ private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav root events run against a [NavRootPublisher].
+ * A sequence of Activity, Fragment, and nav root events run against a [NavEventSource].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
  * root's effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't
@@ -127,15 +127,15 @@ private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
  * lifecycle event, it fires them in the order the package README's "Android ordering assumptions"
  * describe.
  *
- * Activity steps fire only the callbacks Android fires at [apiLevel], which the publisher also
- * relies on. Below API 29, the publisher hears of an Activity's creation from `onActivityCreated`
- * and its destruction from `onActivityDestroyed`; on API 29+, from `onActivityPreCreated` and
- * `onActivityPostDestroyed`.
+ * Activity steps fire only the callbacks Android fires at [apiLevel], which [NavActivityWatcher]
+ * also relies on. Below API 29, the [NavEventSource] hears of an Activity's creation from
+ * `onActivityCreated` and its destruction from `onActivityDestroyed`; on API 29+, from
+ * `onActivityPreCreated` and `onActivityPostDestroyed`.
  *
  * Destroying an Activity also destroys the Fragments it still hosts, as `FragmentActivity` does:
  * after `onActivityDestroyed` and before `onActivityPostDestroyed`, most recently created first. So
- * below API 29, the publisher hears of the Activity's destruction before its Fragments', and on API
- * 29+, after.
+ * below API 29, the [NavEventSource] hears of the Activity's destruction before its Fragments', and
+ * on API 29+, after.
  */
 internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
@@ -249,9 +249,9 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Models how Compose composes content into a window: the composition observes this handle's
      * lifecycle and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's added.
      * The effect therefore attaches, and applies its first back stack update, while that ON_CREATE
-     * is being dispatched, and `LifecycleRegistry` replays later events to the publisher only after
-     * it returns. Content composed before its lifecycle is created composes on ON_CREATE. The
-     * composition is disposed on ON_DESTROY, which disposes the effect.
+     * is being dispatched, and `LifecycleRegistry` replays later events to the [NavEventSource]
+     * only after it returns. Content composed before its lifecycle is created composes on
+     * ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the effect.
      */
     fun compose(destination: String): NavRoot {
       val root = NavRoot(name, lifecycle, activity, isInDialogWindow)
@@ -278,7 +278,10 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       }
   }
 
-  /** An Activity whose `ActivityLifecycleCallbacks` reach the publisher's [NavActivityWatcher]. */
+  /**
+   * An Activity whose `ActivityLifecycleCallbacks` reach the [NavEventSource]'s
+   * [NavActivityWatcher].
+   */
   inner class ActivityHandle(type: KClass<out ScenarioActivity>) :
     LifecycleHandle(type.java.simpleName) {
 

@@ -28,7 +28,7 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 > † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
 provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
 overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) look to
-`NavRootPublisher` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
+`NavRootSelector` like a nav root that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
 ## Publishing
 

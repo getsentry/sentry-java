@@ -32,6 +32,7 @@
 ### Behavioral Changes
 
 - Nav3: A `BackStackEntryMapper` that throws now records `"unknown_entry_reason": "mapping_failed"` instead of `"dropped_by_sentry": "mapping_failed"` in the entry's arguments ([#6801](https://github.com/getsentry/sentry-java/pull/6801))
+- Nav3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath
 - Nav3: `SentryNavOptions.maxCapturedBackStackEntries` is now capped at 25, and larger values are treated as 25 ([#6707](https://github.com/getsentry/sentry-java/pull/6707))
 
 ### Improvements
@@ -40,6 +41,8 @@
 
 ### Fixes
 
+- Nav3: In split screen, keep attributing events and transactions to the screen of a resumed Activity that calls `SentryNavEffect` when an Activity without a `SentryNavEffect` opens in the other pane
+- Nav3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can't be found from its `LocalContext` once the user moves to another Activity
 - Nav3: Attribute events and transactions to the `DialogFragment` on screen rather than the screen beneath it when both call `SentryNavEffect` and start together, e.g., after a configuration change or process death ([#6950](https://github.com/getsentry/sentry-java/pull/6950))
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
