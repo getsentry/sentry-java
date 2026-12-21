@@ -104,6 +104,9 @@ class DatabaseUtilsTest {
         "jdbc:hsqldb:file:D:\\db\\test" to "\\db\\test",
         "jdbc:sqlite:file:C:/db/app.db?key=secret" to "/db/app.db",
         "jdbc:derby:directory:C:/db/sample;create=true" to "/db/sample",
+        // as java.io.File.toURI() writes it
+        "jdbc:sqlite:file:/C:/db/app.db" to "/db/app.db",
+        "jdbc:h2:file:/C:/data/sample;AUTO_SERVER=TRUE" to "/data/sample",
         // a one-letter name is not a drive
         "jdbc:h2:mem:c" to "c",
       )
@@ -317,6 +320,23 @@ class DatabaseUtilsTest {
     cases.forEach { (url, dbName) ->
       assertWithMessage(url).that(DatabaseUtils.parse(url).dbName).isEqualTo(dbName)
     }
+  }
+
+  @Test
+  fun `gives no name for a tail without authority that is not a plain name`() {
+    // key-value URLs, as CData drivers use them, hold the password; the systems but PostgreSQL
+    // have no short form without host
+    val urls =
+      listOf(
+        "jdbc:mysql:Password=secret;User=admin;Server=db.example.com;Database=orders;",
+        "jdbc:mariadb:Password=secret;Server=localhost;",
+        "jdbc:mongo:Password=secret;Server=localhost;",
+        "jdbc:postgresql:User=admin;Password=secret;Server=db.example.com;Database=orders;",
+        "jdbc:postgresql:secret@host",
+        "jdbc:mysql:secret",
+      )
+
+    urls.forEach { url -> assertWithMessage(url).that(DatabaseUtils.parse(url).dbName).isNull() }
   }
 
   @Test

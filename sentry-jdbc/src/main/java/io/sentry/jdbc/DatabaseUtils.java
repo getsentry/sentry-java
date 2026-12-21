@@ -147,9 +147,16 @@ public final class DatabaseUtils {
         || "mysql".equalsIgnoreCase(dbSystem)
         || "postgresql".equalsIgnoreCase(dbSystem)
         || "mongo".equalsIgnoreCase(dbSystem)) {
-      // Read after the system, so a sub-protocol (mysql:loadbalance://host/db) is the URI's scheme
-      // and a short form without host (postgresql:db) is its path.
-      return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
+      // Read after the system, so a sub-protocol (mysql:loadbalance://host/db) is the URI's scheme.
+      // Without an authority the tail may be key-value properties (Password=...;Server=...), so
+      // it is no name, except for PostgreSQL's short form (postgresql:db).
+      if (authorityStart(url, afterSystem) >= 0) {
+        return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
+      }
+      if ("postgresql".equalsIgnoreCase(dbSystem)) {
+        return new DatabaseDetails(dbSystem, plainDbName(url, afterSystem));
+      }
+      return new DatabaseDetails(dbSystem, null);
     }
     if ("sqlserver".equalsIgnoreCase(dbSystem)) {
       final int index = indexOfIgnoreCase(url, SQLSERVER_DATABASE_NAME, start);
@@ -217,10 +224,15 @@ public final class DatabaseUtils {
     final int secondColon = url.indexOf(':', afterSystem);
     final boolean hasSecondPart = secondColon >= 0 && secondColon < propertiesStart;
     int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
-    // A Windows drive after a prefix (file:C:/data) is not the name: the path after it is, as for a
-    // URL without the prefix (C:/data).
+    // A Windows drive after a prefix (file:C:/data, or file:/C:/data as File.toURI() writes it) is
+    // not the name: the path after it is, as for a URL without the prefix (C:/data).
     if (hasSecondPart && isWindowsDrive(url, partStart)) {
       partStart += 2;
+    } else if (hasSecondPart
+        && partStart < url.length()
+        && url.charAt(partStart) == '/'
+        && isWindowsDrive(url, partStart + 1)) {
+      partStart += 3;
     }
     final int partEnd =
         hasSecondPart ? Math.min(indexOf(url, ':', partStart), propertiesStart) : propertiesStart;
@@ -376,6 +388,27 @@ public final class DatabaseUtils {
   private static @NotNull String lowercase(
       final @NotNull String url, final int start, final int end) {
     return url.substring(start, end).toLowerCase(Locale.ROOT);
+  }
+
+  /**
+   * The part of {@code url} from {@code from} up to a {@code ?} or {@code #}, lowercased, if it is
+   * a plain name of ASCII letters, digits, {@code _}, {@code .}, {@code $} and {@code -}; otherwise
+   * {@code null}. An allowlist, so that a tail of any other shape, such as connection properties
+   * with a password, gives no name.
+   */
+  private static @Nullable String plainDbName(final @NotNull String url, final int from) {
+    int end = from;
+    while (end < url.length()) {
+      final char c = url.charAt(end);
+      if (c == '?' || c == '#') {
+        break;
+      }
+      if (!isAsciiLetter(c) && !isAsciiDigit(c) && c != '_' && c != '.' && c != '$' && c != '-') {
+        return null;
+      }
+      end++;
+    }
+    return end == from ? null : lowercase(url, from, end);
   }
 
   /** Whether {@code url} has a drive such as {@code C:/} or {@code C:\} at {@code from}. */
