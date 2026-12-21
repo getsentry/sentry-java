@@ -77,7 +77,7 @@ internal class NavRootSelector(
       is NavEvent.RootResumed -> recordRootResumed(event.root)
       is NavEvent.RootPaused -> recordRootPaused(event.root, event.hasActivityPaused)
       is NavEvent.BackStackUpdated -> recordBackStackUpdated(event.root)
-      is NavEvent.RootRemoved -> recordRootRemoved(event.root, event.isActivityUnknown)
+      is NavEvent.RootRemoved -> recordRootRemoved(event.root)
       // ActivityDestroying already recorded the destruction. The destroyed Activity's `ui.load`
       // transaction may have blocked a nav transaction, which concerns only the publisher.
       is NavEvent.ActivityDestroyed -> Unit
@@ -154,9 +154,9 @@ internal class NavRootSelector(
     }
   }
 
-  private fun recordRootRemoved(root: TrackedNavRoot, isActivityUnknown: Boolean) {
+  private fun recordRootRemoved(root: TrackedNavRoot) {
     root.activity.roots -= root
-    if (isActivityUnknown) {
+    if (root.isActivityUnknown) {
       recordActivityDestroyed(root.activity)
     }
   }
@@ -186,7 +186,11 @@ internal class NavRootSelector(
     resumedActivities.asReversed().ifEmpty { listOfNotNull(lastActivity) }
 }
 
-/** An Activity as [NavRootSelector] sees it. */
+/**
+ * An Activity as [NavRootSelector] sees it.
+ *
+ * Only [NavRootSelector] may write [roots].
+ */
 internal class TrackedActivity(
   /**
    * Builds the Activity's name in the [NavRootDecisionLog], e.g., HomeActivity. Called only when a
@@ -212,7 +216,11 @@ internal class TrackedActivity(
   override fun toString(): String = name()
 }
 
-/** A [nav root][NavRootInfo] as [NavRootSelector] sees it. */
+/**
+ * A [nav root][NavRootInfo] as [NavRootSelector] sees it.
+ *
+ * Only [NavRootSelector] may write [isResumed], [isReady], and [arrival].
+ */
 internal class TrackedNavRoot(
   /**
    * Builds the nav root's name in the [NavRootDecisionLog], e.g., HomeFragment#2. Called only when
@@ -233,6 +241,11 @@ internal class TrackedNavRoot(
    * `DialogFragment`'s content is.
    */
   val isInDialogWindow: Boolean = false,
+  /**
+   * Whether the nav root's Activity is unknown. If it is, [activity] will be a stand-in that only
+   * this nav root belongs to, and the nav root's lifecycle stands in for the Activity's.
+   */
+  val isActivityUnknown: Boolean = false,
 ) {
 
   var isResumed: Boolean = false

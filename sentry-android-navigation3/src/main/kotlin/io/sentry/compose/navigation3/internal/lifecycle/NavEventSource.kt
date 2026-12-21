@@ -178,6 +178,7 @@ internal class NavEventSource(
             ?: TrackedActivity { "the unknown Activity of $name#$number" },
         isActivity = isActivity,
         isInDialogWindow = rootInfo.isInDialogWindow,
+        isActivityUnknown = activity == null,
       )
 
     // Only report the nav root once addObserver() succeeds, so that if addObserver() throws the
@@ -232,8 +233,6 @@ internal class NavEventSource(
      */
     var isObserving = false
 
-    private val isActivityUnknown = activity == null
-
     /** Weak, as this registration may outlive the Activity if disposing it fails. */
     private val activityLifecycleOwner = WeakReference(activity as? LifecycleOwner)
 
@@ -278,7 +277,7 @@ internal class NavEventSource(
      */
     private fun hasActivityPaused(): Boolean {
       val state = activityLifecycleOwner.get()?.lifecycle?.currentState
-      return isActivityUnknown || (state != null && state != Lifecycle.State.RESUMED)
+      return root.isActivityUnknown || (state != null && state != Lifecycle.State.RESUMED)
     }
 
     override fun onBackStackUpdate() {
@@ -293,7 +292,7 @@ internal class NavEventSource(
       }
       isDisposed = true
       lifecycle.removeObserver(this)
-      send(NavEvent.RootRemoved(root, isActivityUnknown))
+      send(NavEvent.RootRemoved(root))
     }
   }
 }

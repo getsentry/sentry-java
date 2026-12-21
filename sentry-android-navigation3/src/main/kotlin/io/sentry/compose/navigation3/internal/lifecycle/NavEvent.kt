@@ -117,11 +117,7 @@ internal sealed interface NavEvent {
     override fun toString(): String = "$root updates its back stack"
   }
 
-  class RootRemoved(
-    val root: TrackedNavRoot,
-    /** Whether [root]'s Activity is unknown. */
-    val isActivityUnknown: Boolean,
-  ) : NavEvent {
+  class RootRemoved(val root: TrackedNavRoot) : NavEvent {
     override fun toString(): String = "$root left"
   }
 }

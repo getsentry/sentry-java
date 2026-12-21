@@ -118,7 +118,7 @@ class NavRootPublisherTest {
     fixture.add(homeRoot, selected = homeRoot, unpublishThrows = true)
     fixture.publisher.handle(NavEvent.BackStackUpdated(homeRoot), homeRoot)
 
-    fixture.publisher.handle(NavEvent.RootRemoved(homeRoot, isActivityUnknown = false), null)
+    fixture.publisher.handle(NavEvent.RootRemoved(homeRoot), null)
 
     assertThat(fixture.calls)
       .containsExactly("publish home#1", "unpublish home#1", "unregister home#1")

@@ -196,10 +196,10 @@ class NavRootSelectorTest {
   @Test
   fun `an unknown activity is no longer selected once its nav root is removed`() {
     val unknown = TrackedActivity { "the unknown Activity of root#1" }
-    val root = root(unknown, isActivity = true)
+    val root = root(unknown, isActivity = true, isActivityUnknown = true)
     selector.onRootPaused(root, hasActivityPaused = true)
 
-    selector.onRootRemoved(root, isActivityUnknown = true)
+    selector.onRootRemoved(root)
 
     assertThat(selector.selectedActivity).isNull()
   }
@@ -325,9 +325,10 @@ class NavRootSelectorTest {
     activity: TrackedActivity,
     isActivity: Boolean = false,
     isInDialogWindow: Boolean = false,
+    isActivityUnknown: Boolean = false,
     isResumed: Boolean = true,
   ): TrackedNavRoot =
-    TrackedNavRoot({ "root" }, activity, isActivity, isInDialogWindow).also {
+    TrackedNavRoot({ "root" }, activity, isActivity, isInDialogWindow, isActivityUnknown).also {
       selector.onRootAdded(it)
       if (isResumed) {
         selector.onRootResumed(it)
@@ -370,21 +371,23 @@ class NavRootSelectorTest {
         else -> {
           val removed = checkNotNull(root)
           removedRoots += removed
-          NavEvent.RootRemoved(removed, isActivityUnknown = random.nextBoolean())
+          NavEvent.RootRemoved(removed)
         }
       }
     }
 
     private fun addRoot(): NavEvent.RootAdded {
+      val isActivityUnknown = random.nextInt(4) == 0
       val activity =
-        if (random.nextInt(4) == 0) TrackedActivity { "unknown Activity" } else randomActivity()
+        if (isActivityUnknown) TrackedActivity { "unknown Activity" } else randomActivity()
       val name = "root${addedRoots.size + 1}"
       val root =
         TrackedNavRoot(
           name = { name },
           activity = activity,
-          isActivity = random.nextBoolean(),
+          isActivity = isActivityUnknown || random.nextBoolean(),
           isInDialogWindow = random.nextInt(4) == 0,
+          isActivityUnknown = isActivityUnknown,
         )
       addedRoots += root
       return NavEvent.RootAdded(
@@ -447,10 +450,7 @@ private fun NavRootSelector.onRootPaused(root: TrackedNavRoot, hasActivityPaused
 private fun NavRootSelector.onRootReady(root: TrackedNavRoot) =
   handle(NavEvent.BackStackUpdated(root))
 
-private fun NavRootSelector.onRootRemoved(
-  root: TrackedNavRoot,
-  isActivityUnknown: Boolean = false,
-) = handle(NavEvent.RootRemoved(root, isActivityUnknown))
+private fun NavRootSelector.onRootRemoved(root: TrackedNavRoot) = handle(NavEvent.RootRemoved(root))
 
 private object NoOpStagedNavState : IStagedNavState {
   override fun publishTo(scope: IScope) = Unit
