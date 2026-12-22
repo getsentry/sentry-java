@@ -984,7 +984,7 @@ final class ManifestMetadataReader {
     final @Nullable List<String> bodyTypes =
         readList(metadata, logger, DATA_COLLECTION_HTTP_BODIES);
     if (bodyTypes == null || (bodyTypes.size() == 1 && bodyTypes.get(0).isEmpty())) {
-      return Collections.emptySet();
+      return EnumSet.noneOf(HttpBodyType.class);
     }
 
     final @NotNull Set<HttpBodyType> result = EnumSet.noneOf(HttpBodyType.class);

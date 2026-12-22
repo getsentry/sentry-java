@@ -45,10 +45,7 @@ public final class SentryKafkaConsumerBeanPostProcessor
   @SuppressWarnings("unchecked")
   public @NotNull Object postProcessAfterInitialization(
       final @NotNull Object bean, final @NotNull String beanName) throws BeansException {
-    if (bean instanceof AbstractKafkaListenerContainerFactory) {
-      final @NotNull AbstractKafkaListenerContainerFactory<?, ?, ?> factory =
-          (AbstractKafkaListenerContainerFactory<?, ?, ?>) bean;
-
+    if (bean instanceof AbstractKafkaListenerContainerFactory<?, ?, ?> factory) {
       final @Nullable RecordInterceptor<?, ?> existing;
       try {
         existing = getExistingInterceptor(factory);
