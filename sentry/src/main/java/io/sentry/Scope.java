@@ -415,6 +415,13 @@ public final class Scope implements IScope {
     // The trace can outlive the replay, and its baggage is frozen once the trace has been used.
     withPropagationContext(
         propagationContext -> propagationContext.getBaggage().forceSetReplayId(replayId));
+    final @Nullable ITransaction currentTransaction = transaction;
+    if (currentTransaction != null) {
+      final @Nullable Baggage baggage = currentTransaction.getSpanContext().getBaggage();
+      if (baggage != null) {
+        baggage.forceSetReplayId(replayId);
+      }
+    }
 
     for (final IScopeObserver observer : options.getScopeObservers()) {
       observer.setReplayId(replayId);

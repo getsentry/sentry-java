@@ -1402,7 +1402,7 @@ class ScopeTest {
 
     scope.replayId = SentryId.EMPTY_ID
 
-    assertNull(scope.propagationContext.traceContext()!!.replayId)
+    assertThat(scope.propagationContext.traceContext()!!.replayId).isNull()
   }
 
   @Test
@@ -1412,7 +1412,7 @@ class ScopeTest {
 
     scope.replayId = newReplayId
 
-    assertEquals(newReplayId, scope.propagationContext.traceContext()!!.replayId)
+    assertThat(scope.propagationContext.traceContext()!!.replayId).isEqualTo(newReplayId)
   }
 
   @Test
@@ -1422,7 +1422,7 @@ class ScopeTest {
 
     scope.replayId = replayId
 
-    assertEquals(replayId, scope.propagationContext.traceContext()!!.replayId)
+    assertThat(scope.propagationContext.traceContext()!!.replayId).isEqualTo(replayId)
   }
 
   private fun scopeWithFrozenBaggage(replayId: SentryId): Scope {
@@ -1430,7 +1430,7 @@ class ScopeTest {
     val scope = Scope(options)
     scope.replayId = replayId
     TracingUtils.maybeUpdateBaggage(scope, options)
-    assertFalse(scope.propagationContext.baggage.isMutable)
+    assertThat(scope.propagationContext.baggage.isMutable).isFalse()
     return scope
   }
 
