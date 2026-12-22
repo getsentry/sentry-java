@@ -9,10 +9,16 @@ public interface SpanDataConvention {
   //  https://develop.sentry.dev/sdk/performance/span-data-conventions/
   String DB_SYSTEM_KEY = "db.system";
   String DB_NAME_KEY = "db.name";
+  String DB_SYSTEM_NAME_KEY = "db.system.name";
+  String DB_NAMESPACE_KEY = "db.namespace";
+  String DB_QUERY_TEXT_KEY = "db.query.text";
+  String DB_QUERY_SUMMARY_KEY = "db.query.summary";
+  String DB_STORED_PROCEDURE_NAME_KEY = "db.stored_procedure.name";
   String HTTP_QUERY_KEY = "http.query";
   String HTTP_FRAGMENT_KEY = "http.fragment";
   String HTTP_METHOD_KEY = "http.request.method";
   String HTTP_STATUS_CODE_KEY = "http.response.status_code";
+  String SENTRY_KIND_KEY = "sentry.kind";
   String HTTP_RESPONSE_CONTENT_LENGTH_KEY = "http.response_content_length";
   String BLOCKED_MAIN_THREAD_KEY = "blocked_main_thread";
   String CALL_STACK_KEY = "call_stack";

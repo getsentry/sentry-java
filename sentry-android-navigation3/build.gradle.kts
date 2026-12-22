@@ -1,6 +1,5 @@
 import io.gitlab.arturbosch.detekt.Detekt
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
 
 plugins {
   id("com.android.library")
@@ -39,9 +38,7 @@ android {
   testBuildType = "release"
 
   kotlin {
-    compilerOptions.jvmTarget = JVM_1_8
-    compilerOptions.languageVersion = KotlinVersion.KOTLIN_1_9
-    compilerOptions.apiVersion = KotlinVersion.KOTLIN_1_9
+    compilerOptions.jvmTarget = JVM_11
   }
 
   testOptions {
@@ -58,10 +55,6 @@ android {
   lint {
     warningsAsErrors = true
     checkDependencies = true
-
-    // Lifecycle 2.8.3's lint checks are incompatible with AGP 9.5. Lifecycle 2.10.0 fixes them,
-    // but raises minSdk to 23 while this SDK still supports 21.
-    disable += "ObsoleteLintCustomCheck"
 
     // We run a full lint analysis as build part in CI, so skip vital checks for assemble tasks.
     checkReleaseBuilds = false
@@ -120,5 +113,5 @@ dependencyMatrix {
 
 tasks.withType<Detekt>().configureEach {
   // Target version of the generated JVM bytecode. It is used for type resolution.
-  jvmTarget = JavaVersion.VERSION_1_8.toString()
+  jvmTarget = JavaVersion.VERSION_11.toString()
 }

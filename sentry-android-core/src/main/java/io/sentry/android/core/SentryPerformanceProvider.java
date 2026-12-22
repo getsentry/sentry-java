@@ -2,7 +2,6 @@ package io.sentry.android.core;
 
 import static io.sentry.Sentry.APP_START_PROFILING_CONFIG_FILE_NAME;
 
-import android.annotation.SuppressLint;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.ProviderInfo;
@@ -26,6 +25,7 @@ import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
 import io.sentry.time.Stopwatch;
 import io.sentry.time.SystemEpochClock;
+import io.sentry.util.ExceptionUtils;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -145,10 +145,15 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
       if (!profilingOptions.isEnableLegacyProfiling()) {
         logger.log(
             SentryLevel.WARNING,
-            "enableLegacyProfiling is disabled and device is below API 35. "
-                + "App start profiling will not start.");
+            "App start profiling is unavailable below API 35 unless the deprecated "
+                + "enableLegacyProfiling option is explicitly set to true.");
         return;
       }
+
+      logger.log(
+          SentryLevel.WARNING,
+          "The legacy Android profiler is enabled. It is deprecated and will be removed in "
+              + "version 10.");
 
       if (profilingOptions.isContinuousProfilingEnabled()
           && profilingOptions.isStartProfilerOnAppStart()) {
@@ -168,6 +173,11 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
     } catch (FileNotFoundException e) {
       logger.log(SentryLevel.ERROR, "App start profiling config file not found. ", e);
     } catch (Throwable e) {
+      // Runs in a ContentProvider before Application.onCreate: it parses a config file written by
+      // the previous launch and starts a profiler through the platform's tracing, so we can't
+      // know what it throws, and it must not stop the app from starting. App start profiling
+      // doesn't start.
+      ExceptionUtils.rethrowIfFatal(e);
       logger.log(SentryLevel.ERROR, "Error reading app start profiling config file. ", e);
     }
   }
@@ -265,7 +275,6 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
     appStartProfiler.start();
   }
 
-  @SuppressLint("NewApi")
   private void onAppLaunched(
       final @Nullable Context context, final @NotNull AppStartMetrics appStartMetrics) {
 
@@ -274,12 +283,8 @@ public final class SentryPerformanceProvider extends EmptySecureContentProvider 
     sdkInitTimeSpan.setStartedAt(sdkInitMillis);
     appStartMetrics.setSdkInitStopwatch(sdkInitStopwatch);
 
-    // performance v2: Uses Process.getStartUptimeMillis()
-    // requires API level 24+
-    if (buildInfoProvider.getSdkInfoVersion() >= android.os.Build.VERSION_CODES.N) {
-      final @NotNull TimeSpan appStartTimespan = appStartMetrics.getAppStartTimeSpan();
-      appStartTimespan.setStartedAt(Process.getStartUptimeMillis());
-    }
+    final @NotNull TimeSpan appStartTimespan = appStartMetrics.getAppStartTimeSpan();
+    appStartTimespan.setStartedAt(Process.getStartUptimeMillis());
 
     if (context instanceof Application) {
       app = (Application) context;

@@ -10,8 +10,8 @@ import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.hang.HangManager
 import io.sentry.android.core.hang.HangRecordingListener
-import io.sentry.util.Random
 import io.sentry.util.SentryRandom
+import io.sentry.vendor.pcg.Random
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFailsWith

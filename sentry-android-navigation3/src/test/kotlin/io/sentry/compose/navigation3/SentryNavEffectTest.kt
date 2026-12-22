@@ -569,9 +569,8 @@ class SentryNavEffectTest {
   }
 
   @Test
-  fun `SerialNameAndProperties records PII properties without sendDefaultPii and with all data collection off`() {
+  fun `SerialNameAndProperties records PII properties with all data collection off`() {
     val fixture = Fixture()
-    fixture.options.isSendDefaultPii = false
     fixture.options.dataCollection = dataCollectionOff()
     val backStack = mutableStateListOf<Any>(AccountRoute(accountId = "a-1", email = "a@b.c"))
 

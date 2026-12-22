@@ -10,8 +10,8 @@ import io.sentry.SentryMetricsEvent;
 import io.sentry.SentryMetricsEvents;
 import io.sentry.SentryOptions;
 import io.sentry.clientreport.DiscardReason;
-import io.sentry.transport.ReusableCountLatch;
 import io.sentry.util.JsonSerializationUtils;
+import io.sentry.vendor.javafixes.concurrent.ReusableCountLatch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
@@ -41,10 +41,17 @@ public class MetricsBatchProcessor implements IMetricsBatchProcessor {
 
   public MetricsBatchProcessor(
       final @NotNull SentryOptions options, final @NotNull ISentryClient client) {
+    this(options, client, new SentryExecutorService(options));
+  }
+
+  MetricsBatchProcessor(
+      final @NotNull SentryOptions options,
+      final @NotNull ISentryClient client,
+      final @NotNull ISentryExecutorService executorService) {
     this.options = options;
     this.client = client;
     this.queue = new ConcurrentLinkedQueue<>();
-    this.executorService = new SentryExecutorService(options);
+    this.executorService = executorService;
   }
 
   @Override

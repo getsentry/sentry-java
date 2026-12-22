@@ -374,8 +374,8 @@ class SentryCheckInAdviceTest {
   }
 
   @Test
-  fun `upsertMonitorConfig defaults to false`() {
-    assertNull(inProgressMonitorConfig { sampleServiceScheduled.upsertDefault() })
+  fun `upsertMonitorConfig defaults to true`() {
+    assertNotNull(inProgressMonitorConfig { sampleServiceScheduled.upsertDefault() })
   }
 
   @Test

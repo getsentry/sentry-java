@@ -46,10 +46,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Runs on API 23, Nav3's minSdk, to verify that the minified app and its dependencies work on the
+  # Runs on API 24, Nav3's minSdk, to verify that the minified app and its dependencies work on the
   # oldest supported runtime.
   check:
-    name: API 23, R8 ${{ matrix.r8-mode }} mode, kotlinx.serialization ${{ matrix.kotlinx }}
+    name: API 24, R8 ${{ matrix.r8-mode }} mode, kotlinx.serialization ${{ matrix.kotlinx }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -97,7 +97,7 @@ jobs:
       - name: Run check
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # pin@v2.38.0
         with:
-          api-level: 23
+          api-level: 24
           target: google_apis
           arch: x86_64
           disable-animations: true

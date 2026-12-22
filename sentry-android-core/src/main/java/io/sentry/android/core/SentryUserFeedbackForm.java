@@ -1,8 +1,8 @@
 package io.sentry.android.core;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Application;
+import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -10,16 +10,15 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowManager;
 import android.webkit.MimeTypeMap;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-import com.jakewharton.nopen.annotation.Open;
 import io.sentry.Attachment;
 import io.sentry.Hint;
 import io.sentry.IScopes;
@@ -34,15 +33,14 @@ import io.sentry.protocol.User;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.FileUtils;
 import io.sentry.util.LoadClass;
+import io.sentry.vendor.seismic.ShakeDetector;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-// Open until the deprecated SentryUserFeedbackDialog, which extends it, is removed.
-@Open
-public class SentryUserFeedbackForm extends AlertDialog {
+public final class SentryUserFeedbackForm extends Dialog {
 
   private boolean isCancelable = false;
   private @Nullable SentryId currentReplayId;
@@ -51,7 +49,7 @@ public class SentryUserFeedbackForm extends AlertDialog {
 
   private final @NotNull SentryFeedbackOptions resolvedFeedbackOptions;
 
-  private @Nullable SentryShakeDetector shakeDetector;
+  private @Nullable ShakeDetector shakeDetector;
   private @Nullable Application.ActivityLifecycleCallbacks shakeLifecycleCallbacks;
 
   private @Nullable SentryFeedbackScreenshotPicker screenshotPicker;
@@ -63,7 +61,10 @@ public class SentryUserFeedbackForm extends AlertDialog {
       final @Nullable SentryId associatedEventId,
       final @Nullable OptionsConfiguration configuration,
       final @Nullable SentryFeedbackOptions.OptionsConfigurator configurator) {
-    super(context, themeResId);
+    super(context, resolveTheme(context, themeResId));
+    // The form draws its own title. AlertDialog requested this for us; without it, themes that
+    // don't set windowNoTitle, like Theme.Material.Dialog, add an empty system title bar.
+    requestWindowFeature(Window.FEATURE_NO_TITLE);
     this.associatedEventId = associatedEventId;
     final @NotNull SentryOptions options = Sentry.getCurrentScopes().getOptions();
     @NotNull
@@ -114,7 +115,7 @@ public class SentryUserFeedbackForm extends AlertDialog {
       return;
     }
     final @NotNull SentryOptions options = Sentry.getCurrentScopes().getOptions();
-    shakeDetector = new SentryShakeDetector(options.getLogger());
+    shakeDetector = new ShakeDetector(options.getLogger());
     final @NotNull WeakReference<Activity> activityRef = new WeakReference<>(activity);
     shakeDetector.start(activity, shakeListener(activityRef));
     final @NotNull Application app = activity.getApplication();
@@ -136,7 +137,7 @@ public class SentryUserFeedbackForm extends AlertDialog {
     }
   }
 
-  private @NotNull SentryShakeDetector.Listener shakeListener(
+  private @NotNull ShakeDetector.Listener shakeListener(
       final @NotNull WeakReference<Activity> activityRef) {
     return () -> {
       // If shake-to-report got enabled globally in the meantime, FeedbackShakeIntegration
@@ -216,6 +217,19 @@ public class SentryUserFeedbackForm extends AlertDialog {
         final @NotNull Activity activity, final @NotNull Bundle outState) {}
   }
 
+  /**
+   * {@link Dialog} falls back to {@link android.R.attr#dialogTheme} for {@code 0}, but the form has
+   * always defaulted to {@link android.R.attr#alertDialogTheme}, as {@code AlertDialog} does.
+   */
+  static int resolveTheme(final @NotNull Context context, final int themeResId) {
+    if (themeResId != 0) {
+      return themeResId;
+    }
+    final @NotNull TypedValue outValue = new TypedValue();
+    context.getTheme().resolveAttribute(android.R.attr.alertDialogTheme, outValue, true);
+    return outValue.resourceId;
+  }
+
   @Override
   public void setCancelable(boolean cancelable) {
     super.setCancelable(cancelable);
@@ -227,10 +241,6 @@ public class SentryUserFeedbackForm extends AlertDialog {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.sentry_dialog_user_feedback);
-    final @Nullable Window window = getWindow();
-    if (window != null) {
-      window.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-    }
     setCancelable(isCancelable);
 
     final @NotNull SentryFeedbackOptions feedbackOptions = resolvedFeedbackOptions;
@@ -653,9 +663,7 @@ public class SentryUserFeedbackForm extends AlertDialog {
     super.show();
   }
 
-  // Open until the deprecated SentryUserFeedbackDialog.Builder, which extends it, is removed.
-  @Open
-  public static class Builder {
+  public static final class Builder {
 
     @Nullable OptionsConfiguration configuration;
     @Nullable SentryFeedbackOptions.OptionsConfigurator configurator;
