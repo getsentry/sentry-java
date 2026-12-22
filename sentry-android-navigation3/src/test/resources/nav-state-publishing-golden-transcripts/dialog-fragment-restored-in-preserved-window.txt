@@ -1,4 +1,5 @@
 # An Activity with a DialogFragment over a Fragment, both with nav effects, is recreated when the size of its window changes in split screen, e.g., as the Activity enters split screen. Android reuses the Activity's window, so the Fragment beneath composes as soon as its view is created, before the Activity resumes. The dialog's new window composes once the dialog has resumed.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 
 ## Below API 29
 

@@ -1,4 +1,5 @@
 # A translucent Activity with a nav effect opens over another, which pauses but never stops. The incoming Activity's nav effect is published, then leaves the composition. Nothing is published until the outgoing Activity resumes.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

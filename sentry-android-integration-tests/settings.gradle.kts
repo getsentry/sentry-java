@@ -73,4 +73,6 @@ include("test-app-size")
 
 include("nav3-built-in-mappers-r8-app")
 
+include("nav3-device-check-app")
+
 include("nav3-built-in-mappers-r8-tests")

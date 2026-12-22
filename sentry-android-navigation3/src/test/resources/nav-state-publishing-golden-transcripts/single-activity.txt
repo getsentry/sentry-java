@@ -1,4 +1,5 @@
 # One Activity with a nav effect launches, navigates, and goes to the background and back.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

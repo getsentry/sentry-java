@@ -1,4 +1,5 @@
 # The user starts a back gesture from an Activity with a nav effect to another. The gesture starts the Activity beneath without resuming it. The user cancels the gesture, which stops the Activity beneath again, then goes back.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

@@ -31,6 +31,11 @@ internal class GoldenScenario(
   val name: String,
   /** What happens in the scenario, for the golden file's header. */
   private val description: String,
+  /**
+   * Where to find the device checks that have confirmed that Android produces the scenario's event
+   * order, or why there are none (see `TESTING.md`). Also part of the golden file's header.
+   */
+  val deviceCheck: DeviceCheck,
   private val steps: NavStatePublishingScenario.() -> Unit,
 ) {
 
@@ -58,7 +63,7 @@ internal class GoldenScenario(
     }
     val below29 = transcripts.getValue(API_LEVEL_BELOW_29)
     val from29 = transcripts.getValue(Build.VERSION_CODES.Q)
-    val header = "# $description"
+    val header = "# $description\n# Device check: ${deviceCheck.headerText}"
     val transcript =
       if (below29 == from29) {
         "$header\n# Same below API 29 and on API 29+.\n\n$below29"
@@ -91,6 +96,37 @@ internal class GoldenScenario(
   override fun toString(): String = name
 }
 
+/**
+ * Where to find the device checks that have confirmed that Android produces a scenario's event
+ * order, or why there are none.
+ */
+internal sealed interface DeviceCheck {
+  /** The text of the golden file's `# Device check:` line. It must be a single line. */
+  val headerText: String
+
+  /**
+   * The device check record at [DEVICE_CHECK_RECORD_PATH] must hold a passing device check of each
+   * transcript in the scenario's golden file. The device check script writes the record.
+   */
+  object Recorded : DeviceCheck {
+    override val headerText: String
+      get() = "recorded in ${File(DEVICE_CHECK_RECORD_PATH).name}."
+  }
+
+  /** No device check of the scenario has been recorded, for [reason], a sentence. */
+  class NotChecked(private val reason: String) : DeviceCheck {
+    override val headerText: String
+      get() = "none. $reason"
+  }
+}
+
+/**
+ * The file in which the device check script records the device checks that have passed. Relative to
+ * the module's directory, the working directory of its unit tests.
+ */
+internal const val DEVICE_CHECK_RECORD_PATH =
+  "src/test/resources/nav-state-publishing-device-checks.tsv"
+
 /** Relative to the module's directory, the working directory of its unit tests. */
 private const val GOLDEN_DIRECTORY = "src/test/resources/nav-state-publishing-golden-transcripts"
 
@@ -112,6 +148,26 @@ internal fun goldenFileNames(): List<String> =
   File(GOLDEN_DIRECTORY).listFiles().orEmpty().filter { it.isFile }.map { it.nameWithoutExtension }
 
 private fun goldenFile(name: String): File = File(GOLDEN_DIRECTORY, "$name.txt")
+
+/** A transcript in a golden file: its [lines], and the [apiLevels] whose devices it describes. */
+internal class GoldenTranscript(val apiLevels: IntRange, val lines: List<String>)
+
+/**
+ * The transcripts in the golden file named [name]: one for every API level, or one for the API
+ * levels below 29 and one for API 29+.
+ */
+internal fun goldenTranscripts(name: String): List<GoldenTranscript> {
+  val lines = goldenFile(name).readLines()
+  val below29 = lines.indexOf(BELOW_API_29_HEADING)
+  val from29 = lines.indexOf(API_29_HEADING)
+  if (below29 == -1 && from29 == -1) {
+    return listOf(GoldenTranscript(1..Int.MAX_VALUE, lines))
+  }
+  return listOf(
+    GoldenTranscript(1 until Build.VERSION_CODES.Q, lines.subList(below29 + 1, from29)),
+    GoldenTranscript(Build.VERSION_CODES.Q..Int.MAX_VALUE, lines.subList(from29 + 1, lines.size)),
+  )
+}
 
 private const val UPDATE_GOLDENS_PROPERTY = "nav3.updateGoldens"
 
@@ -476,6 +532,9 @@ internal abstract class ScenarioActivity : Activity(), LifecycleOwner {
   override val lifecycle: Lifecycle
     get() = error("Stubbed by NavStatePublishingScenario")
 }
+
+// The device check app (sentry-android-integration-tests/nav3-device-check-app) has an Activity
+// with each of these names, so that a device's decision log names Activities as the transcripts do.
 
 internal class HomeActivity : ScenarioActivity()
 

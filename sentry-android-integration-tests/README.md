@@ -11,4 +11,5 @@ symlinks to the SDK build's, so both builds use the same Gradle, JDK and setting
 * [Espresso-based UI tests](./sentry-uitest-android) - run on an emulator in the AGP matrix workflow
 * [Maestro-based critical UI tests](./sentry-uitest-android-critical) - run by the UI Tests Critical workflow
 * [App size test](./test-app-size) - built by the SDK Size Analysis workflow
+* [Nav3 device check app](./nav3-device-check-app) - driven on a connected device by `scripts/check-nav3-golden-transcripts-on-device.py`
 * [Nav3 R8 check](./nav3-built-in-mappers-r8-app) - run on an emulator by the Nav3 Built-in Back Stack Mappers R8 Check workflow

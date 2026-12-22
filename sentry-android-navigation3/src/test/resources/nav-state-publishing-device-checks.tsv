@@ -1,0 +1,39 @@
+# The device checks that have passed. scripts/check-nav3-golden-transcripts-on-device.py writes this file, and
+# NavStatePublishingDeviceChecksTest checks it against the golden files. See "Device checks" in TESTING.md.
+# Don't edit a line by hand. A line may be deleted.
+#
+# Columns, separated by tabs: golden file, API level of the device, date of the pass, and SHA-256 hash of the
+# transcript's event lines and change lines.
+activity-over-activity	28	2026-12-22	715b77141e0a68bd8bdbaddd111bed1297d61eb504f22dec34f917d0e675775b
+activity-over-activity	37	2026-12-22	715b77141e0a68bd8bdbaddd111bed1297d61eb504f22dec34f917d0e675775b
+activity-recreated	28	2026-12-22	595817feb18f1eddd22da8b3005a0bd04c6fa20c830640ccbba894b5de194f88
+activity-recreated	37	2026-12-22	595817feb18f1eddd22da8b3005a0bd04c6fa20c830640ccbba894b5de194f88
+activity-without-nav-effect-over-activity	28	2026-12-22	45b70b86f4c50f1a5f64712e355437d2ea1ea9cca7b51a2b1d6f436cd690faba
+activity-without-nav-effect-over-activity	37	2026-12-22	45b70b86f4c50f1a5f64712e355437d2ea1ea9cca7b51a2b1d6f436cd690faba
+back-to-activity-without-nav-effect	28	2026-12-22	f486a02d517cfc0b5a8008dda05e389d204dc595bf6d6986b6863bee0ae57b0b
+back-to-activity-without-nav-effect	37	2026-12-22	f486a02d517cfc0b5a8008dda05e389d204dc595bf6d6986b6863bee0ae57b0b
+dialog-fragment-over-fragment	28	2026-12-22	3b46886904aa2667ec7bd26e5bfd4eac41c5f0d031f7c54ad145f45154733666
+dialog-fragment-over-fragment	37	2026-12-22	3b46886904aa2667ec7bd26e5bfd4eac41c5f0d031f7c54ad145f45154733666
+dialog-fragment-restored-after-recreation	28	2026-12-22	7120dc6a2e4d2a32c35931db0a396f2cb96f227cac7e89e69c7d082cd90cd8f0
+dialog-fragment-restored-after-recreation	37	2026-12-22	c4aaa30466e4210fbcc93e9276e187a73bf38df232e1d2ebe4d58e1850ec5e0b
+dialog-fragment-restored-in-preserved-window	28	2026-12-22	7fd168723cfe8ea037237507030c61232e6f3df4d646414847c749d7640641f6
+dialog-fragment-restored-in-preserved-window	37	2026-12-22	4ef638b88e8f8499e57cd717c7277befa0ba1e5031cbbbd092e5fcf5dce0029c
+dialog-fragment-shown-at-launch	28	2026-12-22	3049fd69b1d962e517f15495b62c8a013fa90285880f530cc1588f7533b12ccb
+dialog-fragment-shown-at-launch	37	2026-12-22	3049fd69b1d962e517f15495b62c8a013fa90285880f530cc1588f7533b12ccb
+fragment-host-recreated	28	2026-12-22	1e6152a41eee2ac2218d629de79bb71daec51174d3d4e56e7c67e343d5cb3053
+fragment-host-recreated	37	2026-12-22	64772f756fb9f467e8dca1f0ef97515744f67e0ecc37fd175a7ae0a4a4652ca9
+fragment-replaced	28	2026-12-22	733b1f5c5840c500ca6828d107abc23ea18e5b7d2796ea9583f9c089ed55df3e
+fragment-replaced	37	2026-12-22	733b1f5c5840c500ca6828d107abc23ea18e5b7d2796ea9583f9c089ed55df3e
+hidden-fragment-restored-in-preserved-window	28	2026-12-22	9cd6117cb54fd932ebf40a93eeab20e186bda6e5cf96a8c299fba409be549782
+hidden-fragment-restored-in-preserved-window	37	2026-12-22	1624bdcda4ce07c4ab2c9fddb2924d513ecc59d688c2c1cd8e42c152f0ad95ae
+incoming-activity-leaves-before-outgoing-stops	28	2026-12-22	c4bb4b0907207a79996e805800ec348094648b66eec944f2e0d6ff6a3f58a029
+incoming-activity-leaves-before-outgoing-stops	37	2026-12-22	c4bb4b0907207a79996e805800ec348094648b66eec944f2e0d6ff6a3f58a029
+predictive-back-between-activities	37	2026-12-22	8bd9f3d57245b2de3216f358bee1dbc870ea6e94dfe69923e83658275c1d876f
+single-activity	28	2026-12-22	5085bf99ad1673139c716d08f73b682cbf41f31862718bd6a06bf88bc9cc325e
+single-activity	37	2026-12-22	5085bf99ad1673139c716d08f73b682cbf41f31862718bd6a06bf88bc9cc325e
+translucent-activity-over-activity	28	2026-12-22	b8f2378536e0a2b0e58cfe42e6241782d064c8dcab65fb58d289e8e6c6799ed2
+translucent-activity-over-activity	37	2026-12-22	b8f2378536e0a2b0e58cfe42e6241782d064c8dcab65fb58d289e8e6c6799ed2
+view-pager-page-without-nav-effect	28	2026-12-22	c68b7539841f703176dbe6ff333de8f0ee6c1958c48b0d3e10819335b530c622
+view-pager-page-without-nav-effect	37	2026-12-22	c68b7539841f703176dbe6ff333de8f0ee6c1958c48b0d3e10819335b530c622
+view-pager-pages-with-nav-effects	28	2026-12-22	2ef5017ef7aa4e198295b313b48287b6c4b426ca3521fb46e61d560864682c78
+view-pager-pages-with-nav-effects	37	2026-12-22	2ef5017ef7aa4e198295b313b48287b6c4b426ca3521fb46e61d560864682c78

@@ -64,7 +64,39 @@ A device check verifies a golden transcript against actual device behavior, by c
 writes during the same flow. A golden test shows what the policy does with a scenario's event order, but only a device check shows whether
 Android produces that order. Run one after adding or changing a scenario, after changing the policy, and after changing a decision log line.
 
-### Running a device check
+### Running the script
+
+`scripts/check-nav3-golden-transcripts-on-device.py` runs the device checks in the device check app,
+[`nav3-device-check-app`](../../../../../../../../../../sentry-android-integration-tests/nav3-device-check-app/README.md). The app has an
+Activity for each Activity that the scenarios name, e.g., `HomeActivity`, and a button for each step that a scenario takes inside the app.
+To run the script:
+
+1. Connect a device or emulator, and install the app on it. The app turns on the SDK's `debug` option, with its `diagnosticLevel` at
+   `DEBUG`, so that the decision log reaches logcat.
+
+   ```
+   ./gradlew -p sentry-android-integration-tests :nav3-device-check-app:installDebug
+   ```
+
+2. Run the script. With no golden file names, it runs every check. If more than one device is connected, pass `--serial`.
+
+   ```
+   scripts/check-nav3-golden-transcripts-on-device.py [--serial SERIAL] [GOLDEN ...]
+   ```
+
+For each check, the script starts the scenario's first Activity in a new process of the app, takes the scenario's steps, and prints `ok`, or
+a diff of the golden transcript against the device's decision log. The script's docstring describes how it compares the two. If a golden
+file has a transcript for each API level, run the script on a device below API 29 and on one with API 29+. The script may run on two devices
+at once.
+
+The script also records each result (see [The device check record](#the-device-check-record)). Commit the record with the change that the
+device check was run for.
+
+To add a check for a scenario, follow "Adding a scenario" in the app's README.
+
+### Checking a scenario by hand
+
+To check a scenario that the script has no check for, e.g., with an app that isn't the device check app:
 
 1. Install an app with the scenario's flow on a device or emulator, with the SDK's `debug` option on and its `diagnosticLevel` at `DEBUG`.
 
@@ -109,6 +141,34 @@ Otherwise, either Android doesn't produce the scenario's event order, or a line 
 device. If the event order is wrong, change the scenario's steps to the device's order, regenerate the golden file, and run the device check
 again. If the device check found a new kind of error, add it under
 [Event orders that scenarios must get right](#event-orders-that-scenarios-must-get-right).
+
+### The device check record
+
+`src/test/resources/nav-state-publishing-device-checks.tsv` records the device checks that have passed. Each line names a golden file and
+the API level of a device, and holds the date of the pass and a hash of the event lines and change lines of the transcript that the device's
+decision log matched. Only the script writes the record:
+
+- When a check passes, the script adds or replaces the line for the golden file and the device's API level.
+- When the device's decision log differs from the golden transcript, the script removes that line.
+
+Each `GoldenScenario` has a `DeviceCheck`, which is written to the `# Device check:` line of the scenario's golden file:
+
+- A scenario that the script has a check for must pass `DeviceCheck.Recorded`.
+- Every other scenario must pass `DeviceCheck.NotChecked` with the reason, e.g., that no app flow produces the scenario's event order. A
+  check made by hand isn't recorded, so its scenario also passes `DeviceCheck.NotChecked`, and the reason must say which device the
+  scenario's steps were taken from.
+
+`NavStatePublishingDeviceChecksTest` fails in each of these cases:
+
+- A golden file's event lines or change lines have changed since a recorded device check of its transcript passed. Run the script for that
+  golden file again, on a device with the recorded API level. If no such device is available, delete the line from the record.
+- A scenario with `DeviceCheck.Recorded` has a transcript without a recorded device check. A golden file with a transcript for each API
+  level needs one recorded on a device below API 29 and one on a device with API 29+.
+- A scenario with `DeviceCheck.NotChecked` has a recorded device check.
+
+The test only detects a transcript that has changed. A device can also start to log different lines while the transcript stays the same,
+e.g., after a change to `NavEventSource` or `NavActivityWatcher`, so run the device checks after the changes that
+[Device checks](#device-checks) lists even if the test passes.
 
 ## Event orders that scenarios must get right
 
@@ -214,8 +274,8 @@ that each class writes. To change the lines:
 ### Best practices
 
 1. Take event orders from a device. When adding or changing a scenario, run a [device check](#device-checks) of the matching flow, and match
-   the scenario's steps to the decision log the device writes. If no app flow produces the scenario's order, say so in the scenario's
-   description.
+   the scenario's steps to the decision log the device writes. If no device check of the scenario can be recorded, e.g., because no app
+   flow produces its order, say why in the scenario's `DeviceCheck.NotChecked`.
 
 2. Review a change to a scenario's steps as carefully as a change to the policy.
 
