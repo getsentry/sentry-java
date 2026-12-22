@@ -7,6 +7,12 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Fixes
+
+- Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))
+
 ## 8.69.1
 
 ### Fixes
