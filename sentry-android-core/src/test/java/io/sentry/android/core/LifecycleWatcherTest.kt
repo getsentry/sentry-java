@@ -41,8 +41,9 @@ class LifecycleWatcherTest {
     // the wall clock, which only the staleness of a session already on the scope depends on
     val nowMillis = AtomicLong(0L)
     val epochClock = EpochClock { Timestamp.ofEpochNanos(MILLISECONDS.toNanos(nowMillis.get())) }
+    val options = SentryOptions()
     // a real executor so scheduled end-session tasks actually run
-    val options = SentryOptions().apply { setTimerExecutorService(SentryExecutorService(this)) }
+    val timerExecutorService = SentryExecutorService(options)
     val replayController = mock<ReplayController>()
     val continuousProfiler = mock<IContinuousProfiler>()
 
@@ -65,6 +66,7 @@ class LifecycleWatcherTest {
 
       return LifecycleWatcher(
         scopes,
+        timerExecutorService,
         sessionIntervalMillis,
         enableAutoSessionTracking,
         enableAppLifecycleBreadcrumbs,

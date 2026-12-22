@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 @ApiStatus.Internal
 public final class EnvelopeSender extends DirectoryProcessor implements IEnvelopeSender {
@@ -28,7 +29,17 @@ public final class EnvelopeSender extends DirectoryProcessor implements IEnvelop
       final @NotNull ILogger logger,
       final long flushTimeoutMillis,
       final int maxQueueSize) {
-    super(scopes, logger, flushTimeoutMillis, maxQueueSize);
+    this(scopes, serializer, logger, flushTimeoutMillis, maxQueueSize, null);
+  }
+
+  public EnvelopeSender(
+      final @NotNull IScopes scopes,
+      final @NotNull ISerializer serializer,
+      final @NotNull ILogger logger,
+      final long flushTimeoutMillis,
+      final int maxQueueSize,
+      final @Nullable Runnable onPriorityFilesProcessed) {
+    super(scopes, logger, flushTimeoutMillis, maxQueueSize, onPriorityFilesProcessed);
     this.scopes = Objects.requireNonNull(scopes, "Scopes are required.");
     this.serializer = Objects.requireNonNull(serializer, "Serializer is required.");
     this.logger = Objects.requireNonNull(logger, "Logger is required.");
@@ -114,6 +125,11 @@ public final class EnvelopeSender extends DirectoryProcessor implements IEnvelop
   @Override
   protected boolean isRelevantFileName(final @NotNull String fileName) {
     return fileName.endsWith(EnvelopeCache.SUFFIX_ENVELOPE_FILE);
+  }
+
+  @Override
+  protected boolean isPriorityFileName(final @Nullable String fileName) {
+    return fileName != null && fileName.startsWith(EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE);
   }
 
   @Override

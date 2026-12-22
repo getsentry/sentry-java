@@ -78,6 +78,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -165,6 +166,7 @@ final class AndroidOptionsInitializer {
   static void initializeIntegrationsAndProcessors(
       final @NotNull SentryAndroidOptions options,
       final @NotNull ISentryExecutorService executorService,
+      final @NotNull ISentryExecutorService timerExecutorService,
       final @NotNull Context context,
       final @NotNull BuildInfoProvider buildInfoProvider,
       final @NotNull LoadClass loadClass,
@@ -285,7 +287,8 @@ final class AndroidOptionsInitializer {
                   "options.getFrameMetricsCollector is required")));
     }
     if (options.getCompositePerformanceCollector() instanceof NoOpCompositePerformanceCollector) {
-      options.setCompositePerformanceCollector(new DefaultCompositePerformanceCollector(options));
+      options.setCompositePerformanceCollector(
+          new DefaultCompositePerformanceCollector(options, timerExecutorService));
     }
 
     if (isReplayAvailable
@@ -469,13 +472,16 @@ final class AndroidOptionsInitializer {
     // user
 
     // Only AndroidEnvelopeCache writes startup_crash, and its envelopes live in cache/.
-    LazyEvaluator<AndroidEnvelopeCache.StartupCrashMarker> startupCrashMarkerEvaluator =
-        new LazyEvaluator<>(() -> AndroidEnvelopeCache.readStartupCrashMarker(options));
+    LazyEvaluator<Boolean> startupCrashMarkerEvaluator =
+        new LazyEvaluator<>(() -> AndroidEnvelopeCache.hasStartupCrashMarker(options));
+    final CountDownLatch priorityFilesProcessed = new CountDownLatch(1);
 
     options.addIntegration(
         new SendCachedEnvelopeIntegration(
-            new SendFireAndForgetEnvelopeSender(() -> options.getCacheDirPath()),
-            startupCrashMarkerEvaluator));
+            new SendFireAndForgetEnvelopeSender(
+                () -> options.getCacheDirPath(), () -> priorityFilesProcessed.countDown()),
+            startupCrashMarkerEvaluator,
+            priorityFilesProcessed));
 
     // Integrations are registered in the same order. NDK before adding Watch outbox,
     // because sentry-native move files around and we don't want to watch that.
@@ -501,13 +507,13 @@ final class AndroidOptionsInitializer {
     // Send cached envelopes from outbox path
     // this should be executed after NdkIntegration because sentry-native move files on init.
     // and we'd like to send them right away.
-    // Don't share startupCrashMarkerEvaluator here: the marker only names a file in cache/, and
+    // Don't share startupCrashMarkerEvaluator here: the marker is only written for cache/, and
     // blocking outbox on the same single-threaded executor would stall Sentry.init behind the
     // background cache drain.
     options.addIntegration(
         new SendCachedEnvelopeIntegration(
             new SendFireAndForgetOutboxSender(() -> options.getOutboxPath()),
-            new LazyEvaluator<>(() -> AndroidEnvelopeCache.StartupCrashMarker.NONE)));
+            new LazyEvaluator<>(() -> false)));
 
     // AppLifecycleIntegration has to be installed before AnrIntegration, because AnrIntegration
     // relies on AppState set by it

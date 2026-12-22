@@ -1,5 +1,6 @@
 package io.sentry;
 
+import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.profiling.ProfileRecordingState;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.SentryId;
@@ -132,9 +133,7 @@ public final class SentryTracer implements ITransaction {
 
           try {
             idleTimeoutFuture =
-                scopes
-                    .getOptions()
-                    .getTimerExecutorService()
+                LegacyOptionsBridge.timerExecutorOf(scopes.getOptions())
                     .schedule(this::onIdleTimeoutReached, idleTimeout);
           } catch (Throwable e) {
             scopes
@@ -334,9 +333,7 @@ public final class SentryTracer implements ITransaction {
                   scopes.getOptions().getMonotonicTicker(), deadlineTimeOut, TimeUnit.MILLISECONDS);
           try {
             deadlineTimeoutFuture =
-                scopes
-                    .getOptions()
-                    .getTimerExecutorService()
+                LegacyOptionsBridge.timerExecutorOf(scopes.getOptions())
                     .schedule(this::onDeadlineTimeoutReached, deadlineTimeOut);
           } catch (Throwable e) {
             scopes

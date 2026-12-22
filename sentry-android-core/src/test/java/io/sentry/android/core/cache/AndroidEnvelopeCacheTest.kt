@@ -7,7 +7,10 @@ import io.sentry.Hint
 import io.sentry.ISerializer
 import io.sentry.NoOpLogger
 import io.sentry.SentryEnvelope
+import io.sentry.SentryEnvelopeItem
+import io.sentry.SentryEnvelopeItemHeader
 import io.sentry.SentryEvent
+import io.sentry.SentryItemType
 import io.sentry.SentryOptions
 import io.sentry.SentryUUID
 import io.sentry.Session
@@ -20,6 +23,8 @@ import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.internal.time.AndroidMonotonicTicker
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.cache.EnvelopeCache
+import io.sentry.protocol.SentryTransaction
+import io.sentry.protocol.TransactionInfo
 import io.sentry.time.Stopwatch
 import io.sentry.time.TestMonotonicTicker
 import io.sentry.util.HintUtils
@@ -47,7 +52,18 @@ class AndroidEnvelopeCacheTest {
   @get:Rule val tmpDir = TemporaryFolder()
 
   private class Fixture {
-    val envelope = mock<SentryEnvelope> { whenever(it.header).thenReturn(mock()) }
+    val envelope =
+      mock<SentryEnvelope> {
+        whenever(it.header).thenReturn(mock())
+        val eventItem =
+          mock<SentryEnvelopeItem> {
+            whenever(it.header)
+              .thenReturn(
+                SentryEnvelopeItemHeader(SentryItemType.Event, 0, null, null, null, null, null),
+              )
+          }
+        whenever(it.items).thenReturn(listOf(eventItem))
+      }
     val options = SentryAndroidOptions()
     val ticker = TestMonotonicTicker()
     lateinit var startupCrashMarkerFile: File
@@ -152,7 +168,7 @@ class AndroidEnvelopeCacheTest {
   }
 
   @Test
-  fun `startup crash marker names the cached crash envelope file`() {
+  fun `startup crash writes crash-prefixed envelope file and marker`() {
     val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
     fixture.ticker.advance(1, SECONDS)
 
@@ -164,40 +180,71 @@ class AndroidEnvelopeCacheTest {
         name.endsWith(EnvelopeCache.SUFFIX_ENVELOPE_FILE)
       }!!
     assertThat(envelopeFiles).hasLength(1)
-    assertThat(fixture.startupCrashMarkerFile.readText()).isEqualTo(envelopeFiles[0].name)
+    assertThat(envelopeFiles[0].name).startsWith(EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE)
+    assertThat(fixture.startupCrashMarkerFile.exists()).isTrue()
   }
 
   @Test
-  fun `readStartupCrashMarker returns NONE when there is no marker`() {
-    fixture.getSut(tmpDir)
+  fun `transaction with uncaught hint does not get crash prefix or write startup crash marker`() {
+    val cache = fixture.getSut(dir = tmpDir, sdkInitStarted = true)
+    fixture.ticker.advance(1, SECONDS)
 
-    val marker = AndroidEnvelopeCache.readStartupCrashMarker(fixture.options)
+    val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
+    val txEnvelope =
+      SentryEnvelope.from(
+        fixture.options.serializer,
+        SentryTransaction(
+          "app.start",
+          0.0,
+          1.0,
+          emptyList(),
+          emptyMap(),
+          TransactionInfo("custom"),
+        ),
+        null,
+      )
+    cache.storeEnvelope(txEnvelope, hints)
 
-    assertThat(marker.exists()).isFalse()
-    assertThat(marker.envelopeFileName).isNull()
-  }
-
-  @Test
-  fun `readStartupCrashMarker returns the envelope file name and deletes the marker`() {
-    fixture.getSut(tmpDir)
-    fixture.startupCrashMarkerFile.writeText("crash.envelope")
-
-    val marker = AndroidEnvelopeCache.readStartupCrashMarker(fixture.options)
-
-    assertThat(marker.exists()).isTrue()
-    assertThat(marker.envelopeFileName).isEqualTo("crash.envelope")
+    val envelopeFiles =
+      File(fixture.options.cacheDirPath!!).listFiles { _, name ->
+        name.endsWith(EnvelopeCache.SUFFIX_ENVELOPE_FILE)
+      }!!
+    assertThat(envelopeFiles).hasLength(1)
+    assertThat(envelopeFiles[0].name).doesNotContain(EnvelopeCache.PREFIX_CRASH_ENVELOPE_FILE)
     assertThat(fixture.startupCrashMarkerFile.exists()).isFalse()
   }
 
   @Test
-  fun `readStartupCrashMarker returns no envelope file name for an empty marker`() {
+  fun `when storing fails, does not write startup crash file`() {
+    val serializer = mock<ISerializer>()
+    val cache =
+      fixture.getSut(dir = tmpDir, sdkInitStarted = true) { options ->
+        options.setSerializer(serializer)
+      }
+    fixture.ticker.advance(1, SECONDS)
+    whenever(serializer.serialize(same(fixture.envelope), any()))
+      .thenThrow(RuntimeException("forced ex"))
+
+    val hints = HintUtils.createWithTypeCheckHint(UncaughtHint())
+    val didStore = cache.storeEnvelope(fixture.envelope, hints)
+
+    assertThat(didStore).isFalse()
+    assertThat(fixture.startupCrashMarkerFile.exists()).isFalse()
+  }
+
+  @Test
+  fun `hasStartupCrashMarker returns false when there is no marker`() {
+    fixture.getSut(tmpDir)
+
+    assertThat(AndroidEnvelopeCache.hasStartupCrashMarker(fixture.options)).isFalse()
+  }
+
+  @Test
+  fun `hasStartupCrashMarker returns true and deletes the marker`() {
     fixture.getSut(tmpDir)
     fixture.startupCrashMarkerFile.createNewFile()
 
-    val marker = AndroidEnvelopeCache.readStartupCrashMarker(fixture.options)
-
-    assertThat(marker.exists()).isTrue()
-    assertThat(marker.envelopeFileName).isNull()
+    assertThat(AndroidEnvelopeCache.hasStartupCrashMarker(fixture.options)).isTrue()
     assertThat(fixture.startupCrashMarkerFile.exists()).isFalse()
   }
 

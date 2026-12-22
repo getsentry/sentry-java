@@ -2,6 +2,7 @@ package io.sentry.android.core;
 
 import io.sentry.Breadcrumb;
 import io.sentry.IScopes;
+import io.sentry.ISentryExecutorService;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryLevel;
 import io.sentry.Session;
@@ -32,6 +33,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
   private @Nullable Future<?> endSessionFuture;
   private final @NotNull AutoClosableReentrantLock endSessionLock = new AutoClosableReentrantLock();
   private final @NotNull IScopes scopes;
+  private final @NotNull ISentryExecutorService timerExecutorService;
   private final boolean enableSessionTracking;
   private final boolean enableAppLifecycleBreadcrumbs;
 
@@ -40,6 +42,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
 
   LifecycleWatcher(
       final @NotNull IScopes scopes,
+      final @NotNull ISentryExecutorService timerExecutorService,
       final long sessionIntervalMillis,
       final boolean enableSessionTracking,
       final boolean enableAppLifecycleBreadcrumbs,
@@ -49,6 +52,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
     this.enableSessionTracking = enableSessionTracking;
     this.enableAppLifecycleBreadcrumbs = enableAppLifecycleBreadcrumbs;
     this.scopes = scopes;
+    this.timerExecutorService = timerExecutorService;
     this.ticker = ticker;
     this.epochClock = epochClock;
   }
@@ -128,10 +132,7 @@ final class LifecycleWatcher implements AppState.AppStateListener {
         // The executor's own delay stops while the device is suspended, while the deadline keeps
         // counting, so this task can only run at or after the deadline. It needs no second check.
         endSessionFuture =
-            scopes
-                .getOptions()
-                .getTimerExecutorService()
-                .schedule(endSession, sessionEnd.remaining(TimeUnit.MILLISECONDS));
+            timerExecutorService.schedule(endSession, sessionEnd.remaining(TimeUnit.MILLISECONDS));
       } catch (Throwable e) {
         scopes
             .getOptions()

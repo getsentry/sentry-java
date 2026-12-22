@@ -50,7 +50,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.SSLSocketFactory;
 import org.jetbrains.annotations.ApiStatus;
@@ -733,12 +732,7 @@ public class SentryOptions implements RateLimiterConfig {
     }
 
     if (timerExecutorService instanceof NoOpSentryExecutorService) {
-      // Not prewarmed: its single worker thread is spawned lazily on the first scheduled timeout
-      // and then reused across all transactions. removeOnCancelPolicy keeps the work queue from
-      // accumulating cancelled timeouts (idle timers are cancelled and rescheduled per child span).
-      timerExecutorService =
-          new SentryExecutorService(
-              this, true, SentryExecutorService.TIMER_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS);
+      timerExecutorService = SentryExecutorService.createTimerExecutor(this);
     }
 
     // SpotlightIntegration is loaded via reflection to allow the sentry-spotlight module
@@ -1646,7 +1640,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @return the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @Override
   @NotNull
@@ -1658,7 +1654,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @param timerExecutorService the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setTimerExecutorService(final @NotNull ISentryExecutorService timerExecutorService) {

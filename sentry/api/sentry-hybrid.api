@@ -330,6 +330,7 @@ public final class io/sentry/SentryExecutorService : io/sentry/ISentryExecutorSe
 	public fun <init> ()V
 	public fun <init> (Lio/sentry/SentryOptions;)V
 	public fun close (J)V
+	public static fun createTimerExecutor (Lio/sentry/SentryOptions;)Lio/sentry/SentryExecutorService;
 	public fun isClosed ()Z
 	public static fun isSentryExecutorThread ()Z
 	public fun schedule (Ljava/lang/Runnable;J)Ljava/util/concurrent/Future;
@@ -450,6 +451,7 @@ public class io/sentry/UncaughtExceptionHandlerIntegration$UncaughtExceptionHint
 public class io/sentry/cache/EnvelopeCache : io/sentry/cache/IEnvelopeCache {
 	public static final field CRASH_MARKER_FILE Ljava/lang/String;
 	public static final field NATIVE_CRASH_MARKER_FILE Ljava/lang/String;
+	public static final field PREFIX_CRASH_ENVELOPE_FILE Ljava/lang/String;
 	public static final field PREFIX_CURRENT_SESSION_FILE Ljava/lang/String;
 	public static final field PREFIX_PREVIOUS_SESSION_FILE Ljava/lang/String;
 	public static final field STARTUP_CRASH_MARKER_FILE Ljava/lang/String;
@@ -462,8 +464,8 @@ public class io/sentry/cache/EnvelopeCache : io/sentry/cache/IEnvelopeCache {
 	public fun discard (Lio/sentry/SentryEnvelope;)V
 	public fun flushPreviousSession ()V
 	public static fun getCurrentSessionFile (Ljava/lang/String;)Ljava/io/File;
-	protected fun getEnvelopeFile (Lio/sentry/SentryEnvelope;)Ljava/io/File;
 	public static fun getPreviousSessionFile (Ljava/lang/String;)Ljava/io/File;
+	protected static fun isCrashEventEnvelope (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)Z
 	public fun iterator ()Ljava/util/Iterator;
 	public fun movePreviousSession (Ljava/io/File;Ljava/io/File;)V
 	public fun persistCurrentSession (Lio/sentry/Session;)V

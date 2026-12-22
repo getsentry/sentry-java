@@ -195,13 +195,17 @@
 
 - Tracing: Measure the 30 second performance-collection budget on a monotonic ticker, so that a device time change no longer ends collection early or extends it past the budget ([#6101](https://github.com/getsentry/sentry-java/pull/6101))
 
-## Unreleased
+## 8.69.1
 
 ### Fixes
 
+- Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
 - Android: Fix R8 failing release builds of apps with a `compileSdk` below 37 with `Missing class android.app.AnrWarningResult` ([#6974](https://github.com/getsentry/sentry-java/pull/6974))
 - Backend: Filter Spring Security's `remember-me` and Spring Session's `SESSION` cookies from events, also with `sendDefaultPii` enabled ([#6970](https://github.com/getsentry/sentry-java/pull/6970))
 - Core: Send outbox attachments, such as NDK minidumps and feedback screenshots, in the same envelope as their event, transaction or feedback, so `beforeSend`, event processors and sampling drop them together with it. Grouped attachments now respect `maxAttachmentSize`, and Sentry now processes a minidump together with its event, so the exceptions and grouping of these native crashes can change ([#6513](https://github.com/getsentry/sentry-java/pull/6513))
+- Android: Keep default `maxQueueSize` at 30 instead of 100 ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
+- Android: Prevent an active transaction during a startup crash from replacing the crash in startup flush prioritization ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
+- Core: Prioritize cached crash envelopes ahead of regular cached envelopes on all offline cache drains ([#6976](https://github.com/getsentry/sentry-java/pull/6976))
 
 ## 8.69.0
 
@@ -251,6 +255,8 @@
 - Core: Undeprecate `SentryOptions.getSerializer()`, `setSerializer()`, `getEnvelopeDiskCache()`, `setEnvelopeDiskCache()`, the `SentryClient(SentryOptions)` and `AsyncHttpTransportFactory()` constructors, and the `AsyncHttpTransport` constructors that read the envelope cache, since customers use them. They stay until there's a replacement ([#6926](https://github.com/getsentry/sentry-java/pull/6926))
 - Session Replay: Add a `ReplayIntegration` constructor without a date provider, which takes the wall clock from the SDK when it is registered, and deprecate the constructors that take an `ICurrentDateProvider`. `ReplayIntegration` is now internal API, since the SDK adds it itself ([#6871](https://github.com/getsentry/sentry-java/pull/6871))
 - Session Replay: Deprecate `ReplayIntegration.register(IScopes, SentryOptions)`. The SDK registers the integration with its internal services, and 9.0 makes this overload throw ([#6942](https://github.com/getsentry/sentry-java/pull/6942))
+- Android: Deprecate `AppLifecycleIntegration.register(IScopes, SentryOptions)`. The SDK registers the integration with its internal services, and 9.0 makes this overload throw. `AppLifecycleIntegration` is now internal API, since the SDK adds it itself ([#6884](https://github.com/getsentry/sentry-java/pull/6884))
+- Core: Deprecate `SentryOptions.getTimerExecutorService()` and `setTimerExecutorService()`. The SDK manages its timer executor itself, and 9.0 removes these accessors ([#6884](https://github.com/getsentry/sentry-java/pull/6884))
 
 ### Dependencies
 

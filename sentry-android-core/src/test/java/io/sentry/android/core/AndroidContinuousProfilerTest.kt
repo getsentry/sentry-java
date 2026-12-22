@@ -128,6 +128,7 @@ class AndroidContinuousProfilerTest {
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
       fixture.options.executorService,
+      fixture.options.timerExecutorService,
       context,
       buildInfoProvider,
       loadClass,

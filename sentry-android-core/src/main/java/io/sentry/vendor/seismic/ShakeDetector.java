@@ -47,6 +47,7 @@ public final class ShakeDetector implements SensorEventListener {
 
   private final @NotNull SampleQueue queue = new SampleQueue();
 
+  @HybridSdkApi
   public interface Listener {
     void onShake();
   }

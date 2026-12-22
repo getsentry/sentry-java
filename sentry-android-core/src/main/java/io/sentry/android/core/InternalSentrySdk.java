@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import io.sentry.DateUtils;
+import io.sentry.Hint;
 import io.sentry.HybridSdkApi;
 import io.sentry.ILogger;
 import io.sentry.IScope;
@@ -23,6 +24,7 @@ import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.Session;
+import io.sentry.UncaughtExceptionHandlerIntegration;
 import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
 import io.sentry.android.core.performance.TimeSpan;
@@ -34,6 +36,7 @@ import io.sentry.protocol.Device;
 import io.sentry.protocol.SentryId;
 import io.sentry.protocol.User;
 import io.sentry.util.ExceptionUtils;
+import io.sentry.util.HintUtils;
 import io.sentry.util.MapObjectWriter;
 import io.sentry.util.TracingUtils;
 import java.io.ByteArrayInputStream;
@@ -211,6 +214,13 @@ public final class InternalSentrySdk {
 
       final SentryEnvelope repackagedEnvelope =
           new SentryEnvelope(envelope.getHeader(), envelopeItems);
+      if (eventState == EnvelopeEventState.UNHANDLED && !maybeStartNewSession) {
+        final Hint hint =
+            HintUtils.createWithTypeCheckHint(
+                new UncaughtExceptionHandlerIntegration.UncaughtExceptionHint(
+                    options.getFlushTimeoutMillis(), options.getLogger()));
+        return scopes.captureEnvelope(repackagedEnvelope, hint);
+      }
       return scopes.captureEnvelope(repackagedEnvelope);
     } catch (Throwable t) {
       // An entry point for hybrid SDKs, which hand over an envelope we didn't build, so we can't

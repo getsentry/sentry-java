@@ -137,6 +137,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
+        sentryOptions.timerExecutorService,
         if (useRealContext) context else mockContext,
         BuildInfoProvider(AndroidLogger()),
         loadClass,
@@ -185,6 +186,7 @@ class AndroidOptionsInitializerTest {
       AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
         sentryOptions,
         sentryOptions.executorService,
+        sentryOptions.timerExecutorService,
         context,
         buildInfo,
         loadClass,
@@ -978,7 +980,7 @@ class AndroidOptionsInitializerTest {
     )
     val outboxDir = File(fixture.sentryOptions.outboxPath!!)
     outboxDir.mkdirs()
-    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).writeText("crash.envelope")
+    File(outboxDir, EnvelopeCache.STARTUP_CRASH_MARKER_FILE).createNewFile()
 
     val sendIntegrations =
       fixture.sentryOptions.integrations.filterIsInstance<SendCachedEnvelopeIntegration>()

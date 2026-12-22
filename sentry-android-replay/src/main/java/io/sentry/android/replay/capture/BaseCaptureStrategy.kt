@@ -63,7 +63,7 @@ constructor(
   private val ticker: MonotonicTicker,
   protected val replayExecutor: ScheduledExecutorService,
   protected val persistingExecutor: ScheduledExecutorService,
-  private val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
+  protected val replayCacheProvider: ((replayId: SentryId) -> ReplayCache)? = null,
   /** The timeline of the recording this strategy takes over, if it continues one. */
   continuedTimeline: AnchoredClock? = null,
 ) : CaptureStrategy {

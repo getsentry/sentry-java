@@ -58,6 +58,7 @@ import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
 import io.sentry.time.EpochClock
 import io.sentry.time.SystemEpochClock
+import io.sentry.time.TestMonotonicTicker
 import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
@@ -772,19 +773,18 @@ class ReplayIntegrationTest {
   fun `stale capture callback cannot mutate restarted replay`() {
     val oldReplayId = SentryId()
     val newReplayId = SentryId()
-    var onSegmentSent: ((Date) -> Unit)? = null
+    var onSegmentSent: ((Int, Date?) -> Unit)? = null
     val oldStrategy = mock<BufferCaptureStrategy>()
     whenever(oldStrategy.currentReplayId).thenReturn(oldReplayId)
     whenever(oldStrategy.convert()).thenReturn(oldStrategy)
     doAnswer {
         @Suppress("UNCHECKED_CAST")
-        onSegmentSent = it.arguments[1] as (Date) -> Unit
+        onSegmentSent = it.arguments[1] as (Int, Date?) -> Unit
       }
       .whenever(oldStrategy)
       .captureReplay(any(), any())
     val newStrategy = mock<CaptureStrategy>()
     whenever(newStrategy.currentReplayId).thenReturn(newReplayId)
-    whenever(newStrategy.currentSegment).thenThrow(AssertionError("stale callback"))
     var starts = 0
     val replay =
       fixture.getSut(
@@ -802,27 +802,30 @@ class ReplayIntegrationTest {
     replay.stop()
     replay.start()
     shadowOf(Looper.getMainLooper()).idle()
-    onSegmentSent?.invoke(Date())
+    onSegmentSent?.invoke(0, Date())
     shadowOf(Looper.getMainLooper()).idle()
 
     assertThat(replay.replayId).isEqualTo(newReplayId)
+    // Verify setters directly: onSegmentSent assigns currentSegment without reading the getter.
+    verify(newStrategy, never()).currentSegment = any()
+    verify(newStrategy, never()).segmentTimestamp = any()
+    verify(newStrategy, never()).isFlushed = any()
   }
 
   @Test
   fun `flush followed by immediate stop advances the converted strategy segment`() {
     val replayId = SentryId()
-    var onSegmentSent: ((Date) -> Unit)? = null
+    var onSegmentSent: ((Int, Date?) -> Unit)? = null
     val bufferStrategy = mock<BufferCaptureStrategy>()
     whenever(bufferStrategy.currentReplayId).thenReturn(replayId)
     doAnswer {
         @Suppress("UNCHECKED_CAST")
-        onSegmentSent = it.arguments[0] as (Date) -> Unit
+        onSegmentSent = it.arguments[0] as (Int, Date?) -> Unit
       }
       .whenever(bufferStrategy)
       .flush(any())
     val sessionStrategy = mock<SessionCaptureStrategy>()
     whenever(sessionStrategy.currentReplayId).thenReturn(replayId)
-    whenever(sessionStrategy.currentSegment).thenReturn(0)
     whenever(bufferStrategy.convert()).thenReturn(sessionStrategy)
     val replay =
       fixture.getSut(
@@ -844,9 +847,9 @@ class ReplayIntegrationTest {
     // the flushed segment completes on the replay executor after stop ran on the main thread,
     // but before the stop segment of the converted strategy is created
     val timestamp = Date()
-    onSegmentSent!!.invoke(timestamp)
+    onSegmentSent!!.invoke(2, timestamp)
 
-    verify(sessionStrategy).currentSegment = 1
+    verify(sessionStrategy).currentSegment = 3
     verify(sessionStrategy).segmentTimestamp = timestamp
     verify(sessionStrategy).isFlushed = true
   }
@@ -1618,6 +1621,275 @@ class ReplayIntegrationTest {
 
     // Should capture a session segment after conversion without additional config changes
     verify(fixture.scopes).captureReplay(any(), any())
+  }
+
+  private fun createQueuedBufferReplay(
+    nowProvider: () -> Long,
+    ticker: TestMonotonicTicker,
+    holdQueue: () -> Boolean,
+    queuedTasks: ArrayDeque<Runnable>,
+    capturedSegmentIds: MutableList<Int>,
+  ): ReplayIntegration {
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenAnswer {
+      nowProvider() - VIDEO_DURATION
+    }
+    val replayExecutor =
+      mock<java.util.concurrent.ScheduledExecutorService> {
+        whenever(mock.submit(any<Runnable>())).doAnswer { invocation ->
+          val task = invocation.arguments[0] as Runnable
+          if (holdQueue()) queuedTasks.addLast(task) else task.run()
+          null
+        }
+      }
+    val persistingExecutor =
+      mock<java.util.concurrent.ScheduledExecutorService> {
+        whenever(mock.submit(any<Runnable>())).doAnswer { invocation ->
+          (invocation.arguments[0] as Runnable).run()
+          null
+        }
+      }
+    doAnswer { invocation ->
+        capturedSegmentIds += (invocation.arguments[0] as io.sentry.SentryReplayEvent).segmentId
+        SentryId()
+      }
+      .whenever(fixture.scopes)
+      .captureReplay(any(), any())
+
+    val epochClock = EpochClock {
+      Timestamp.ofEpochNanos(TimeUnit.MILLISECONDS.toNanos(nowProvider()))
+    }
+    fixture.options.cacheDirPath = tmpDir.newFolder().absolutePath
+    return fixture.getSut(
+      context,
+      sessionSampleRate = 0.0,
+      onErrorSampleRate = 1.0,
+      epochClock = epochClock,
+      recorderProvider = { mock() },
+      replayCaptureStrategyProvider = {
+        BufferCaptureStrategy(
+          fixture.options,
+          fixture.scopes,
+          epochClock,
+          ticker,
+          replayExecutor,
+          persistingExecutor,
+        ) { _ ->
+          fixture.replayCache
+        }
+      },
+    )
+  }
+
+  @Test
+  fun `queued configuration change before captureReplay does not repeat session segment id`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+
+    holdQueue = true
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
+  }
+
+  @Test
+  fun `queued frame rotating out a buffered segment before captureReplay does not skip a session segment id`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+
+    // Buffer two segments: segment 0 ends at now, segment 1 ends 20s later
+    replay.pause()
+    replay.resume()
+    now += 20_000L
+    ticker.advance(20_000L, TimeUnit.MILLISECONDS)
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+
+    // Move past errorReplayDuration for segment 0 only, then queue add_frame ahead of captureReplay
+    now += 15_000L
+    ticker.advance(15_000L, TimeUnit.MILLISECONDS)
+    holdQueue = true
+    replay.onScreenshotRecorded(mock())
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
+  }
+
+  @Test
+  fun `queued pause before captureReplay advances session segment id even when current segment fails`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        // Call 1 (pause) and call 3 (session) succeed; call 2 (capture_replay current segment)
+        // fails
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    replay.onConfigurationChanged(ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000))
+
+    holdQueue = true
+    replay.pause()
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
+  }
+
+  @Test
+  fun `buffered-only captureReplay keeps converted segmentTimestamp after idle gap`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { false }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+
+    now += 20_000L
+    ticker.advance(20_000L, TimeUnit.MILLISECONDS)
+    replay.captureReplay(false)
+
+    // 1s after conversion is still inside the first session segment; rewinding segmentTimestamp to
+    // the buffered segment would emit a premature catch-up segment here.
+    now += 1_000L
+    ticker.advance(1_000L, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+    assertThat(capturedSegmentIds).containsExactly(0)
+
+    val remaining = fixture.options.sessionReplay.sessionSegmentDuration - 1_000L
+    now += remaining
+    ticker.advance(remaining, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
+  }
+
+  @Test
+  fun `buffered-only captureReplay keeps converted segmentTimestamp across backward wall-clock jump`() {
+    val initialNow = 1_720_693_524_000L
+    var now = initialNow
+    val ticker = TestMonotonicTicker()
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { false }, queuedTasks, capturedSegmentIds)
+    // Pre-jump frame stays on the old timeline until followJump buffers it.
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenReturn(initialNow - VIDEO_DURATION)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    replay.onConfigurationChanged(ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000))
+
+    now -= 600_000L
+    replay.onScreenshotRecorded(mock())
+    replay.captureReplay(false)
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
   }
 
   @Test

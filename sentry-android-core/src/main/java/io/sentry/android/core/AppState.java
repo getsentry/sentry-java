@@ -217,6 +217,7 @@ public final class AppState implements Closeable, AppStateProvider {
   }
 
   // If necessary, we can adjust this and add other callbacks in the future
+  @HybridSdkApi
   public interface AppStateListener {
     void onForeground();
 

@@ -13,6 +13,7 @@ import io.sentry.util.HintUtils;
 import io.sentry.vendor.commons.collections.CircularFifoQueue;
 import io.sentry.vendor.commons.collections.SynchronizedQueue;
 import java.io.File;
+import java.util.Arrays;
 import java.util.Queue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -26,20 +27,32 @@ abstract class DirectoryProcessor {
   private final @NotNull ILogger logger;
   private final long flushTimeoutMillis;
   private final Queue<String> processedEnvelopes;
+  private final @Nullable Runnable onPriorityFilesProcessed;
 
   DirectoryProcessor(
       final @NotNull IScopes scopes,
       final @NotNull ILogger logger,
       final long flushTimeoutMillis,
       final int maxQueueSize) {
+    this(scopes, logger, flushTimeoutMillis, maxQueueSize, null);
+  }
+
+  DirectoryProcessor(
+      final @NotNull IScopes scopes,
+      final @NotNull ILogger logger,
+      final long flushTimeoutMillis,
+      final int maxQueueSize,
+      final @Nullable Runnable onPriorityFilesProcessed) {
     this.scopes = scopes;
     this.logger = logger;
     this.flushTimeoutMillis = flushTimeoutMillis;
     this.processedEnvelopes =
         SynchronizedQueue.synchronizedQueue(new CircularFifoQueue<>(maxQueueSize));
+    this.onPriorityFilesProcessed = onPriorityFilesProcessed;
   }
 
   public void processDirectory(final @NotNull File directory) {
+    boolean priorityCallbackInvoked = false;
     try {
       logger.log(SentryLevel.DEBUG, "Processing dir. %s", directory.getAbsolutePath());
 
@@ -52,13 +65,25 @@ abstract class DirectoryProcessor {
         return;
       }
 
+      final int priorityCount = partitionPriorityFiles(filteredListFiles);
+      if (priorityCount == 0) {
+        invokePriorityCallback();
+        priorityCallbackInvoked = true;
+      }
+
       logger.log(
           SentryLevel.DEBUG,
           "Processing %d items from cache dir %s",
           filteredListFiles.length,
           directory.getAbsolutePath());
 
-      for (File file : filteredListFiles) {
+      for (int i = 0; i < filteredListFiles.length; i++) {
+        if (i == priorityCount && !priorityCallbackInvoked) {
+          invokePriorityCallback();
+          priorityCallbackInvoked = true;
+        }
+
+        final File file = filteredListFiles[i];
         // it ignores .sentry-native database folder and new ones that might come up
         if (!file.isFile()) {
           logger.log(SentryLevel.DEBUG, "File %s is not a File.", file.getAbsolutePath());
@@ -85,7 +110,16 @@ abstract class DirectoryProcessor {
 
         logger.log(SentryLevel.DEBUG, "Processing file: %s", filePath);
 
-        processFile(file, createCachedHint(filePath));
+        final SendCachedEnvelopeHint cachedHint =
+            new SendCachedEnvelopeHint(flushTimeoutMillis, logger, filePath, processedEnvelopes);
+
+        final Hint hint = HintUtils.createWithTypeCheckHint(cachedHint);
+        processFile(file, hint);
+
+        if (i < priorityCount && !priorityCallbackInvoked) {
+          invokePriorityCallback();
+          priorityCallbackInvoked = true;
+        }
 
         // a short delay between processing envelopes to avoid bursting our server and hitting
         // another rate limit https://develop.sentry.dev/sdk/features/#additional-capabilities
@@ -105,30 +139,42 @@ abstract class DirectoryProcessor {
       // for the next run.
       ExceptionUtils.rethrowIfFatal(e);
       logger.log(SentryLevel.ERROR, e, "Failed processing '%s'", directory.getAbsolutePath());
+    } finally {
+      if (!priorityCallbackInvoked) {
+        invokePriorityCallback();
+      }
     }
   }
 
-  /**
-   * Processes a single file of the directory, e.g. to send it ahead of the others. Once enqueued,
-   * {@link #processDirectory(File)} skips it like any other processed file.
-   *
-   * @param file the file to process
-   * @return false if the file doesn't exist or isn't relevant for this processor
-   */
-  boolean processSingleFile(final @NotNull File file) {
-    if (!file.isFile() || !isRelevantFileName(file.getName())) {
-      logger.log(SentryLevel.DEBUG, "File %s is not a relevant file.", file.getAbsolutePath());
-      return false;
+  private int partitionPriorityFiles(final @NotNull File[] files) {
+    int priorityCount = 0;
+    for (int i = 0; i < files.length; i++) {
+      if (isPriorityFileName(files[i].getName())) {
+        if (i != priorityCount) {
+          final File tmp = files[priorityCount];
+          files[priorityCount] = files[i];
+          files[i] = tmp;
+        }
+        priorityCount++;
+      }
     }
-    final String filePath = file.getAbsolutePath();
-    logger.log(SentryLevel.DEBUG, "Processing single file: %s", filePath);
-    processFile(file, createCachedHint(filePath));
-    return true;
+    if (priorityCount > 1) {
+      // Send the newest priority file first when multiple offline crashes are queued so the
+      // latest startup crash has the best chance to finish within the startup flush timeout.
+      Arrays.sort(
+          files, 0, priorityCount, (f1, f2) -> Long.compare(f2.lastModified(), f1.lastModified()));
+    }
+    return priorityCount;
   }
 
-  private @NotNull Hint createCachedHint(final @NotNull String filePath) {
-    return HintUtils.createWithTypeCheckHint(
-        new SendCachedEnvelopeHint(flushTimeoutMillis, logger, filePath, processedEnvelopes));
+  private void invokePriorityCallback() {
+    if (onPriorityFilesProcessed != null) {
+      onPriorityFilesProcessed.run();
+    }
+  }
+
+  protected boolean isPriorityFileName(final @Nullable String fileName) {
+    return false;
   }
 
   protected abstract void processFile(final @NotNull File file, final @NotNull Hint hint);

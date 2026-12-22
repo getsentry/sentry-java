@@ -43,10 +43,10 @@ internal interface CaptureStrategy {
    * Captures replay data for an event. Session mode may defer sending until its normal segment
    * boundary because the replay is already being uploaded continuously.
    */
-  fun captureReplay(isTerminating: Boolean, onSegmentSent: (Date) -> Unit)
+  fun captureReplay(isTerminating: Boolean, onSegmentSent: (Int, Date?) -> Unit)
 
   /** Explicitly sends the current replay data to Sentry in either session or buffer mode. */
-  fun flush(onSegmentSent: (Date) -> Unit)
+  fun flush(onSegmentSent: (Int, Date?) -> Unit)
 
   fun onScreenshotRecorded(
     bitmap: Bitmap? = null,
@@ -108,6 +108,9 @@ internal interface CaptureStrategy {
           width,
           frameRate,
           bitRate,
+          // Unique per encoded file so segment renumbering or strategy handover cannot overwrite an
+          // unsent segment's video.
+          File(cache.replayCacheDir, "${SentryId()}.mp4"),
         ) ?: return ReplaySegment.Failed
 
       val (video, frameCount, videoDuration) = generatedVideo

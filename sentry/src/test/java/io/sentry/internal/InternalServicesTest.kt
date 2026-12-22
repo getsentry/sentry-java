@@ -77,6 +77,26 @@ class InternalServicesTest {
   }
 
   @Test
+  fun `close shuts the timer executor down`() {
+    val timerExecutor = mock<ISentryExecutorService>()
+    val services = InternalServices.builder().timerExecutorService(timerExecutor).buildForTest()
+
+    services.close(false, 123, NoOpLogger.getInstance())
+
+    verify(timerExecutor).close(123)
+  }
+
+  @Test
+  fun `close on restart leaves the timer executor running`() {
+    val timerExecutor = mock<ISentryExecutorService>()
+    val services = InternalServices.builder().timerExecutorService(timerExecutor).buildForTest()
+
+    services.close(true, 123, NoOpLogger.getInstance())
+
+    verify(timerExecutor, never()).close(any())
+  }
+
+  @Test
   fun `buildForTest fails on an internal service the test didn't set`() {
     val services = InternalServices.builder().buildForTest()
 
@@ -91,7 +111,9 @@ class InternalServicesTest {
     val services = LegacyOptionsBridge.buildServices(InternalServices.builder(), options)
 
     assertThat(options.executorService).isSameInstanceAs(services.executorService)
+    assertThat(options.timerExecutorService).isSameInstanceAs(services.timerExecutorService)
     services.executorService.close(0)
+    services.timerExecutorService.close(0)
   }
 
   @Test
@@ -107,13 +129,41 @@ class InternalServicesTest {
   }
 
   @Test
+  fun `a closed timer executor from a previous init is replaced`() {
+    val closed = mock<ISentryExecutorService>()
+    whenever(closed.isClosed).thenReturn(true)
+    val options = SentryOptions().apply { setTimerExecutorService(closed) }
+
+    val services = LegacyOptionsBridge.buildServices(InternalServices.builder(), options)
+
+    assertThat(services.timerExecutorService).isNotSameInstanceAs(closed)
+    services.timerExecutorService.close(0)
+  }
+
+  @Test
+  fun `an open timer executor on the options is kept`() {
+    val timerExecutor = mock<ISentryExecutorService>()
+    val options = SentryOptions().apply { setTimerExecutorService(timerExecutor) }
+
+    val services = LegacyOptionsBridge.buildServices(InternalServices.builder(), options)
+
+    assertThat(services.timerExecutorService).isSameInstanceAs(timerExecutor)
+  }
+
+  @Test
   fun `servicesOf reuses the internal services on the options`() {
     val executor = mock<ISentryExecutorService>()
-    val options = SentryOptions().apply { executorService = executor }
+    val timerExecutor = mock<ISentryExecutorService>()
+    val options =
+      SentryOptions().apply {
+        executorService = executor
+        setTimerExecutorService(timerExecutor)
+      }
 
     val services = LegacyOptionsBridge.servicesOf(options)
 
     assertThat(services.executorService).isSameInstanceAs(executor)
+    assertThat(services.timerExecutorService).isSameInstanceAs(timerExecutor)
   }
 
   @Test

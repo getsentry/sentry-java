@@ -515,6 +515,7 @@ public final class SentryFrameMetricsCollector implements Application.ActivityLi
     }
   }
 
+  @HybridSdkApi
   @ApiStatus.Internal
   public interface FrameMetricsCollectorListener {
     /**

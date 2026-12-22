@@ -36,6 +36,11 @@ public final class io/sentry/android/core/AppState : io/sentry/android/core/AppS
 	public fun unregisterLifecycleObserver ()V
 }
 
+public abstract interface class io/sentry/android/core/AppState$AppStateListener {
+	public abstract fun onBackground ()V
+	public abstract fun onForeground ()V
+}
+
 public final class io/sentry/android/core/ApplicationNotResponding : java/lang/RuntimeException {
 	public fun <init> (Ljava/lang/String;)V
 	public fun getThread ()Ljava/lang/Thread;
@@ -196,6 +201,10 @@ public final class io/sentry/android/core/internal/util/SentryFrameMetricsCollec
 	public fun stopCollection (Ljava/lang/String;)V
 }
 
+public abstract interface class io/sentry/android/core/internal/util/SentryFrameMetricsCollector$FrameMetricsCollectorListener {
+	public abstract fun onFrameMetricCollected (JJJJZZF)V
+}
+
 public final class io/sentry/android/core/performance/ActivityLifecycleTimeSpan : java/lang/Comparable {
 	public fun <init> ()V
 	public fun compareTo (Lio/sentry/android/core/performance/ActivityLifecycleTimeSpan;)I
@@ -311,5 +320,9 @@ public final class io/sentry/vendor/seismic/ShakeDetector : android/hardware/Sen
 	public fun reopen ()V
 	public fun start (Landroid/content/Context;Lio/sentry/vendor/seismic/ShakeDetector$Listener;)V
 	public fun stop ()V
+}
+
+public abstract interface class io/sentry/vendor/seismic/ShakeDetector$Listener {
+	public abstract fun onShake ()V
 }
 
