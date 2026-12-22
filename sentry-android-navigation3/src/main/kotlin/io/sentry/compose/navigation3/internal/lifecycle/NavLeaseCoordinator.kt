@@ -733,22 +733,3 @@ internal interface NavLeaseRegistration {
    */
   fun dispose()
 }
-
-/** The staged nav state of a [NavLeaseCoordinator.Candidate], published to the shared [IScope]. */
-internal interface IStagedNavState {
-
-  /** Publishes the candidate's staged nav state to [scope]. */
-  fun publishTo(scope: IScope)
-
-  /**
-   * Retries a nav transaction blocked by an Activity's `ui.load`, subject to
-   * [StagedNavTransaction.retryPublishIfBlocked]. Leaves other published nav state alone.
-   */
-  fun retryTransactionPublication(scope: IScope)
-
-  /** Removes published nav state from [scope], retaining it for a later lease acquisition. */
-  fun unpublishFrom(scope: IScope)
-
-  /** Called after unregistering, with the affected [scope] or `null` if none was available. */
-  fun onUnregistered(scope: IScope?)
-}
