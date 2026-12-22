@@ -5,7 +5,6 @@ import io.sentry.IScope;
 import io.sentry.IScopes;
 import io.sentry.ITransaction;
 import io.sentry.Sentry;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -14,7 +13,6 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /** Manages {@link IScope} in Webflux request processing. */
-@ApiStatus.Experimental
 @Open
 public class SentryWebFilter extends AbstractSentryWebFilter {
 

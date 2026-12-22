@@ -9,13 +9,11 @@ import io.sentry.protocol.Mechanism
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineExceptionHandler
-import org.jetbrains.annotations.ApiStatus
 
 /**
  * Captures exceptions thrown in coroutines (without rethrowing them) and reports them to Sentry as
  * errors.
  */
-@ApiStatus.Experimental
 public open class SentryCoroutineExceptionHandler(
   private val scopes: IScopes = ScopesAdapter.getInstance(),
 ) : AbstractCoroutineContextElement(CoroutineExceptionHandler), CoroutineExceptionHandler {
