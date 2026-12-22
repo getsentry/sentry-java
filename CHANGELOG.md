@@ -9,6 +9,10 @@
 
 ## 8.69.1
 
+### Improvements
+
+- Avoid serializing and deserializing discarded transactions when recording client report span counts ([#6935](https://github.com/getsentry/sentry-java/pull/6935))
+
 ### Fixes
 
 - Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))
