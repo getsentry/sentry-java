@@ -69,7 +69,7 @@ class NavEffectSelectorTest {
     selector.onActivityPaused(home)
     selector.onActivityResumed(detail)
     selector.onActivityPaused(detail)
-    val homeEffect = MutableTrackedNavEffect("owner", home, isOwnedByActivity = true)
+    val homeEffect = MutableTrackedNavEffect("owner", home)
     selector.onEffectRegistered(homeEffect)
 
     selector.onBackStackUpdated(homeEffect)
@@ -93,9 +93,8 @@ class NavEffectSelectorTest {
   @Test
   fun `a nav effect that resumes in an activity whose resume wasn't reported selects that activity`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
-    val detailEffect =
-      registerReadyNavEffect(detail, isOwnedByActivity = true, isLifecycleResumed = false)
+    val homeEffect = registerReadyNavEffect(home)
+    val detailEffect = registerReadyNavEffect(detail, isLifecycleResumed = false)
     assertThat(selector.selectedEffect).isSameInstanceAs(homeEffect)
 
     selector.onEffectLifecycleResumed(detailEffect)
@@ -235,8 +234,7 @@ class NavEffectSelectorTest {
   fun `a nav effect that pauses doesn't keep one in another activity from being selected when that activity resumes`() {
     selector.onActivityResumed(home)
     val page = registerReadyNavEffect(home)
-    val detailEffect =
-      registerReadyNavEffect(detail, isOwnedByActivity = true, isLifecycleResumed = false)
+    val detailEffect = registerReadyNavEffect(detail, isLifecycleResumed = false)
     selector.onEffectLifecyclePaused(page)
     assertThat(selector.selectedEffect).isNull()
 
@@ -266,7 +264,7 @@ class NavEffectSelectorTest {
   @Test
   fun `an activity first reported as resumed by a nav effect's registration outranks one that resumed earlier`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isOwnedByActivity = true)
+    registerReadyNavEffect(home)
     val page = MutableTrackedNavEffect("page", detail)
 
     selector.onEffectRegistered(page, lifecycleState = STARTED, newActivityState = RESUMED)
@@ -277,7 +275,7 @@ class NavEffectSelectorTest {
   @Test
   fun `an activity first reported as created by a nav effect's registration isn't selected over a resumed one`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isOwnedByActivity = true)
+    registerReadyNavEffect(home)
     val page = MutableTrackedNavEffect("page", detail)
 
     selector.onEffectRegistered(page, lifecycleState = STARTED, newActivityState = CREATED)
@@ -288,9 +286,9 @@ class NavEffectSelectorTest {
   @Test
   fun `an activity first reported as created by a nav effect's registration is selected over a paused one`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isOwnedByActivity = true)
+    registerReadyNavEffect(home)
     selector.onActivityPaused(home)
-    val detailEffect = MutableTrackedNavEffect("detail", detail, isOwnedByActivity = true)
+    val detailEffect = MutableTrackedNavEffect("detail", detail)
 
     selector.onEffectRegistered(detailEffect, newActivityState = CREATED)
     selector.onBackStackUpdated(detailEffect)
@@ -305,7 +303,7 @@ class NavEffectSelectorTest {
   @Test
   fun `creating an activity without a nav effect deselects the nav effect of a paused activity`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityPaused(home)
     assertThat(selector.selectedEffect).isSameInstanceAs(homeEffect)
 
@@ -326,7 +324,7 @@ class NavEffectSelectorTest {
   @Test
   fun `a resumed nav effect stays selected while an activity without one is resumed beside it`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
 
     selector.onActivityCreated(detail)
     selector.onActivityResumed(detail)
@@ -343,10 +341,10 @@ class NavEffectSelectorTest {
   @Test
   fun `a nav effect in the activity that resumed last outranks a resumed one beside it`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityResumed(detail)
 
-    val detailEffect = registerReadyNavEffect(detail, isOwnedByActivity = true)
+    val detailEffect = registerReadyNavEffect(detail)
     assertThat(selector.selectedEffect).isSameInstanceAs(detailEffect)
 
     selector.onEffectUnregistered(detailEffect)
@@ -358,7 +356,7 @@ class NavEffectSelectorTest {
     selector.onActivityResumed(detail)
     selector.onActivityResumed(home)
     val firstPage = registerReadyNavEffect(home)
-    val detailEffect = registerReadyNavEffect(detail, isOwnedByActivity = true)
+    val detailEffect = registerReadyNavEffect(detail)
     assertThat(selector.selectedEffect).isSameInstanceAs(detailEffect)
 
     selector.onEffectLifecyclePaused(firstPage)
@@ -372,9 +370,9 @@ class NavEffectSelectorTest {
   @Test
   fun `pausing one of two resumed activities selects the other`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityResumed(detail)
-    registerReadyNavEffect(detail, isOwnedByActivity = true)
+    registerReadyNavEffect(detail)
 
     selector.onActivityPaused(detail)
 
@@ -388,7 +386,7 @@ class NavEffectSelectorTest {
   @Test
   fun `destroying the selected activity deselects its nav effect before the nav effect is unregistered`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityPaused(home)
     assertThat(selector.selectedEffect).isSameInstanceAs(homeEffect)
 
@@ -404,7 +402,7 @@ class NavEffectSelectorTest {
   @Test
   fun `destroying the selected activity doesn't select an activity that paused earlier`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isOwnedByActivity = true)
+    registerReadyNavEffect(home)
     selector.onActivityPaused(home)
     selector.onActivityResumed(detail)
     selector.onActivityPaused(detail)
@@ -418,7 +416,7 @@ class NavEffectSelectorTest {
   @Test
   fun `destroying an activity that isn't selected leaves the selected activity and nav effect unchanged`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityPaused(home)
     selector.onActivityResumed(detail)
     selector.onActivityPaused(detail)
@@ -433,9 +431,9 @@ class NavEffectSelectorTest {
   @Test
   fun `destroying one of two resumed activities selects the other`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
     selector.onActivityResumed(detail)
-    registerReadyNavEffect(detail, isOwnedByActivity = true)
+    registerReadyNavEffect(detail)
 
     // NavEventSource sends ActivityDestroying for a resumed Activity only if the Activity is the
     // stand-in of an unknown Activity: the stand-in's nav effect may be unregistered while the nav
@@ -448,7 +446,7 @@ class NavEffectSelectorTest {
   @Test
   fun `destroying a resumed activity doesn't select an activity that paused earlier`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isOwnedByActivity = true)
+    registerReadyNavEffect(home)
     selector.onActivityPaused(home)
     selector.onActivityResumed(detail)
 
@@ -465,7 +463,7 @@ class NavEffectSelectorTest {
   @Test
   fun `unregistering the selected nav effect deselects it and leaves its activity selected`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
 
     selector.onEffectUnregistered(homeEffect)
 
@@ -502,18 +500,6 @@ class NavEffectSelectorTest {
   }
 
   @Test
-  fun `a nav effect owned by its activity stays selected if it pauses before its activity is reported paused`() {
-    selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
-
-    selector.onEffectLifecyclePaused(homeEffect, hasActivityPaused = false)
-    assertThat(selector.selectedEffect).isSameInstanceAs(homeEffect)
-
-    selector.onActivityPaused(home)
-    assertThat(selector.selectedEffect).isSameInstanceAs(homeEffect)
-  }
-
-  @Test
   fun `a nav effect that pauses along with its activity stays selected`() {
     selector.onActivityResumed(home)
     val page = registerReadyNavEffect(home)
@@ -526,7 +512,7 @@ class NavEffectSelectorTest {
   @Test
   fun `a nav effect that pauses along with its activity selects another resumed activity`() {
     selector.onActivityResumed(detail)
-    registerReadyNavEffect(detail, isOwnedByActivity = true)
+    registerReadyNavEffect(detail)
     selector.onActivityResumed(home)
     val page = registerReadyNavEffect(home)
 
@@ -621,7 +607,7 @@ class NavEffectSelectorTest {
     registerReadyNavEffect(home, isInDialogWindow = true)
     selector.onActivityResumed(detail)
 
-    val detailEffect = registerReadyNavEffect(detail, isOwnedByActivity = true)
+    val detailEffect = registerReadyNavEffect(detail)
 
     assertThat(selector.selectedEffect).isSameInstanceAs(detailEffect)
   }
@@ -633,7 +619,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - returns the nav effect selected after the event`() {
     selector.onActivityResumed(home)
-    val homeEffect = MutableTrackedNavEffect("HomeActivity#1", home, isOwnedByActivity = true)
+    val homeEffect = MutableTrackedNavEffect("HomeActivity#1", home)
     selector.onEffectRegistered(homeEffect, lifecycleState = RESUMED)
 
     val selected = selector.handle(NavEvent.BackStackUpdated(homeEffect))
@@ -644,7 +630,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - returns null if no nav effect is selected after the event`() {
     selector.onActivityResumed(home)
-    val homeEffect = registerReadyNavEffect(home, isOwnedByActivity = true)
+    val homeEffect = registerReadyNavEffect(home)
 
     val selected = selector.handle(NavEvent.EffectUnregistered(homeEffect))
 
@@ -654,7 +640,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - logs an event line with the event, the selected nav effect, and that nav effect's activity`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, ownerName = "HomeActivity#1", isOwnedByActivity = true)
+    registerReadyNavEffect(home, ownerName = "HomeActivity#1")
     loggedLines.clear()
 
     selector.handle(NavEvent.ActivityPaused(home))
@@ -685,7 +671,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - logs the selected nav effect's activity in the event line, even if another activity resumed later`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, ownerName = "HomeActivity#1", isOwnedByActivity = true)
+    registerReadyNavEffect(home, ownerName = "HomeActivity#1")
     loggedLines.clear()
 
     selector.handle(NavEvent.ActivityResumed(detail))
@@ -697,7 +683,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - logs an event line for a nav effect that was refused, leaving the selection unchanged`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, ownerName = "HomeActivity#1", isOwnedByActivity = true)
+    registerReadyNavEffect(home, ownerName = "HomeActivity#1")
     loggedLines.clear()
 
     selector.handle(NavEvent.EffectRefused("Dialog"))
@@ -740,11 +726,10 @@ class NavEffectSelectorTest {
   private fun registerReadyNavEffect(
     activity: TrackedActivity,
     ownerName: String = "owner",
-    isOwnedByActivity: Boolean = false,
     isInDialogWindow: Boolean = false,
     isLifecycleResumed: Boolean = true,
   ): TrackedNavEffect =
-    MutableTrackedNavEffect(ownerName, activity, isOwnedByActivity, isInDialogWindow).also {
+    MutableTrackedNavEffect(ownerName, activity, isInDialogWindow = isInDialogWindow).also {
       selector.onEffectRegistered(it)
       if (isLifecycleResumed) {
         selector.onEffectLifecycleResumed(it)
@@ -836,7 +821,6 @@ class NavEffectSelectorTest {
             } else {
               randomActivity()
             },
-          isOwnedByActivity = isActivityUnknown || random.nextBoolean(),
           isInDialogWindow = random.nextInt(4) == 0,
         )
       registeredEffects += effect

@@ -75,50 +75,6 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `register() - reports a nav effect whose owner is its activity as owned by its activity`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-
-    fixture.eventSource.register(
-      fixture.scopes,
-      NavEffectOwner(home, home.activity),
-      fixture.navState,
-    )
-
-    val event = fixture.events.single() as NavEvent.EffectRegistered
-    assertThat(event.effect.isOwnedByActivity).isTrue()
-  }
-
-  @Test
-  fun `register() - reports a nav effect whose owner is a fragment as not owned by its activity`() {
-    val fixture = Fixture.create()
-    val home = fixture.activity(RESUMED)
-
-    fixture.eventSource.register(
-      fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity),
-      fixture.navState,
-    )
-
-    val event = fixture.events.single() as NavEvent.EffectRegistered
-    assertThat(event.effect.isOwnedByActivity).isFalse()
-  }
-
-  @Test
-  fun `register() - reports a nav effect in an unknown activity as owned by its activity`() {
-    val fixture = Fixture.create()
-
-    fixture.eventSource.register(
-      fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), hostActivity = null),
-      fixture.navState,
-    )
-
-    val event = fixture.events.single() as NavEvent.EffectRegistered
-    assertThat(event.effect.isOwnedByActivity).isTrue()
-  }
-
-  @Test
   fun `register() - reports a nav effect whose owner is in a dialog window as in a dialog window`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)

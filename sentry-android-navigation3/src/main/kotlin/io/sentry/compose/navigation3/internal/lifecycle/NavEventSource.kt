@@ -94,9 +94,6 @@ internal class NavEventSource(
   ): NavEffectRegistration? {
     val lifecycle = owner.lifecycle
     val activity = owner.hostActivity
-    // An unknown Activity's lifecycle comes entirely from the nav effect's lifecycle, so the nav
-    // effect counts as owned by its Activity.
-    val isOwnedByActivity = activity == null || owner.isActivity
     val name = owner.name
 
     if (lifecycle.currentState == Lifecycle.State.DESTROYED) {
@@ -117,7 +114,6 @@ internal class NavEventSource(
       MutableTrackedNavEffect(
         ownerName = numberedOwner.name,
         activity = trackedActivity,
-        isOwnedByActivity = isOwnedByActivity,
         isInDialogWindow = owner.isInDialogWindow,
         numberInOwner = numberedOwner.effectCount + 1,
       )

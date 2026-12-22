@@ -24,34 +24,6 @@ class NavEffectOwnerTest {
   private val viewLifecycleOwner = ViewLifecycleOwner()
 
   @Test
-  fun `isActivity - is true if the lifecycle is the activity's`() {
-    val owner = NavEffectOwner("Owner", profileActivity.lifecycle, profileActivity)
-
-    assertThat(owner.isActivity).isTrue()
-  }
-
-  @Test
-  fun `isActivity - is false if the lifecycle isn't the activity's`() {
-    val owner = NavEffectOwner("Owner", viewLifecycleOwner.lifecycle, profileActivity)
-
-    assertThat(owner.isActivity).isFalse()
-  }
-
-  @Test
-  fun `isActivity - is false if the activity isn't a LifecycleOwner`() {
-    val owner = NavEffectOwner("Owner", viewLifecycleOwner.lifecycle, Activity())
-
-    assertThat(owner.isActivity).isFalse()
-  }
-
-  @Test
-  fun `isActivity - is false if the activity is unknown`() {
-    val owner = NavEffectOwner("Owner", viewLifecycleOwner.lifecycle, hostActivity = null)
-
-    assertThat(owner.isActivity).isFalse()
-  }
-
-  @Test
   fun `an owner has the lifecycle of the LifecycleOwner it's created from, the host activity, and isInDialogWindow`() {
     val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInDialogWindow = true)
 

@@ -110,7 +110,7 @@ internal sealed interface NavEvent {
      * Whether [effect]'s Activity was paused when [effect] paused.
      *
      * [hasActivityPaused] may be `true` before the Activity's [ActivityPaused] event has been sent,
-     * and will always be `true` if the Activity is unknown.
+     * and will always be `true` if the Activity is unknown or is [effect]'s owner.
      */
     val hasActivityPaused: Boolean,
   ) : NavEvent {

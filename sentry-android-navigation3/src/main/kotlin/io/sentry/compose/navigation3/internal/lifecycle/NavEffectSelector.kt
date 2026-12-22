@@ -169,7 +169,7 @@ internal class NavEffectSelector(
       recordActivityPaused(effect.activity)
     }
     // A nav effect that pauses along with its Activity is still the one the user was last on there.
-    if (!effect.isOwnedByActivity && isResumed(effect.activity)) {
+    if (isResumed(effect.activity)) {
       effect.arrival = null
       discardProvisionalArrivalsIn(effect.activity)
     }
@@ -261,7 +261,6 @@ internal class NavEffectSelector(
 internal class MutableTrackedNavEffect(
   override val ownerName: String,
   override val activity: TrackedActivity,
-  override val isOwnedByActivity: Boolean = false,
   override val isInDialogWindow: Boolean = false,
   /**
    * The nav effect's number among all nav effects that its owner has had, in registration order,

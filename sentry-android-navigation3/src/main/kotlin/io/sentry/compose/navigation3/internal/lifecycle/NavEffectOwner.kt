@@ -42,9 +42,6 @@ internal constructor(
   val isInDialogWindow: Boolean = false,
 ) {
 
-  /** Whether the owner is the [hostActivity] and not, e.g., a Fragment that the Activity hosts. */
-  val isActivity: Boolean = hostActivity.owns(lifecycle)
-
   /**
    * Creates the info about the owner whose content has [lifecycleOwner], and derives the owner's
    * [name].
@@ -83,7 +80,7 @@ private fun ownerName(
   }
 
 /** Whether [lifecycle] is this Activity's own. False if this Activity isn't a `LifecycleOwner`. */
-private fun Activity?.owns(lifecycle: Lifecycle): Boolean =
+private fun Activity.owns(lifecycle: Lifecycle): Boolean =
   (this as? LifecycleOwner)?.lifecycle === lifecycle
 
 /**

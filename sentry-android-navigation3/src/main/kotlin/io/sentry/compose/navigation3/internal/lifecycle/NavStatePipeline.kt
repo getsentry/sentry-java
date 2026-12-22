@@ -205,14 +205,6 @@ internal sealed interface TrackedNavEffect {
    */
   val activity: TrackedActivity
 
-  /**
-   * Whether the nav effect's owner is its Activity, rather than, e.g., a Fragment or a Nav2
-   * destination inside the Activity.
-   *
-   * If the Activity is unknown, will be `true`.
-   */
-  val isOwnedByActivity: Boolean
-
   /** Whether the nav effect is [in a dialog window][NavEffectOwner.isInDialogWindow]. */
   val isInDialogWindow: Boolean
 
