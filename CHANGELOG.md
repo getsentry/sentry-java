@@ -9,6 +9,10 @@
 
 ## 8.69.1
 
+### Improvements
+
+- Avoid per-request regex compilation in trace propagation / network detail matching and cache frozen `Baggage` header strings ([#6940](https://github.com/getsentry/sentry-java/pull/6940))
+
 ### Fixes
 
 - Session Replay: Use unique video filenames for replay segments so expiring an earlier buffered segment cannot overwrite a surviving segment's video ([#6854](https://github.com/getsentry/sentry-java/pull/6854))

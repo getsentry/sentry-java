@@ -897,6 +897,59 @@ class BaggageTest {
     assertFalse(headerString.contains("sentry-org_id"))
   }
 
+  @Test
+  fun `frozen baggage caches header string and invalidates on forceSetSampleRate and forceSetReplayId`() {
+    val baggage = Baggage(logger)
+    baggage.traceId = "4c79f60c11214eb38604f4ae0781bfb2"
+    baggage.publicKey = "502f25099c204a2fbf4cb16edc5975d1"
+    baggage.transaction = "GET /orders + items café"
+    baggage.sampleRate = 0.25
+    baggage.freeze()
+
+    val first = baggage.toHeaderString(null)
+    val second = baggage.toHeaderString(null)
+    assertThat(second).isSameInstanceAs(first)
+    assertThat(first).contains("sentry-transaction=GET%20%2Forders%20%2B%20items%20caf%C3%A9")
+    assertThat(first).contains("sentry-sample_rate=0.25")
+
+    // Third-party header must bypass the no-third-party cache without corrupting it
+    val withThirdParty = baggage.toHeaderString("vendor=foo")
+    assertThat(withThirdParty).startsWith("vendor=foo,")
+    assertThat(baggage.toHeaderString(null)).isSameInstanceAs(first)
+
+    // forceSetSampleRate invalidates the cached header
+    baggage.forceSetSampleRate(0.75)
+    val afterSampleRate = baggage.toHeaderString(null)
+    assertThat(afterSampleRate).contains("sentry-sample_rate=0.75")
+    assertThat(afterSampleRate).doesNotContain("sentry-sample_rate=0.25")
+    assertThat(baggage.toHeaderString(null)).isSameInstanceAs(afterSampleRate)
+
+    // forceSetReplayId invalidates the cached header
+    val replayId = SentryId("11111111111111111111111111111111")
+    baggage.forceSetReplayId(replayId)
+    val afterReplay = baggage.toHeaderString(null)
+    assertThat(afterReplay).contains("sentry-replay_id=11111111111111111111111111111111")
+    assertThat(baggage.toHeaderString(null)).isSameInstanceAs(afterReplay)
+  }
+
+  @Test
+  fun `fromBaggageAndOutgoingHeader handles null and empty outgoing headers without third-party prefix`() {
+    val baggage =
+      Baggage(logger).apply {
+        traceId = "4c79f60c11214eb38604f4ae0781bfb2"
+        freeze()
+      }
+
+    val withNull = BaggageHeader.fromBaggageAndOutgoingHeader(baggage, null)
+    val withEmpty = BaggageHeader.fromBaggageAndOutgoingHeader(baggage, emptyList())
+    val withThirdParty = BaggageHeader.fromBaggageAndOutgoingHeader(baggage, listOf("other=1"))
+
+    assertThat(withNull!!.value).isEqualTo("sentry-trace_id=4c79f60c11214eb38604f4ae0781bfb2")
+    assertThat(withEmpty!!.value).isEqualTo(withNull.value)
+    assertThat(withThirdParty!!.value)
+      .isEqualTo("other=1,sentry-trace_id=4c79f60c11214eb38604f4ae0781bfb2")
+  }
+
   /**
    * token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" /
    * "`" / "|" / "~" / DIGIT / ALPHA ; any VCHAR, except delimiters
