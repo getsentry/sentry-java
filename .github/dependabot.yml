@@ -25,6 +25,9 @@ updates:
       - dependency-name: "org.springframework.graphql:spring-graphql"
       # Ktor 3.0 is the compatibility floor; the default suite already tests the latest version.
       - dependency-name: "io.ktor:ktor-bom"
+      # The oldest Lifecycle version that Navigation 3 allows, which the Nav3 unit tests use as their
+      # minimum. Upgrade only when we raise the minimum Navigation 3 version we support.
+      - dependency-name: "androidx.lifecycle:lifecycle-runtime"
       # DGS 5+ needs Spring Boot 3; the sample is on Spring Boot 2.
       - dependency-name: "com.netflix.graphql.dgs*"
     commit-message:

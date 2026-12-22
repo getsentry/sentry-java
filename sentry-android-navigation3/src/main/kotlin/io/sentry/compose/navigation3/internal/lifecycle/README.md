@@ -253,6 +253,10 @@ document but AOSP and androidx have historically upheld:
 - A visible Activity that finishes is destroyed once the Activity that replaces it reports idle,
   or when the system's idle timeout fires (see `UI_LOAD_RETRY_WINDOW_SECONDS`).
 
+`AndroidOrderingAssumptionsTest` checks that an Activity pauses before its Fragments do, against the real `FragmentActivity` and `Fragment`,
+at each androidx.fragment version in `gradle/androidx-fragment-versions.json`. It also checks that an Activity's `onActivityDestroyed`
+callbacks run before its Fragments are destroyed. `NavLeaseCoordinator` doesn't rely on that order yet, but its replacement will.
+
 Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
 throw.
 

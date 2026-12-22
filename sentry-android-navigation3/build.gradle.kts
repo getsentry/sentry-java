@@ -91,30 +91,47 @@ dependencies {
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
+
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.fragment.ktx)
+  // The oldest androidx.lifecycle that Navigation 3 allows, as a lower bound. We don't bother with
+  // the dependency matrix plugin b/c the ReportFragment order that AndroidOrderingAssumptionsTest
+  // checks is historically stable (it didn't change between androidx.lifecycle 2.3.1 and
+  // 2.12.0-rc01).
+  testImplementation(libs.androidx.lifecycle.runtime)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)
   testImplementation(libs.google.truth)
   testImplementation(libs.kotlin.test.junit)
-  testImplementation(libs.mockito.core)
-  testImplementation(libs.mockito.kotlin)
-  testImplementation(libs.roboelectric)
   testImplementation(libs.kotlinx.serialization.core) {
     version { strictly(kotlinxSerializationFloor) }
   }
+  testImplementation(libs.mockito.core)
+  testImplementation(libs.mockito.kotlin)
+  testImplementation(libs.roboelectric)
 }
 
 // Apps may ship a newer kotlinx.serialization than the one this module compiles against.
 // .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the floor,
 // the latest stable release, and the latest release candidate, if there's a newer one.
+//
+// The Fragment tests check the orders between an Activity and its Fragments that the package
+// README in internal/lifecycle describes. androidx.fragment ensures those orders, and a release may
+// change them. The same workflow runs the unit tests on each androidx.fragment version, too.
+// Neither this module nor Navigation 3 depends on androidx.fragment, so a host app may use any
+// version. The oldest is sentry-android-fragment's floor.
 dependencyMatrix {
   androidUnitTests(
     name = "kotlinxSerialization",
     // The whole group would also force kotlinx-coroutines.
     groups = listOf("org.jetbrains.kotlinx:kotlinx-serialization-*"),
     versionsFile = "kotlinx-serialization-versions.json",
+  )
+  androidUnitTests(
+    name = "androidxFragment",
+    groups = listOf("androidx.fragment"),
+    versionsFile = "androidx-fragment-versions.json",
   )
 }
 

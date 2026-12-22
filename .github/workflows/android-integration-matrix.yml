@@ -45,6 +45,10 @@ jobs:
           - name: Nav3 kotlinx.serialization
             module: sentry-android-navigation3
             task: kotlinxSerializationTest
+          # Runs every version in gradle/androidx-fragment-versions.json
+          - name: Nav3 androidx.fragment
+            module: sentry-android-navigation3
+            task: androidxFragmentTest
 
     steps:
       - name: Checkout Repo
