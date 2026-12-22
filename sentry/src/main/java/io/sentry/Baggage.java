@@ -462,14 +462,17 @@ public final class Baggage {
   }
 
   /**
-   * Sets replay_id on the baggage bypassing the freeze check. In buffer mode the replay_id is
-   * unknown when the baggage is frozen, so it must be injected after {@link
-   * ReplayController#captureReplay} sets it on scope. This mirrors the JS SDK's <a
+   * Sets replay_id on the baggage bypassing the freeze check, or removes it if {@code replayId} is
+   * empty. A replay can start or stop after the baggage is frozen, and in buffer mode the replay_id
+   * is only known after {@link ReplayController#captureReplay} sets it on scope. This mirrors the
+   * JS SDK's <a
    * href="https://github.com/getsentry/sentry-javascript/blob/develop/packages/replay-internal/src/util/resetReplayIdOnDynamicSamplingContext.ts">setReplayIdOnDynamicSamplingContext</a>.
    */
   @ApiStatus.Internal
   public void forceSetReplayId(final @NotNull SentryId replayId) {
-    if (!SentryId.EMPTY_ID.equals(replayId)) {
+    if (SentryId.EMPTY_ID.equals(replayId)) {
+      keyValues.remove(DSCKeys.REPLAY_ID);
+    } else {
       keyValues.put(DSCKeys.REPLAY_ID, replayId.toString());
     }
   }

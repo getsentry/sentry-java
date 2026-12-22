@@ -7,6 +7,7 @@ import io.sentry.protocol.Request
 import io.sentry.protocol.SentryId
 import io.sentry.protocol.User
 import io.sentry.test.callMethod
+import io.sentry.util.TracingUtils
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1393,6 +1394,44 @@ class ScopeTest {
 
     scope.clear()
     assertEquals(0, scope.attributes.size)
+  }
+
+  @Test
+  fun `clearing the replay id removes it from the frozen baggage`() {
+    val scope = scopeWithFrozenBaggage(replayId = SentryId())
+
+    scope.replayId = SentryId.EMPTY_ID
+
+    assertNull(scope.propagationContext.traceContext()!!.replayId)
+  }
+
+  @Test
+  fun `a new replay id replaces the previous one in the frozen baggage`() {
+    val scope = scopeWithFrozenBaggage(replayId = SentryId())
+    val newReplayId = SentryId()
+
+    scope.replayId = newReplayId
+
+    assertEquals(newReplayId, scope.propagationContext.traceContext()!!.replayId)
+  }
+
+  @Test
+  fun `a replay id set after the baggage was frozen is added to it`() {
+    val scope = scopeWithFrozenBaggage(replayId = SentryId.EMPTY_ID)
+    val replayId = SentryId()
+
+    scope.replayId = replayId
+
+    assertEquals(replayId, scope.propagationContext.traceContext()!!.replayId)
+  }
+
+  private fun scopeWithFrozenBaggage(replayId: SentryId): Scope {
+    val options = SentryOptions().apply { dsn = "https://key@sentry.io/proj" }
+    val scope = Scope(options)
+    scope.replayId = replayId
+    TracingUtils.maybeUpdateBaggage(scope, options)
+    assertFalse(scope.propagationContext.baggage.isMutable)
+    return scope
   }
 
   private fun eventProcessor(): EventProcessor =
