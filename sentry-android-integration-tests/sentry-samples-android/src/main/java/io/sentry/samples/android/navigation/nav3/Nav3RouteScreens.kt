@@ -84,7 +84,7 @@ internal fun TracedNav3Route(
   // Tag after composition is applied so abandoned compositions don't tag anything.
   SideEffect { tagCurrentNav3Scenario(route, scenario, hostName, activityName) }
   // Tag again on resume: a root can get its nav transaction without composing (e.g., a ViewPager2
-  // page composes while it's dragged into view, but only gets the nav lease and a transaction once
+  // page composes while it's dragged into view, but only gets a nav transaction once
   // it resumes). That transaction would otherwise go untagged and be missing from the history.
   //
   // This relies on the transaction starting before this effect runs. It does, as long as the root's
@@ -140,8 +140,8 @@ private fun tagNavigationSampleTransaction(
   activityName: String,
   sessionId: String,
 ) {
-  // A covered root can remain composed and re-run this SideEffect after another root acquires the
-  // navigation lease. Only tag this destination's transaction, or an untagged ui.load transaction
+  // A covered root can remain composed and re-run this SideEffect after the user moves to another
+  // root. Only tag this destination's transaction, or an untagged ui.load transaction
   // owned by its Activity.
   val activeTransaction = transaction ?: return
   val ownsNavigationTransaction = activeTransaction.name == "/${route.routeName}"

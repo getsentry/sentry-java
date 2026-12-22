@@ -1,0 +1,139 @@
+# An Activity with a visible and a hidden Fragment, both with nav effects, is recreated in a preserved window in split screen, e.g., as the Activity enters split screen. The hidden Fragment never resumes, because the host app has capped its lifecycle at STARTED with setMaxLifecycle(). Android reuses the Activity's window, so both Fragments compose as soon as their views are created, before the Activity resumes, and the hidden one composes last. The visible Fragment's nav effect is published again once it resumes.
+
+## Below API 29
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android creates DetailFragment
+▶ Android starts ListFragment
+▶ Android starts DetailFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw ListFragment#1 effect updating its back stack; selected: ListFragment#1 effect in HomeActivity#1
+      publishing ListFragment#1 effect
+    saw ListFragment#1 effect created; selected: ListFragment#1 effect in HomeActivity#1
+    saw ListFragment#1 effect started; selected: ListFragment#1 effect in HomeActivity#1
+    saw ListFragment#1 effect resumed; selected: ListFragment#1 effect in HomeActivity#1
+  => new published state: ListFragment#1 effect
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#1 effect registered (owner STARTED, in HomeActivity#1); selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect updating its back stack; selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect created; selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect started; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android pauses ListFragment
+    saw ListFragment#1 effect paused; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android stops HomeActivity
+▶ Android stops ListFragment
+    saw ListFragment#1 effect stopped; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android stops DetailFragment
+    saw DetailFragment#1 effect stopped; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 being destroyed; selected: none (no selected Activity)
+      unpublishing ListFragment#1 effect
+    saw HomeActivity#1 destroyed; selected: none (no selected Activity)
+    saw ListFragment#1 effect unregistered; selected: none (no selected Activity)
+    saw DetailFragment#1 effect unregistered; selected: none (no selected Activity)
+  => new published state: none
+▶ Android creates HomeActivity
+    saw HomeActivity#2 created; selected: none (no eligible nav effect in HomeActivity#2)
+▶ Android creates ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#2 effect registered (owner CREATED, in HomeActivity#2); selected: none (no eligible nav effect in HomeActivity#2)
+    saw ListFragment#2 effect updating its back stack; selected: ListFragment#2 effect in HomeActivity#2
+      publishing ListFragment#2 effect
+    saw ListFragment#2 effect created; selected: ListFragment#2 effect in HomeActivity#2
+  => new published state: ListFragment#2 effect
+▶ Android creates DetailFragment
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#2 effect registered (owner CREATED, in HomeActivity#2); selected: ListFragment#2 effect in HomeActivity#2
+    saw DetailFragment#2 effect updating its back stack; selected: DetailFragment#2 effect in HomeActivity#2
+      unpublishing ListFragment#2 effect
+      publishing DetailFragment#2 effect
+    saw DetailFragment#2 effect created; selected: DetailFragment#2 effect in HomeActivity#2
+  => new published state: DetailFragment#2 effect
+▶ Android starts HomeActivity
+▶ Android starts ListFragment
+    saw ListFragment#2 effect started; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android starts DetailFragment
+    saw DetailFragment#2 effect started; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android resumes HomeActivity
+    saw HomeActivity#2 resumed; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android resumes ListFragment
+    saw ListFragment#2 effect resumed; selected: ListFragment#2 effect in HomeActivity#2
+      unpublishing DetailFragment#2 effect
+      publishing ListFragment#2 effect
+  => new published state: ListFragment#2 effect
+
+## API 29+
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ListFragment
+▶ Android creates DetailFragment
+▶ Android starts ListFragment
+▶ Android starts DetailFragment
+▶ Android resumes ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw ListFragment#1 effect updating its back stack; selected: ListFragment#1 effect in HomeActivity#1
+      publishing ListFragment#1 effect
+    saw ListFragment#1 effect created; selected: ListFragment#1 effect in HomeActivity#1
+    saw ListFragment#1 effect started; selected: ListFragment#1 effect in HomeActivity#1
+    saw ListFragment#1 effect resumed; selected: ListFragment#1 effect in HomeActivity#1
+  => new published state: ListFragment#1 effect
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#1 effect registered (owner STARTED, in HomeActivity#1); selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect updating its back stack; selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect created; selected: ListFragment#1 effect in HomeActivity#1
+    saw DetailFragment#1 effect started; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 paused; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android pauses ListFragment
+    saw ListFragment#1 effect paused; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android stops HomeActivity
+▶ Android stops ListFragment
+    saw ListFragment#1 effect stopped; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android stops DetailFragment
+    saw DetailFragment#1 effect stopped; selected: ListFragment#1 effect in HomeActivity#1
+▶ Android destroys HomeActivity
+    saw HomeActivity#1 being destroyed; selected: none (no selected Activity)
+      unpublishing ListFragment#1 effect
+    saw ListFragment#1 effect unregistered; selected: none (no selected Activity)
+    saw DetailFragment#1 effect unregistered; selected: none (no selected Activity)
+    saw HomeActivity#1 destroyed; selected: none (no selected Activity)
+  => new published state: none
+▶ Android creates HomeActivity
+    saw HomeActivity#2 created; selected: none (no eligible nav effect in HomeActivity#2)
+▶ Android creates ListFragment
+▶ ListFragment's content composes, showing List
+    saw ListFragment#2 effect registered (owner CREATED, in HomeActivity#2); selected: none (no eligible nav effect in HomeActivity#2)
+    saw ListFragment#2 effect updating its back stack; selected: ListFragment#2 effect in HomeActivity#2
+      publishing ListFragment#2 effect
+    saw ListFragment#2 effect created; selected: ListFragment#2 effect in HomeActivity#2
+  => new published state: ListFragment#2 effect
+▶ Android creates DetailFragment
+▶ DetailFragment's content composes, showing Detail
+    saw DetailFragment#2 effect registered (owner CREATED, in HomeActivity#2); selected: ListFragment#2 effect in HomeActivity#2
+    saw DetailFragment#2 effect updating its back stack; selected: DetailFragment#2 effect in HomeActivity#2
+      unpublishing ListFragment#2 effect
+      publishing DetailFragment#2 effect
+    saw DetailFragment#2 effect created; selected: DetailFragment#2 effect in HomeActivity#2
+  => new published state: DetailFragment#2 effect
+▶ Android starts HomeActivity
+▶ Android starts ListFragment
+    saw ListFragment#2 effect started; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android starts DetailFragment
+    saw DetailFragment#2 effect started; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android resumes HomeActivity
+    saw HomeActivity#2 resumed; selected: DetailFragment#2 effect in HomeActivity#2
+▶ Android resumes ListFragment
+    saw ListFragment#2 effect resumed; selected: ListFragment#2 effect in HomeActivity#2
+      unpublishing DetailFragment#2 effect
+      publishing ListFragment#2 effect
+  => new published state: ListFragment#2 effect

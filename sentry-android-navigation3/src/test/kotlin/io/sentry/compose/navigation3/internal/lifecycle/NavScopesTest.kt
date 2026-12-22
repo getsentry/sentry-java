@@ -9,159 +9,197 @@ import io.sentry.Hint
 import io.sentry.ILogger
 import io.sentry.IScopes
 import io.sentry.ITransaction
-import io.sentry.NoOpTransaction
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.ScopeObserverAdapter
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
-import io.sentry.SpanContext
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.protocol.App
 import io.sentry.protocol.Contexts
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class NavScopesTest {
 
   @Test
-  fun `attach() - lets the first back stack update acquire the nav lease`() {
+  fun `attach() - lets the first back stack update publish the nav state`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle()))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
 
-    navScopes.applyFirstBackStackUpdate()
+    navScopes.onBackStackUpdate()
 
-    assertThat(fixture.hasLease(navScopes)).isTrue()
+    assertThat(fixture.isPublished(navScopes)).isTrue()
   }
 
   @Test
   fun `attach() - does nothing for the lifecycle that's already attached`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val lifecycle = fixture.lifecycle()
-    navScopes.attach(ownerOf(lifecycle))
+    val lifecycleOwner = fixture.lifecycleOwner()
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
 
-    navScopes.attach(ownerOf(lifecycle))
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
 
-    assertThat(lifecycle.observerCount).isEqualTo(1)
+    assertThat(lifecycleOwner.lifecycle.observerCount).isEqualTo(1)
+    verify(fixture.logger, never()).log(eq(SentryLevel.WARNING), any<String>())
   }
 
   @Test
   fun `attach() - ignores a second, different lifecycle`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val first = TestLifecycleOwner()
-    val second = TestLifecycleOwner()
-    navScopes.attach(ownerOf(first.lifecycle))
+    val first = fixture.lifecycleOwner()
+    val second = fixture.lifecycleOwner()
+    navScopes.attach(NavEffectOwner(first, hostActivity = null))
 
-    navScopes.attach(ownerOf(second.lifecycle))
+    navScopes.attach(NavEffectOwner(second, hostActivity = null))
 
     assertThat(first.lifecycle.observerCount).isEqualTo(1)
     assertThat(second.lifecycle.observerCount).isEqualTo(0)
   }
 
   @Test
+  fun `attach() - logs a warning for a second, different lifecycle`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+
+    verify(fixture.logger).log(eq(SentryLevel.WARNING), any<String>())
+  }
+
+  @Test
   fun `attach() - ignores a destroyed lifecycle`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val lifecycle = fixture.lifecycle(Lifecycle.State.DESTROYED)
+    val lifecycleOwner = fixture.lifecycleOwner(Lifecycle.State.DESTROYED)
 
-    navScopes.attach(ownerOf(lifecycle))
-    navScopes.applyFirstBackStackUpdate()
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
+    navScopes.onBackStackUpdate()
 
-    assertThat(fixture.hasLease(navScopes)).isFalse()
+    assertThat(fixture.isPublished(navScopes)).isFalse()
+  }
+
+  @Test
+  fun `attach() - accepts a lifecycle after ignoring a destroyed one`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.DESTROYED), hostActivity = null),
+    )
+
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.onBackStackUpdate()
+
+    assertThat(fixture.isPublished(navScopes)).isTrue()
   }
 
   @Test
   fun `attach() - accepts a new lifecycle after the attached one is destroyed`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val first = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(ownerOf(first))
-    navScopes.applyFirstBackStackUpdate()
-    first.currentState = Lifecycle.State.DESTROYED
-    val second = fixture.lifecycle(Lifecycle.State.RESUMED)
+    val first = fixture.lifecycleOwner(Lifecycle.State.RESUMED)
+    navScopes.attach(NavEffectOwner(first, hostActivity = null))
+    navScopes.onBackStackUpdate()
+    first.lifecycle.currentState = Lifecycle.State.DESTROYED
+    val second = fixture.lifecycleOwner(Lifecycle.State.RESUMED)
 
-    navScopes.attach(ownerOf(second))
-    navScopes.applyFirstBackStackUpdate()
+    navScopes.attach(NavEffectOwner(second, hostActivity = null))
+    navScopes.onBackStackUpdate()
 
-    assertThat(second.observerCount).isEqualTo(1)
-    assertThat(fixture.hasLease(navScopes)).isTrue()
+    assertThat(second.lifecycle.observerCount).isEqualTo(1)
+    assertThat(fixture.isPublished(navScopes)).isTrue()
   }
 
   @Test
-  fun `onBackStackUpdate() - doesn't acquire the nav lease before attach`() {
+  fun `onBackStackUpdate() - doesn't publish the nav state before attach()`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
 
-    navScopes.applyFirstBackStackUpdate()
+    navScopes.onBackStackUpdate()
 
-    assertThat(fixture.hasLease(navScopes)).isFalse()
+    assertThat(fixture.isPublished(navScopes)).isFalse()
   }
 
   @Test
-  fun `destroying the attached lifecycle finishes the nav transaction`() {
+  fun `configureScope() - publishes a screen written through the nav scope while published`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(ownerOf(lifecycle))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    val started = fixture.startedTransaction("/Home")
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    navScopes.onBackStackUpdate()
 
-    lifecycle.currentState = Lifecycle.State.DESTROYED
+    navScopes.configureScope { it.screen = "Profile" }
 
-    verify(started).finish(SpanStatus.OK)
-    assertThat(fixture.scope.transaction).isNull()
+    assertThat(fixture.scope.screen).isEqualTo("Profile")
   }
 
   @Test
-  fun `destroying the attached lifecycle without a scope doesn't finish the nav transaction`() {
+  fun `configureScope() - stages a screen written through the nav scope while unpublished`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    val lifecycle = fixture.lifecycle(Lifecycle.State.RESUMED)
-    navScopes.attach(ownerOf(lifecycle))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    val started = fixture.startedTransaction("/Home")
-    fixture.isEnabled = false
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    fixture.scope.screen = "Host"
 
-    lifecycle.currentState = Lifecycle.State.DESTROYED
+    navScopes.configureScope { it.screen = "Profile" }
 
-    verify(started, never()).finish(any())
+    var stagedScreen: String? = null
+    navScopes.configureScope { stagedScreen = it.screen }
+    assertThat(stagedScreen).isEqualTo("Profile")
+    assertThat(fixture.scope.screen).isEqualTo("Host")
   }
 
   @Test
-  fun `addBreadcrumb() - records breadcrumbs immediately without the nav lease`() {
+  fun `addBreadcrumb() - records breadcrumbs immediately while unpublished`() {
     val fixture = Fixture.create()
-    val leaseholder = fixture.navScopes()
-    leaseholder.attach(ownerOf(TestLifecycleOwner().lifecycle))
-    leaseholder.applyFirstBackStackUpdate()
+    val published = fixture.navScopes()
+    published.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    published.onBackStackUpdate()
     val other = fixture.navScopes()
-    other.attach(ownerOf(TestLifecycleOwner().lifecycle))
+    other.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    check(!fixture.isPublished(other))
     val breadcrumb = Breadcrumb()
     val hint = Hint()
 
     other.addBreadcrumb(breadcrumb, hint)
 
-    assertThat(fixture.hasLease(other)).isFalse()
     verify(fixture.scopes).addBreadcrumb(breadcrumb, hint)
   }
 
   @Test
-  fun `dispose() - finishes a displaced owner's nav transaction and keeps the leaseholder's bound`() {
+  fun `dispose() - unpublishes the nav state and finishes the nav transaction`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    navScopes.onBackStackUpdate()
+    navScopes.configureScope { it.screen = "Home" }
+    navScopes.startNavTransaction("/Home")
+    val started = fixture.startedTransaction("/Home")
+
+    navScopes.dispose()
+
+    assertThat(fixture.scope.screen).isNull()
+    verify(started).finish(SpanStatus.OK)
+    assertThat(fixture.scope.transaction).isNull()
+  }
+
+  @Test
+  fun `dispose() - finishes an unpublished nav effect's nav transaction and keeps the published one's bound`() {
     val fixture = Fixture.create()
     val covered = fixture.coveredNavScopes(startedRoute = "/Home")
     fixture.incoming.startNavTransaction("/Incoming")
@@ -175,7 +213,70 @@ class NavScopesTest {
   }
 
   @Test
-  fun `dispose() - finishes the nav transaction when handing off the nav lease throws`() {
+  fun `dispose() - discards a nav transaction deferred while attached`() {
+    val fixture = Fixture.create()
+    val covered = fixture.coveredNavScopes()
+    covered.startNavTransaction("/Result")
+
+    covered.dispose()
+
+    // Publishing the nav state again would start a nav transaction that's still deferred.
+    covered.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    covered.onBackStackUpdate()
+    assertThat(fixture.isPublished(covered)).isTrue()
+    assertThat(fixture.startedTransactions).isEmpty()
+  }
+
+  @Test
+  fun `dispose() - discards a nav transaction deferred before attach()`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.startNavTransaction("/Home")
+
+    navScopes.dispose()
+
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    navScopes.onBackStackUpdate()
+    assertThat(fixture.isPublished(navScopes)).isTrue()
+    assertThat(fixture.startedTransactions).isEmpty()
+  }
+
+  @Test
+  fun `dispose() - starts no nav transaction that's requested afterwards`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.onBackStackUpdate()
+
+    navScopes.dispose()
+
+    navScopes.startNavTransaction("/Home")
+    assertThat(fixture.startedTransactions).isEmpty()
+  }
+
+  @Test
+  fun `dispose() - doesn't finish the nav transaction without a scope`() {
+    val fixture = Fixture.create()
+    val navScopes = fixture.navScopes()
+    navScopes.attach(
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+    )
+    navScopes.onBackStackUpdate()
+    navScopes.startNavTransaction("/Home")
+    val started = fixture.startedTransaction("/Home")
+    fixture.isEnabled = false
+
+    navScopes.dispose()
+
+    verify(started, never()).finish(any())
+  }
+
+  @Test
+  fun `dispose() - finishes the nav transaction when publishing the next nav effect throws`() {
     val fixture = Fixture.create()
     val covered = fixture.coveredNavScopes()
     covered.configureScope { it.screen = "/Result" }
@@ -190,598 +291,15 @@ class NavScopesTest {
       },
     )
 
-    val thrown = assertThrows(IllegalStateException::class.java) { fixture.incoming.dispose() }
+    fixture.incoming.dispose()
 
-    assertThat(thrown).isSameInstanceAs(failure)
+    assertThat(fixture.scopeFailures).containsExactly(failure)
     verify(incomingTransaction).finish(SpanStatus.OK)
-  }
-
-  @Test
-  fun `dispose() - doesn't finish the nav transaction without a scope`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    val started = fixture.startedTransaction("/Home")
-    fixture.isEnabled = false
-
-    navScopes.dispose()
-
-    verify(started, never()).finish(any())
-  }
-
-  @Test
-  fun `dispose() - forgets a nav transaction staged while never attached`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.startNavTransaction("/Home")
-
-    navScopes.dispose()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-
-    assertThat(fixture.hasLease(navScopes)).isTrue()
-    assertThat(fixture.startedTransactions).isEmpty()
-  }
-
-  @Test
-  fun `startNavTransaction() - starts and binds a nav transaction with the nav lease`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-
-    navScopes.startNavTransaction("/Home")
-
-    val started = fixture.startedTransaction("/Home")
-    assertThat(fixture.scope.transaction).isSameInstanceAs(started)
-  }
-
-  @Test
-  fun `startNavTransaction() - binds no transaction when the delegate declines with the nav lease`() {
-    val fixture = Fixture.create(declinesTransactions = true)
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-
-    navScopes.startNavTransaction("/Home")
-
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `startNavTransaction() - logs the route when another transaction blocks the start`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    fixture.scope.transaction = hostTransaction()
-
-    navScopes.startNavTransaction("/Home")
-
-    verify(fixture.logger).log(eq(SentryLevel.DEBUG), any<String>(), eq("/Home"))
-  }
-
-  @Test
-  fun `startNavTransaction() - defers the nav transaction start without the nav lease`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-
-    covered.startNavTransaction("/Result")
-
-    assertThat(fixture.hasLease(covered)).isFalse()
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `startNavTransaction() - defers the propagation context rotation without the nav lease`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    val incomingContext = fixture.scope.propagationContext
-
-    covered.startNavTransaction("/Result")
-    assertThat(fixture.scope.propagationContext).isSameInstanceAs(incomingContext)
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.hasLease(covered)).isTrue()
-    assertThat(fixture.scope.propagationContext).isNotSameInstanceAs(incomingContext)
-  }
-
-  @Test
-  fun `startNavTransaction() - starts no nav transaction after dispose`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle()))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.dispose()
-
-    navScopes.startNavTransaction("/Home")
-
-    assertThat(fixture.startedTransactions).isEmpty()
-  }
-
-  @Test
-  fun `finishNavTransaction() - finishes the started nav transaction`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    val started = fixture.startedTransaction("/Home")
-
-    navScopes.finishNavTransaction()
-
-    verify(started).finish(SpanStatus.OK)
-  }
-
-  @Test
-  fun `finishNavTransaction() - finishes the started nav transaction only once`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    val started = fixture.startedTransaction("/Home")
-    navScopes.finishNavTransaction()
-
-    navScopes.finishNavTransaction()
-
-    verify(started, times(1)).finish(any())
-  }
-
-  @Test
-  fun `finishNavTransaction() - does nothing without a nav transaction`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    val hostTransaction = hostTransaction()
-    fixture.scope.transaction = hostTransaction
-
-    navScopes.finishNavTransaction()
-
-    verify(hostTransaction, never()).finish(any())
-    assertThat(fixture.scope.transaction).isSameInstanceAs(hostTransaction)
-  }
-
-  @Test
-  fun `a nav transaction starts and is bound after the previous one is finished`() {
-    val fixture = Fixture.create()
-    val navScopes = fixture.navScopes()
-    navScopes.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    navScopes.applyFirstBackStackUpdate()
-    navScopes.startNavTransaction("/Home")
-    navScopes.finishNavTransaction()
-
-    navScopes.startNavTransaction("/Profile")
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Profile"))
-  }
-
-  @Test
-  fun `losing the nav lease unbinds the nav transaction without finishing it`() {
-    val fixture = Fixture.create()
-
-    fixture.coveredNavScopes(startedRoute = "/Home")
-
-    val started = fixture.startedTransaction("/Home")
-    assertThat(fixture.scope.transaction).isNull()
-    verify(started, never()).finish(any())
-  }
-
-  @Test
-  fun `regaining the nav lease rebinds the unfinished nav transaction`() {
-    val fixture = Fixture.create()
-    fixture.coveredNavScopes(startedRoute = "/Home")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Home"))
-  }
-
-  @Test
-  fun `regaining the nav lease republishes the nav data before rebinding the nav transaction`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes(startedRoute = "/Home")
-    covered.configureScope { it.screen = "Home" }
-    val screensAtBinding = mutableListOf<String?>()
-    fixture.scope.options.addScopeObserver(
-      object : ScopeObserverAdapter() {
-        override fun setTransaction(transaction: String?) {
-          if (transaction == "/Home") screensAtBinding += fixture.scope.screen
-        }
-      },
-    )
-
-    fixture.incoming.dispose()
-
-    assertThat(screensAtBinding).containsExactly("Home")
-  }
-
-  @Test
-  fun `a finished nav transaction is not bound again when the nav lease is regained`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes(startedRoute = "/Home")
-    val started = fixture.startedTransaction("/Home")
-    whenever(started.isFinished).thenReturn(true)
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.hasLease(covered)).isTrue()
-    assertThat(fixture.scope.transaction).isNotSameInstanceAs(started)
-  }
-
-  @Test
-  fun `a nav transaction finished without the nav lease is not bound when the nav lease is regained`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes(startedRoute = "/Home")
-    // The mock keeps reporting itself unfinished, like a transaction waiting for its child spans.
-    covered.finishNavTransaction()
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.hasLease(covered)).isTrue()
-    assertThat(fixture.startedTransactions).hasSize(1)
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `regaining the nav lease after the nav transaction finished starts a new one for its request`() {
-    val fixture = Fixture.create()
-    fixture.coveredNavScopes(startedRoute = "/Home")
-    val finished = fixture.startedTransaction("/Home")
-    whenever(finished.isFinished).thenReturn(true)
-
-    fixture.incoming.dispose()
-
-    val restarted = fixture.startedTransactions.last()
-    assertThat(fixture.startedTransactions).hasSize(2)
-    assertThat(restarted).isNotSameInstanceAs(finished)
-    assertThat(restarted.name).isEqualTo("/Home")
-    assertThat(fixture.scope.transaction).isSameInstanceAs(restarted)
-  }
-
-  @Test
-  fun `regaining the nav lease after another transaction blocked the nav transaction starts one for its request`() {
-    val fixture = Fixture.create()
-    fixture.scope.transaction = hostTransaction()
-    fixture.coveredNavScopes(startedRoute = "/Home")
-    check(fixture.startedTransactions.isEmpty())
-    fixture.scope.clearTransaction()
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Home"))
-  }
-
-  @Test
-  fun `regaining the nav lease again after a host transaction blocked the deferred transaction starts one`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    val hostTransaction = hostTransaction()
-    fixture.scope.transaction = hostTransaction
-    fixture.incoming.dispose()
-    check(fixture.startedTransactions.isEmpty())
-    fixture.scope.clearTransaction()
-    val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    nextIncoming.applyFirstBackStackUpdate()
-
-    nextIncoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `regaining the nav lease with an unfinished nav transaction starts no new one`() {
-    val fixture = Fixture.create()
-    fixture.coveredNavScopes(startedRoute = "/Home")
-    val started = fixture.startedTransaction("/Home")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).containsExactly(started)
-  }
-
-  @Test
-  fun `regaining the nav lease with a deferred transaction starts only the deferred one`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions.map { it.name }).containsExactly("/Result")
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `regaining the nav lease with a deferred transaction blocked by a host transaction starts none`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    val hostTransaction = hostTransaction()
-    fixture.scope.transaction = hostTransaction
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isSameInstanceAs(hostTransaction)
-  }
-
-  @Test
-  fun `regaining the nav lease without ever starting a nav transaction starts none`() {
-    val fixture = Fixture.create()
-    fixture.coveredNavScopes()
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `a deferred transaction starts and is bound when the nav lease is acquired`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `a deferred transaction is started from its request when the nav lease is acquired`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction(
-      navTransactionRequest("/Result", data = mapOf("arguments" to "id=1")),
-    )
-
-    fixture.incoming.dispose()
-
-    verify(fixture.startedTransaction("/Result")).setData("arguments", "id=1")
-  }
-
-  @Test
-  fun `a deferred transaction copies the scope's app context as it is when the nav lease is acquired`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    fixture.scope.contexts.setApp(App().apply { appVersion = "1.0.0" })
-    covered.startNavTransaction(navTransactionRequest("/Result", viewNames = listOf("/Result")))
-    fixture.scope.contexts.setApp(App().apply { appVersion = "2.0.0" })
-
-    fixture.incoming.dispose()
-
-    val app = fixture.startedTransaction("/Result").contexts.app
-    assertThat(app?.appVersion).isEqualTo("2.0.0")
-    assertThat(app?.viewNames).containsExactly("/Result")
-  }
-
-  @Test
-  fun `a preloaded owner's deferred transaction starts when the owner resumes`() {
-    val fixture = Fixture.create()
-    val current = fixture.navScopes()
-    current.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    current.applyFirstBackStackUpdate()
-    val preloaded = fixture.navScopes()
-    val preloadedLifecycle = fixture.lifecycle(Lifecycle.State.STARTED)
-    preloaded.attach(ownerOf(preloadedLifecycle))
-    preloaded.applyFirstBackStackUpdate()
-    preloaded.startNavTransaction("/PageB")
-    check(!fixture.hasLease(preloaded))
-
-    preloadedLifecycle.currentState = Lifecycle.State.RESUMED
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/PageB"))
-  }
-
-  @Test
-  fun `a started deferred transaction is restored when the nav lease is regained`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    fixture.incoming.dispose()
-    val started = fixture.startedTransaction("/Result")
-    val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    nextIncoming.applyFirstBackStackUpdate()
-    check(fixture.scope.transaction == null)
-
-    nextIncoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(started)
-    assertThat(fixture.startedTransactions).containsExactly(started)
-  }
-
-  @Test
-  fun `regaining the nav lease with a started nav transaction logs no blocked nav transaction start`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    fixture.incoming.dispose()
-    val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    nextIncoming.applyFirstBackStackUpdate()
-
-    nextIncoming.dispose()
-
-    verify(fixture.logger, never()).log(eq(SentryLevel.DEBUG), any<String>(), eq("/Result"))
-  }
-
-  @Test
-  fun `a started deferred transaction is finished on dispose`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    fixture.incoming.dispose()
-    val started = fixture.startedTransaction("/Result")
-
-    covered.dispose()
-
-    verify(started).finish(any())
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `a deferred transaction does not start while a host transaction is bound`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    val hostTransaction = hostTransaction()
-    fixture.scope.transaction = hostTransaction
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isSameInstanceAs(hostTransaction)
-  }
-
-  @Test
-  fun `a deferred transaction blocked by a host transaction logs its route`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    fixture.scope.transaction = hostTransaction()
-
-    fixture.incoming.dispose()
-
-    // Logged again when the restart for the same request is blocked, too.
-    verify(fixture.logger, atLeastOnce()).log(eq(SentryLevel.DEBUG), any<String>(), eq("/Result"))
-  }
-
-  @Test
-  fun `a deferred transaction starts in place of a finished bound transaction`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    fixture.scope.transaction =
-      mock<ITransaction>().also { whenever(it.isFinished).thenReturn(true) }
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `a deferred transaction requested while a finished transaction is bound starts in its place`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    fixture.scope.transaction =
-      mock<ITransaction>().also { whenever(it.isFinished).thenReturn(true) }
-    covered.startNavTransaction("/Result")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `a finished deferred transaction does not start when the nav lease is acquired`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    covered.finishNavTransaction()
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `only the most recently deferred transaction starts when the nav lease is acquired`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-    covered.finishNavTransaction()
-    covered.startNavTransaction("/Receipt")
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions.map { it.name }).containsExactly("/Receipt")
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Receipt"))
-  }
-
-  @Test
-  fun `a deferred transaction interrupted by a failed nav lease acquisition starts on the next one`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.configureScope { it.screen = "/Result" }
-    covered.startNavTransaction("/Result")
-    val failure = IllegalStateException("observer failure")
-    var observerThrows = true
-    fixture.scope.options.addScopeObserver(
-      object : ScopeObserverAdapter() {
-        override fun setContexts(contexts: Contexts) {
-          if (observerThrows) throw failure
-        }
-      },
-    )
-    val thrown = assertThrows(IllegalStateException::class.java) { fixture.incoming.dispose() }
-    assertThat(thrown).isSameInstanceAs(failure)
-    check(fixture.startedTransactions.isEmpty())
-    observerThrows = false
-    val nextIncoming = fixture.navScopes()
-    nextIncoming.attach(ownerOf(fixture.lifecycle(Lifecycle.State.RESUMED)))
-    nextIncoming.applyFirstBackStackUpdate()
-    check(!fixture.hasLease(covered))
-
-    nextIncoming.dispose()
-
-    assertThat(fixture.hasLease(covered)).isTrue()
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
-  }
-
-  @Test
-  fun `a deferred transaction does not start after dispose`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    covered.startNavTransaction("/Result")
-
-    covered.dispose()
-    fixture.incoming.dispose()
-
-    assertThat(fixture.startedTransactions).isEmpty()
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `a declined deferred start binds no transaction but still rotates the propagation context`() {
-    val fixture = Fixture.create()
-    val covered = fixture.coveredNavScopes()
-    val incomingContext = fixture.scope.propagationContext
-    covered.startNavTransaction("/Result")
-    fixture.declinesTransactions = true
-
-    fixture.incoming.dispose()
-
-    assertThat(fixture.scope.transaction).isNull()
-    assertThat(fixture.scope.propagationContext).isNotSameInstanceAs(incomingContext)
   }
 
   /** Starts a nav transaction for [name] through the [INavScope] handed out by [NavScopes]. */
   private fun NavScopes.startNavTransaction(name: String) {
-    startNavTransaction(navTransactionRequest(name))
-  }
-
-  /** Starts a nav transaction for [request] through the [INavScope] handed out by [NavScopes]. */
-  private fun NavScopes.startNavTransaction(request: NavTransactionRequest) {
-    configureScope { it.startNavTransaction(request) }
-  }
-
-  /** Finishes the nav transaction through the [INavScope] handed out by [NavScopes]. */
-  private fun NavScopes.finishNavTransaction() {
-    configureScope { it.finishNavTransaction() }
-  }
-
-  private fun NavScopes.applyFirstBackStackUpdate() {
-    onBackStackUpdate()
+    configureScope { it.startNavTransaction(navTransactionRequest(name)) }
   }
 
   private class TestLifecycleOwner(initialState: Lifecycle.State = Lifecycle.State.CREATED) :
@@ -797,8 +315,16 @@ class NavScopesTest {
   private class Fixture private constructor() {
     var isEnabled = true
     val scope = Scope(SentryOptions())
-    val coordinator = NavLeaseCoordinator()
     val logger = mock<ILogger>()
+    val pipeline = NavStatePipeline()
+
+    /**
+     * The exceptions that `configureScope` callbacks threw, in order. `Scopes` logs these
+     * exceptions instead of rethrowing them.
+     */
+    val scopeFailures = mutableListOf<Throwable>()
+
+    /** Runs `configureScope` callbacks and catches what they throw, as `Scopes` does. */
     val scopes =
       mock<IScopes>().also { scopes ->
         whenever(scopes.options)
@@ -810,7 +336,11 @@ class NavScopesTest {
           )
         doAnswer {
             if (isEnabled) {
-              (it.arguments[0] as ScopeCallback).run(scope)
+              try {
+                (it.arguments[0] as ScopeCallback).run(scope)
+              } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+                scopeFailures += t
+              }
             }
             null
           }
@@ -818,38 +348,30 @@ class NavScopesTest {
           .configureScope(any())
         whenever(scopes.startTransaction(any<TransactionContext>(), any<TransactionOptions>()))
           .thenAnswer {
-            if (declinesTransactions) {
-              NoOpTransaction.getInstance()
-            } else {
-              val name = (it.arguments[0] as TransactionContext).name
-              val contexts = Contexts()
-              mock<ITransaction>()
-                .also { transaction ->
-                  whenever(transaction.name).thenReturn(name)
-                  whenever(transaction.contexts).thenReturn(contexts)
-                }
-                .also(startedTransactions::add)
-            }
+            val name = (it.arguments[0] as TransactionContext).name
+            mock<ITransaction>()
+              .also { transaction -> whenever(transaction.name).thenReturn(name) }
+              .also(startedTransactions::add)
           }
       }
 
-    /** Whether [scopes] declines to start transactions, returning a no-op transaction instead. */
-    var declinesTransactions = false
     val startedTransactions = mutableListOf<ITransaction>()
 
-    /** The resumed leaseholder that covers the [NavScopes] returned by [coveredNavScopes]. */
+    /**
+     * The resumed, published instance that covers the [NavScopes] returned by [coveredNavScopes].
+     */
     lateinit var incoming: NavScopes
 
     /**
      * `LifecycleRegistry` holds its owner weakly and throws once it's collected, so the fixture
-     * keeps the owners created by [lifecycle] alive for the test.
+     * keeps the owners created by [lifecycleOwner] alive for the test.
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
-    fun navScopes(): NavScopes = NavScopes(scopes, coordinator)
+    fun navScopes(): NavScopes = NavScopes(scopes, pipeline)
 
-    fun lifecycle(state: Lifecycle.State = Lifecycle.State.CREATED): LifecycleRegistry =
-      TestLifecycleOwner(state).also(lifecycleOwners::add).lifecycle
+    fun lifecycleOwner(state: Lifecycle.State = Lifecycle.State.CREATED): TestLifecycleOwner =
+      TestLifecycleOwner(state).also(lifecycleOwners::add)
 
     fun startedTransaction(name: String): ITransaction = startedTransactions.single {
       it.name == name
@@ -857,61 +379,47 @@ class NavScopesTest {
 
     /**
      * Returns a resumed [NavScopes] that applied its first back stack update, started a nav
-     * transaction for [startedRoute] if given, and then lost the nav lease to the resumed
-     * [incoming] one. It regains the lease when [incoming] is disposed.
+     * transaction for [startedRoute] if given, and was then unpublished in favor of the resumed
+     * [incoming] one. It's published again when [incoming] is disposed.
      */
     fun coveredNavScopes(startedRoute: String? = null): NavScopes {
       val covered = navScopes()
-      covered.attach(ownerOf(lifecycle(Lifecycle.State.RESUMED)))
+      covered.attach(
+        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      )
       covered.onBackStackUpdate()
       if (startedRoute != null) {
         covered.configureScope { it.startNavTransaction(navTransactionRequest(startedRoute)) }
       }
       incoming = navScopes()
-      incoming.attach(ownerOf(lifecycle(Lifecycle.State.RESUMED)))
+      incoming.attach(
+        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      )
       incoming.onBackStackUpdate()
-      check(!hasLease(covered))
+      check(!isPublished(covered))
       return covered
     }
 
-    private var leaseProbeCount = 0
+    private var publicationProbeCount = 0
 
     /**
-     * Whether [navScopes] holds the nav lease, observed through whether a screen name it sets
-     * reaches the real [scope]. Overwrites the scope's screen.
+     * Whether [navScopes] is published, observed through whether a screen name it sets reaches the
+     * real [scope]. Overwrites the scope's screen.
      */
-    fun hasLease(navScopes: NavScopes): Boolean {
-      val probe = "lease probe ${++leaseProbeCount}"
+    fun isPublished(navScopes: NavScopes): Boolean {
+      val probe = "publication probe ${++publicationProbeCount}"
       navScopes.configureScope { it.screen = probe }
       return scope.screen == probe
     }
 
     companion object {
-      /**
-       * [declinesTransactions] can also be changed later, e.g., once a transaction was deferred.
-       */
-      fun create(declinesTransactions: Boolean = false): Fixture =
-        Fixture().also { it.declinesTransactions = declinesTransactions }
+      fun create(): Fixture = Fixture()
     }
   }
 }
 
-private fun navTransactionRequest(
-  name: String,
-  data: Map<String, Any> = emptyMap(),
-  viewNames: List<String>? = null,
-): NavTransactionRequest =
+private fun navTransactionRequest(name: String): NavTransactionRequest =
   NavTransactionRequest(
     name = name,
     newOptions = ::TransactionOptions,
-    data = data,
-    viewNames = viewNames,
   )
-
-/** A transaction the host app bound to the scope, as identified by its manual origin. */
-private fun hostTransaction(): ITransaction =
-  mock<ITransaction>().also { whenever(it.spanContext).thenReturn(SpanContext("host")) }
-
-/** The owner of a nav effect whose content has [lifecycle], in an unknown Activity. */
-private fun ownerOf(lifecycle: Lifecycle): NavEffectOwner =
-  NavEffectOwner("NavRoot", lifecycle, hostActivity = null)

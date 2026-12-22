@@ -13,9 +13,9 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
-import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.backstack.defaultNavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 import org.jetbrains.annotations.ApiStatus
@@ -97,7 +97,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = ScopesAdapter.getInstance(),
-    coordinator = defaultNavLeaseCoordinator,
+    pipeline = defaultNavStatePipeline,
   )
 }
 
@@ -107,7 +107,7 @@ internal fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  coordinator: NavLeaseCoordinator,
+  pipeline: NavStatePipeline,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -116,22 +116,25 @@ internal fun <T : Any> SentryNavEffect(
   val view = LocalView.current
 
   val observer =
-    remember(scopes, options, lifecycle, coordinator) {
+    remember(scopes, options, lifecycle, pipeline) {
       CoordinatedBackStackObserver(
         scopes = scopes,
         options = options,
         entryMapper = ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value },
-        coordinator = coordinator,
+        pipeline = pipeline,
       )
     }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
-  // that display the nav root, which can't change without the lifecycle changing too, and that
+  // that display the nav effect, which can't change without the lifecycle changing too, and that
   // replaces the observer. The context's identity can change more often (e.g., if the host app
   // provides a new ContextThemeWrapper on every recomposition), and re-attaching for those changes
   // would needlessly finish the nav transaction.
   DisposableEffect(observer) {
-    val activity = context.findActivity()
+    // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
+    // returned by createConfigurationContext(). The view keeps the context it was created with,
+    // which normally belongs to the Activity that displays the view.
+    val activity = context.findActivity() ?: view.context.findActivity()
     observer.attach(
       NavEffectOwner(
         lifecycleOwner = lifecycleOwner,

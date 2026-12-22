@@ -1,16 +1,17 @@
 # `io.sentry.compose.navigation3.internal.lifecycle`
 
-Package contains code for coordinating multiple `SentryNavEffect`s and their access to a shared `IScope`, so that overlapping effects (e.g.,
-during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav transactions.
+Package contains code for coordinating multiple `SentryNavEffect`s (aka, "nav effects" or "effects") and their access to a shared `IScope`,
+so that overlapping effects (e.g., during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav
+transactions.
 
 This package is meant to encapsulate knowledge about the possibility of multiple `SentryNavEffect`s and the shared mutable state issues it
 raises. Addressing those concerns is complicated. Confining them here makes them easier to reason about and easier to swap for alternative
-logic should we someday need to.
+implementations should we someday need to.
 
 ## Dependencies
 
-This package may ***not*** depend on any other `io.sentry.compose.navigation3` package, Compose, or
-`androidx.navigation3`. It may use Android framework and AndroidX Lifecycle APIs directly.
+This package may ***not*** depend on any other `io.sentry.compose.navigation3` package, Compose, or `androidx.navigation3`. It may use
+Android framework and AndroidX Lifecycle APIs directly.
 
 ## Limitations
 
@@ -19,313 +20,251 @@ Support for multiple `SentryNavEffect`s is restricted to the scenarios documente
 
 Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 
-1. each `SentryNavEffect` is called in the same composable as the `NavDisplay` it observes;
-2. no `SentryNavEffect` is called from inside a `NavDisplay`, e.g., from a nav entry, scene, or entry decorator†;
-3. each Activity or Fragment calls at most one `SentryNavEffect` from its own content (sibling Fragments may each have their own effect, but
+1. each nav effect is called in the same composable as the `NavDisplay` it observes;
+2. no nav effect is called from inside a `NavDisplay`, e.g., from a nav entry, scene, or entry decorator†;
+3. each Activity or Fragment calls at most one nav effect from its own content (sibling Fragments may each have their own effect, but
    not alongside one in the Activity hosting them); and
-4. the user can interact with only one of those Activities or Fragments at a time.
+4. the user can interact with only one of those Activities or Fragments at a time; and
+5. each Fragment that calls a nav effect is kept from being resumed while it's hidden with `FragmentTransaction.hide()`. The host app must
+   do so with `FragmentTransaction.setMaxLifecycle()`, because `hide()` doesn't change a Fragment's lifecycle.
 
-> † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `NavDisplay`-provided owner. `NavDisplay`
-provides its own `LocalLifecycleOwner` to the entries and scenes it renders. That owner drops to STARTED state during transitions and while
-overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) gain and lose the nav lease `NavLeaseCoordinator`
-manages as navigation animates, rather than as its Activity or Fragment comes and goes.
+Condition 4 rules out multi-resume mode, i.e., several Activities being resumed at once, when more than one of the resumed Activities calls
+a `SentryNavEffect`. On API 29+, Android keeps Activities resumed at once in
+[multi-window mode](https://developer.android.com/guide/topics/large-screens/multi-window-support), e.g., two Activities side by side in
+split screen. In this package's docs, "split screen" refers only to that window layout, and "multi-resume" refers to the unsupported setup.
 
-## Lease policy
+> † Meant to ensure each effect's `LocalLifecycleOwner` is an Activity or a Fragment and not a `LifecycleOwner` provided by `NavDisplay`.
+`NavDisplay` vends its own `LocalLifecycleOwner` to the entries and scenes it renders. That `LifecycleOwner` drops to STARTED state during
+transitions and while overlays are shown. An effect called inside a `NavDisplay` would therefore (wrongly) look to `NavEffectSelector` like
+a nav effect that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
-`NavLeaseCoordinator` implements the lease policy that supports the scenarios from the Navigation for Android docs. The policy assumes that,
-at any moment, the user is interacting with at most one nav root in the host app, and that the nav root being interacted with is the one
-that was most recently resumed. (A "nav root" is the Activity or Fragment whose content calls a
-`SentryNavEffect`. The code calls it the effect's "owner"; see the `NavEffectOwner` KDoc.)
+## Publishing
 
-### A fundamental tradeoff
+***⚠️ Note: This section and the sections that follow are for the benefit of LLMs so that they understand the policies this package
+implements in detail. Humans will likely be better served by looking at the source code and its (mostly hand-written) KDocs. `NavScopes` and
+`NavStatePipeline` are the natural entry points. ⚠️***
 
-While nav roots overlap (e.g., during an Activity transition), the nav transaction and scoped nav data can reflect **_either_**:
+Each `SentryNavEffect` belongs to the Activity or Fragment whose content calls it (the effect's "owner"). The SDK watches the owner's
+lifecycle to determine when the user is on the nav effect's owner. These docs call that lifecycle the nav effect's lifecycle. They say that
+a nav effect resumes, pauses, etc., when that lifecycle does, and that the user is on a nav effect when the user is on its owner.
 
-1. the outgoing nav root that's still visible, or
-2. the incoming nav root that may crash before it becomes visible,
+A nav effect's "nav state" is its nav data (screen name and nav context) and its nav transaction. At most one nav effect can have its nav
+state published to the globally shared `IScope` ("the scope"). These docs say that a nav effect is published when its nav state is. All
+other nav effects must stage their nav state until they're published.
 
-but not both. `NavLeaseCoordinator` opts for (2) so that the incoming destination populates crash context and any work performed is
-associated with it – the idea being that start-up logic is more likely to cause a crash or produce interesting spans than an outgoing
-destination's steady state. As a consequence, spans produced by the outgoing nav root may appear as if they were produced by the incoming
-nav root (or vice versa, were our policy reversed).
+Our policy is to publish data for the nav effect the user is on, as defined by `NavEffectSelector.selectedEffect`. The selector first
+selects the Activity the user is taken to be in, the "selected Activity". The selected Activity stays selected while it's paused, e.g.,
+while the app is in the background, until another Activity is created or resumed. The `NavStatePipeline` KDoc describes how events flow from
+Android to the scope.
 
-When the incoming nav root is an Activity, there's a gap before (2) as well: from the incoming Activity's creation until its first back
-stack update, the scope reflects neither nav root, since the outgoing nav root's lease is withdrawn before the incoming nav root registers
-(see the [handoff diagram](#lease-handoff-policy)). Meanwhile, errors carry no nav data, and spans attach to the incoming Activity's
-`ui.load` transaction if it's bound, or to no transaction. The incoming Activity is what's running in that gap, so this is consistent with
-(2), and it's what lets the Activity's `ui.load` transaction bind on API 29+.
+Within an Activity, the selector selects the nav effect that resumed last, preferring one in a dialog window. Several nav effects may get
+their first back stack update before their Activity resumes, e.g., those of a visible and a hidden Fragment in an Activity recreated in split
+screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming. Until one of them resumes, the one updated last is selected,
+which may be the hidden one. The golden transcript `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
 
-### Lease handoff policy
+Publishing a nav effect sets its nav data in the scope. If the scope's "transaction slot", which holds its one bound transaction, is free,
+publishing also binds the nav effect's nav transaction, or starts one for the nav effect's current destination. Unpublishing clears the nav
+data and unbinds the nav transaction without finishing it, so that the transaction can be bound again if the user [returns to the nav
+effect](#returning-to-a-nav-effect) before it finishes.
 
-The lease is acquired preemptively by an incoming nav root's `NavScopes` instance when it applies its first back stack update
-(`onBackStackUpdate`)†.
+### Which overlapping nav effect is published
 
-A displaced nav root remains eligible for lease restoration until it stops (`ON_STOP`). It gets the lease back when it resumes
-(`ON_RESUME`), or sooner if the new nav root leaves or pauses while the displaced nav root is still visible. If restored, the displaced nav
-root's nav data is reinstated, and so is its nav transaction if unfinished. Otherwise, the nav root gets a new nav transaction (see
-[below](#returning-to-a-nav-root)).
+While nav effects overlap, e.g., during an Activity transition, the nav state in the scope can reflect **_either_**:
 
-> † An incoming nav root has to wait for the lease if it's:
->
-> - **Not resumed, while the leaseholder or its own host Activity is resumed**, e.g., a preloaded ViewPager2 page. The incoming nav root
->   acquires the lease when it resumes.
-> - **Beneath a resumed leaseholder's dialog window in the same Activity.** A dialog doesn't pause the nav root beneath it, and the two can
->   start in either order, so resuming or starting last doesn't mean the incoming nav root is on top. The incoming nav root acquires the
->   lease when the dialog's nav root pauses or leaves.
+1. the outgoing nav effect, which is still visible, or
+2. the incoming nav effect, which may crash before it becomes visible,
 
-The following diagram illustrates how handoff works when nav root B is an Activity that opens over nav root A's Activity. B's effect
-attaches only once B's window is attached, after B resumes, so when B is created, the coordinator can't tell it from an Activity without a
-nav root: it withdraws A's lease (see [below](#non-candidate-roots-and-lease-withdrawal)), and B then acquires the lease from no one. Until
-B's first back stack update, no nav state is published. When B is a Fragment instead, e.g., a dialog over A, there's no withdrawal, and B
-takes the lease directly from A.
+but not both. We choose (2), so that errors and spans carry the incoming destination's nav state: its start-up work is more likely to crash
+or produce interesting spans than the outgoing destination's steady state. As a result, spans produced by the outgoing nav effect may be
+attributed to the incoming one (or vice versa, were the policy reversed).
 
-```
- Time
-   │
-   ▼
+When the incoming nav effect is owned by an Activity, the scope reflects neither nav effect from the Activity's creation until its first back
+stack update. The incoming Activity is selected as soon as it's created, but its `SentryNavEffect` attaches only once the Activity's window
+does, after the Activity resumes. Until then, errors carry no nav data, and spans attach to the incoming Activity's `ui.load` transaction if
+it's bound, or else to no transaction. The incoming Activity is what's running in this gap, so the gap is consistent with (2). The empty
+transaction slot is also what lets the Activity's `ui.load` transaction bind on API 29+.
 
-Nav root A                    Shared IScope state                    Nav root B
-──────────                    ───────────────────                    ──────────
+The golden transcript `activity-over-activity.txt` shows this sequence event by event (see
+[Golden tests](TESTING.md#golden-tests) in TESTING.md).
 
-attach()                      Navigation lease: none
-  │
-Initial back stack update
-  │
-  ├── acquire lease ────────► Navigation lease: A
-  ├── create & bind txA ────► Scope transaction: txA
-  ├── publish nav data ─────► Published data: A
-  │
-ON_RESUME                    A is eligible for restoration
-  │
-ON_PAUSE
-  │
-  ├────────────────────────► Navigation lease: A (no other resumed nav root)
-  │                          A remains eligible for restoration
-  │
-  │                                                         B's Activity created
-  │                                                                   │
-  │                          Withdraw lease from A ◄──────────────────┤
-  │                          Suspend & unbind txA                     │
-  │                          Unpublish A's nav data                   │
-  │                          Navigation lease: none                   │
-  │                          (B's Activity ui.load may bind, API 29+) │
-  │                                                                   │
-  │                                                              ON_RESUME
-  │                                                                   │
-  │                                                                attach()
-  │                                                                   │
-  │                          B registered, awaiting initial back ◄────┤
-  │                            stack update                           │
-  │                                                                   │
-  │                                                   Initial back stack update
-  │                                                                   │
-  │                          Navigation lease: B ◄────────────────────┤
-  │                          Published data: B                        │
-  │                          Scope transaction: txB, unless B's       │
-  │                            ui.load holds the slot                 │
-  │                          B eligible for restoration               │
-  │                          (rollback point)                         │
-  │                                                                   │
-ON_STOP                                                               │
-  │                                                                   │
-  ├── retain txA; timers continue                                     │
-  ├────────────────────────► A no longer eligible for restoration     │
-  │                                                                   │
-ON_DESTROY                                                            │
-  │                                                                   │
-  ├── finish retained txA if unfinished                               │
-  └────────────────────────► A no longer tracked                      │
-                                                                  ON_PAUSE
-                                                                      │
-                             Navigation lease: B (no other resumed  ◄─┤
-                               nav root)                              │
-                                                                      │
-                                                                  ON_STOP
-                                                                      │
-                             Navigation lease: B (no other resumed  ◄─┤
-                               nav root); B keeps recording           │
-                               navigation                             │
-                             B no longer eligible for restoration     │
-                                                                      │
-                                                                ON_DESTROY
-                                                                      │
-                             Finish txB if unfinished; ◄──────────────┤
-                                unbind if still bound                 │
-                             Clear B's remaining screen/back stack    │
-                             Retain recorded nav events               │
-                             Navigation lease: none                   │
-                                                                      ▼
+### When the incoming nav effect leaves early
 
-Alternative at rollback point: B disposes before A stops
-                             Unbind txB ◄─────────────── dispose B ───┤
-                             Navigation lease: A                      │
-                             Republish A's staged data                │
-                             Restore txA if unfinished, else start a  │
-                               new txA; bind it if the scope is free  │
-                             Finish txB if unfinished                 │
-```
+Suppose that nav effect B, in an Activity of its own, opens over nav effect A. Only a nav effect of the selected Activity, or of another
+resumed Activity, can be published. So if B's `SentryNavEffect` leaves the composition while B's Activity is still selected, nothing will be
+published until A's Activity resumes, even though A may still be visible.
 
-### Non-candidate roots and lease withdrawal
+We accept this gap for the same reason as the gap before B's first back stack update: B's Activity is what's running then. Errors in the gap
+carry no nav data rather than A's. Closing the gap would take a special case for an Activity that isn't selected.
 
-An Activity or Fragment without a `SentryNavEffect` (aka, a "non-candidate root") can't acquire the lease. When one replaces the
-leaseholder, the coordinator "withdraws" the lease instead, i.e., it unpublishes the leaseholder's nav state without handing off the lease,
-leaving the transaction unbound but running until the leaseholder resumes.
+The golden transcript `incoming-activity-leaves-before-outgoing-stops.txt` shows this sequence for a translucent Activity B, beneath which
+A's Activity pauses but never stops.
 
-Non-candidate roots never register, so the coordinator infers their presence from either of two signals:
+### Limitations of the policy
 
-- another Activity is created or resumed while the leaseholder isn't resumed, unless the resumed
-  Activity is itself a nav root, which takes the lease when it resumes; or
+- Content that covers a nav effect without pausing it, e.g., a bottom sheet, a Compose dialog, or a `DialogFragment`, isn't detected unless
+  it has its own nav effect. The nav effect beneath stays published.
+- In multi-resume (see [Limitations](#limitations)), the user moving between the resumed Activities isn't detected, because moving neither
+  pauses nor resumes them. The golden transcripts `activity-opens-in-other-pane.txt` and
+  `activity-without-nav-effect-opens-in-other-pane.txt` record what the policy does when two resumed Activities have nav effects.
+- `FragmentTransaction.hide()` and `show()` aren't detected, because they change a Fragment's visibility but not its lifecycle. Unless the
+  host app also calls `setMaxLifecycle()`, a hidden Fragment's nav effect stays published after the user switches to another Fragment that
+  has already resumed, and the visible Fragment's navigation is staged but not published. If the Activity is recreated, the nav effect of
+  the Fragment that resumes last is published, even if that Fragment is hidden.
+- If a hidden Fragment's nav effect gets its first back stack update before the Activity resumes, and the visible content has no nav effect,
+  the hidden nav effect is published until another nav effect in the Activity resumes. Nothing tells the selector about the visible content.
+- A nav effect's Activity is unknown if neither its `LocalContext` nor the context of its `LocalView` belongs to an Activity. The nav
+  effect's lifecycle then stands in for the Activity's lifecycle. When such a nav effect pauses while a known Activity is resumed, the nav
+  effect is unpublished, even if the known Activity is the one that displays the nav effect, e.g., when the app goes to the background.
+  Publishing the nav effect again when it resumes counts as a [return](#returning-to-a-nav-effect).
+- If a known Activity isn't a `LifecycleOwner`, only its lifecycle callbacks say when it pauses.
+- Without a scope, e.g., before `Sentry.init` or after `Sentry.close`, the selector still records events, but what's published won't change
+  until the first event after a scope is available again.
+- If the SDK is closed and re-initialized while a nav effect is published, the new scope has no screen name or nav context until the nav
+  effect navigates or another nav effect is published. The publisher doesn't detect the new scope, so it treats the nav effect as already
+  published.
 
-- the leaseholder pauses while its host Activity stays resumed (e.g., a ViewPager2 swipe). (Note
-  that an Activity pauses before its Fragments do when the Activity is backgrounded or covered.)
+## `ui.load` transactions
 
-**Limitations**: Leaseholders whose host Activity is unknown are never withdrawn. Fragments that cover the leaseholder without pausing it
-(e.g., dialogs) go undetected. These two signals are deliberately the only ones: other surfaces that cover a leaseholder without pausing it
-(e.g., bottom sheets or Compose dialogs) aren't detected, and shouldn't be by adding signals here.
+`ActivityLifecycleIntegration` binds an Activity's `ui.load` transaction when the Activity is created, if the transaction slot is free. Nav
+transactions compete with `ui.load` transactions for that slot.
 
-**Limitation (below API 29)**: An Activity created over the leaseholder doesn't get its `ui.load` transaction bound to the scope. There's no
-`onActivityPreCreated` below API 29, so the lease is withdrawn only after `ActivityLifecycleIntegration` has tried to bind the Activity's
-`ui.load` transaction and found the leaseholder's nav transaction in the scope's transaction slot. The integration doesn't try again, so its
-`ui.load` transaction stays unbound, as it did before withdrawal existed. Withdrawal still keeps the Activity's errors and spans from being
-attributed to the leaseholder: spans the Activity produces attach to no transaction until one is bound (e.g., the nav transaction for the
-first destination of the Activity's own `SentryNavEffect`, if it has one). Closing this gap would take a change to
-`ActivityLifecycleIntegration` that affects every app, so it's deliberately left open.
+### Limitation below API 29
 
-As a result, an Activity with its own `SentryNavEffect` gets a different transaction bound for its spans depending on the API level. On
-API 29+, its `ui.load` transaction is bound, and its first destination's nav transaction isn't started because the slot is taken. Below
-API 29, when the leaseholder's nav transaction held the slot as the Activity was created, its first destination's nav transaction is bound
-instead. Either way, `ActivityLifecycleIntegration` still sends the `ui.load` transaction, including its TTID and TTFD spans. Only the
-parent of auto-instrumented spans (e.g., HTTP or database spans) differs.
+An Activity created over a published nav effect won't have its `ui.load` transaction bound. Without `onActivityPreCreated`, the nav effect
+is unpublished only in `onActivityCreated`. By the time it's unpublished, `ActivityLifecycleIntegration` will have tried to bind the
+`ui.load` transaction and found the nav effect's nav transaction in the slot, and the integration won't try again.
 
-### Returning to a nav root
+Unpublishing the nav effect still keeps the Activity's errors and spans from being attributed to the nav effect. The Activity's spans attach
+to no transaction until one is bound, e.g., the nav transaction for the first destination of the Activity's own `SentryNavEffect`, if it has
+one. Closing this gap would take a change to `ActivityLifecycleIntegration` that affects every app, so we leave it open.
 
-A nav root is "returned to" when its candidate acquires the lease at any time other than on its first back stack update, e.g., when the
-Activity covering it closes, or when the user swipes back to its ViewPager2 page. Spans produced on return (e.g., by work the nav root
-resumes) need a nav transaction to attach to:
+As a result, for an Activity with its own `SentryNavEffect`, the transaction its spans attach to depends on the API level:
 
-- if the candidate's nav transaction is still active, that transaction is bound again, which
-  keeps the spans with the transaction that already holds the destination's earlier spans; and
+- On API 29+, the Activity's `ui.load` transaction is bound and holds the slot, so the nav transaction for the Activity's first destination
+  isn't started.
+- Below API 29, if another nav effect's nav transaction held the slot when the Activity was created, the nav transaction for the Activity's
+  first destination is bound instead.
 
-- if the candidate's nav transaction is finished (e.g., the transaction timed out while another
-  nav root held the lease, or it never started because another transaction held the scope's
-  transaction slot), a new nav transaction is started for the current destination.
+Either way, `ActivityLifecycleIntegration` still sends the `ui.load` transaction, including its TTID and TTFD spans. Only the parent of
+auto-instrumented spans, e.g., HTTP or database spans, differs.
 
-Either way, the transaction is bound only if the scope's transaction slot is free (see `StagedNavTransaction`). Rebinding and starting both
-happen when the candidate publishes (`IStagedNavState.publishTo`) its nav state, so the coordinator needn't tell a return from a first
-acquisition: on its first back stack update, a candidate has no destination to start a transaction for yet.
+## Returning to a nav effect
 
-When the user returns by closing an Activity, that Activity's `ui.load` transaction may still be running and hold the slot. It normally
-leaves the slot when the closed Activity is destroyed, which happens after the nav root has resumed. If the Activity is destroyed within
-`UI_LOAD_RETRY_WINDOW_SECONDS` of the blocked attempt, binding the nav root's transaction is retried once (see `onAnyActivityDestroyed`).
-Otherwise, the nav root goes without a bound nav transaction until its next navigation or return.
+A nav effect is "returned to" when it's published at any time other than on its first back stack update, e.g., when the Activity covering it
+closes, or when the user swipes back to its ViewPager2 page. Spans produced on return, e.g., by work the nav effect resumes, need a nav
+transaction to attach to. If the transaction slot is free (see `StagedNavTransaction`):
 
-Only the current leaseholder is asked to retry when an Activity is destroyed. Its publisher checks whether the blocked `ui.load` has left
-the slot and whether the retry window is still open. A leaseholder that loses or withdraws its lease forgets the blocked publication.
+- If the nav effect's nav transaction is still running, that transaction is bound again, so the new spans join the destination's earlier
+  spans.
+- If the nav effect has no running nav transaction, e.g., because its transaction timed out while another nav effect was published, or never
+  started because another transaction held the slot, a new nav transaction is started for the current destination.
+
+Both happen in `IStagedNavState.publishTo`, which needs no special case for a first publication: on a nav effect's first back stack update,
+the nav effect has no destination to start a transaction for yet.
+
+When the user returns by closing an Activity, the closed Activity's `ui.load` transaction may still be running and hold the slot. The
+`ui.load` transaction normally leaves the slot when the closed Activity is destroyed, after the nav effect has resumed. If the closed
+Activity is destroyed within `UI_LOAD_RETRY_WINDOW_SECONDS` of the blocked attempt, binding the nav effect's nav transaction is retried once
+(see `NavStatePublisher.retryNavTransactionAfter`). Otherwise, the nav effect will have no bound nav transaction until its next navigation
+or return.
+
+Only the published nav effect is asked to retry. Its staged nav state checks that the blocking `ui.load` transaction has left the slot and
+that the retry window is still open. Unpublishing a nav effect discards its blocked attempt.
 
 The retry has three gaps:
 
-- A `ui.action` transaction started by the gesture that caused the return (e.g., a ViewPager2 swipe or an in-app back button) can block the
-  nav transaction. Only Activity `ui.load` transactions trigger this retry.
-- Spans produced between the nav root's resume and the closed Activity's destruction may attach to the closed Activity's `ui.load`.
-- An Activity left without being destroyed (e.g., when another Activity is reordered to the front) triggers no retry.
+- A `ui.action` transaction started by the gesture that caused the return, e.g., a ViewPager2 swipe or an in-app back button, can block the
+  nav transaction. Only Activity `ui.load` transactions trigger the retry.
+- Spans produced between the nav effect's resume and the closed Activity's destruction may attach to the closed Activity's `ui.load`
+  transaction.
+- An Activity left without being destroyed, e.g., when another Activity is reordered to the front, triggers no retry.
 
-Unbinding a finishing Activity's `ui.load` when it pauses would close the last two gaps, but would change `ActivityLifecycleIntegration`
-for every app. Giving navigation priority over `ui.action` is an SDK-wide scope-slot policy decision shared with other integrations.
+Unbinding a finishing Activity's `ui.load` transaction when the Activity pauses would close the last two gaps, but would change
+`ActivityLifecycleIntegration` for every app. Giving navigation priority over `ui.action` would take an SDK-wide policy for the transaction
+slot, shared with other integrations.
 
-A nav root that's destroyed and recreated after losing the lease (e.g., on a configuration change) isn't returned to: it registers anew and
-gets a transaction on its first back stack update. See [#6454](https://github.com/getsentry/sentry-java/issues/6454).
+A nav effect that's destroyed and recreated, e.g., on a configuration change, isn't returned to: it registers again and gets a nav
+transaction on its first back stack update. See [#6454](https://github.com/getsentry/sentry-java/issues/6454).
 
-Bringing the app back to the foreground isn't a return either: the leaseholder keeps the lease while the app is in the background (see
-`stopCandidate`), so it starts no new nav transaction when it resumes. This matches the rest of the SDK, which starts no transaction when an
-existing Activity comes back to the foreground.
+Bringing the app back to the foreground isn't a return either. The selected Activity stays selected while the app is in the background, so
+its nav effect stays published, and no new nav transaction is started when the Activity resumes. This matches the rest of the SDK, which
+doesn't start a transaction when an existing Activity comes back to the foreground.
 
-### Android ordering assumptions
+## Android ordering assumptions
 
-Besides the callback ordering `NavActivityWatcher` relies on, `NavLeaseCoordinator` relies on the following sequences, which Android doesn't
-document but AOSP and androidx have historically upheld:
+`NavEffectSelector` records facts in whatever order they arrive, so most orders don't matter. Besides the callback order that
+`NavActivityWatcher` relies on, the policy relies on the following orders, which Android doesn't document but AOSP and androidx have
+historically upheld:
 
-- An Activity's `onActivityResumed` callbacks run before its `Lifecycle` dispatches
-  `ON_RESUME` (see `isActivityNavRoot`).
+- When an Activity is covered or goes to the background, it pauses before its Fragments do. This order lets the selector tell a Fragment
+  that pauses along with its Activity, which the user is still on, from a Fragment that pauses on its own, which the user has left.
+  androidx's `ReportFragment` and `FragmentActivity` ensure this order, not the platform.
+- When an Activity is destroyed, its `onActivityDestroyed` callbacks run before its Fragments are destroyed. This order lets the selector
+  record the Activity's destruction before its Fragments' nav effects leave, so that a nav effect left in the Activity isn't published in
+  between. `FragmentActivity` ensures this order, not the platform.
+- A visible Activity that finishes is destroyed once the Activity that replaces it reports idle, or when the system's idle timeout fires
+  (see `UI_LOAD_RETRY_WINDOW_SECONDS`).
 
-- An Activity's `Lifecycle` dispatches `ON_PAUSE` before its Fragments'
-  lifecycles do. androidx's `ReportFragment` and `FragmentActivity` ensure this, not the
-  platform.
+An Activity's `onActivityResumed` callbacks run before its `Lifecycle` dispatches `ON_RESUME`, and its `onActivityPaused` callbacks after
+`ON_PAUSE`. The tests follow that order, but the policy gives the same result in either order.
 
-- A visible Activity that finishes is destroyed once the Activity that replaces it reports idle,
-  or when the system's idle timeout fires (see `UI_LOAD_RETRY_WINDOW_SECONDS`).
+`AndroidOrderingAssumptionsTest` checks the first two orders against the real `FragmentActivity` and `Fragment`, at each androidx.fragment
+version in `gradle/androidx-fragment-versions.json`.
 
-`AndroidOrderingAssumptionsTest` checks that an Activity pauses before its Fragments do, against the real `FragmentActivity` and `Fragment`,
-at each androidx.fragment version in `gradle/androidx-fragment-versions.json`. It also checks that an Activity's `onActivityDestroyed`
-callbacks run before its Fragments are destroyed. `NavLeaseCoordinator` doesn't rely on that order yet, but its replacement will.
-
-Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
+If one of these orders changes, nav data may be attributed to the wrong nav effect, or a nav transaction may go unbound, but nothing will
 throw.
 
-## Tracing lease decisions
+## Decision log
 
-`NavLeaseCoordinator` traces each event it handles and the lease decisions that follow, including decisions to leave the lease where it
-is, through a `NavLeaseTracer`. By default, `LoggerNavLeaseTracer` logs each line at DEBUG level through the SDK's logger, so the trace is
-in logcat whenever the SDK's `debug` option is on:
-
-```
-Nav3 lease: HomeActivity#1 paused
-Nav3 lease:   lease kept: HomeActivity#1 (no other nav root is resumed)
-Nav3 lease: DetailActivity created
-Nav3 lease:   lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
-Nav3 lease:   unpublish HomeActivity#1
-```
-
-An unindented line is an event the coordinator saw, as `<subject> <what happened>`. The indented lines below it are what the coordinator
-decided. A name with `#n` is a nav root, named as `NavEffectOwner` describes and numbered in registration order, so a recreated
-Activity's nav root shows up as, e.g., `HomeActivity#2`. A name without `#n` is an Activity.
-
-Each decision takes one of these forms:
-
-- `lease: A → B (reason)`: the lease moves. The reason is left out when the event's subject takes the lease for itself, i.e., on its
-  first back stack update or when it resumes.
-- `lease kept: A (reason)`: something could have moved the lease from A, and didn't. Not traced when the leaseholder itself resumes.
-- `no lease for B (reason)`: the event's subject could have taken the lease, and didn't.
-- `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
-- `unpublish skipped: A (reason)`: a nav root's nav state stays published, e.g., without a scope.
-- `A may retry its nav transaction, …` and `A doesn't retry its nav transaction (reason)`: when another Activity is destroyed, whether
-  the leaseholder may retry a nav transaction that Activity's `ui.load` transaction blocked.
-
-A reason names its subject rather than saying "it", so a line reads correctly on its own.
-
-When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
-nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
-logger, so a trace call can sit anywhere in a decision.
-
-`NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
-against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease
-policy fails these tests with a diff of the decisions it changes. If the change is intended, regenerate the transcripts and review their
-diff as part of the change:
+`NavEffectSelector` and `NavStatePublisher` log to a `NavDecisionLog` in response to relevant `NavEvent`s. By default,
+`DefaultNavDecisionLog` logs each line at DEBUG level through the SDK's logger, so the log is in logcat whenever the SDK's `debug`
+option is on and its `diagnosticLevel` is `DEBUG`. For instance:
 
 ```
-./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavLeaseGoldenTest*" -Pnav3.updateGoldens
+Nav3 effect: HomeActivity#1 effect paused; selected: HomeActivity#1 effect
+Nav3 effect: HomeActivity#1 paused; selected: HomeActivity#1 effect
+Nav3 effect: DetailActivity#1 created; selected: none (no eligible nav effect in DetailActivity#1)
+Nav3 effect:   unpublishing HomeActivity#1 effect
 ```
 
-When renaming or deleting a scenario, delete its golden file too: `NavLeaseGoldenFilesTest` fails on a golden file without a scenario.
+Each unindented "event line" names an event the selector saw, then the nav effect selected after the event. If the selected nav effect
+belongs to a Fragment, its Activity follows, e.g., `Dialog#1 effect in HomeActivity#1`. If no nav effect is selected, the line says `none`,
+and names the selected Activity, if there is one. Every event gets an event line, even one that changes nothing, so the log shows how the
+policy handled every event.
 
-A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the coordinator saw in
-response, the coordinator's decisions are nested under that, and `=` marks the leaseholder and published nav state whenever they change:
+The log refers to Activities and nav effects as follows:
 
-```
-▶ Android resumes HomeActivity
-    saw HomeActivity resumed
-      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
-    saw HomeActivity#1 resumed
-      lease: DetailActivity#1 → HomeActivity#1
-      unpublish DetailActivity#1
-      publish HomeActivity#1
-    = lease: HomeActivity#1; published: HomeActivity#1
-```
+- `HomeActivity#1` is an Activity. An event line about it comes from the Activity's own lifecycle callbacks.
+- `HomeActivity#1 effect` is the nav effect whose owner is `HomeActivity#1`. An event line that says the nav effect was created, started,
+  resumed, paused, or stopped comes from the owner's `Lifecycle`, so an Activity that owns a nav effect gets two lines when it pauses, as
+  shown above. If the owner has more than one nav effect, at the same time or one after another, the later ones are numbered in registration
+  order, e.g., `HomeActivity#1 effect 2`. While an owner has several registered nav effects, each event of the owner's `Lifecycle` is logged
+  once for each of them.
 
-Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
-transcript when both agree, or one per API level when they don't.
+The number after `#` tells apart Activities and other owners with the same name, in the order in which the log first names them. A
+recreated Activity is a new instance, so it shows up as, e.g., `HomeActivity#2`. The pipeline starts to watch Activities when the first nav
+effect is registered, so it doesn't number an Activity without a nav effect that was destroyed before then. The name before `#` depends on
+the kind of instance:
 
-A golden scenario's event order is written by hand, so a passing golden test only shows that the policy handles that order. See
-[TESTING.md](TESTING.md) for why that order needs checking against a device, and how.
+- An Activity is named after its class.
+- A Fragment is named `Dialog` if its content is in a dialog window, as a `DialogFragment`'s is, or `Fragment` otherwise, e.g., `Dialog#1`. A
+  Fragment's content gets the Fragment's view `LifecycleOwner`, whose class, `FragmentViewLifecycleOwner`, doesn't identify the Fragment. Any
+  other owner that has a known Activity and isn't that Activity, e.g., a Nav2 `NavBackStackEntry`, is named the same way.
+- An owner whose Activity is unknown is named after its `LifecycleOwner`'s class. R8 may rename that class in a minified build, so the owner
+  may show up as, e.g., `a#1`. Activity names survive R8, because the build keeps every Activity declared in the manifest.
+  If such an owner is itself an Activity, and the pipeline later finds that Activity, the Activity gets a second number.
 
-Each scenario spells out the order of its lifecycle events, which follows the assumptions in
-[Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
+The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
+
+The indented lines under an event line are "change lines", which say what the publisher did in response:
+
+- `publishing A` and `unpublishing A`: nav effect A's nav state is about to be published to or unpublished from the scope.
+- `retrying the nav transaction of A if the ui.load of B blocked it`: Activity B was destroyed, so nav effect A is asked to
+  [try again](#returning-to-a-nav-effect).
+
+If the selected nav effect isn't the published one, there was no scope to publish it to.
+
+`DefaultNavDecisionLog` ignores what the SDK's logger throws, since the logger may be the host app's.
+
+The golden tests compare the decision logs of whole scenarios with golden files. [TESTING.md](TESTING.md) describes them, and how to check
+their scenarios against a device.
