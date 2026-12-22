@@ -147,9 +147,7 @@ public final class DatabaseUtils {
         || "mysql".equalsIgnoreCase(dbSystem)
         || "postgresql".equalsIgnoreCase(dbSystem)
         || "mongo".equalsIgnoreCase(dbSystem)) {
-      // Read after the system, so a sub-protocol (mysql:loadbalance://host/db) is the URI's scheme.
-      // Without an authority the tail may be key-value properties (Password=...;Server=...), so
-      // it is no name, except for PostgreSQL's short form (postgresql:db).
+      // Without an authority, the tail may be key-value properties holding a password.
       if (authorityStart(url, afterSystem) >= 0) {
         return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
       }
@@ -224,8 +222,6 @@ public final class DatabaseUtils {
     final int secondColon = url.indexOf(':', afterSystem);
     final boolean hasSecondPart = secondColon >= 0 && secondColon < propertiesStart;
     int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
-    // A Windows drive after a prefix (file:C:/data, or file:/C:/data as File.toURI() writes it) is
-    // not the name: the path after it is, as for a URL without the prefix (C:/data).
     if (hasSecondPart) {
       final int driveStart =
           partStart < url.length() && url.charAt(partStart) == '/' ? partStart + 1 : partStart;
@@ -239,11 +235,8 @@ public final class DatabaseUtils {
   }
 
   /**
-   * The name of PostgreSQL's short form without host ({@code postgresql:db}): the part of {@code
-   * url} from {@code from} up to a {@code ?} or {@code #}, lowercased, if it is a plain name of
-   * ASCII letters, digits, {@code _}, {@code .}, {@code $} and {@code -}; otherwise {@code null}.
-   * An allowlist, so that a tail of any other shape, such as connection properties with a password,
-   * gives no name.
+   * The name of PostgreSQL's short form without host ({@code postgresql:db}). An allowlist, so that
+   * connection properties, which may hold a password, give no name.
    */
   private static @Nullable String shortFormDbName(final @NotNull String url, final int from) {
     int end = from;
@@ -411,7 +404,6 @@ public final class DatabaseUtils {
     return url.substring(start, end).toLowerCase(Locale.ROOT);
   }
 
-  /** Whether {@code url} has a drive such as {@code C:/} or {@code C:\} at {@code from}. */
   private static boolean isWindowsDrive(final @NotNull String url, final int from) {
     if (from + 2 >= url.length()) {
       return false;

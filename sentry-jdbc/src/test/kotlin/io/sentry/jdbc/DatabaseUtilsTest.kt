@@ -405,11 +405,9 @@ class DatabaseUtilsTest {
       listOf(
         "jdbc:postgresql://host1:5432,host2:5432/orders" to ("postgresql" to "orders"),
         "jdbc:sqlserver://host:1433;encrypt=true;databaseName=orders" to ("sqlserver" to "orders"),
-        // a sub-protocol before the hosts
         "jdbc:mysql:loadbalance://h1,h2/orders" to ("mysql" to "orders"),
         "jdbc:mysql:replication://h1,h2/orders?user=app" to ("mysql" to "orders"),
         "jdbc:mariadb:sequential://h1,h2/orders" to ("mariadb" to "orders"),
-        // PostgreSQL's short forms without host
         "jdbc:postgresql:orders" to ("postgresql" to "orders"),
         "jdbc:postgresql:orders?password=secret" to ("postgresql" to "orders"),
         "jdbc:postgresql:/" to ("postgresql" to null),
