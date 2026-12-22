@@ -24,7 +24,9 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 2. no nav effect is called from inside a `NavDisplay`, e.g., from a nav entry, scene, or entry decorator†;
 3. each Activity or Fragment calls at most one nav effect from its own content (sibling Fragments may each have their own effect, but
    not alongside one in the Activity hosting them); and
-4. the user can interact with only one of those Activities or Fragments at a time.
+4. the user can interact with only one of those Activities or Fragments at a time; and
+5. each Fragment that calls a nav effect is kept from being resumed while it's hidden with `FragmentTransaction.hide()`. The host app must
+   do so with `FragmentTransaction.setMaxLifecycle()`, because `hide()` doesn't change a Fragment's lifecycle.
 
 Condition 4 rules out multi-resume mode, i.e., several Activities being resumed at once, when more than one of the resumed Activities calls
 a `SentryNavEffect`. On API 29+, Android keeps Activities resumed at once in
@@ -57,8 +59,8 @@ Android to the scope.
 
 Within an Activity, the selector selects the nav effect that resumed last, preferring one in a dialog window. Several nav effects may get
 their first back stack update before their Activity resumes, e.g., those of a visible and a hidden Fragment in an Activity recreated in split
-screen. Until one of them resumes, the one updated last is selected, which may be the hidden one. The golden transcript
-`hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
+screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming. Until one of them resumes, the one updated last is selected,
+which may be the hidden one. The golden transcript `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
 
 Publishing a nav effect sets its nav data in the scope. If the scope's "transaction slot", which holds its one bound transaction, is free,
 publishing also binds the nav effect's nav transaction, or starts one for the nav effect's current destination. Unpublishing clears the nav
@@ -104,6 +106,10 @@ A's Activity pauses but never stops.
 - In multi-resume (see [Limitations](#limitations)), the user moving between the resumed Activities isn't detected, because moving neither
   pauses nor resumes them. The golden transcripts `activity-opens-in-other-pane.txt` and
   `activity-without-nav-effect-opens-in-other-pane.txt` record what the policy does when two resumed Activities have nav effects.
+- `FragmentTransaction.hide()` and `show()` aren't detected, because they change a Fragment's visibility but not its lifecycle. Unless the
+  host app also calls `setMaxLifecycle()`, a hidden Fragment's nav effect stays published after the user switches to another Fragment that
+  has already resumed, and the visible Fragment's navigation is staged but not published. If the Activity is recreated, the nav effect of
+  the Fragment that resumes last is published, even if that Fragment is hidden.
 - If a hidden Fragment's nav effect gets its first back stack update before the Activity resumes, and the visible content has no nav effect,
   the hidden nav effect is published until another nav effect in the Activity resumes. Nothing tells the selector about the visible content.
 - A nav effect's Activity is unknown if neither its `LocalContext` nor the context of its `LocalView` belongs to an Activity. The nav

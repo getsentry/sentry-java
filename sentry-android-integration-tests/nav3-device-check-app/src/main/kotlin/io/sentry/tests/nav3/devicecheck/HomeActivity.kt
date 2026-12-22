@@ -149,8 +149,9 @@ internal enum class HomeContent(private val extraValue: String) {
   LIST_FRAGMENT("list-fragment"),
 
   /**
-   * A [ListFragment], and a hidden [DetailFragment] that never resumes, as an app may keep the
-   * Fragment of a tab that isn't selected.
+   * A [ListFragment], and a hidden [DetailFragment], as an app may keep the Fragment of a tab that
+   * isn't selected. The [DetailFragment] never resumes, because its lifecycle is capped at
+   * `STARTED` with `setMaxLifecycle()`. Hiding it wouldn't be enough to keep it from resuming.
    */
   LIST_FRAGMENT_WITH_HIDDEN_FRAGMENT("list-fragment-with-hidden-fragment"),
 

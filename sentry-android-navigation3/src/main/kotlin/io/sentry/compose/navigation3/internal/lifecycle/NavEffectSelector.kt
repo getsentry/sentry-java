@@ -195,7 +195,8 @@ internal class NavEffectSelector(
 
     // Until the Activity resumes, the selector can't tell whether the user will be on this nav
     // effect, so it records a provisional arrival. For example, the nav effect may be in a hidden
-    // Fragment, which won't resume with the Activity.
+    // Fragment that won't resume with the Activity, because the host app has capped the Fragment's
+    // lifecycle with FragmentTransaction.setMaxLifecycle(). (Hiding a Fragment doesn't cap it.)
     if (!isResumed(effect.activity)) {
       effect.provisionalArrival = ++arrivals
     }
@@ -205,7 +206,7 @@ internal class NavEffectSelector(
    * Discards the provisional arrivals in the resumed [activity] once a nav effect that the user was
    * on there has paused on its own or has been unregistered. (By then, any other nav effect that
    * the user came to when the Activity resumed will have resumed too, so a nav effect with only a
-   * provisional arrival is one the user isn't on, e.g., in a hidden Fragment.)
+   * provisional arrival is one the user isn't on, e.g., in a hidden Fragment that never resumes.)
    */
   private fun discardProvisionalArrivalsIn(activity: TrackedActivity) {
     registeredEffects.filter { it.activity === activity }.forEach { it.provisionalArrival = null }

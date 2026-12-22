@@ -534,7 +534,8 @@ private val hiddenFragmentRestoredInPreservedWindow =
     "hidden-fragment-restored-in-preserved-window",
     "An Activity with a visible and a hidden Fragment, both with nav effects, is recreated in " +
       "a preserved window in split screen, e.g., as the Activity enters split screen. The hidden " +
-      "Fragment never resumes. Android reuses the Activity's window, so both Fragments compose " +
+      "Fragment never resumes, because the host app has capped its lifecycle at STARTED with " +
+      "setMaxLifecycle(). Android reuses the Activity's window, so both Fragments compose " +
       "as soon as their views are created, before the Activity resumes, and the hidden one " +
       "composes last. The visible Fragment's nav effect is published again once it resumes.",
     DeviceCheck.Recorded,
