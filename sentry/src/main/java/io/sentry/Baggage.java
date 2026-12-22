@@ -25,7 +25,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-@ApiStatus.Experimental
+@ApiStatus.Internal
 public final class Baggage {
 
   static final @NotNull String CHARSET = "UTF-8";

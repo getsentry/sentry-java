@@ -9,7 +9,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-@ApiStatus.Experimental
+@ApiStatus.Internal
 public final class TraceContext implements JsonUnknown, JsonSerializable {
   private final @NotNull SentryId traceId;
   private final @NotNull String publicKey;
@@ -133,6 +133,7 @@ public final class TraceContext implements JsonUnknown, JsonSerializable {
     this.unknown = unknown;
   }
 
+  @ApiStatus.Internal
   public static final class JsonKeys {
     public static final String TRACE_ID = "trace_id";
     public static final String PUBLIC_KEY = "public_key";
@@ -186,6 +187,7 @@ public final class TraceContext implements JsonUnknown, JsonSerializable {
     writer.endObject();
   }
 
+  @ApiStatus.Internal
   public static final class Deserializer implements JsonDeserializer<TraceContext> {
     @Override
     public @NotNull TraceContext deserialize(@NotNull ObjectReader reader, @NotNull ILogger logger)
