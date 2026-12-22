@@ -1,0 +1,5 @@
+[
+  { "version": "1.6.8", "pin": { "androidx.compose.material3": "1.2.1", "androidx.navigation": "2.7.7" } },
+  { "version": "1.13.1", "pin": { "androidx.navigation": "2.10.2" } },
+  "1.14.0-alpha03"
+]

@@ -604,12 +604,6 @@ class ComposeGestureTargetLocatorTest {
       sourceCoordinates: LayoutCoordinates,
       clipBounds: Boolean,
     ): Rect = boundsMap[sourceCoordinates] ?: Rect.Zero
-
-    @Deprecated("Deprecated in interface")
-    override fun localToScreen(relativeToLocal: Offset): Offset = relativeToLocal
-
-    @Deprecated("Deprecated in interface")
-    override fun screenToLocal(relativeToScreen: Offset): Offset = relativeToScreen
   }
 
   /**
@@ -654,12 +648,6 @@ class ComposeGestureTargetLocatorTest {
       sourceCoordinates: LayoutCoordinates,
       clipBounds: Boolean,
     ): Rect = Rect(left, top, left + width, top + height)
-
-    @Deprecated("Deprecated in interface")
-    override fun localToScreen(relativeToLocal: Offset): Offset = relativeToLocal
-
-    @Deprecated("Deprecated in interface")
-    override fun screenToLocal(relativeToScreen: Offset): Offset = relativeToScreen
   }
 
   companion object {
