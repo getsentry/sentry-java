@@ -158,21 +158,7 @@ class SentryOptionsTest {
   }
 
   @Test
-  fun `when logger is set to null, logger getter returns not null`() {
-    val options = SentryOptions()
-    options.setLogger(null)
-    assertNotNull(options.logger)
-  }
-
-  @Test
   fun `when options is initialized, diagnostic level is default`() {
-    assertEquals(SentryOptions.DEFAULT_DIAGNOSTIC_LEVEL, SentryOptions().diagnosticLevel)
-  }
-
-  @Test
-  fun `when diagnostic is set to null, diagnostic getter returns no default`() {
-    val options = SentryOptions()
-    options.setDiagnosticLevel(null)
     assertEquals(SentryOptions.DEFAULT_DIAGNOSTIC_LEVEL, SentryOptions().diagnosticLevel)
   }
 

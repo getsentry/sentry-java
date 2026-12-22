@@ -879,7 +879,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param logger the logger interface
    */
-  public void setLogger(final @Nullable ILogger logger) {
+  public void setLogger(final @NotNull ILogger logger) {
     this.logger = (logger == null) ? NoOpLogger.getInstance() : new DiagnosticLogger(this, logger);
   }
 
@@ -899,7 +899,7 @@ public class SentryOptions implements RateLimiterConfig {
    * @param logger the logger for fatal SDK messages
    */
   @ApiStatus.Experimental
-  public void setFatalLogger(final @Nullable ILogger logger) {
+  public void setFatalLogger(final @NotNull ILogger logger) {
     this.fatalLogger = (logger == null) ? NoOpLogger.getInstance() : logger;
   }
 
@@ -917,7 +917,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param diagnosticLevel the log level
    */
-  public void setDiagnosticLevel(@Nullable final SentryLevel diagnosticLevel) {
+  public void setDiagnosticLevel(final @NotNull SentryLevel diagnosticLevel) {
     this.diagnosticLevel = (diagnosticLevel != null) ? diagnosticLevel : DEFAULT_DIAGNOSTIC_LEVEL;
   }
 
@@ -1387,7 +1387,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param transportFactory the transport factory
    */
-  public void setTransportFactory(@Nullable ITransportFactory transportFactory) {
+  public void setTransportFactory(final @NotNull ITransportFactory transportFactory) {
     this.transportFactory =
         transportFactory != null ? transportFactory : NoOpTransportFactory.getInstance();
   }
@@ -1424,7 +1424,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param transportGate the transport gate
    */
-  public void setTransportGate(@Nullable ITransportGate transportGate) {
+  public void setTransportGate(final @NotNull ITransportGate transportGate) {
     this.transportGate = (transportGate != null) ? transportGate : NoOpTransportGate.getInstance();
   }
 
@@ -2499,7 +2499,7 @@ public class SentryOptions implements RateLimiterConfig {
     return tracePropagationTargets;
   }
 
-  public void setTracePropagationTargets(final @Nullable List<String> tracePropagationTargets) {
+  public void setTracePropagationTargets(final @NotNull List<String> tracePropagationTargets) {
     if (tracePropagationTargets == null) {
       this.tracePropagationTargets = null;
     } else {
@@ -3421,7 +3421,7 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   @ApiStatus.Experimental
-  public void setDistributionController(final @Nullable IDistributionApi distributionController) {
+  public void setDistributionController(final @NotNull IDistributionApi distributionController) {
     this.distributionController =
         distributionController != null ? distributionController : NoOpDistributionApi.getInstance();
   }
@@ -3552,7 +3552,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param socketTagger the socket tagger
    */
-  public void setSocketTagger(final @Nullable ISocketTagger socketTagger) {
+  public void setSocketTagger(final @NotNull ISocketTagger socketTagger) {
     this.socketTagger = socketTagger != null ? socketTagger : NoOpSocketTagger.getInstance();
   }
 

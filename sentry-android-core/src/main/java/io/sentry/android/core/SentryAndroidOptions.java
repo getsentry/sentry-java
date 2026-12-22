@@ -732,7 +732,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    * @param beforeScreenshotCaptureCallback the callback to execute
    */
   public void setBeforeScreenshotCaptureCallback(
-      final @NotNull BeforeCaptureCallback beforeScreenshotCaptureCallback) {
+      final @Nullable BeforeCaptureCallback beforeScreenshotCaptureCallback) {
     this.beforeScreenshotCaptureCallback = beforeScreenshotCaptureCallback;
   }
 
@@ -747,7 +747,7 @@ public final class SentryAndroidOptions extends SentryOptions {
    * @param beforeViewHierarchyCaptureCallback the callback to execute
    */
   public void setBeforeViewHierarchyCaptureCallback(
-      final @NotNull BeforeCaptureCallback beforeViewHierarchyCaptureCallback) {
+      final @Nullable BeforeCaptureCallback beforeViewHierarchyCaptureCallback) {
     this.beforeViewHierarchyCaptureCallback = beforeViewHierarchyCaptureCallback;
   }
 

@@ -101,7 +101,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(App.TYPE, App.class);
   }
 
-  public void setApp(final @NotNull App app) {
+  public void setApp(final @Nullable App app) {
     this.put(App.TYPE, app);
   }
 
@@ -109,7 +109,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(Browser.TYPE, Browser.class);
   }
 
-  public void setBrowser(final @NotNull Browser browser) {
+  public void setBrowser(final @Nullable Browser browser) {
     this.put(Browser.TYPE, browser);
   }
 
@@ -117,7 +117,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(Device.TYPE, Device.class);
   }
 
-  public void setDevice(final @NotNull Device device) {
+  public void setDevice(final @Nullable Device device) {
     this.put(Device.TYPE, device);
   }
 
@@ -125,7 +125,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(OperatingSystem.TYPE, OperatingSystem.class);
   }
 
-  public void setOperatingSystem(final @NotNull OperatingSystem operatingSystem) {
+  public void setOperatingSystem(final @Nullable OperatingSystem operatingSystem) {
     this.put(OperatingSystem.TYPE, operatingSystem);
   }
 
@@ -133,7 +133,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(SentryRuntime.TYPE, SentryRuntime.class);
   }
 
-  public void setRuntime(final @NotNull SentryRuntime runtime) {
+  public void setRuntime(final @Nullable SentryRuntime runtime) {
     this.put(SentryRuntime.TYPE, runtime);
   }
 
@@ -141,7 +141,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(Feedback.TYPE, Feedback.class);
   }
 
-  public void setFeedback(final @NotNull Feedback feedback) {
+  public void setFeedback(final @Nullable Feedback feedback) {
     this.put(Feedback.TYPE, feedback);
   }
 
@@ -149,7 +149,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(Gpu.TYPE, Gpu.class);
   }
 
-  public void setGpu(final @NotNull Gpu gpu) {
+  public void setGpu(final @Nullable Gpu gpu) {
     this.put(Gpu.TYPE, gpu);
   }
 
@@ -170,7 +170,7 @@ public class Contexts implements JsonSerializable {
     }
   }
 
-  public void setResponse(final @NotNull Response response) {
+  public void setResponse(final @Nullable Response response) {
     try (final @NotNull ISentryLifecycleToken ignored = responseLock.acquire()) {
       this.put(Response.TYPE, response);
     }
@@ -180,7 +180,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(Spring.TYPE, Spring.class);
   }
 
-  public void setSpring(final @NotNull Spring spring) {
+  public void setSpring(final @Nullable Spring spring) {
     this.put(Spring.TYPE, spring);
   }
 
@@ -188,7 +188,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(ArtContext.TYPE, ArtContext.class);
   }
 
-  public void setArt(final @NotNull ArtContext art) {
+  public void setArt(final @Nullable ArtContext art) {
     this.put(ArtContext.TYPE, art);
   }
 
@@ -196,7 +196,7 @@ public class Contexts implements JsonSerializable {
     return toContextType(FeatureFlags.TYPE, FeatureFlags.class);
   }
 
-  public void setFeatureFlags(final @NotNull FeatureFlags featureFlags) {
+  public void setFeatureFlags(final @Nullable FeatureFlags featureFlags) {
     this.put(FeatureFlags.TYPE, featureFlags);
   }
 

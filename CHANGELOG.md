@@ -37,6 +37,14 @@
 - JDBC, Android SQLite: Keep connection properties out of `db.name`. JDBC URLs of file-based databases (H2, HSQLDB, Derby, SQLite) now end the name at `;`, `?`, or `#`, and Android SQLite reports only the database file name, without its path or URI parameters ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
 - JDBC: Report the database system and name of each statement's own connection, instead of those of the first datasource used ([#6794](https://github.com/getsentry/sentry-java/pull/6794))
 
+## Unreleased
+
+### Breaking Changes
+
+- Core: Getters and setters now agree on nullability, so Kotlin can assign these properties directly, for example `options.logger = myLogger`. Java code is not affected ([#6915](https://github.com/getsentry/sentry-java/pull/6915))
+  - These setters no longer take `null` from Kotlin: `setLogger`, `setFatalLogger`, `setDiagnosticLevel`, `setTracePropagationTargets`, `setTransportFactory`, `setTransportGate`, `setSocketTagger` and `setDistributionController` on `SentryOptions`, and `setMinimumLevel`, `setMinimumEventLevel` and `setMinimumBreadcrumbLevel` on the JUL `SentryHandler` and Logback `SentryAppender`
+  - These setters now take `null`: the `Contexts` setters other than `setTrace`, where `null` removes the context, `setAssociatedEventId` and `setReplayId` on `Feedback`, and `setBeforeScreenshotCaptureCallback` and `setBeforeViewHierarchyCaptureCallback` on `SentryAndroidOptions`
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
