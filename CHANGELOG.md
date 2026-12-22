@@ -20,7 +20,7 @@
 
 ### Improvements
 
-- Core: Promote the remaining experimental APIs to stable: Spring WebFlux integration, App Distribution (`Sentry.distribution()`, `DistributionIntegration`, `DistributionOptions`), `SentryCoroutineExceptionHandler`, and the `ignoredTransactions`, `maxSpans`, `enableScreenTracking` and `fatalLogger` options ([#6958](https://github.com/getsentry/sentry-java/pull/6958))
+- Core: Promote experimental APIs to stable: Spring WebFlux integration, App Distribution (`Sentry.distribution()`, `DistributionIntegration`, `DistributionOptions`), `SentryCoroutineExceptionHandler`, and the `ignoredTransactions`, `maxSpans`, `enableScreenTracking` and `fatalLogger` options ([#6958](https://github.com/getsentry/sentry-java/pull/6958))
 
 ## 9.0.0-alpha.1
 
