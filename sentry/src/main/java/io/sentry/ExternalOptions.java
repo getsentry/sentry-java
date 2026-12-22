@@ -321,7 +321,7 @@ public final class ExternalOptions {
       return null;
     }
     if (bodyTypes.size() == 1 && bodyTypes.get(0).isEmpty()) {
-      return Collections.emptySet();
+      return EnumSet.noneOf(HttpBodyType.class);
     }
 
     final Set<HttpBodyType> httpBodies = EnumSet.noneOf(HttpBodyType.class);
