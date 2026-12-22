@@ -43,6 +43,14 @@ internal constructor(
 ) {
 
   /**
+   * Whether the owner is the [hostActivity] itself, rather than, e.g., a Fragment in it.
+   *
+   * `false` if the [hostActivity] is unknown or isn't a `LifecycleOwner`.
+   */
+  val isHostActivity: Boolean
+    get() = hostActivity?.owns(lifecycle) == true
+
+  /**
    * Creates the info about the owner whose content has [lifecycleOwner], and derives the owner's
    * [name].
    *
