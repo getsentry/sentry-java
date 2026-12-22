@@ -48,6 +48,12 @@ associated with it – the idea being that start-up logic is more likely to caus
 destination's steady state. As a consequence, spans produced by the outgoing nav root may appear as if they were produced by the incoming
 nav root (or vice versa, were our policy reversed).
 
+When the incoming nav root is an Activity, there's a gap before (2) as well: from the incoming Activity's creation until its first back
+stack update, the scope reflects neither nav root, since the outgoing nav root's lease is withdrawn before the incoming nav root registers
+(see the [handoff diagram](#lease-handoff-policy)). Meanwhile, errors carry no nav data, and spans attach to the incoming Activity's
+`ui.load` transaction if it's bound, or to no transaction. The incoming Activity is what's running in that gap, so this is consistent with
+(2), and it's what lets the Activity's `ui.load` transaction bind on API 29+.
+
 ### Lease handoff policy
 
 The lease is acquired preemptively by an incoming nav root's `NavScopes` instance when it applies its first back stack update
@@ -66,7 +72,11 @@ root's nav data is reinstated, and so is its nav transaction if unfinished. Othe
 >   start in either order, so resuming or starting last doesn't mean the incoming nav root is on top. The incoming nav root acquires the
 >   lease when the dialog's nav root pauses or leaves.
 
-The following diagram illustrates how handoff works:
+The following diagram illustrates how handoff works when nav root B is an Activity that opens over nav root A's Activity. B's effect
+attaches only once B's window is attached, after B resumes, so when B is created, the coordinator can't tell it from an Activity without a
+nav root: it withdraws A's lease (see [below](#non-candidate-roots-and-lease-withdrawal)), and B then acquires the lease from no one. Until
+B's first back stack update, no nav state is published. When B is a Fragment instead, e.g., a dialog over A, there's no withdrawal, and B
+takes the lease directly from A.
 
 ```
  Time
@@ -91,25 +101,29 @@ ON_PAUSE
   ├────────────────────────► Navigation lease: A (no other resumed nav root)
   │                          A remains eligible for restoration
   │
+  │                                                         B's Activity created
+  │                                                                   │
+  │                          Withdraw lease from A ◄──────────────────┤
+  │                          Suspend & unbind txA                     │
+  │                          Unpublish A's nav data                   │
+  │                          Navigation lease: none                   │
+  │                          (B's Activity ui.load may bind, API 29+) │
+  │                                                                   │
+  │                                                              ON_RESUME
+  │                                                                   │
   │                                                                attach()
   │                                                                   │
-  │                          Navigation lease: A ◄────────────────────┤
-  │                          Scope transaction: txA                   │
-  │                          Published data: A                        │
-  │                          B registered, awaiting initial back      │
+  │                          B registered, awaiting initial back ◄────┤
   │                            stack update                           │
   │                                                                   │
   │                                                   Initial back stack update
   │                                                                   │
-  │                          Suspend & unbind txA ◄───────────────────┤
-  │                          Navigation lease: B                      │
+  │                          Navigation lease: B ◄────────────────────┤
   │                          Published data: B                        │
-  │                          Scope transaction: txB                   │
+  │                          Scope transaction: txB, unless B's       │
+  │                            ui.load holds the slot                 │
+  │                          B eligible for restoration               │
   │                          (rollback point)                         │
-  │                                                                   │
-  │                                                              ON_RESUME
-  │                                                                   │
-  │                          B eligible for restoration ◄─────────────┤
   │                                                                   │
 ON_STOP                                                               │
   │                                                                   │
@@ -241,3 +255,72 @@ document but AOSP and androidx have historically upheld:
 
 Going forward, if an order changes, nav data may be attributed to the wrong nav root, or a nav transaction may go unbound, but nothing would
 throw.
+
+## Tracing lease decisions
+
+`NavLeaseCoordinator` traces each event it handles and the lease decisions that follow, including decisions to leave the lease where it
+is, through a `NavLeaseTracer`. By default, `LoggerNavLeaseTracer` logs each line at DEBUG level through the SDK's logger, so the trace is
+in logcat whenever the SDK's `debug` option is on:
+
+```
+Nav3 lease: HomeActivity#1 paused
+Nav3 lease:   lease kept: HomeActivity#1 (no other nav root is resumed)
+Nav3 lease: DetailActivity created
+Nav3 lease:   lease: HomeActivity#1 → none (HomeActivity#1 isn't resumed, and DetailActivity is taken to cover it)
+Nav3 lease:   unpublish HomeActivity#1
+```
+
+An unindented line is an event the coordinator saw, as `<subject> <what happened>`. The indented lines below it are what the coordinator
+decided. A name with `#n` is a nav root, named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated
+Activity's nav root shows up as, e.g., `HomeActivity#2`. A name without `#n` is an Activity.
+
+Each decision takes one of these forms:
+
+- `lease: A → B (reason)`: the lease moves. The reason is left out when the event's subject takes the lease for itself, i.e., on its
+  first back stack update or when it resumes.
+- `lease kept: A (reason)`: something could have moved the lease from A, and didn't. Not traced when the leaseholder itself resumes.
+- `no lease for B (reason)`: the event's subject could have taken the lease, and didn't.
+- `publish A` and `unpublish A`: a nav root's nav state is published to or unpublished from the scope.
+- `unpublish skipped: A (reason)`: a nav root's nav state stays published, e.g., without a scope.
+- `A may retry its nav transaction, …` and `A doesn't retry its nav transaction (reason)`: when another Activity is destroyed, whether
+  the leaseholder may retry a nav transaction that Activity's `ui.load` transaction blocked.
+
+A reason names its subject rather than saying "it", so a line reads correctly on its own.
+
+When changing the lease policy, keep a decision traced where it's made, with the reason it was made, so that the trace explains a missing
+nav transaction or nav state without reading the code. The coordinator ignores what tracing throws, since the trace calls the host app's
+logger, so a trace call can sit anywhere in a decision.
+
+`NavLeaseGoldenTest` runs whole scenarios (an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment, and others)
+against the coordinator and checks their traces against golden transcripts in `src/test/resources/nav-lease-goldens`. A change to the lease
+policy fails these tests with a diff of the decisions it changes. If the change is intended, regenerate the transcripts and review their
+diff as part of the change:
+
+```
+./gradlew :sentry-android-navigation3:testReleaseUnitTest --tests="*NavLeaseGoldenTest*" -Pnav3.updateGoldens
+```
+
+When renaming or deleting a scenario, delete its golden file too: `NavLeaseGoldenFilesTest` fails on a golden file without a scenario.
+
+A transcript nests each step's results under it: `▶` marks a step the scenario takes, `saw` marks what the coordinator saw in
+response, the coordinator's decisions are nested under that, and `=` marks the leaseholder and published nav state whenever they change:
+
+```
+▶ Android resumes HomeActivity
+    saw HomeActivity resumed
+      lease kept: DetailActivity#1 (HomeActivity hosts a nav root, which takes the lease when it resumes)
+    saw HomeActivity#1 resumed
+      lease: DetailActivity#1 → HomeActivity#1
+      unpublish DetailActivity#1
+      publish HomeActivity#1
+    = lease: HomeActivity#1; published: HomeActivity#1
+```
+
+Each scenario runs below API 29 and on API 29+, whose Activity callbacks differ (see `NavActivityWatcher`). A golden file holds one
+transcript when both agree, or one per API level when they don't.
+
+A golden scenario's event order is written by hand, so a passing golden test only shows that the policy handles that order. See
+[TESTING.md](TESTING.md) for why that order needs checking against a device, and how.
+
+Each scenario spells out the order of its lifecycle events, which follows the assumptions in
+[Android ordering assumptions](#android-ordering-assumptions). When one of those assumptions changes, update the scenarios that rely on it.
