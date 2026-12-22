@@ -189,20 +189,27 @@ public final class JsonObjectDeserializer {
       return narrow(reader.nextLong());
     }
     final @NotNull String literal = reader.nextString();
+    final @NotNull Number value;
     if (isWrittenAsInteger(literal)) {
-      final @NotNull Number integer = parseInteger(literal);
-      if (!Double.isInfinite(integer.doubleValue())) {
-        return integer;
-      }
+      value = new BigInteger(literal);
+    } else {
+      value = Double.parseDouble(literal);
     }
 
-    final double value = Double.parseDouble(literal);
-    if (!reader.isLenient() && Double.isInfinite(value)) {
-      throw new MalformedJsonException(
-          "Number is too large for a double: " + literal + " at path " + reader.getPreviousPath());
+    final double doubleValue = value.doubleValue();
+    if (Double.isInfinite(doubleValue)) {
+      if (!reader.isLenient()) {
+        throw new MalformedJsonException(
+            "Number is too large for a double: "
+                + literal
+                + " at path "
+                + reader.getPreviousPath());
+      }
+      return doubleValue;
     }
-    final int intValue = (int) value;
-    if (intValue == value) {
+    // Besides decimals such as 1.0, this covers -0, which the reader doesn't report as a long.
+    final int intValue = (int) doubleValue;
+    if (intValue == doubleValue) {
       return intValue;
     }
     return value;
@@ -216,15 +223,6 @@ public final class JsonObjectDeserializer {
       }
     }
     return true;
-  }
-
-  /** Only integers beyond the range of a long, and {@code -0}, get here. */
-  private static @NotNull Number parseInteger(final @NotNull String literal) {
-    final @NotNull BigInteger value = new BigInteger(literal);
-    if (value.bitLength() >= Long.SIZE) {
-      return value;
-    }
-    return narrow(value.longValue());
   }
 
   private static @NotNull Number narrow(final long value) {
