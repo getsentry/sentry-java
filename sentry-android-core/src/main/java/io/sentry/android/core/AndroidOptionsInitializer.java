@@ -174,7 +174,7 @@ final class AndroidOptionsInitializer {
 
     if (options.getCacheDirPath() != null
         && options.getEnvelopeDiskCache() instanceof NoOpEnvelopeCache) {
-      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options));
+      options.setEnvelopeDiskCache(new AndroidEnvelopeCache(options, context));
     }
 
     if (options.getConnectionStatusProvider() instanceof NoOpConnectionStatusProvider) {
