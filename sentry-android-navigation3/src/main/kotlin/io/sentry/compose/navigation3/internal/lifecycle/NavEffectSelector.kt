@@ -273,8 +273,8 @@ internal class NavEffectSelector(
     var isReady: Boolean = false
 
     /**
-     * The order in which the user came to this nav effect's owner, relative to the owners of other
-     * nav effects. The user comes to an owner when the nav effect resumes.
+     * The order in which the user came to this nav effect's [owner][NavEffectOwner], relative to
+     * the owners of other nav effects. The user comes to an owner when the nav effect resumes.
      *
      * `null` if the user isn't on the owner, i.e., they haven't come to it yet, or they've since
      * gone to other content in the same Activity.
@@ -286,9 +286,10 @@ internal class NavEffectSelector(
      * their Activity wasn't resumed. The selector uses it to choose between nav effects that have
      * no [arrival].
      *
-     * The user may turn out not to be on the nav effect's owner, e.g., if the owner is a hidden
-     * Fragment that never resumes. So a provisional arrival only makes the nav effect eligible to
-     * be selected until the user has an [arrival] at another nav effect in the same Activity.
+     * The user may turn out not to be on the nav effect's [owner][NavEffectOwner], e.g., if the
+     * owner is a hidden Fragment that never resumes. So a provisional arrival only makes the nav
+     * effect eligible to be selected until the user has an [arrival] at another nav effect in the
+     * same Activity.
      *
      * `null` if the nav effect became ready while its Activity was resumed, or if the user has
      * since left a nav effect in the same Activity while the Activity was resumed.
@@ -296,8 +297,8 @@ internal class NavEffectSelector(
     var provisionalArrival: Long? = null
 
     /**
-     * Whether the user is on this nav effect, was on it when its Activity paused, or may be on it
-     * once its Activity resumes, and it has nav state to publish.
+     * Whether the user is on the [owner][NavEffectOwner] of this nav effect, was on it when its
+     * Activity paused, or may be on it once its Activity resumes, and it has nav state to publish.
      *
      * Only a current nav effect may be [selected][selectedEffect].
      */
