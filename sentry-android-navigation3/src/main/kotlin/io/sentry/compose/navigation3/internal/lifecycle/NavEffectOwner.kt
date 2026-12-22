@@ -4,9 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.View
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import org.jetbrains.annotations.VisibleForTesting
 
 /**
  * Info about the owner of a `SentryNavEffect`, i.e., an Activity or Fragment whose content calls
