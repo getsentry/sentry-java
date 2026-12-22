@@ -184,16 +184,15 @@ internal class TrackedActivity(
 }
 
 /**
- * Read-only info about a `SentryNavEffect` and its [owner][NavEffectOwner], as tracked inside the
+ * Info about a `SentryNavEffect` and its [owner][NavEffectOwner], as tracked inside the
  * [NavStatePipeline].
  */
-internal sealed interface TrackedNavEffect {
+internal class TrackedNavEffect(
   /**
    * The name of the nav effect's owner in the [NavDecisionLog]: its [name][NavEffectOwner.name],
    * and a number that distinguishes it from other owners with that name, e.g., `HomeActivity#2`.
    */
-  val ownerName: String
-
+  val ownerName: String,
   /**
    * The nav effect's [Activity][NavEffectOwner.hostActivity].
    *
@@ -203,10 +202,15 @@ internal sealed interface TrackedNavEffect {
    *
    * In the [NavDecisionLog], each stand-in's name begins with [UNKNOWN_ACTIVITY_PREFIX].
    */
-  val activity: TrackedActivity
-
+  val activity: TrackedActivity,
   /** Whether the nav effect is [in a dialog window][NavEffectOwner.isInDialogWindow]. */
-  val isInDialogWindow: Boolean
+  val isInDialogWindow: Boolean = false,
+  /**
+   * The nav effect's number among all nav effects that its owner has had, in registration order,
+   * starting from 1.
+   */
+  private val numberInOwner: Int = 1,
+) {
 
   /**
    * Returns the label that stands for the nav effect in the [NavDecisionLog]: its [ownerName]
@@ -215,5 +219,6 @@ internal sealed interface TrackedNavEffect {
    * If the owner has had other nav effects before this one, the label will end with this nav
    * effect's number among them, e.g., `HomeActivity#2 effect 2`.
    */
-  override fun toString(): String
+  override fun toString(): String =
+    if (numberInOwner == 1) "$ownerName effect" else "$ownerName effect $numberInOwner"
 }

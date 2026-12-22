@@ -110,8 +110,8 @@ internal class NavEventSource(
         activity == null -> TrackedActivity("$UNKNOWN_ACTIVITY_PREFIX${numberedOwner.name}")
         else -> activities[activity] ?: activity.newTrackedActivity()
       }
-    val effect: TrackedNavEffect =
-      MutableTrackedNavEffect(
+    val effect =
+      TrackedNavEffect(
         ownerName = numberedOwner.name,
         activity = trackedActivity,
         isInDialogWindow = owner.isInDialogWindow,

@@ -31,7 +31,7 @@ class NavEffectSelectorTest {
   @Test
   fun `a resumed nav effect isn't selected until its first back stack update`() {
     selector.onActivityResumed(home)
-    val effect = MutableTrackedNavEffect("owner", home)
+    val effect = TrackedNavEffect("owner", home)
     selector.onEffectRegistered(effect)
     selector.onEffectLifecycleResumed(effect)
     assertThat(selector.selectedEffect).isNull()
@@ -44,7 +44,7 @@ class NavEffectSelectorTest {
   @Test
   fun `a nav effect first updated before its created activity resumes is selected`() {
     selector.onActivityCreated(home)
-    val homeEffect = MutableTrackedNavEffect("owner", home)
+    val homeEffect = TrackedNavEffect("owner", home)
     selector.onEffectRegistered(homeEffect)
 
     selector.onBackStackUpdated(homeEffect)
@@ -69,7 +69,7 @@ class NavEffectSelectorTest {
     selector.onActivityPaused(home)
     selector.onActivityResumed(detail)
     selector.onActivityPaused(detail)
-    val homeEffect = MutableTrackedNavEffect("owner", home)
+    val homeEffect = TrackedNavEffect("owner", home)
     selector.onEffectRegistered(homeEffect)
 
     selector.onBackStackUpdated(homeEffect)
@@ -82,7 +82,7 @@ class NavEffectSelectorTest {
   @Test
   fun `a nav effect registered while resumed is selected in its resumed activity`() {
     selector.onActivityResumed(home)
-    val page = MutableTrackedNavEffect("page", home)
+    val page = TrackedNavEffect("page", home)
 
     selector.onEffectRegistered(page, lifecycleState = RESUMED)
     selector.onBackStackUpdated(page)
@@ -265,7 +265,7 @@ class NavEffectSelectorTest {
   fun `an activity first reported as resumed by a nav effect's registration outranks one that resumed earlier`() {
     selector.onActivityResumed(home)
     registerReadyNavEffect(home)
-    val page = MutableTrackedNavEffect("page", detail)
+    val page = TrackedNavEffect("page", detail)
 
     selector.onEffectRegistered(page, lifecycleState = STARTED, newActivityState = RESUMED)
 
@@ -276,7 +276,7 @@ class NavEffectSelectorTest {
   fun `an activity first reported as created by a nav effect's registration isn't selected over a resumed one`() {
     selector.onActivityResumed(home)
     registerReadyNavEffect(home)
-    val page = MutableTrackedNavEffect("page", detail)
+    val page = TrackedNavEffect("page", detail)
 
     selector.onEffectRegistered(page, lifecycleState = STARTED, newActivityState = CREATED)
 
@@ -288,7 +288,7 @@ class NavEffectSelectorTest {
     selector.onActivityResumed(home)
     registerReadyNavEffect(home)
     selector.onActivityPaused(home)
-    val detailEffect = MutableTrackedNavEffect("detail", detail)
+    val detailEffect = TrackedNavEffect("detail", detail)
 
     selector.onEffectRegistered(detailEffect, newActivityState = CREATED)
     selector.onBackStackUpdated(detailEffect)
@@ -619,7 +619,7 @@ class NavEffectSelectorTest {
   @Test
   fun `handle() - returns the nav effect selected after the event`() {
     selector.onActivityResumed(home)
-    val homeEffect = MutableTrackedNavEffect("HomeActivity#1", home)
+    val homeEffect = TrackedNavEffect("HomeActivity#1", home)
     selector.onEffectRegistered(homeEffect, lifecycleState = RESUMED)
 
     val selected = selector.handle(NavEvent.BackStackUpdated(homeEffect))
@@ -729,7 +729,7 @@ class NavEffectSelectorTest {
     isInDialogWindow: Boolean = false,
     isLifecycleResumed: Boolean = true,
   ): TrackedNavEffect =
-    MutableTrackedNavEffect(ownerName, activity, isInDialogWindow = isInDialogWindow).also {
+    TrackedNavEffect(ownerName, activity, isInDialogWindow = isInDialogWindow).also {
       selector.onEffectRegistered(it)
       if (isLifecycleResumed) {
         selector.onEffectLifecycleResumed(it)
@@ -813,7 +813,7 @@ class NavEffectSelectorTest {
       val isActivityUnknown = random.nextInt(4) == 0
       val ownerName = "owner${registeredEffects.size + 1}"
       val effect =
-        MutableTrackedNavEffect(
+        TrackedNavEffect(
           ownerName = ownerName,
           activity =
             if (isActivityUnknown) {

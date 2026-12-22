@@ -72,11 +72,11 @@ internal class NavEffectSelector(
   private val resumedActivities: MutableList<TrackedActivity> = mutableListOf()
 
   /** The nav effects that are currently [registered][NavEvent.EffectRegistered]. */
-  private val registeredEffects: MutableList<MutableTrackedNavEffect> = mutableListOf()
+  private val registeredEffects: MutableList<RegisteredNavEffect> = mutableListOf()
 
   /**
    * The number of times the selector has recorded that the user came to a nav effect's
-   * [owner][NavEffectOwner], including [provisional][MutableTrackedNavEffect.provisionalArrival]
+   * [owner][NavEffectOwner], including [provisional][RegisteredNavEffect.provisionalArrival]
    * arrivals. A later arrival has a higher number.
    */
   private var arrivals: Long = 0L
@@ -102,17 +102,25 @@ internal class NavEffectSelector(
       is NavEvent.ActivityPaused -> recordActivityPaused(event.activity)
       is NavEvent.ActivityDestroying -> recordActivityDestroying(event.activity)
       is NavEvent.EffectRegistered -> recordEffectRegistered(event)
-      is NavEvent.EffectLifecycleResumed -> recordEffectLifecycleResumed(event.effect.asMutable())
+      is NavEvent.EffectLifecycleResumed ->
+        ifRegistered(event.effect) { recordEffectLifecycleResumed(it) }
       is NavEvent.EffectLifecyclePaused ->
-        recordEffectLifecyclePaused(event.effect.asMutable(), event.hasActivityPaused)
-      is NavEvent.BackStackUpdated -> recordBackStackUpdated(event.effect.asMutable())
-      is NavEvent.EffectUnregistered -> recordEffectUnregistered(event.effect.asMutable())
+        ifRegistered(event.effect) {
+          recordEffectLifecyclePaused(it, event.hasActivityPaused)
+        }
+      is NavEvent.BackStackUpdated -> ifRegistered(event.effect) { recordBackStackUpdated(it) }
+      is NavEvent.EffectUnregistered -> ifRegistered(event.effect) { recordEffectUnregistered(it) }
       // ActivityDestroying already recorded the destruction. The destroyed Activity's `ui.load`
       // transaction may have blocked a nav transaction, which concerns only the publisher.
       is NavEvent.ActivityDestroyed -> Unit
       is NavEvent.EffectRefused -> Unit
       is NavEvent.EffectLifecycleChanged -> Unit
     }
+  }
+
+  /** Calls [block] with the selector's record of [effect]. No-ops if [effect] isn't registered. */
+  private fun ifRegistered(effect: TrackedNavEffect, block: (RegisteredNavEffect) -> Unit) {
+    registeredEffects.find { it.effect === effect }?.let(block)
   }
 
   private fun recordActivityCreated(activity: TrackedActivity) {
@@ -138,7 +146,7 @@ internal class NavEffectSelector(
   }
 
   private fun recordEffectRegistered(event: NavEvent.EffectRegistered) {
-    val effect = event.effect.asMutable()
+    val effect = RegisteredNavEffect(event.effect)
     event.newActivityState?.let { state ->
       recordActivityCreated(effect.activity)
       if (state.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -151,7 +159,7 @@ internal class NavEffectSelector(
     }
   }
 
-  private fun recordEffectLifecycleResumed(effect: MutableTrackedNavEffect) {
+  private fun recordEffectLifecycleResumed(effect: RegisteredNavEffect) {
     // A nav effect resumes only after its Activity has resumed. If the Activity isn't resumed here,
     // its resume callback is missing: the Activity is unknown, or it resumed just before watching
     // started.
@@ -162,7 +170,7 @@ internal class NavEffectSelector(
   }
 
   private fun recordEffectLifecyclePaused(
-    effect: MutableTrackedNavEffect,
+    effect: RegisteredNavEffect,
     hasActivityPaused: Boolean,
   ) {
     if (hasActivityPaused) {
@@ -178,7 +186,7 @@ internal class NavEffectSelector(
   /**
    * Marks [effect] ready on its first back stack update, from which it has nav state to publish.
    */
-  private fun recordBackStackUpdated(effect: MutableTrackedNavEffect) {
+  private fun recordBackStackUpdated(effect: RegisteredNavEffect) {
     if (effect.isReady) {
       return
     }
@@ -203,7 +211,7 @@ internal class NavEffectSelector(
     registeredEffects.filter { it.activity === activity }.forEach { it.provisionalArrival = null }
   }
 
-  private fun recordEffectUnregistered(effect: MutableTrackedNavEffect) {
+  private fun recordEffectUnregistered(effect: RegisteredNavEffect) {
     registeredEffects -= effect
     if (effect.arrival != null && isResumed(effect.activity)) {
       discardProvisionalArrivalsIn(effect.activity)
@@ -213,7 +221,7 @@ internal class NavEffectSelector(
   private fun isResumed(activity: TrackedActivity): Boolean = activity in resumedActivities
 
   /** Records that the user is now on [effect]'s owner. No-ops if already recorded. */
-  private fun recordArrival(effect: MutableTrackedNavEffect) {
+  private fun recordArrival(effect: RegisteredNavEffect) {
     if (effect.arrival == null) {
       effect.arrival = ++arrivals
       if (isResumed(effect.activity)) {
@@ -235,10 +243,10 @@ internal class NavEffectSelector(
     resumedActivities.asReversed().ifEmpty { listOfNotNull(lastActivity) }
 
   /**
-   * Of [activity]'s [current][MutableTrackedNavEffect.isCurrent] nav effects, the one with the
-   * latest [arrival][MutableTrackedNavEffect.arrival], or, if none has an arrival, the latest
-   * [provisional arrival][MutableTrackedNavEffect.provisionalArrival]. If any of them are in a
-   * dialog window, only those are considered.
+   * Of [activity]'s [current][RegisteredNavEffect.isCurrent] nav effects, the one with the latest
+   * [arrival][RegisteredNavEffect.arrival], or, if none has an arrival, the latest
+   * [provisional arrival][RegisteredNavEffect.provisionalArrival]. If any of them are in a dialog
+   * window, only those are considered.
    *
    * `null` if [activity] has no current nav effect.
    */
@@ -247,71 +255,52 @@ internal class NavEffectSelector(
       .filter { it.activity === activity && it.isCurrent }
       // compareBy orders null (i.e., no arrival) before every arrival.
       .maxWithOrNull(
-        compareBy({ it.isInDialogWindow }, { it.arrival }, { it.provisionalArrival }),
+        compareBy({ it.effect.isInDialogWindow }, { it.arrival }, { it.provisionalArrival }),
       )
-}
+      ?.effect
 
-/**
- * The only implementation of [TrackedNavEffect], which also holds what [NavEffectSelector] has
- * recorded about the nav effect.
- *
- * Only [NavEffectSelector] may read or write the recorded state. All other code must refer to an
- * instance as a [TrackedNavEffect] once it's been created.
- */
-internal class MutableTrackedNavEffect(
-  override val ownerName: String,
-  override val activity: TrackedActivity,
-  override val isInDialogWindow: Boolean = false,
-  /**
-   * The nav effect's number among all nav effects that its owner has had, in registration order,
-   * starting from 1.
-   */
-  private val numberInOwner: Int = 1,
-) : TrackedNavEffect {
+  /** A registered nav effect, and what the selector has recorded about it. */
+  private class RegisteredNavEffect(val effect: TrackedNavEffect) {
 
-  /**
-   * Whether the nav effect has nav state to publish, i.e., has had at least one back stack update.
-   */
-  var isReady: Boolean = false
+    val activity: TrackedActivity
+      get() = effect.activity
 
-  /**
-   * The order in which the user came to this nav effect's owner, relative to the owners of other
-   * nav effects. The user comes to an owner when the nav effect resumes.
-   *
-   * `null` if the user isn't on the owner, i.e., they haven't come to it yet, or they've since gone
-   * to other content in the same Activity.
-   */
-  var arrival: Long? = null
+    /**
+     * Whether the nav effect has nav state to publish, i.e., has had at least one back stack
+     * update.
+     */
+    var isReady: Boolean = false
 
-  /**
-   * This nav effect's position in the order in which nav effects became [ready][isReady] while
-   * their Activity wasn't resumed. The selector uses it to choose between nav effects that have no
-   * [arrival].
-   *
-   * The user may turn out not to be on the nav effect's owner, e.g., if the owner is a hidden
-   * Fragment that never resumes. So a provisional arrival only makes the nav effect eligible to be
-   * selected until the user has an [arrival] at another nav effect in the same Activity.
-   *
-   * `null` if the nav effect became ready while its Activity was resumed, or if the user has since
-   * left a nav effect in the same Activity while the Activity was resumed.
-   */
-  var provisionalArrival: Long? = null
+    /**
+     * The order in which the user came to this nav effect's owner, relative to the owners of other
+     * nav effects. The user comes to an owner when the nav effect resumes.
+     *
+     * `null` if the user isn't on the owner, i.e., they haven't come to it yet, or they've since
+     * gone to other content in the same Activity.
+     */
+    var arrival: Long? = null
 
-  /**
-   * Whether the user is on this nav effect, was on it when its Activity paused, or may be on it
-   * once its Activity resumes, and it has nav state to publish.
-   *
-   * Only a current nav effect may be [selected][NavEffectSelector.selectedEffect].
-   */
-  val isCurrent: Boolean
-    get() = isReady && (arrival != null || provisionalArrival != null)
+    /**
+     * This nav effect's position in the order in which nav effects became [ready][isReady] while
+     * their Activity wasn't resumed. The selector uses it to choose between nav effects that have
+     * no [arrival].
+     *
+     * The user may turn out not to be on the nav effect's owner, e.g., if the owner is a hidden
+     * Fragment that never resumes. So a provisional arrival only makes the nav effect eligible to
+     * be selected until the user has an [arrival] at another nav effect in the same Activity.
+     *
+     * `null` if the nav effect became ready while its Activity was resumed, or if the user has
+     * since left a nav effect in the same Activity while the Activity was resumed.
+     */
+    var provisionalArrival: Long? = null
 
-  override fun toString(): String =
-    if (numberInOwner == 1) "$ownerName effect" else "$ownerName effect $numberInOwner"
-}
-
-/** This nav effect as its only implementation, [MutableTrackedNavEffect]. */
-private fun TrackedNavEffect.asMutable(): MutableTrackedNavEffect =
-  when (this) {
-    is MutableTrackedNavEffect -> this
+    /**
+     * Whether the user is on this nav effect, was on it when its Activity paused, or may be on it
+     * once its Activity resumes, and it has nav state to publish.
+     *
+     * Only a current nav effect may be [selected][selectedEffect].
+     */
+    val isCurrent: Boolean
+      get() = isReady && (arrival != null || provisionalArrival != null)
   }
+}

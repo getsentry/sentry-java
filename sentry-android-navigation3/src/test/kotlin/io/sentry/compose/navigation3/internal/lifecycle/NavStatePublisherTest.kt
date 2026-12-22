@@ -25,9 +25,9 @@ class NavStatePublisherTest {
   private val detail = TrackedActivity("DetailActivity")
   private val settings = TrackedActivity("SettingsActivity")
 
-  private val homeEffect = MutableTrackedNavEffect("home#1", home)
-  private val detailEffect = MutableTrackedNavEffect("detail#1", detail)
-  private val settingsEffect = MutableTrackedNavEffect("settings#1", settings)
+  private val homeEffect = TrackedNavEffect("home#1", home)
+  private val detailEffect = TrackedNavEffect("detail#1", detail)
+  private val settingsEffect = TrackedNavEffect("settings#1", settings)
 
   // region registering a nav effect
 
