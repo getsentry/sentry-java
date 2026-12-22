@@ -264,8 +264,8 @@ call sites against it. Don't inline raw tick arithmetic as a stopgap.
 - Write comprehensive unit tests for new features
 - Android modules require both unit tests and instrumented tests where applicable
 - End-to-end tests run in the module they test, against `MockSentryServer`. Samples have no tests
-- **Assertions**: For new unit tests, prefer [Google Truth](https://truth.dev/) (`com.google.common.truth.Truth.assertThat`) over `kotlin.test`/JUnit assertions for its readable, fluent API. Keep using `kotlin.test` for test structure (`@Test`, `assertFailsWith`). See `sentry/src/test/java/io/sentry/DsnTest.kt` for the style. Don't rewrite existing `kotlin.test` assertions solely to switch libraries.
-- Truth is wired into the `sentry` module. When adding Truth-based tests to another module, add `testImplementation(libs.google.truth)` to that module's `build.gradle.kts`.
+- **Assertions**: New tests use [Google Truth](https://truth.dev/) (`com.google.common.truth.Truth.assertThat`) for assertions, even when the rest of the file uses `kotlin.test`. Keep `kotlin.test` for test structure (`@Test`, `assertFailsWith`). See `sentry/src/test/java/io/sentry/DsnTest.kt` for the style. Don't rewrite existing `kotlin.test` assertions solely to switch libraries.
+- If the module or test suite doesn't have Truth yet, add `libs.google.truth` to its test dependencies in `build.gradle.kts`.
 
 ### Contributing Guidelines
 1. Follow existing code style and language
