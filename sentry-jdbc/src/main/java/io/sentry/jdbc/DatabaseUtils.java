@@ -147,7 +147,14 @@ public final class DatabaseUtils {
         || "mysql".equalsIgnoreCase(dbSystem)
         || "postgresql".equalsIgnoreCase(dbSystem)
         || "mongo".equalsIgnoreCase(dbSystem)) {
-      return new DatabaseDetails(dbSystem, uriDbName(url, start));
+      // Without an authority, the tail may be key-value properties holding a password.
+      if (authorityStart(url, afterSystem) >= 0) {
+        return new DatabaseDetails(dbSystem, uriDbName(url, afterSystem));
+      }
+      if ("postgresql".equalsIgnoreCase(dbSystem)) {
+        return new DatabaseDetails(dbSystem, shortFormDbName(url, afterSystem));
+      }
+      return new DatabaseDetails(dbSystem, null);
     }
     if ("sqlserver".equalsIgnoreCase(dbSystem)) {
       final int index = indexOfIgnoreCase(url, SQLSERVER_DATABASE_NAME, start);
@@ -197,10 +204,11 @@ public final class DatabaseUtils {
   }
 
   /**
-   * The name of a file or in-memory database: the third {@code :}-separated part of the URL, or the
-   * second if there is no third, cut at the connection properties: {@code ;} (H2, HSQLDB, Derby)
-   * and {@code ?} or {@code #} (SQLite and HSQLDB URIs). The properties can hold a database key or
-   * password, also with a {@code :} in it, so the parts are only looked for before them.
+   * The name of a file or in-memory database: the third {@code :}-separated part of the URL (the
+   * path after it if that part is a Windows drive), or the second if there is no third, cut at the
+   * connection properties: {@code ;} (H2, HSQLDB, Derby) and {@code ?} or {@code #} (SQLite and
+   * HSQLDB URIs). The properties can hold a database key or password, also with a {@code :} in it,
+   * so the parts are only looked for before them.
    */
   private static @Nullable String fileDbName(final @NotNull String url, final int afterSystem) {
     int propertiesStart = afterSystem;
@@ -213,10 +221,36 @@ public final class DatabaseUtils {
     }
     final int secondColon = url.indexOf(':', afterSystem);
     final boolean hasSecondPart = secondColon >= 0 && secondColon < propertiesStart;
-    final int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
+    int partStart = hasSecondPart ? secondColon + 1 : afterSystem;
+    if (hasSecondPart) {
+      final int driveStart =
+          partStart < url.length() && url.charAt(partStart) == '/' ? partStart + 1 : partStart;
+      if (isWindowsDrive(url, driveStart)) {
+        partStart = driveStart + 2;
+      }
+    }
     final int partEnd =
         hasSecondPart ? Math.min(indexOf(url, ':', partStart), propertiesStart) : propertiesStart;
     return partEnd == partStart ? null : lowercase(url, partStart, partEnd);
+  }
+
+  /**
+   * The name of PostgreSQL's short form without host ({@code postgresql:db}). An allowlist, so that
+   * connection properties, which may hold a password, give no name.
+   */
+  private static @Nullable String shortFormDbName(final @NotNull String url, final int from) {
+    int end = from;
+    while (end < url.length()) {
+      final char c = url.charAt(end);
+      if (c == '?' || c == '#') {
+        break;
+      }
+      if (!isAsciiLetter(c) && !isAsciiDigit(c) && c != '_' && c != '.' && c != '$' && c != '-') {
+        return null;
+      }
+      end++;
+    }
+    return end == from ? null : lowercase(url, from, end);
   }
 
   /**
@@ -368,6 +402,16 @@ public final class DatabaseUtils {
   private static @NotNull String lowercase(
       final @NotNull String url, final int start, final int end) {
     return url.substring(start, end).toLowerCase(Locale.ROOT);
+  }
+
+  private static boolean isWindowsDrive(final @NotNull String url, final int from) {
+    if (from + 2 >= url.length()) {
+      return false;
+    }
+    final char separator = url.charAt(from + 2);
+    return isAsciiLetter(url.charAt(from))
+        && url.charAt(from + 1) == ':'
+        && (separator == '/' || separator == '\\');
   }
 
   private static boolean isAsciiLetter(final char c) {
