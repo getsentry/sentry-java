@@ -925,16 +925,6 @@ public class JsonReader implements Closeable {
   }
 
   /**
-   * Returns the {@link JsonToken#NUMBER long} value of the next token,
-   * consuming it. If the next token is a string, this method will attempt to
-   * parse it as a long. If the next token's numeric value cannot be exactly
-   * represented by a Java {@code long}, this method throws.
-   *
-   * @throws IllegalStateException if the next token is not a literal value.
-   * @throws NumberFormatException if the next literal value cannot be parsed
-   *     as a number, or exactly represented as a long.
-   */
-  /**
    * Returns true if the next token is an integer that {@link #nextLong()} returns without parsing
    * its text again: one written without a fraction or exponent that fits in a long, except
    * {@code -0}. Added by Sentry.
@@ -947,6 +937,16 @@ public class JsonReader implements Closeable {
     return p == PEEKED_LONG;
   }
 
+  /**
+   * Returns the {@link JsonToken#NUMBER long} value of the next token,
+   * consuming it. If the next token is a string, this method will attempt to
+   * parse it as a long. If the next token's numeric value cannot be exactly
+   * represented by a Java {@code long}, this method throws.
+   *
+   * @throws IllegalStateException if the next token is not a literal value.
+   * @throws NumberFormatException if the next literal value cannot be parsed
+   *     as a number, or exactly represented as a long.
+   */
   public long nextLong() throws IOException {
     int p = peeked;
     if (p == PEEKED_NONE) {
