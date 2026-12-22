@@ -7,6 +7,12 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Fixes
+
+- Compose: Fix `NoSuchMethodError` in `SentryTraced` and the SDK's other composables on Compose older than 1.8, which started in 8.32.0 ([#6876](https://github.com/getsentry/sentry-java/pull/6876))
+
 ## 8.69.1
 
 ### Fixes
