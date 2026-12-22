@@ -34,7 +34,8 @@ manages as navigation animates, rather than as its Activity or Fragment comes an
 
 `NavLeaseCoordinator` implements the lease policy that supports the scenarios from the Navigation for Android docs. The policy assumes that,
 at any moment, the user is interacting with at most one nav root in the host app, and that the nav root being interacted with is the one
-that was most recently resumed. (See the `NavRootInfo` KDoc for a definition of "nav root".)
+that was most recently resumed. (A "nav root" is the Activity or Fragment whose content calls a
+`SentryNavEffect`. The code calls it the effect's "owner"; see the `NavEffectOwner` KDoc.)
 
 ### A fundamental tradeoff
 
@@ -210,7 +211,7 @@ resumes) need a nav transaction to attach to:
   transaction slot), a new nav transaction is started for the current destination.
 
 Either way, the transaction is bound only if the scope's transaction slot is free (see `StagedNavTransaction`). Rebinding and starting both
-happen when the candidate publishes (`INavStatePublisher.publishTo`) its nav state, so the coordinator needn't tell a return from a first
+happen when the candidate publishes (`IStagedNavState.publishTo`) its nav state, so the coordinator needn't tell a return from a first
 acquisition: on its first back stack update, a candidate has no destination to start a transaction for yet.
 
 When the user returns by closing an Activity, that Activity's `ui.load` transaction may still be running and hold the slot. It normally
@@ -275,7 +276,7 @@ Nav3 lease:   unpublish HomeActivity#1
 ```
 
 An unindented line is an event the coordinator saw, as `<subject> <what happened>`. The indented lines below it are what the coordinator
-decided. A name with `#n` is a nav root, named after its `LifecycleOwner`'s class and numbered in registration order, so a recreated
+decided. A name with `#n` is a nav root, named as `NavEffectOwner` describes and numbered in registration order, so a recreated
 Activity's nav root shows up as, e.g., `HomeActivity#2`. A name without `#n` is an Activity.
 
 Each decision takes one of these forms:

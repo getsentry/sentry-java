@@ -1,0 +1,154 @@
+package io.sentry.compose.navigation3.internal.lifecycle
+
+import android.app.Activity
+import android.app.Dialog
+import android.os.Looper
+import android.view.View
+import android.widget.FrameLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [30])
+class NavEffectOwnerTest {
+
+  private val profileActivity = ProfileActivity()
+  private val viewLifecycleOwner = ViewLifecycleOwner()
+
+  @Test
+  fun `an owner has the lifecycle of the LifecycleOwner it's created from, the host activity, and isInDialogWindow`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInDialogWindow = true)
+
+    assertThat(owner.lifecycle).isSameInstanceAs(viewLifecycleOwner.lifecycle)
+    assertThat(owner.hostActivity).isSameInstanceAs(profileActivity)
+    assertThat(owner.isInDialogWindow).isTrue()
+  }
+
+  @Test
+  fun `an owner that is the activity is named after the activity's class`() {
+    val owner = NavEffectOwner(profileActivity, profileActivity)
+
+    assertThat(owner.name).isEqualTo("ProfileActivity")
+  }
+
+  @Test
+  fun `an owner that is the activity is named after the activity's class, even in a dialog window`() {
+    val owner = NavEffectOwner(profileActivity, profileActivity, isInDialogWindow = true)
+
+    assertThat(owner.name).isEqualTo("ProfileActivity")
+  }
+
+  @Test
+  fun `an owner whose LifecycleOwner shares the activity's lifecycle is named after the activity's class`() {
+    val lifecycleOwner =
+      object : LifecycleOwner {
+        override val lifecycle: Lifecycle = profileActivity.lifecycle
+      }
+
+    val owner = NavEffectOwner(lifecycleOwner, profileActivity)
+
+    assertThat(owner.name).isEqualTo("ProfileActivity")
+  }
+
+  @Test
+  fun `an owner that isn't the activity is named Fragment`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity)
+
+    assertThat(owner.name).isEqualTo("Fragment")
+  }
+
+  @Test
+  fun `an owner that isn't the activity and is in a dialog window is named Dialog`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInDialogWindow = true)
+
+    assertThat(owner.name).isEqualTo("Dialog")
+  }
+
+  @Test
+  fun `an owner whose activity is unknown is named after its LifecycleOwner's class`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, hostActivity = null)
+
+    assertThat(owner.name).isEqualTo("ViewLifecycleOwner")
+  }
+
+  @Test
+  fun `an owner whose activity is unknown is named after its LifecycleOwner's class, even in a dialog window`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, hostActivity = null, isInDialogWindow = true)
+
+    assertThat(owner.name).isEqualTo("ViewLifecycleOwner")
+  }
+
+  @Test
+  fun `isInDialogWindowOf() - returns false for a view in the activity's own window`() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val view = View(activity)
+    activity.setContentView(FrameLayout(activity).apply { addView(view) })
+    shadowOf(Looper.getMainLooper()).idle()
+    assertThat(view.isAttachedToWindow).isTrue()
+
+    assertThat(view.isInDialogWindowOf(activity)).isFalse()
+  }
+
+  @Test
+  fun `isInDialogWindowOf() - returns true for a view in a dialog shown by the activity`() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val view = viewInDialogShownBy(activity)
+
+    assertThat(view.isInDialogWindowOf(activity)).isTrue()
+  }
+
+  @Test
+  fun `isInDialogWindowOf() - returns false for a view that isn't attached to a window`() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+
+    assertThat(View(activity).isInDialogWindowOf(activity)).isFalse()
+  }
+
+  @Test
+  fun `isInDialogWindowOf() - returns false if the activity is unknown`() {
+    val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
+
+    assertThat(view.isInDialogWindowOf(null)).isFalse()
+  }
+
+  @Test
+  fun `isInDialogWindowOf() - returns false while the activity has no decor view`() {
+    val activity = Robolectric.buildActivity(Activity::class.java).get()
+    val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
+
+    assertThat(view.isInDialogWindowOf(activity)).isFalse()
+  }
+
+  /** An Activity that is a `LifecycleOwner`, as a `ComponentActivity` is. */
+  private class ProfileActivity : Activity(), LifecycleOwner {
+    override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
+  }
+
+  /**
+   * The `LifecycleOwner` of the content of an owner that isn't an Activity, as a Fragment's view
+   * `LifecycleOwner` is.
+   */
+  private class ViewLifecycleOwner : LifecycleOwner {
+    override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
+  }
+
+  /** A view attached to the window of a dialog that [activity] shows. */
+  private fun viewInDialogShownBy(activity: Activity): View {
+    val view = View(activity)
+    Dialog(activity).apply {
+      setContentView(view)
+      show()
+    }
+    shadowOf(Looper.getMainLooper()).idle()
+    assertThat(view.isAttachedToWindow).isTrue()
+    return view
+  }
+}

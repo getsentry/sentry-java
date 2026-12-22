@@ -20,9 +20,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.INavStatePublisher
+import io.sentry.compose.navigation3.internal.lifecycle.IStagedNavState
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -481,7 +481,7 @@ class CoordinatedBackStackObserverTest {
         checkNotNull(
           coordinator.register(
             scopes,
-            NavRootInfo(otherLifecycle, activity = null),
+            NavEffectOwner("NavRoot", otherLifecycle, hostActivity = null),
             NoOpNavStatePublisher,
           ),
         )
@@ -504,7 +504,7 @@ class CoordinatedBackStackObserverTest {
             },
           coordinator = coordinator,
         )
-        .apply { attach(NavRootInfo(lifecycle, activity = null)) }
+        .apply { attach(NavEffectOwner("NavRoot", lifecycle, hostActivity = null)) }
 
     /**
      * Owners of the lifecycles created by [resumedLifecycle]. `LifecycleRegistry` holds its owner
@@ -522,7 +522,7 @@ class CoordinatedBackStackObserverTest {
   }
 
   /** Nav state publisher for a competing nav root that has nothing to publish. */
-  private object NoOpNavStatePublisher : INavStatePublisher {
+  private object NoOpNavStatePublisher : IStagedNavState {
     override fun publishTo(scope: IScope) = Unit
 
     override fun retryTransactionPublication(scope: IScope) = Unit

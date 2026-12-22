@@ -381,7 +381,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
       registration =
         coordinator.register(
           scopes,
-          NavRootInfo(lifecycle, activity, name, isInDialogWindow),
+          NavEffectOwner(name, lifecycle, activity, isInDialogWindow),
           Publisher(label),
         )
       registration?.onBackStackUpdate()
@@ -401,7 +401,7 @@ internal class NavLeaseScenario(private val apiLevel: Int) {
   }
 
   /** Tracks which nav roots' nav state is published. */
-  private inner class Publisher(private val label: String) : INavStatePublisher {
+  private inner class Publisher(private val label: String) : IStagedNavState {
 
     override fun publishTo(scope: IScope) {
       published += label

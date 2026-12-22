@@ -37,7 +37,7 @@ class NavLeaseCoordinatorTest {
     val registration =
       navLeaseCoordinator.register(
         fixture.scopes,
-        NavRootInfo(owner.lifecycle, activity = null),
+        NavEffectOwner("NavRoot", owner.lifecycle, hostActivity = null),
         fixture.publisher("owner"),
       )
 
@@ -1801,7 +1801,7 @@ class NavLeaseCoordinatorTest {
 
     fixture.navLeaseCoordinator.register(
       fixture.scopes,
-      NavRootInfo(TestOwner(DESTROYED).lifecycle, activity = null, name = "owner"),
+      NavEffectOwner("owner", TestOwner(DESTROYED).lifecycle, hostActivity = null),
       fixture.publisher("owner"),
     )
 
@@ -1810,22 +1810,17 @@ class NavLeaseCoordinatorTest {
   }
 
   @Test
-  fun `numbers the nav roots registered under each name, and names an unnamed one NavRoot`() {
+  fun `numbers the nav roots registered under each name`() {
     val fixture = Fixture.create()
     fixture.register("owner", TestOwner(CREATED))
     fixture.register("owner", TestOwner(CREATED))
-    val unnamed = TestOwner(CREATED)
-    fixture.navLeaseCoordinator.register(
-      fixture.scopes,
-      NavRootInfo(unnamed.lifecycle, activity = null),
-      fixture.publisher("unnamed"),
-    )
+    fixture.register("other", TestOwner(CREATED))
 
     assertThat(fixture.trace)
       .containsExactly(
         "owner#1 registered (CREATED, in an unknown Activity)",
         "owner#2 registered (CREATED, in an unknown Activity)",
-        "NavRoot#1 registered (CREATED, in an unknown Activity)",
+        "other#1 registered (CREATED, in an unknown Activity)",
       )
       .inOrder()
   }
@@ -1926,7 +1921,7 @@ class NavLeaseCoordinatorTest {
       onRetryTransactionPublication: (IScope) -> Unit = { retried += name },
       onUnpublishFrom: (IScope) -> Unit = { unpublished += name },
       onUnregistered: (IScope?) -> Unit = { unregistered += name to it },
-    ): INavStatePublisher =
+    ): IStagedNavState =
       FakeNavStatePublisher(
         onPublishTo,
         onRetryTransactionPublication,
@@ -1978,19 +1973,19 @@ class NavLeaseCoordinatorTest {
     fun register(
       name: String,
       owner: TestOwner,
-      publisher: INavStatePublisher = publisher(name),
+      publisher: IStagedNavState = publisher(name),
       host: Activity? = null,
       inDialogWindow: Boolean = false,
     ): NavLeaseRegistration {
       owners += owner
-      val rootInfo =
-        NavRootInfo(
+      val navEffectOwner =
+        NavEffectOwner(
+          name,
           owner.lifecycle,
-          activity = host,
-          name = name,
+          hostActivity = host,
           isInDialogWindow = inDialogWindow,
         )
-      return checkNotNull(navLeaseCoordinator.register(scopes, rootInfo, publisher))
+      return checkNotNull(navLeaseCoordinator.register(scopes, navEffectOwner, publisher))
     }
 
     /**
@@ -2000,7 +1995,7 @@ class NavLeaseCoordinatorTest {
     fun acquireLease(
       name: String,
       owner: TestOwner,
-      publisher: INavStatePublisher = publisher(name),
+      publisher: IStagedNavState = publisher(name),
       host: Activity? = null,
       inDialogWindow: Boolean = false,
     ): NavLeaseRegistration =
@@ -2026,7 +2021,7 @@ class NavLeaseCoordinatorTest {
     private val onRetryTransactionPublication: (IScope) -> Unit,
     private val onUnpublishFrom: (IScope) -> Unit,
     private val onUnregistered: (IScope?) -> Unit,
-  ) : INavStatePublisher {
+  ) : IStagedNavState {
     override fun publishTo(scope: IScope) = onPublishTo(scope)
 
     override fun retryTransactionPublication(scope: IScope) = onRetryTransactionPublication(scope)
