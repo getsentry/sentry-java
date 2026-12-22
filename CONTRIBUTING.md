@@ -126,8 +126,8 @@ Integrations, for changes to one integration module:
 |---|---|
 | `Timber` | `sentry-android-timber` |
 | `Fragment` | `sentry-android-fragment` |
-| `Navigation` | `sentry-android-navigation` |
-| `Jetpack Navigation 3` | `sentry-android-navigation3` |
+| `Nav2` | `sentry-android-navigation` |
+| `Nav3` | `sentry-android-navigation3` |
 | `SQLite` | `sentry-android-sqlite` |
 | `Compose` | `sentry-compose` |
 | `Apollo` | `sentry-apollo`, `sentry-apollo-3`, `sentry-apollo-4`, `sentry-apollo-5` |
