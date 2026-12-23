@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -122,9 +124,15 @@ final class PreviousSessionFinalizer implements Runnable {
 
           // if the App. has been upgraded and there's a new version of the SDK running,
           // SdkVersion will be outdated.
-          final SentryEnvelope fromSession =
-              SentryEnvelope.from(serializer, session, options.getSdkVersion());
-          scopes.captureEnvelope(fromSession);
+          final @NotNull List<SentryEnvelopeItem> items = new ArrayList<>(2);
+          items.add(SentryEnvelopeItem.fromSession(serializer, session));
+          final @Nullable SentryEnvelopeItem metricsItem =
+              SessionMetrics.createEnvelopeItem(scopes, options, session);
+          if (metricsItem != null) {
+            items.add(metricsItem);
+          }
+          scopes.captureEnvelope(
+              new SentryEnvelope(new SentryEnvelopeHeader(null, options.getSdkVersion()), items));
         }
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.ERROR, "Error processing previous session.", e);

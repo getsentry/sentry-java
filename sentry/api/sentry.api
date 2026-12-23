@@ -2706,8 +2706,10 @@ public abstract interface class io/sentry/SentryOptions$Logs$BeforeSendLogCallba
 public final class io/sentry/SentryOptions$Metrics {
 	public fun <init> ()V
 	public fun getBeforeSend ()Lio/sentry/SentryOptions$Metrics$BeforeSendMetricCallback;
+	public fun isEnableSessionTracking ()Z
 	public fun isEnabled ()Z
 	public fun setBeforeSend (Lio/sentry/SentryOptions$Metrics$BeforeSendMetricCallback;)V
+	public fun setEnableSessionTracking (Z)V
 	public fun setEnabled (Z)V
 }
 
