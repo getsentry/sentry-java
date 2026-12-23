@@ -38,7 +38,9 @@ import io.sentry.SentryEvent
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel
 import io.sentry.TypeCheckHint.ANDROID_ACTIVITY
+import io.sentry.internal.hints.NonErrored
 import io.sentry.protocol.SentryException
+import io.sentry.util.HintUtils
 import io.sentry.util.thread.IThreadChecker
 import java.io.File
 import kotlin.test.BeforeTest
@@ -185,6 +187,19 @@ class ScreenshotEventProcessorTest {
     assertEquals("image/png", screenshot.contentType)
 
     assertSame(fixture.activity, hint[ANDROID_ACTIVITY])
+  }
+
+  @Test
+  fun `when event is non errored, does not take a screenshot`() {
+    val sut = fixture.getSut(true)
+    val hint = HintUtils.createWithTypeCheckHint(object : NonErrored {})
+
+    CurrentActivityHolder.getInstance().setActivity(fixture.activity)
+
+    val event = fixture.mainProcessor.process(getEvent(), hint)
+    sut.process(event, hint)
+
+    assertNull(hint.screenshot)
   }
 
   @Test

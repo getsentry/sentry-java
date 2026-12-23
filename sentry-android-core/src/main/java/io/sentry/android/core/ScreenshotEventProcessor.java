@@ -12,6 +12,7 @@ import io.sentry.SentryLevel;
 import io.sentry.android.core.internal.util.Debouncer;
 import io.sentry.android.core.internal.util.ScreenshotUtils;
 import io.sentry.internal.eventprocessor.SentryEventProcessor;
+import io.sentry.internal.hints.NonErrored;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.util.ExceptionUtils;
 import io.sentry.util.HintUtils;
@@ -66,7 +67,9 @@ public final class ScreenshotEventProcessor implements SentryEventProcessor {
 
   @Override
   public @NotNull SentryEvent process(final @NotNull SentryEvent event, final @NotNull Hint hint) {
-    if (!event.isErrored()) {
+    // A non-errored event, such as a non-fatal ANR, does not need a capture of the UI. The capture
+    // runs on the main thread and can cause the next hang.
+    if (!event.isErrored() || HintUtils.hasType(hint, NonErrored.class)) {
       return event;
     }
     if (!options.isAttachScreenshot()) {
