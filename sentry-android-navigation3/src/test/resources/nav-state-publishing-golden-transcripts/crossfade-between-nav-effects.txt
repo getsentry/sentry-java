@@ -1,0 +1,21 @@
+# An Activity fades from a login screen to a home screen, e.g., with Crossfade. Each calls SentryNavEffect. The home screen's nav effect takes over as it composes, not when the login screen's leaves at the end of the animation. Then the home screen navigates.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes with nav effects (manual), showing Login
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect created; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect started; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ Nav effects (manual 2) join HomeActivity's content, showing Home
+    saw HomeActivity: switching from manual nav effect to manual nav effect
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+▶ Nav effects (manual) leave HomeActivity's content
+▶ The back stack of HomeActivity's nav effects (manual 2) navigates to Detail
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect

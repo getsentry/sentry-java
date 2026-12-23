@@ -564,18 +564,25 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     fun nav2Destination(name: String): Nav2DestinationHandle = Nav2DestinationHandle(name, this)
 
     /**
-     * Shows a Compose `Dialog` from this Activity's content. The `Dialog`'s content calls a
-     * `SentryNavEffect` that shows [destination], and has the Activity's lifecycle.
+     * Shows a Compose `Dialog` from this Activity's content. The `Dialog`'s content has a nav
+     * effect of [kind] that shows [destination], and has the Activity's lifecycle.
      */
-    fun showComposeDialog(destination: String): NavEffect {
+    fun showComposeDialog(destination: String, kind: EffectKind = MANUAL): NavEffect {
       val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
-      val effect = NavEffect(BackStackInput.Manual(scopes, owner, lifecycle), destination, "manual")
+      val input =
+        when (kind) {
+          MANUAL -> BackStackInput.Manual(scopes, owner, lifecycle)
+          AUTO -> BackStackInput.Auto(scopes, owner)
+        }
+      val effect = NavEffect(input, destination, "${kind.label} in Dialog")
       step("$name's content shows a Dialog with a nav effect, showing $destination") {
         // Compose composes the Dialog's content while it adds its own lifecycle observer.
         lifecycle.addObserver(
           LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_CREATE) {
-              effect.attach()
+            when (event) {
+              Lifecycle.Event.ON_CREATE -> effect.attach()
+              Lifecycle.Event.ON_DESTROY -> effect.dispose()
+              else -> Unit
             }
           },
         )

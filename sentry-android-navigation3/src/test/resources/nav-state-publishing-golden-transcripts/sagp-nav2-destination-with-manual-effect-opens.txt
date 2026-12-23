@@ -1,0 +1,54 @@
+# A Navigation 2 destination opens over another, then the user goes back. Each calls SentryNavEffect before its auto-instrumented NavDisplay. A destination pauses as soon as the user leaves it, and the next one resumes only when the transition ends, so no nav effect is published during the transition.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates ShopDestination
+▶ ShopDestination's content composes with nav effects (manual, auto), showing Shop
+    saw ShopDestination#1 effect registered (owner CREATED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw ShopDestination#1 effect updating its back stack; selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity: ignoring auto nav effect
+▶ Android starts ShopDestination
+    saw ShopDestination#1 effect started; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android resumes ShopDestination
+    saw ShopDestination#1 effect resumed; selected: ShopDestination#1 effect in HomeActivity#1
+      publishing ShopDestination#1 effect
+  => new published state: ShopDestination#1 effect
+▶ Android pauses ShopDestination
+    saw ShopDestination#1 effect paused; selected: none (no eligible nav effect in HomeActivity#1)
+      unpublishing ShopDestination#1 effect
+  => new published state: none
+▶ Android stops ShopDestination
+    saw ShopDestination#1 effect stopped; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android creates CartDestination
+▶ Android starts CartDestination
+▶ CartDestination's content composes with nav effects (manual, auto), showing Cart
+    saw CartDestination#1 effect registered (owner STARTED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw CartDestination#1 effect updating its back stack; selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity: ignoring auto nav effect
+▶ Nav effects (auto, manual) leave ShopDestination's content
+    saw ShopDestination#1 effect unregistered; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android resumes CartDestination
+    saw CartDestination#1 effect resumed; selected: CartDestination#1 effect in HomeActivity#1
+      publishing CartDestination#1 effect
+  => new published state: CartDestination#1 effect
+▶ Android pauses CartDestination
+    saw CartDestination#1 effect paused; selected: none (no eligible nav effect in HomeActivity#1)
+      unpublishing CartDestination#1 effect
+  => new published state: none
+▶ Android stops CartDestination
+    saw CartDestination#1 effect stopped; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android starts ShopDestination
+▶ ShopDestination's content composes with nav effects (manual 2, auto 2), showing Shop
+    saw ShopDestination#1 effect 2 registered (owner STARTED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw ShopDestination#1 effect 2 updating its back stack; selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity: ignoring auto nav effect
+▶ Nav effects (auto, manual) leave CartDestination's content
+    saw CartDestination#1 effect unregistered; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android resumes ShopDestination
+    saw ShopDestination#1 effect 2 resumed; selected: ShopDestination#1 effect 2 in HomeActivity#1
+      publishing ShopDestination#1 effect 2
+  => new published state: ShopDestination#1 effect 2
+▶ Android destroys CartDestination

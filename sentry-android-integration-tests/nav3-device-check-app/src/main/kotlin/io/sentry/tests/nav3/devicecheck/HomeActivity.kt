@@ -6,11 +6,13 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -37,7 +39,8 @@ class HomeActivity : FragmentActivity() {
     when (val content = HomeContent.of(intent)) {
       HomeContent.NAV_EFFECT -> showObservedNavDisplay()
       HomeContent.SEVERAL_NAV_EFFECTS -> showSeveralNavEffects()
-      HomeContent.NAV2_DESTINATION -> showNav2Destination()
+      HomeContent.CROSSFADE -> showCrossfade()
+      HomeContent.NAV2_DESTINATIONS -> showNav2Destinations()
       HomeContent.PANES -> showPanes(savedInstanceState == null)
       HomeContent.LIST_FRAGMENT,
       HomeContent.LIST_FRAGMENT_WITH_HIDDEN_FRAGMENT,
@@ -48,7 +51,8 @@ class HomeActivity : FragmentActivity() {
 
   private fun showObservedNavDisplay() {
     setContent {
-      var showsDialog by remember { mutableStateOf(false) }
+      // Saveable, so that the Dialog is shown again after the Activity is recreated.
+      var showsDialog by rememberSaveable { mutableStateOf(false) }
 
       Column(Modifier.safeDrawingPadding()) {
         ControlButton("Open DetailActivity") { open(DetailActivity::class.java) }
@@ -78,12 +82,33 @@ class HomeActivity : FragmentActivity() {
     setContent { Column(Modifier.safeDrawingPadding()) { SeveralNavEffects(navEffects) } }
   }
 
-  private fun showNav2Destination() {
+  private fun showCrossfade() {
+    setContent {
+      var isLoggedIn by remember { mutableStateOf(false) }
+
+      Column(Modifier.safeDrawingPadding()) {
+        ControlButton("Log in") { isLoggedIn = true }
+        Crossfade(isLoggedIn) { showsHome ->
+          if (showsHome) {
+            ObservedNavDisplay("Home", navigatesTo = "Detail")
+          } else {
+            ObservedNavDisplay("Login")
+          }
+        }
+      }
+    }
+  }
+
+  private fun showNav2Destinations() {
     val navEffects = NavEffects.of(intent)
     setContent {
+      val navController = rememberNavController()
+
       Column(Modifier.safeDrawingPadding()) {
-        NavHost(rememberNavController(), startDestination = "shop") {
+        ControlButton("Open cart") { navController.navigate("cart") }
+        NavHost(navController, startDestination = "shop") {
           composable("shop") { SeveralNavEffects(navEffects) }
+          composable("cart") { SeveralNavEffects(navEffects) }
         }
       }
     }
@@ -130,7 +155,8 @@ class HomeActivity : FragmentActivity() {
             HomeContent.MAIN_FRAGMENT_WITH_DIALOG,
             HomeContent.NAV_EFFECT,
             HomeContent.SEVERAL_NAV_EFFECTS,
-            HomeContent.NAV2_DESTINATION,
+            HomeContent.CROSSFADE,
+            HomeContent.NAV2_DESTINATIONS,
             HomeContent.PANES -> Unit
           }
         }
@@ -182,7 +208,8 @@ class HomeActivity : FragmentActivity() {
       }
       HomeContent.NAV_EFFECT,
       HomeContent.SEVERAL_NAV_EFFECTS,
-      HomeContent.NAV2_DESTINATION,
+      HomeContent.CROSSFADE,
+      HomeContent.NAV2_DESTINATIONS,
       HomeContent.PANES -> Unit
     }
   }
@@ -222,8 +249,14 @@ internal enum class HomeContent(private val extraValue: String) {
   /** The [NavEffects] that the intent names, in the Activity's own content. */
   SEVERAL_NAV_EFFECTS("several-nav-effects"),
 
-  /** The [NavEffects] that the intent names, in a Navigation 2 destination. */
-  NAV2_DESTINATION("nav2-destination"),
+  /** A login screen that fades into a home screen. Each has a manual nav effect. */
+  CROSSFADE("crossfade"),
+
+  /**
+   * A Navigation 2 destination with the [NavEffects] that the intent names, and a button that opens
+   * another destination with the same.
+   */
+  NAV2_DESTINATIONS("nav2-destinations"),
 
   /** A [ListPane] with the [NavEffects] that the intent names, and a [DetailPane] beside it. */
   PANES("panes"),

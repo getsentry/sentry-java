@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import io.sentry.compose.navigation3.SentryNavEffect
@@ -20,7 +21,7 @@ import io.sentry.compose.navigation3.internal.sagp.SentryNavAutoInstrumentation
 /**
  * Up to two auto-instrumented `NavDisplay`s, each with its own back stack, and a `SentryNavEffect`
  * for the first one's back stack. Starts with [initial], and has a [ControlButton] for each way to
- * change that.
+ * change that, and one that shows another auto-instrumented `NavDisplay` in a Compose `Dialog`.
  */
 @Composable
 internal fun SeveralNavEffects(initial: NavEffects) {
@@ -29,6 +30,7 @@ internal fun SeveralNavEffects(initial: NavEffects) {
   var callsSentryNavEffect by remember { mutableStateOf(initial.callsSentryNavEffect) }
   var showsFirst by remember { mutableStateOf(true) }
   var showsSecond by remember { mutableStateOf(initial.showsSecondNavDisplay) }
+  var showsDialog by remember { mutableStateOf(false) }
 
   Column {
     ControlButton("Navigate first") { firstBackStack.add("First ${firstBackStack.size + 1}") }
@@ -40,6 +42,7 @@ internal fun SeveralNavEffects(initial: NavEffects) {
       showsFirst = false
       showsSecond = false
     }
+    ControlButton("Show Dialog") { showsDialog = true }
 
     if (callsSentryNavEffect && !initial.callsSentryNavEffectLast) {
       SentryNavEffect(firstBackStack, DestinationName)
@@ -52,6 +55,16 @@ internal fun SeveralNavEffects(initial: NavEffects) {
     }
     if (showsSecond) {
       InstrumentedNavDisplay(secondBackStack)
+    }
+  }
+  if (showsDialog) {
+    Dialog(onDismissRequest = { showsDialog = false }) {
+      val backStack = remember { mutableStateListOf("Picker") }
+      Column {
+        ControlButton("Navigate Dialog") { backStack.add("Picked") }
+        ControlButton("Close Dialog") { showsDialog = false }
+        InstrumentedNavDisplay(backStack)
+      }
     }
   }
 }

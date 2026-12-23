@@ -1,0 +1,36 @@
+# An Activity with an auto-instrumented NavDisplay shows a Compose Dialog with another one, which navigates. Then the Dialog closes, and the first navigates. Only one of the two auto nav effects records at a time, and each handover ends the previous one's record, because the Dialog's content is separate from the content beneath.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes with nav effects (auto), showing Home
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect created; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect started; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ HomeActivity's content shows a Dialog with a nav effect, showing Picker
+    saw HomeActivity#1 effect unregistered; selected: none (no eligible nav effect in HomeActivity#1)
+      unpublishing HomeActivity#1 effect
+    saw HomeActivity#1 effect 2 registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect 2 updating its back stack; selected: HomeActivity#1 effect 2
+      publishing HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 created; selected: HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 started; selected: HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 resumed; selected: HomeActivity#1 effect 2
+  => new published state: HomeActivity#1 effect 2
+▶ HomeActivity's effect navigates to Picked
+    saw HomeActivity#1 effect 2 updating its back stack; selected: HomeActivity#1 effect 2
+▶ HomeActivity's effect leaves the composition
+    saw HomeActivity#1 effect 2 unregistered; selected: none (no eligible nav effect in HomeActivity#1)
+      unpublishing HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 3 registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect 3 updating its back stack; selected: HomeActivity#1 effect 3
+      publishing HomeActivity#1 effect 3
+  => new published state: HomeActivity#1 effect 3
+▶ The back stack of HomeActivity's nav effects (auto) navigates to Detail
+    saw HomeActivity#1 effect 3 updating its back stack; selected: HomeActivity#1 effect 3

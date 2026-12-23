@@ -14,6 +14,10 @@ back-to-activity-without-nav-effect	28	2026-12-23	f486a02d517cfc0b5a8008dda05e38
 back-to-activity-without-nav-effect	37	2026-12-23	f486a02d517cfc0b5a8008dda05e389d204dc595bf6d6986b6863bee0ae57b0b
 compose-dialog-over-activity	28	2026-12-23	4ce39c15fb25179360ee0560f0fa493d5aaedda02be90197fd3d2edf5f257fe1
 compose-dialog-over-activity	37	2026-12-23	4ce39c15fb25179360ee0560f0fa493d5aaedda02be90197fd3d2edf5f257fe1
+compose-dialog-restored-after-recreation	28	2026-12-23	21add826f83754a950f32805291d705f0cc2cfa7de59c13b2823d40ac1c44a35
+compose-dialog-restored-after-recreation	37	2026-12-23	21add826f83754a950f32805291d705f0cc2cfa7de59c13b2823d40ac1c44a35
+crossfade-between-nav-effects	28	2026-12-23	c14e3953f1c9e210555305d1088365a0d634327df111035f427de6262209f63b
+crossfade-between-nav-effects	37	2026-12-23	c14e3953f1c9e210555305d1088365a0d634327df111035f427de6262209f63b
 dialog-fragment-over-fragment	28	2026-12-23	3b46886904aa2667ec7bd26e5bfd4eac41c5f0d031f7c54ad145f45154733666
 dialog-fragment-over-fragment	37	2026-12-23	3b46886904aa2667ec7bd26e5bfd4eac41c5f0d031f7c54ad145f45154733666
 dialog-fragment-restored-after-recreation	28	2026-12-23	7120dc6a2e4d2a32c35931db0a396f2cb96f227cac7e89e69c7d082cd90cd8f0
@@ -49,6 +53,12 @@ sagp-manual-leaves	28	2026-12-23	1bef56f15265c79aadb2a55f210dc2c73c871e21cc3cbf3
 sagp-manual-leaves	37	2026-12-23	1bef56f15265c79aadb2a55f210dc2c73c871e21cc3cbf3fb43324dc416fc57a
 sagp-manual-then-auto	28	2026-12-23	2fa44c23c52eae0d5a1de43705cabb5f4bd54397fa34b3b3139ce1721a610118
 sagp-manual-then-auto	37	2026-12-23	2fa44c23c52eae0d5a1de43705cabb5f4bd54397fa34b3b3139ce1721a610118
+sagp-nav-display-in-compose-dialog	28	2026-12-23	ffc2db4daf48d9899621318d8c946510f004de9d217ab68b787b662b5d76da3f
+sagp-nav-display-in-compose-dialog	37	2026-12-23	ffc2db4daf48d9899621318d8c946510f004de9d217ab68b787b662b5d76da3f
+sagp-nav2-destination-opens	28	2026-12-23	04624bfd58be4aa781f67d6739d1a821133330bc5d74269684490dad3cbf9578
+sagp-nav2-destination-opens	37	2026-12-23	04624bfd58be4aa781f67d6739d1a821133330bc5d74269684490dad3cbf9578
+sagp-nav2-destination-with-manual-effect-opens	28	2026-12-23	ec28741ec88bcca716546170ea1d2a7a81a20842de7830c5b97e80577affcb5d
+sagp-nav2-destination-with-manual-effect-opens	37	2026-12-23	ec28741ec88bcca716546170ea1d2a7a81a20842de7830c5b97e80577affcb5d
 sagp-pane-host-recreated-with-several-effects	28	2026-12-23	b9c695049d53e79a0f3b32e8a83b35bd82da1802b3d4f750318c416e4d129404
 sagp-pane-host-recreated-with-several-effects	37	2026-12-23	18f43606150fc3cfe256620256f5a9bf33aeed34a88f47f189d1a9e67720ebc6
 sagp-sibling-nav-display-in-pane-beside-published-pane	28	2026-12-23	28ecfe755c208c345f19868fe8f4d6d3d3d0b6cd4f25de3dd72ce2249386ef18

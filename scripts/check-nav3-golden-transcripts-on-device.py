@@ -101,6 +101,7 @@ FRAGMENT_NAMES = {
     "ListPane": "Fragment",
     "DetailPane": "Fragment",
     "ShopDestination": "Fragment",
+    "CartDestination": "Fragment",
 }
 
 serial = None
@@ -552,6 +553,32 @@ def flow_compose_dialog():
     wait_for("Home")
 
 
+def flow_compose_dialog_restored():
+    launch("HomeActivity", shows="Home")
+    tap("Show Compose Dialog")
+    wait_for("Picker")
+    recreate_with_night_mode()
+
+
+def flow_crossfade():
+    launch("HomeActivity", shows="Login", content="crossfade")
+    tap("Log in")
+    wait_for("Home")
+    tap("Navigate to Detail")
+    wait_for("Detail")
+
+
+def flow_nav2_destination_opens(nav_effects):
+    """Opens a second Navigation 2 destination and goes back. Each destination has [nav_effects]."""
+
+    def flow():
+        flow_several_nav_effects(nav_effects, "Open cart", content="nav2-destinations")()
+        key("BACK")
+        settle()
+
+    return flow
+
+
 # endregion
 
 # region checks
@@ -590,7 +617,9 @@ CHECKS = [
     Check("hidden-fragment-restored-in-preserved-window", flow_hidden_fragment_restored_in_preserved_window),
     Check("view-pager-pages-with-nav-effects", flow_view_pager("nav-effects")),
     Check("view-pager-page-without-nav-effect", flow_view_pager("nav-effect-and-plain")),
+    Check("crossfade-between-nav-effects", flow_crossfade),
     Check("compose-dialog-over-activity", flow_compose_dialog),
+    Check("compose-dialog-restored-after-recreation", flow_compose_dialog_restored),
     Check("sagp-auto-effect-alone", flow_auto_effect_alone),
     Check("sagp-manual-then-auto", flow_several_nav_effects("manual-then-auto", "Navigate first")),
     Check("sagp-auto-then-manual", flow_several_nav_effects("auto-then-manual", "Navigate first")),
@@ -611,6 +640,15 @@ CHECKS = [
         flow_several_nav_effects(
             "auto", "Show second", "Navigate second", "Remove first", "Navigate second"
         ),
+    ),
+    Check(
+        "sagp-nav-display-in-compose-dialog",
+        flow_several_nav_effects("auto", "Show Dialog", "Navigate Dialog", "Close Dialog", "Navigate first"),
+    ),
+    Check("sagp-nav2-destination-opens", flow_nav2_destination_opens("auto")),
+    Check(
+        "sagp-nav2-destination-with-manual-effect-opens",
+        flow_nav2_destination_opens("manual-then-auto"),
     ),
     Check("sagp-sibling-nav-displays-leave-together", flow_several_nav_effects("two-auto", "Remove both")),
     Check(
@@ -642,7 +680,7 @@ CHECKS = [
             "Navigate first",
             "Toggle SentryNavEffect",
             "Navigate first",
-            content="nav2-destination",
+            content="nav2-destinations",
         ),
     ),
 ]

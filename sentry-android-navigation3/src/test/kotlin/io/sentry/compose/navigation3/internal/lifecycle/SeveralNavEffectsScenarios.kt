@@ -224,6 +224,88 @@ private val manualInNav2Destination =
     destination.navigate(listOf(auto), "Checkout")
   }
 
+private val manualNav2DestinationOpens =
+  GoldenScenario(
+    "sagp-nav2-destination-with-manual-effect-opens",
+    "A Navigation 2 destination opens over another, then the user goes back. Each calls " +
+      "SentryNavEffect before its auto-instrumented NavDisplay. A destination pauses as soon as " +
+      "the user leaves it, and the next one resumes only when the transition ends, so no nav " +
+      "effect is published during the transition.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    val shop = home.nav2Destination("ShopDestination")
+    shop.create()
+    val (shopManual, shopAuto) = shop.composeWith("Shop", MANUAL, AUTO)
+    shop.start()
+    shop.resume()
+
+    shop.pause()
+    shop.stop()
+    val cart = home.nav2Destination("CartDestination")
+    cart.create()
+    cart.start()
+    val (cartManual, cartAuto) = cart.composeWith("Cart", MANUAL, AUTO)
+    shop.leave(shopAuto, shopManual)
+    cart.resume()
+
+    cart.pause()
+    cart.stop()
+    shop.start()
+    shop.composeWith("Shop", MANUAL, AUTO)
+    cart.leave(cartAuto, cartManual)
+    shop.resume()
+    cart.destroy()
+  }
+
+private val autoNav2DestinationOpens =
+  GoldenScenario(
+    "sagp-nav2-destination-opens",
+    "A Navigation 2 destination opens over another, then the user goes back. Each has an " +
+      "auto-instrumented NavDisplay and no SentryNavEffect. Both auto nav effects belong to the " +
+      "Activity, so the newest one takes over as the transition starts.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    val shop = home.nav2Destination("ShopDestination")
+    shop.create()
+    val (shopAuto) = shop.composeWith("Shop", AUTO)
+    shop.start()
+    shop.resume()
+
+    shop.pause()
+    shop.stop()
+    val cart = home.nav2Destination("CartDestination")
+    cart.create()
+    cart.start()
+    val (cartAuto) = cart.composeWith("Cart", AUTO)
+    shop.leave(shopAuto)
+    cart.resume()
+
+    cart.pause()
+    cart.stop()
+    shop.start()
+    shop.composeWith("Shop", AUTO)
+    cart.leave(cartAuto)
+    shop.resume()
+    cart.destroy()
+  }
+
+private val crossfadeBetweenNavEffects =
+  GoldenScenario(
+    "crossfade-between-nav-effects",
+    "An Activity fades from a login screen to a home screen, e.g., with Crossfade. Each calls " +
+      "SentryNavEffect. The home screen's nav effect takes over as it composes, not when the " +
+      "login screen's leaves at the end of the animation. Then the home screen navigates.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    val (loginEffect) = home.composeWith("Login", MANUAL)
+    val homeEffect = home.join(MANUAL, "Home")
+    home.leave(loginEffect)
+    home.navigate(listOf(homeEffect), "Detail")
+  }
+
 private val composeDialogOverActivity =
   GoldenScenario(
     "compose-dialog-over-activity",
@@ -236,6 +318,44 @@ private val composeDialogOverActivity =
     val dialog = home.showComposeDialog("Picker")
     dialog.navigate("Picked")
     dialog.leave()
+  }
+
+private val composeDialogRestoredAfterRecreation =
+  GoldenScenario(
+    "compose-dialog-restored-after-recreation",
+    "An Activity with a nav effect shows a Compose Dialog with one, and is recreated, e.g., on a " +
+      "configuration change, which shows the Dialog again. The Dialog's nav effect leaves first, " +
+      "so the one beneath is published just before it leaves too.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    home.compose("Home")
+    home.showComposeDialog("Picker")
+
+    home.pause()
+    home.stop()
+    home.destroy()
+
+    val recreated = launch(HomeActivity::class)
+    recreated.compose("Home")
+    recreated.showComposeDialog("Picker")
+  }
+
+private val navDisplayInComposeDialog =
+  GoldenScenario(
+    "sagp-nav-display-in-compose-dialog",
+    "An Activity with an auto-instrumented NavDisplay shows a Compose Dialog with another one, " +
+      "which navigates. Then the Dialog closes, and the first navigates. Only one of the two auto " +
+      "nav effects records at a time, and each handover ends the previous one's record, because " +
+      "the Dialog's content is separate from the content beneath.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    val (first) = home.composeWith("Home", AUTO)
+    val dialog = home.showComposeDialog("Picker", AUTO)
+    dialog.navigate("Picked")
+    dialog.leave()
+    home.navigate(listOf(first), "Detail")
   }
 
 internal val severalNavEffectsScenarios: List<GoldenScenario> =
@@ -252,7 +372,12 @@ internal val severalNavEffectsScenarios: List<GoldenScenario> =
     paneHostRecreated,
     autoActivityOverManualActivity,
     manualInNav2Destination,
+    manualNav2DestinationOpens,
+    autoNav2DestinationOpens,
+    crossfadeBetweenNavEffects,
     composeDialogOverActivity,
+    composeDialogRestoredAfterRecreation,
+    navDisplayInComposeDialog,
   )
 
 /** An Activity of [type] that has been created, started, and resumed. */
