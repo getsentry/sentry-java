@@ -37,7 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.sentry.DataCategory
+import io.sentry.Sentry
+import io.sentry.SentryOptions
+import io.sentry.clientreport.DiscardReason
+import io.sentry.samples.android.navigation.common.MAX_CAPTURED_BACK_STACK_ENTRIES
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
@@ -52,6 +58,9 @@ internal class Nav3PerformanceState(
   var autoNavigate by mutableStateOf(false)
   var extractorMode by mutableStateOf(Nav3PerformanceExtractorMode.NORMAL)
   var argumentMode by mutableStateOf(Nav3PerformanceArgumentMode.FLAT)
+  var mapperMode by mutableStateOf(Nav3PerformanceMapperMode.CUSTOM)
+    private set
+
   var integrationMode by mutableStateOf(Nav3PerformanceIntegrationMode.FULL_STACK)
     private set
 
@@ -99,6 +108,13 @@ internal class Nav3PerformanceState(
 
   private val mutationToCompositionDurations = Nav3PerformanceDurations()
   private val mutationToFirstDrawDurations = Nav3PerformanceDurations()
+  private val sentryNavEffectDurations = Nav3PerformanceDurations()
+  private var sentryNavEffectStartedAtNanos: Long? = null
+  private var liveHeapBeforeRunBytes: Long? = null
+  private var liveHeapAfterRunBytes: Long? = null
+  private var liveHeapAfterFlushBytes: Long? = null
+  private var queueOverflowDropsAtRunStart: Long? = null
+  private var queueOverflowDropsDuringRun: Long? = null
   private var pendingOperation: PendingNav3PerformanceOperation? = null
   private var pendingAbPhase: PendingNav3PerformanceTrace? = null
   private var pendingMeasuredPhase: PendingNav3PerformanceTrace? = null
@@ -125,6 +141,13 @@ internal class Nav3PerformanceState(
     pendingProcessedNavigationWork = false
     mutationToCompositionDurations.clear()
     mutationToFirstDrawDurations.clear()
+    sentryNavEffectDurations.clear()
+    sentryNavEffectStartedAtNanos = null
+    liveHeapBeforeRunBytes = null
+    liveHeapAfterRunBytes = null
+    liveHeapAfterFlushBytes = null
+    queueOverflowDropsAtRunStart = null
+    queueOverflowDropsDuringRun = null
     comparisonResult = null
     displayRevision++
   }
@@ -176,6 +199,14 @@ internal class Nav3PerformanceState(
 
   fun suppressNextDestinationChange() {
     suppressNextDestinationChange = true
+  }
+
+  /** Resets the counters on a change, as each mapper records different measurements. */
+  fun updateMapperMode(mode: Nav3PerformanceMapperMode) {
+    if (mapperMode != mode) {
+      mapperMode = mode
+      resetCounters()
+    }
   }
 
   fun updateIntegrationMode(mode: Nav3PerformanceIntegrationMode) {
@@ -238,10 +269,17 @@ internal class Nav3PerformanceState(
     pendingOperation = null
   }
 
+  fun beginSentryNavEffectTiming() {
+    sentryNavEffectStartedAtNanos = System.nanoTime()
+  }
+
   fun recordSentryNavEffect(
     processedCall: Boolean,
     resolvedEntryCount: Int,
   ) {
+    val startedAtNanos = sentryNavEffectStartedAtNanos
+    sentryNavEffectStartedAtNanos = null
+    val durationNanos = startedAtNanos?.let { System.nanoTime() - it }
     if (discardNextSentryNavEffectMeasurement) {
       discardNextSentryNavEffectMeasurement = false
       pendingProcessedNavigationWork = false
@@ -256,6 +294,7 @@ internal class Nav3PerformanceState(
     if (shouldCountAsProcessed) {
       sentryNavEffectProcessedCalls++
       capturedEntriesResolved += resolvedEntryCount
+      durationNanos?.let { sentryNavEffectDurations.add(it) }
     }
     pendingProcessedNavigationWork = false
   }
@@ -276,6 +315,9 @@ internal class Nav3PerformanceState(
     finishMeasuredPhase()
     resetCounters()
     collectMeasurements = true
+    liveHeapBeforeRunBytes = measureLiveHeapBytes()
+    Nav3QueueOverflowDrops.installIfNeeded(Sentry.getCurrentScopes().options)
+    queueOverflowDropsAtRunStart = Nav3QueueOverflowDrops.count
     val cookie = ++nextTraceCookie
     pendingMeasuredPhase = PendingNav3PerformanceTrace(MEASURED_SECTION, cookie)
     beginAsyncTraceSection(MEASURED_SECTION, cookie)
@@ -315,12 +357,17 @@ internal class Nav3PerformanceState(
   }
 
   fun performanceSummary(label: String): String =
-    "$label: first draw ${mutationToFirstDrawDurations.compactSummary()}"
+    "$label: first draw ${mutationToFirstDrawDurations.compactSummary()}, " +
+      "SentryNavEffect ${sentryNavEffectDurations.compactSummary()}, " +
+      "live heap ${formatBytes(liveHeapBeforeRunBytes)} -> ${formatBytes(liveHeapAfterRunBytes)} " +
+      "(${formatBytes(liveHeapAfterFlushBytes)} after flush), " +
+      "transactions dropped for queue overflow ${queueOverflowDropsDuringRun ?: "n/a"}"
 
   fun diagnosticsSummary(currentRoute: String, backStack: String): String = buildString {
     appendLine("status=$performanceStatus")
     appendLine("route=$currentRoute")
     appendLine("tracked_stack=$backStack")
+    appendLine("mapper_mode=${mapperMode.label}")
     appendLine("recomposition_requests=$recompositionRequests")
     appendLine("navigation_mutations=$navigationMutations")
     appendLine("destination_changes=$destinationChanges")
@@ -331,10 +378,15 @@ internal class Nav3PerformanceState(
     appendLine("arguments_extractor_calls=$argumentsExtractorCalls")
     appendLine("name_extractor_avg=${nameExtractorAverageMicros()}")
     appendLine("arguments_extractor_avg=${argumentsExtractorAverageMicros()}")
+    appendLine("sentry_nav_effect=${sentryNavEffectDurations.summary()}")
     appendLine("mutation_to_composition=${mutationToCompositionSummary()}")
     appendLine("mutation_to_first_draw=${mutationToFirstDrawSummary()}")
     appendLine("first_draws_over_8_3_ms=${firstDrawsOver8Millis()}")
     appendLine("first_draws_over_16_7_ms=${firstDrawsOver16Millis()}")
+    appendLine("live_heap_before_run=${formatBytes(liveHeapBeforeRunBytes)}")
+    appendLine("live_heap_after_run=${formatBytes(liveHeapAfterRunBytes)}")
+    appendLine("live_heap_after_flush=${formatBytes(liveHeapAfterFlushBytes)}")
+    appendLine("transactions_dropped_queue_overflow=${queueOverflowDropsDuringRun ?: "n/a"}")
     comparisonResult?.let { append("ab_result=$it") }
   }
 
@@ -385,8 +437,19 @@ internal class Nav3PerformanceState(
   }
 
   private fun finishMeasuredPhase() {
-    pendingMeasuredPhase?.let { phase -> endAsyncTraceSection(phase.sectionName, phase.cookie) }
+    pendingMeasuredPhase?.let { phase ->
+      endAsyncTraceSection(phase.sectionName, phase.cookie)
+      liveHeapAfterRunBytes = measureLiveHeapBytes()
+      queueOverflowDropsDuringRun = queueOverflowDropsAtRunStart?.let {
+        Nav3QueueOverflowDrops.count - it
+      }
+    }
     pendingMeasuredPhase = null
+  }
+
+  /** Call after Sentry.flush, so the reading leaves out envelopes that were waiting to be sent. */
+  fun recordLiveHeapAfterFlush() {
+    liveHeapAfterFlushBytes = measureLiveHeapBytes()
   }
 
   fun mutationToCompositionSummary(): String = mutationToCompositionDurations.summary()
@@ -408,7 +471,7 @@ internal class Nav3PerformanceState(
     pendingOperation = null
   }
 
-  fun recordNameExtraction(sectionName: String, block: () -> String): String {
+  fun <T> recordNameExtraction(sectionName: String, block: () -> T): T {
     val startedAt = System.nanoTime()
     Trace.beginSection(sectionName)
     try {
@@ -490,7 +553,11 @@ internal class Nav3PerformanceDurations {
     }
 
   fun compactSummary(): String =
-    if (values.isEmpty()) "disabled" else "p50=${formatNanos(percentile(50))}"
+    if (values.isEmpty()) {
+      "no samples"
+    } else {
+      "p50=${formatNanos(percentile(50))}, p90=${formatNanos(percentile(90))}"
+    }
 
   fun minus(other: Nav3PerformanceDurations): Nav3PerformanceDurations =
     Nav3PerformanceDurations().also { result ->
@@ -512,6 +579,28 @@ internal enum class Nav3PerformanceArgumentMode(val label: String) {
   LARGE("Large"),
 }
 
+/** Selects the performance scenario's mapper. */
+internal enum class Nav3PerformanceMapperMode(val label: String) {
+
+  /** Provides synthetic arguments and separate extractor timings. */
+  CUSTOM("Custom"),
+
+  /**
+   * Uses the built-in mapper, which extracts names only.
+   *
+   * Each of its calls is timed as a name extraction.
+   */
+  SERIAL_NAME("SerialName"),
+
+  /**
+   * Uses the built-in mapper that also records each route's properties.
+   *
+   * It records the route's real properties rather than the synthetic arguments that the "Argument
+   * shape" control selects, so that control is disabled in this mode.
+   */
+  SERIAL_NAME_AND_PROPERTIES("SerialNameAndProperties"),
+}
+
 internal enum class Nav3PerformanceIntegrationMode(
   val label: String,
   val captureBackStack: Boolean,
@@ -528,9 +617,9 @@ internal enum class Nav3PerformanceIntegrationMode(
 }
 
 internal enum class Nav3PerformanceRun(val label: String) {
-  UNRELATED_RECOMPOSITIONS("Run 20 recompositions"),
-  TOP_REPLACEMENTS("Run 20 top replacements"),
-  LOWER_ENTRY_MUTATIONS("Run 20 lower mutations"),
+  UNRELATED_RECOMPOSITIONS("Run $PERFORMANCE_MEASURED_ITERATIONS recompositions"),
+  TOP_REPLACEMENTS("Run $PERFORMANCE_MEASURED_ITERATIONS top replacements"),
+  LOWER_ENTRY_MUTATIONS("Run $PERFORMANCE_MEASURED_ITERATIONS lower mutations"),
   AB_COMPARISON("Run A/B comparison"),
 }
 
@@ -574,10 +663,10 @@ internal enum class Nav3PerformancePreset(
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
   ),
-  CAPTURE_100_OF_100(
-    "Capture 100 of 100",
+  CAPTURE_25_OF_100(
+    "Capture 25 of 100",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -585,7 +674,7 @@ internal enum class Nav3PerformancePreset(
   HEAVY(
     "Heavy",
     50,
-    50,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.NESTED,
@@ -593,7 +682,7 @@ internal enum class Nav3PerformancePreset(
   SUPER_HEAVY(
     "Super heavy",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -601,7 +690,7 @@ internal enum class Nav3PerformancePreset(
   NO_ARGUMENTS(
     "No arguments",
     100,
-    100,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.FULL_STACK_WITHOUT_ARGUMENTS,
     Nav3PerformanceExtractorMode.HEAVY,
     Nav3PerformanceArgumentMode.LARGE,
@@ -609,7 +698,7 @@ internal enum class Nav3PerformancePreset(
   TOP_ONLY(
     "Top only",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.TOP_ONLY,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.FLAT,
@@ -617,7 +706,7 @@ internal enum class Nav3PerformancePreset(
   DISABLED_CONTROL(
     "Disabled control",
     30,
-    30,
+    MAX_CAPTURED_BACK_STACK_ENTRIES,
     Nav3PerformanceIntegrationMode.DISABLED,
     Nav3PerformanceExtractorMode.NORMAL,
     Nav3PerformanceArgumentMode.EMPTY,
@@ -771,7 +860,11 @@ internal fun Nav3PerformancePanel(
           enabled = !state.performanceRunActive,
           options =
             Nav3PerformanceIntegrationMode.entries.map { mode ->
-              mode.label to { state.updateIntegrationMode(mode) }
+              mode.label to
+                {
+                  state.updateIntegrationMode(mode)
+                  state.resetCounters()
+                }
             },
         )
         PerfStepper(
@@ -785,7 +878,9 @@ internal fun Nav3PerformancePanel(
           },
           onIncrement = {
             controls.onMaxCapturedBackStackEntriesChange(
-              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(100),
+              (controls.maxCapturedBackStackEntries + 1).coerceAtMost(
+                MAX_CAPTURED_BACK_STACK_ENTRIES,
+              ),
             )
           },
         )
@@ -874,22 +969,44 @@ internal fun Nav3PerformancePanel(
 
     if (showExtractorControls) {
       PerfCard(title = "Extractor Inputs") {
+        val customExtractorControlsEnabled =
+          !state.performanceRunActive && state.mapperMode == Nav3PerformanceMapperMode.CUSTOM
+
+        PerfModeRow(
+          label = "Mapper",
+          selectedLabel = state.mapperMode.label,
+          enabled = !state.performanceRunActive,
+          options =
+            Nav3PerformanceMapperMode.entries.map { mode ->
+              mode.label to { state.updateMapperMode(mode) }
+            },
+        )
+
         PerfModeRow(
           label = "Extractor cost",
           selectedLabel = state.extractorMode.label,
-          enabled = !state.performanceRunActive,
+          enabled = customExtractorControlsEnabled,
           options =
             Nav3PerformanceExtractorMode.entries.map { mode ->
-              mode.label to { state.extractorMode = mode }
+              mode.label to
+                {
+                  state.extractorMode = mode
+                  state.resetCounters()
+                }
             },
         )
+
         PerfModeRow(
           label = "Argument shape",
           selectedLabel = state.argumentMode.label,
-          enabled = !state.performanceRunActive,
+          enabled = customExtractorControlsEnabled,
           options =
             Nav3PerformanceArgumentMode.entries.map { mode ->
-              mode.label to { state.argumentMode = mode }
+              mode.label to
+                {
+                  state.argumentMode = mode
+                  state.resetCounters()
+                }
             },
         )
       }
@@ -901,16 +1018,19 @@ internal fun Nav3PerformancePanel(
         state.recompositionRequests.toString(),
         tag = navPerformanceTag("recomposition_requests"),
       )
+
       PerfInfoRow(
         "Navigation mutations",
         state.navigationMutations.toString(),
         tag = navPerformanceTag("navigation_mutations"),
       )
+
       PerfInfoRow(
         "Destination changes",
         state.destinationChanges.toString(),
         tag = navPerformanceTag("destination_changes"),
       )
+
       if (showExtractorControls) {
         if (state.performanceRunActive) {
           Text("Metrics are published when the fixed run completes.")
@@ -972,6 +1092,7 @@ internal fun Nav3PerformancePanel(
           )
         }
       }
+
       Button(
         enabled = !state.performanceRunActive,
         onClick = { state.resetCounters() },
@@ -979,6 +1100,7 @@ internal fun Nav3PerformancePanel(
       ) {
         Text("Reset Counters")
       }
+
       Button(
         enabled = !state.performanceRunActive,
         onClick = { state.publishDiagnostics(currentRoute = currentRoute, backStack = backStack) },
@@ -1243,14 +1365,56 @@ private fun Nav3PerformanceState.argumentsExtractorAverageMicros(): String =
   averageMicros(argumentsExtractorNanos, argumentsExtractorCalls)
 
 private fun averageMicros(totalNanos: Long, count: Int): String =
-  if (count == 0) "0 us" else "${totalNanos / count / 1_000} us"
+  if (count == 0) "n/a" else formatNanos(totalNanos / count)
 
 private fun formatNanos(durationNanos: Long): String =
   if (durationNanos < 1_000_000L) {
-    "${durationNanos / 1_000} us"
+    String.format(Locale.US, "%.1f us", durationNanos / 1_000.0)
   } else {
     String.format(Locale.US, "%.2f ms", durationNanos / 1_000_000.0)
   }
+
+// Collects first, so the result is live objects rather than garbage that happens to be uncollected.
+private fun measureLiveHeapBytes(): Long {
+  val runtime = Runtime.getRuntime()
+  runtime.gc()
+  return runtime.totalMemory() - runtime.freeMemory()
+}
+
+/**
+ * Counts transactions the SDK drops because its send queue is full. Installed once and kept for the
+ * process, like SampleBeforeSendTransactionHook, because the SDK holds a single onDiscard callback.
+ */
+private object Nav3QueueOverflowDrops {
+  private val dropped = AtomicLong()
+  @Volatile private var installed = false
+
+  val count: Long
+    get() = dropped.get()
+
+  fun installIfNeeded(options: SentryOptions) {
+    if (installed) {
+      return
+    }
+    synchronized(this) {
+      if (installed) {
+        return
+      }
+      val previous = options.onDiscard
+      // The SDK can call this from the transport's thread as well as the main thread.
+      options.onDiscard = SentryOptions.OnDiscardCallback { reason, category, number ->
+        if (reason == DiscardReason.QUEUE_OVERFLOW && category == DataCategory.Transaction) {
+          dropped.addAndGet(number)
+        }
+        previous?.execute(reason, category, number)
+      }
+      installed = true
+    }
+  }
+}
+
+private fun formatBytes(bytes: Long?): String =
+  if (bytes == null) "n/a" else String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 
 private fun beginAsyncTraceSection(sectionName: String, cookie: Int) {
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

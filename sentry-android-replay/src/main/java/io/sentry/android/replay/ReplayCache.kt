@@ -473,7 +473,7 @@ public class ReplayCache(private val options: SentryOptions, private val replayI
       val events =
         lastSegment[SEGMENT_KEY_REPLAY_RECORDING]?.let {
           val reader = StringReader(it)
-          val recording = options.serializer.deserialize(reader, ReplayRecording::class.java)
+          val recording = options.getSerializer().deserialize(reader, ReplayRecording::class.java)
           if (recording?.payload != null) {
             LinkedList(recording.payload!!)
           } else {

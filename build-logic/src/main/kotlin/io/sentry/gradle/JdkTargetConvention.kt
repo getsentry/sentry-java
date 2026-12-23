@@ -10,6 +10,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
@@ -46,7 +47,7 @@ class JdkTargetConvention : Plugin<Project> {
           "-Xlint:-processing",
           "-Xlint:-try",
           "-Xlint:-options",
-        )
+        ),
       )
     }
 
@@ -67,9 +68,11 @@ class JdkTargetConvention : Plugin<Project> {
           group = "verification"
           report.set(project.layout.buildDirectory.file("reports/method-parameters.txt"))
         }
-      project.tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(verifyMethodParameters)
-      }
+      project.tasks
+        .matching { it.name == "check" }
+        .configureEach {
+          dependsOn(verifyMethodParameters)
+        }
       project.plugins.withId("java-library") {
         verifyMethodParameters.configure { archives.from(project.tasks.named("jar")) }
       }
@@ -94,7 +97,7 @@ class JdkTargetConvention : Plugin<Project> {
       project.plugins.withId("org.jetbrains.kotlin.jvm") {
         project.tasks.named("compileKotlin", KotlinJvmCompile::class.java) {
           compilerOptions.freeCompilerArgs.add(
-            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" }
+            compilerOptions.jvmTarget.map { "-Xjdk-release=${it.target}" },
           )
         }
       }
@@ -110,7 +113,18 @@ class JdkTargetConvention : Plugin<Project> {
     }
 
     listOf("com.android.library", "com.android.application").forEach { pluginId ->
-      project.plugins.withId(pluginId) { project.targetBuildJdkForUnitTests() }
+      project.plugins.withId(pluginId) {
+        project.targetBuildJdkForUnitTests()
+        // Robolectric's SDK 37 sandbox (the default, as targetSdk is 37) reflectively writes
+        // FileDescriptor fields in ApplicationSharedMemory; without this, setup fails with
+        // "Failed to interact with raw FileDescriptor internals".
+        project.tasks.withType(Test::class.java).configureEach {
+          jvmArgs(
+            "--add-opens=java.base/java.io=ALL-UNNAMED",
+            "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
+          )
+        }
+      }
     }
   }
 

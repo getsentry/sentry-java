@@ -120,6 +120,7 @@ public final class Scope implements IScope {
    *
    * @param options the options
    */
+  @HybridSdkApi
   public Scope(final @NotNull SentryOptions options) {
     this.options = Objects.requireNonNull(options, "SentryOptions is required.");
     this.breadcrumbs = createBreadcrumbsList(this.options.getMaxBreadcrumbs());
@@ -410,6 +411,17 @@ public final class Scope implements IScope {
   @Override
   public void setReplayId(final @NotNull SentryId replayId) {
     this.replayId = replayId;
+
+    // The trace can outlive the replay, and its baggage is frozen once the trace has been used.
+    withPropagationContext(
+        propagationContext -> propagationContext.getBaggage().forceSetReplayId(replayId));
+    final @Nullable ITransaction currentTransaction = transaction;
+    if (currentTransaction != null) {
+      final @Nullable Baggage baggage = currentTransaction.getSpanContext().getBaggage();
+      if (baggage != null) {
+        baggage.forceSetReplayId(replayId);
+      }
+    }
 
     for (final IScopeObserver observer : options.getScopeObservers()) {
       observer.setReplayId(replayId);
@@ -1043,6 +1055,7 @@ public final class Scope implements IScope {
   }
 
   /** The IWithSession callback */
+  @HybridSdkApi
   @ApiStatus.Internal
   public interface IWithSession {
 

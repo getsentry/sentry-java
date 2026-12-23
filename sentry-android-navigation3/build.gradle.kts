@@ -7,13 +7,18 @@ plugins {
   alias(libs.plugins.kotlin.android)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.gradle.versions)
+  alias(libs.plugins.kotlin.serialization)
   id("io.sentry.detekt")
   id("io.sentry.spotless")
   id("io.sentry.jdk-target")
   id("io.sentry.publish")
   id("io.sentry.api-validation")
   id("io.sentry.robolectric")
+  id("io.sentry.dependency-matrix")
 }
+
+val kotlinxSerializationFloor =
+  dependencyMatrix.oldestVersion("kotlinx-serialization-versions.json")
 
 android {
   compileSdk = libs.versions.compileSdk.get().toInt()
@@ -45,6 +50,8 @@ android {
       // AGP 9.5 can't create the Compose Preview task without it, which breaks any
       // build that creates every task, such as an LSP's Gradle import.
       isIncludeAndroidResources = true
+      // Lets tests check that MIN_KOTLINX_SERIALIZATION_VERSION matches the oldest tested version.
+      all { it.systemProperty("nav3.kotlinxSerializationFloor", kotlinxSerializationFloor) }
     }
   }
 
@@ -74,10 +81,13 @@ kotlin { explicitApi() }
 
 dependencies {
   implementation(projects.sentry)
-  compileOnly(libs.androidx.lifecycle.runtime.compose)
 
   compileOnly(libs.androidx.compose.runtime)
   compileOnly(libs.androidx.compose.ui)
+  compileOnly(libs.androidx.lifecycle.runtime.compose)
+  compileOnly(libs.kotlinx.serialization.core) {
+    version { strictly(kotlinxSerializationFloor) }
+  }
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
@@ -91,6 +101,21 @@ dependencies {
   testImplementation(libs.mockito.core)
   testImplementation(libs.mockito.kotlin)
   testImplementation(libs.roboelectric)
+  testImplementation(libs.kotlinx.serialization.core) {
+    version { strictly(kotlinxSerializationFloor) }
+  }
+}
+
+// Apps may ship a newer kotlinx.serialization than the one this module compiles against.
+// .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the floor,
+// the latest stable release, and the latest release candidate, if there's a newer one.
+dependencyMatrix {
+  androidUnitTests(
+    name = "kotlinxSerialization",
+    // The whole group would also force kotlinx-coroutines.
+    groups = listOf("org.jetbrains.kotlinx:kotlinx-serialization-*"),
+    versionsFile = "kotlinx-serialization-versions.json",
+  )
 }
 
 tasks.withType<Detekt>().configureEach {

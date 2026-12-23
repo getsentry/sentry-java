@@ -49,7 +49,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.SSLSocketFactory;
 import org.jetbrains.annotations.ApiStatus;
@@ -440,6 +439,9 @@ public class SentryOptions implements RateLimiterConfig {
   /** Profiler that runs continuously until stopped. */
   private @NotNull IContinuousProfiler continuousProfiler = NoOpContinuousProfiler.getInstance();
 
+  /** The continuous profiler that {@link Sentry#init} loaded, as opposed to one the user set. */
+  private @Nullable IContinuousProfiler sdkLoadedContinuousProfiler;
+
   /** Profiler that runs continuously until stopped. */
   private @NotNull IProfileConverter profilerConverter = NoOpProfileConverter.getInstance();
 
@@ -726,12 +728,7 @@ public class SentryOptions implements RateLimiterConfig {
     }
 
     if (timerExecutorService instanceof NoOpSentryExecutorService) {
-      // Not prewarmed: its single worker thread is spawned lazily on the first scheduled timeout
-      // and then reused across all transactions. removeOnCancelPolicy keeps the work queue from
-      // accumulating cancelled timeouts (idle timers are cancelled and rescheduled per child span).
-      timerExecutorService =
-          new SentryExecutorService(
-              this, true, SentryExecutorService.TIMER_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS);
+      timerExecutorService = SentryExecutorService.createTimerExecutor(this);
     }
 
     // SpotlightIntegration is loaded via reflection to allow the sentry-spotlight module
@@ -925,6 +922,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the serializer
    */
+  @HybridSdkApi
   public @NotNull ISerializer getSerializer() {
     return serializer.getValue();
   }
@@ -956,6 +954,7 @@ public class SentryOptions implements RateLimiterConfig {
     this.maxDepth = maxDepth;
   }
 
+  @HybridSdkApi
   public @NotNull IEnvelopeReader getEnvelopeReader() {
     return envelopeReader.getValue();
   }
@@ -1115,11 +1114,13 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the cache dir. path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getCacheDirPath() {
     if (cacheDirPath == null || cacheDirPath.isEmpty()) {
       return null;
     }
 
+    // Unity takes the last path segment as the DSN hash folder that holds the persisted scope.
     return dsnHash != null ? new File(cacheDirPath, dsnHash).getAbsolutePath() : cacheDirPath;
   }
 
@@ -1146,6 +1147,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the outbox path or null if not set
    */
+  @HybridSdkApi
   public @Nullable String getOutboxPath() {
     final String cacheDirPath = getCacheDirPath();
     if (cacheDirPath == null) {
@@ -1606,7 +1608,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the SentryExecutorService
    *
    * @return the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @NotNull
   public ISentryExecutorService getExecutorService() {
@@ -1617,7 +1621,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the SentryExecutorService
    *
    * @param executorService the SentryExecutorService
+   * @deprecated the executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setExecutorService(final @NotNull ISentryExecutorService executorService) {
@@ -1630,7 +1636,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Returns the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @return the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @Override
   @NotNull
@@ -1642,7 +1650,9 @@ public class SentryOptions implements RateLimiterConfig {
    * Sets the dedicated executor used to schedule transaction idle/deadline timeouts.
    *
    * @param timerExecutorService the timer executor service
+   * @deprecated the timer executor is SDK-internal; it will be removed in 9.0.
    */
+  @Deprecated
   @ApiStatus.Internal
   @TestOnly
   public void setTimerExecutorService(final @NotNull ISentryExecutorService timerExecutorService) {
@@ -1692,6 +1702,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the EnvelopeCache object
    */
+  @HybridSdkApi
   public @NotNull IEnvelopeCache getEnvelopeDiskCache() {
     return envelopeDiskCache;
   }
@@ -1758,6 +1769,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @param sdkVersion the SdkVersion object or null
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public void setSdkVersion(final @Nullable SdkVersion sdkVersion) {
     final @Nullable SdkVersion replaySdkVersion = getSessionReplay().getSdkVersion();
@@ -2022,16 +2034,6 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * Checks if the type of exception given by parameter is ignored.
-   *
-   * @param throwable the throwable
-   * @return if the type of exception is ignored
-   */
-  boolean containsIgnoredExceptionForType(final @NotNull Throwable throwable) {
-    return this.ignoredExceptionsForType.contains(throwable.getClass());
-  }
-
-  /**
    * Returns the list of strings/regex patterns that `event.message`, `event.formatted`, and
    * `{event.throwable.class.name}: {event.throwable.message}` are checked against to determine if
    * an event shall be sent to Sentry or ignored.
@@ -2119,7 +2121,7 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
-   * The max cache items for capping the number of events Default is 30
+   * The max cache items for capping the number of events Default is 30, and 100 on Android
    *
    * @return the maxCacheItems
    */
@@ -2217,6 +2219,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the continuous profiler.
    */
+  @HybridSdkApi
   public @NotNull IContinuousProfiler getContinuousProfiler() {
     return continuousProfiler;
   }
@@ -2232,6 +2235,20 @@ public class SentryOptions implements RateLimiterConfig {
         && continuousProfiler != null) {
       this.continuousProfiler = continuousProfiler;
     }
+  }
+
+  void setSdkLoadedContinuousProfiler(
+      final @Nullable IContinuousProfiler sdkLoadedContinuousProfiler) {
+    this.sdkLoadedContinuousProfiler = sdkLoadedContinuousProfiler;
+  }
+
+  /** Unsets the continuous profiler if {@link Sentry#init} loaded it, keeping one the user set. */
+  @SuppressWarnings("ReferenceEquality")
+  void resetSdkLoadedContinuousProfiler() {
+    if (continuousProfiler == sdkLoadedContinuousProfiler) {
+      continuousProfiler = NoOpContinuousProfiler.getInstance();
+    }
+    sdkLoadedContinuousProfiler = null;
   }
 
   /**
@@ -2769,6 +2786,7 @@ public class SentryOptions implements RateLimiterConfig {
    *
    * @return the performance collector.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull CompositePerformanceCollector getCompositePerformanceCollector() {
     return compositePerformanceCollector;
@@ -3160,6 +3178,7 @@ public class SentryOptions implements RateLimiterConfig {
    * <p>Android overrides this with a {@code SystemClock.elapsedRealtimeNanos()}-backed ticker,
    * which this module cannot reference. On the JVM there is no suspend state to account for.
    */
+  @HybridSdkApi
   @ApiStatus.Internal
   public @NotNull MonotonicTicker getMonotonicTicker() {
     return JavaMonotonicTicker.getInstance();
@@ -3191,11 +3210,13 @@ public class SentryOptions implements RateLimiterConfig {
     return performanceCollectors;
   }
 
+  @HybridSdkApi
   @NotNull
   public IConnectionStatusProvider getConnectionStatusProvider() {
     return connectionStatusProvider;
   }
 
+  @HybridSdkApi
   public void setConnectionStatusProvider(
       final @NotNull IConnectionStatusProvider connectionStatusProvider) {
     this.connectionStatusProvider = connectionStatusProvider;
@@ -3314,10 +3335,12 @@ public class SentryOptions implements RateLimiterConfig {
     return experimental;
   }
 
+  @HybridSdkApi
   public @NotNull ReplayController getReplayController() {
     return replayController;
   }
 
+  @HybridSdkApi
   public void setReplayController(final @Nullable ReplayController replayController) {
     this.replayController =
         replayController != null ? replayController : NoOpReplayController.getInstance();

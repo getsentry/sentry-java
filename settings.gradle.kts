@@ -21,87 +21,90 @@ pluginManagement {
 }
 
 plugins {
-    id("com.gradle.develocity") version "4.6.1"
-    id("com.gradle.common-custom-user-data-gradle-plugin") version "2.8.0"
+  id("com.gradle.develocity") version "4.6.1"
+  id("com.gradle.common-custom-user-data-gradle-plugin") version "2.8.0"
 }
 
 develocity {
-    buildScan {
-        termsOfUseUrl.set("https://gradle.com/help/legal-terms-of-use")
-        termsOfUseAgree.set("yes")
-    }
+  buildScan {
+    termsOfUseUrl.set("https://gradle.com/help/legal-terms-of-use")
+    termsOfUseAgree.set("yes")
+  }
 }
 
 dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        mavenLocal()
-    }
+  repositories {
+    google()
+    mavenCentral()
+    mavenLocal()
+  }
 }
 
 rootProject.name = "sentry-root"
+
 rootProject.buildFileName = "build.gradle.kts"
+
 includeBuild("build-logic")
+
 include(
-    "sentry",
-    "sentry-spotlight",
-    "sentry-kotlin-extensions",
-    "sentry-android-distribution",
-    "sentry-android-core",
-    "sentry-android-ndk",
-    "sentry-android-ndk-outproc",
-    "sentry-android",
-    "sentry-android-timber",
-    "sentry-android-fragment",
-    "sentry-android-navigation",
-    "sentry-android-navigation3",
-    "sentry-android-sqlite",
-    "sentry-android-replay",
-    "sentry-compose",
-    "sentry-apollo",
-    "sentry-apollo-3",
-    "sentry-apollo-4",
-    "sentry-apollo-5",
-    "sentry-test-support",
-    "sentry-log4j2",
-    "sentry-logback",
-    "sentry-jul",
-    "sentry-servlet",
-    "sentry-servlet-jakarta",
-    "sentry-apache-http-client-5",
-    "sentry-spring",
-    "sentry-spring-jakarta",
-    "sentry-spring-7",
-    "sentry-spring-boot",
-    "sentry-spring-boot-jakarta",
-    "sentry-spring-boot-starter",
-    "sentry-spring-boot-starter-jakarta",
-    "sentry-spring-boot-4",
-    "sentry-spring-boot-4-starter",
-    "sentry-bom",
-    "sentry-openfeign",
-    "sentry-graphql",
-    "sentry-graphql-22",
-    "sentry-graphql-core",
-    "sentry-jdbc",
-    "sentry-kafka",
-    "sentry-opentelemetry:sentry-opentelemetry-bootstrap",
-    "sentry-opentelemetry:sentry-opentelemetry-core",
-    "sentry-opentelemetry:sentry-opentelemetry-agentcustomization",
-    "sentry-opentelemetry:sentry-opentelemetry-agent",
-    "sentry-opentelemetry:sentry-opentelemetry-bom",
-    "sentry-opentelemetry:sentry-opentelemetry-agentless",
-    "sentry-opentelemetry:sentry-opentelemetry-agentless-spring",
-    "sentry-opentelemetry:sentry-opentelemetry-otlp",
-    "sentry-opentelemetry:sentry-opentelemetry-otlp-spring",
-    "sentry-jcache",
-    "sentry-quartz",
-    "sentry-okhttp",
-    "sentry-openfeature",
-    "sentry-launchdarkly-server",
-    "sentry-launchdarkly-android",
-    "sentry-reactor",
-    "sentry-async-profiler",
-    "sentry-ktor-client"
+  "sentry",
+  "sentry-spotlight",
+  "sentry-kotlin-extensions",
+  "sentry-android-distribution",
+  "sentry-android-core",
+  "sentry-android-ndk",
+  "sentry-android-ndk-outproc",
+  "sentry-android",
+  "sentry-android-timber",
+  "sentry-android-fragment",
+  "sentry-android-navigation",
+  "sentry-android-navigation3",
+  "sentry-android-sqlite",
+  "sentry-android-replay",
+  "sentry-compose",
+  "sentry-apollo",
+  "sentry-apollo-3",
+  "sentry-apollo-4",
+  "sentry-apollo-5",
+  "sentry-test-support",
+  "sentry-log4j2",
+  "sentry-logback",
+  "sentry-jul",
+  "sentry-servlet",
+  "sentry-servlet-jakarta",
+  "sentry-apache-http-client-5",
+  "sentry-spring",
+  "sentry-spring-jakarta",
+  "sentry-spring-7",
+  "sentry-spring-boot",
+  "sentry-spring-boot-jakarta",
+  "sentry-spring-boot-starter",
+  "sentry-spring-boot-starter-jakarta",
+  "sentry-spring-boot-4",
+  "sentry-spring-boot-4-starter",
+  "sentry-bom",
+  "sentry-openfeign",
+  "sentry-graphql",
+  "sentry-graphql-22",
+  "sentry-graphql-core",
+  "sentry-jdbc",
+  "sentry-kafka",
+  "sentry-opentelemetry:sentry-opentelemetry-bootstrap",
+  "sentry-opentelemetry:sentry-opentelemetry-core",
+  "sentry-opentelemetry:sentry-opentelemetry-agentcustomization",
+  "sentry-opentelemetry:sentry-opentelemetry-agent",
+  "sentry-opentelemetry:sentry-opentelemetry-bom",
+  "sentry-opentelemetry:sentry-opentelemetry-agentless",
+  "sentry-opentelemetry:sentry-opentelemetry-agentless-spring",
+  "sentry-opentelemetry:sentry-opentelemetry-otlp",
+  "sentry-opentelemetry:sentry-opentelemetry-otlp-spring",
+  "sentry-jcache",
+  "sentry-quartz",
+  "sentry-okhttp",
+  "sentry-openfeature",
+  "sentry-launchdarkly-server",
+  "sentry-launchdarkly-android",
+  "sentry-reactor",
+  "sentry-async-profiler",
+  "sentry-ktor-client",
 )

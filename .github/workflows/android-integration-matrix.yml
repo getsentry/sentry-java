@@ -1,0 +1,89 @@
+# Runs unit tests of our Android modules against several versions of their third-party
+# dependencies, as apps may use older or newer versions than the ones we compile against.
+#
+# Each job runs one Gradle task, which tests every version in a gradle/*-versions.json file. To
+# add a version or a matrix, see the DependencyMatrixPlugin KDoc.
+#
+# To run a job locally, use e.g. `./gradlew :sentry-compose:composeUiTest`.
+name: Android Integration Matrix
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-integration-matrix:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    name: ${{ matrix.name }} Matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Runs every version in gradle/compose-ui-versions.json
+          - name: Replay Compose UI
+            module: sentry-android-replay
+            task: composeUiTest
+          # Runs every version in gradle/coil3-versions.json
+          - name: Replay Coil 3
+            module: sentry-android-replay
+            task: coil3Test
+          # Runs every version in gradle/compose-ui-versions.json
+          - name: sentry-compose Compose UI
+            module: sentry-compose
+            task: composeUiTest
+          # Runs every version in gradle/kotlinx-serialization-versions.json
+          - name: Nav3 kotlinx.serialization
+            module: sentry-android-navigation3
+            task: kotlinxSerializationTest
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java Version
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # --continue reports each failing version.
+      - name: Run unit tests
+        env:
+          MODULE: ${{ matrix.module }}
+          TASK: ${{ matrix.task }}
+        run: ./gradlew ":${MODULE}:${TASK}" --continue
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-${{ matrix.module }}-${{ matrix.task }}
+          path: |
+            ${{ matrix.module }}/build/reports/*
+            ${{ matrix.module }}/build/test-results/**/*.xml
+
+      - name: Test Report
+        uses: phoenix-actions/test-reporting@7317eea6e13c47348dd0bb318669485157c518d6 # pin@v16
+        if: always()
+        with:
+          name: JUnit ${{ matrix.name }}
+          path: |
+            ${{ matrix.module }}/build/test-results/**/*.xml
+          reporter: java-junit
+          output-to: step-summary
+          fail-on-error: false

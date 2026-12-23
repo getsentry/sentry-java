@@ -585,6 +585,31 @@ class ManifestMetadataReaderTest {
   }
 
   @Test
+  fun `applyMetadata reads ANR warning breadcrumbs to options`() {
+    // Arrange
+    val bundle = bundleOf(ManifestMetadataReader.BREADCRUMBS_ANR_WARNINGS_ENABLE to false)
+    val context = fixture.getContext(metaData = bundle)
+
+    // Act
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    // Assert
+    assertFalse(fixture.options.isEnableAnrWarningBreadcrumbs)
+  }
+
+  @Test
+  fun `applyMetadata reads ANR warning breadcrumbs and keep default value if not found`() {
+    // Arrange
+    val context = fixture.getContext()
+
+    // Act
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    // Assert
+    assertTrue(fixture.options.isEnableAnrWarningBreadcrumbs)
+  }
+
+  @Test
   fun `applyMetadata reads system events breadcrumbs to options`() {
     // Arrange
     val bundle = bundleOf(ManifestMetadataReader.BREADCRUMBS_SYSTEM_EVENTS_ENABLE to false)
@@ -2560,6 +2585,31 @@ class ManifestMetadataReaderTest {
 
     // Assert
     assertNull(fixture.options.anrProfilingSampleRate)
+  }
+
+  @Test
+  fun `applyMetadata reads non fatal anr options`() {
+    val bundle =
+      bundleOf(
+        ManifestMetadataReader.NON_FATAL_ANR_SAMPLE_RATE to 0.25f,
+        ManifestMetadataReader.NON_FATAL_ANR_THRESHOLD_MS to 1500,
+      )
+    val context = fixture.getContext(metaData = bundle)
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertEquals(0.25, fixture.options.nonFatalAnrSampleRate!!, 0.01)
+    assertEquals(1500L, fixture.options.nonFatalAnrThresholdMs)
+  }
+
+  @Test
+  fun `applyMetadata keeps non fatal anr defaults when not set in manifest`() {
+    val context = fixture.getContext()
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertNull(fixture.options.nonFatalAnrSampleRate)
+    assertEquals(700L, fixture.options.nonFatalAnrThresholdMs)
   }
 
   @Test

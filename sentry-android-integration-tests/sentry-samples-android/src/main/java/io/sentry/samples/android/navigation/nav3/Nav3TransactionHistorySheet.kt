@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +71,7 @@ internal fun NavigationTransactionHistorySheet(
           "Transactions with child work appear here after their work finishes.",
         style = MaterialTheme.typography.bodyMedium,
       )
+      SessionLogActions(sampleName)
       Column(
         modifier =
           Modifier.fillMaxWidth()
@@ -92,6 +94,32 @@ internal fun NavigationTransactionHistorySheet(
           }
         }
       }
+    }
+  }
+}
+
+/**
+ * Exports the whole session: every Activity, Fragment, screen, back press, and user interaction
+ * since the sample was launched, each with the transactions matched to it.
+ */
+@Composable
+private fun SessionLogActions(sampleName: String) {
+  val context = LocalContext.current
+  Row(
+    modifier = Modifier.testTag(historyTag(sampleName, "session_log_actions")),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    TextButton(
+      onClick = { NavigationSessionLog.copyToClipboard(context) },
+      modifier = Modifier.testTag(historyTag(sampleName, "session_log_copy")),
+    ) {
+      Text("Copy session log")
+    }
+    TextButton(
+      onClick = { NavigationSessionLog.dumpToLogcat(context) },
+      modifier = Modifier.testTag(historyTag(sampleName, "session_log_dump")),
+    ) {
+      Text("Dump session log")
     }
   }
 }

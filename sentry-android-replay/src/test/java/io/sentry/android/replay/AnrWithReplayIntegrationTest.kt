@@ -164,7 +164,7 @@ class AnrWithReplayIntegrationTest {
           override fun process(event: SentryReplayEvent, hint: Hint): SentryReplayEvent {
             assertEquals(replayId2, event.replayId)
             assertEquals(ReplayType.BUFFER, event.replayType)
-            assertEquals("0.mp4", event.videoFile?.name)
+            assertEquals("mp4", event.videoFile?.extension)
 
             val metaEvents = hint.replayRecording?.payload?.filterIsInstance<RRWebMetaEvent>()
             assertEquals(912, metaEvents?.first()?.height)

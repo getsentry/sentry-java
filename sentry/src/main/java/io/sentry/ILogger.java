@@ -43,15 +43,15 @@ public interface ILogger {
    *
    * @param level The SentryLevel.
    * @param message The message.
-   * @param arg1 The first argument to format the message.
-   * @param arg2 The second argument to format the message.
+   * @param firstArg The first argument to format the message.
+   * @param secondArg The second argument to format the message.
    */
   default void log(
       final @NotNull SentryLevel level,
       final @NotNull String message,
-      final @Nullable Object arg1,
-      final @Nullable Object arg2) {
-    log(level, message, new Object[] {arg1, arg2});
+      final @Nullable Object firstArg,
+      final @Nullable Object secondArg) {
+    log(level, message, new Object[] {firstArg, secondArg});
   }
 
   /**

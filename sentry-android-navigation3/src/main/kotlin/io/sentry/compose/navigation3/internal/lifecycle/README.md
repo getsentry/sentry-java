@@ -58,10 +58,13 @@ A displaced nav root remains eligible for lease restoration until it stops (`ON_
 root's nav data is reinstated, and so is its nav transaction if unfinished. Otherwise, the nav root gets a new nav transaction (see
 [below](#returning-to-a-nav-root)).
 
-> † The exception is an incoming nav root that isn't resumed while the leaseholder or the incoming
-nav root's host Activity is, e.g., a preloaded ViewPager2 Fragment page next to the current one,
-whether or not the current page has a `SentryNavEffect`. The user isn't interacting with such a
-nav root yet, so it acquires the lease when it resumes instead.
+> † An incoming nav root has to wait for the lease if it's:
+>
+> - **Not resumed, while the leaseholder or its own host Activity is resumed**, e.g., a preloaded ViewPager2 page. The incoming nav root
+>   acquires the lease when it resumes.
+> - **Beneath a resumed leaseholder's dialog window in the same Activity.** A dialog doesn't pause the nav root beneath it, and the two can
+>   start in either order, so resuming or starting last doesn't mean the incoming nav root is on top. The incoming nav root acquires the
+>   lease when the dialog's nav root pauses or leaves.
 
 The following diagram illustrates how handoff works:
 

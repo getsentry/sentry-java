@@ -34,6 +34,7 @@ public final class Hint {
   private @Nullable Attachment threadDump = null;
   private @Nullable Attachment tombstone = null;
   private @Nullable ReplayRecording replayRecording = null;
+  private @Nullable List<SentryEnvelopeItem> envelopeItems = null;
 
   public static @NotNull Hint withAttachment(@Nullable Attachment attachment) {
     @NotNull final Hint hint = new Hint();
@@ -163,6 +164,20 @@ public final class Hint {
 
   public void setReplayRecording(final @Nullable ReplayRecording replayRecording) {
     this.replayRecording = replayRecording;
+  }
+
+  /**
+   * Raw items that are added unchanged to the envelope of the captured event or transaction. They
+   * are dropped together with it.
+   */
+  @ApiStatus.Internal
+  public @Nullable List<SentryEnvelopeItem> getEnvelopeItems() {
+    return envelopeItems;
+  }
+
+  @ApiStatus.Internal
+  public void setEnvelopeItems(final @Nullable List<SentryEnvelopeItem> envelopeItems) {
+    this.envelopeItems = envelopeItems;
   }
 
   private boolean isCastablePrimitive(@Nullable Object hintValue, @NotNull Class<?> clazz) {

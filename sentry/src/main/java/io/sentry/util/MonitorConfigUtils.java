@@ -444,7 +444,7 @@ public final class MonitorConfigUtils {
       for (int i = 0; i < sorted.size(); i += step) {
         result.add(sorted.get(i));
       }
-      return result;
+      return Collections.unmodifiableSet(result);
     }
     if (term.indexOf('-') >= 0) {
       final int dash = term.indexOf('-');

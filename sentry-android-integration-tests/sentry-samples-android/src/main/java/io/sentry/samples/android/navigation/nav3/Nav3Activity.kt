@@ -10,6 +10,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
@@ -99,10 +103,14 @@ class Nav3Activity : ComponentActivity() {
 
     NavigationTransactionHistory.install()
 
+    // A recreated Activity doesn't repeat the requested run.
+    val performanceLaunch = if (savedInstanceState == null) intent.nav3PerformanceLaunch() else null
+
     setContent {
       Nav3SampleTheme {
         Nav3SampleApp(
           performanceState = performanceState,
+          performanceLaunch = performanceLaunch,
           configuration = configuration,
           transactions = NavigationTransactionHistory.transactions,
           showActivityUiLoadTransactionDelayMessage = showActivityUiLoadTransactionDelayMessage,
@@ -161,6 +169,7 @@ class Nav3Activity : ComponentActivity() {
 @Composable
 private fun Nav3SampleApp(
   performanceState: Nav3PerformanceState,
+  performanceLaunch: Nav3PerformanceLaunch?,
   configuration: NavigationSampleConfig,
   transactions: List<NavigationTransactionTrace>,
   showActivityUiLoadTransactionDelayMessage: Boolean,
@@ -232,16 +241,45 @@ private fun Nav3SampleApp(
     }
   val performanceExtractorMode = performanceState.extractorMode
   val performanceArgumentMode = performanceState.argumentMode
-  val backStackEntryMapper =
+  val performanceMapperMode = performanceState.mapperMode
+  val backStackEntryMapper: BackStackEntryMapper<Nav3Route> =
     remember(
       isPerformanceScenario,
       performanceExtractorMode,
       performanceArgumentMode,
+      performanceMapperMode,
       integrationMode.includeArguments,
     ) {
-      { route: Nav3Route ->
-        val name =
-          if (isPerformanceScenario) {
+      if (!isPerformanceScenario) {
+        BackStackEntryMapper.SerialNameAndProperties
+      } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME_AND_PROPERTIES) {
+        // Times the duration of each call to the built-in mapper, which includes encoding the
+        // route's properties.
+        val mapper =
+          if (integrationMode.includeArguments) {
+            BackStackEntryMapper.SerialNameAndProperties
+          } else {
+            BackStackEntryMapper.SerialName
+          }
+        BackStackEntryMapper { route ->
+          performanceState.recordNameExtraction("Nav3Stress.serialNameAndPropertiesMapping") {
+            mapper.map(route)
+          }
+        }
+      } else if (performanceMapperMode == Nav3PerformanceMapperMode.SERIAL_NAME) {
+        // Times each call to the built-in mapper, which records no arguments. Its result is
+        // returned as is, so a null keeps the reason the mapper reported.
+        BackStackEntryMapper { route ->
+          performanceState.recordNameExtraction("Nav3Stress.serialNameMapping") {
+            BackStackEntryMapper.SerialName.map(route)
+          }
+        }
+      } else {
+        // A custom mapper, so the performance scenario can time name and argument extraction
+        // separately and substitute synthetic arguments. It names routes without SerialName, so
+        // that its timings are a baseline for SerialName's.
+        BackStackEntryMapper { route ->
+          val name =
             performanceState.recordNameExtraction("Nav3Stress.nameExtraction") {
               consumeNav3PerformanceExtractorWork(
                 performanceExtractorMode,
@@ -249,34 +287,30 @@ private fun Nav3SampleApp(
               )
               route.routeName
             }
-          } else {
-            route.routeName
-          }
 
-        val arguments =
-          if (isPerformanceScenario && !integrationMode.includeArguments) {
-            null
-          } else if (isPerformanceScenario) {
-            performanceState.recordArgumentExtraction("Nav3Stress.argumentsExtraction") {
-              consumeNav3PerformanceExtractorWork(
-                performanceExtractorMode,
-                route.performanceSeed,
-              )
-              if (route is Nav3Route.Performance) {
-                nav3PerformanceArguments(
-                  performanceArgumentMode,
-                  route.index,
-                  route.generation,
+          val arguments =
+            if (!integrationMode.includeArguments) {
+              null
+            } else {
+              performanceState.recordArgumentExtraction("Nav3Stress.argumentsExtraction") {
+                consumeNav3PerformanceExtractorWork(
+                  performanceExtractorMode,
+                  route.performanceSeed,
                 )
-              } else {
-                route.arguments
+                if (route is Nav3Route.Performance) {
+                  nav3PerformanceArguments(
+                    performanceArgumentMode,
+                    route.index,
+                    route.generation,
+                  )
+                } else {
+                  route.arguments
+                }
               }
             }
-          } else {
-            route.arguments
-          }
 
-        SentryBackStackEntry(name = name, arguments = arguments)
+          SentryBackStackEntry(name = name, arguments = arguments)
+        }
       }
     }
 
@@ -287,6 +321,15 @@ private fun Nav3SampleApp(
       backStack = backStack,
       controller = customTransactionController,
     )
+
+    // Compose runs effects in composition order, so this and the effect after SentryNavEffect
+    // bracket the SDK's synchronous back stack work, mapper calls included.
+    if (isPerformanceScenario) {
+      DisposableEffect(sentryBackStack.toList(), sentryNavOptions) {
+        performanceState.beginSentryNavEffectTiming()
+        onDispose {}
+      }
+    }
 
     SentryNavEffect(
       backStack = sentryBackStack,
@@ -336,6 +379,48 @@ private fun Nav3SampleApp(
     }
   }
 
+  val selectScenario: (Nav3Scenario) -> Unit = { scenario ->
+    // Selecting a scenario resets its back stack and counters, so stop any run first.
+    if (performanceState.performanceRunActive) {
+      performanceState.cancelPerformanceRun()
+    }
+    selectedScenario = scenario
+    performanceState.stopAutomaticWork()
+    backStack.openScenario(scenario)
+    if (scenario == Nav3Scenario.PERFORMANCE) {
+      performanceState.resetCounters()
+      performanceState.markNavigationMutation()
+    }
+  }
+
+  if (performanceLaunch != null) {
+    LaunchedEffect(Unit) {
+      selectScenario(Nav3Scenario.PERFORMANCE)
+      awaitNav3PerformanceFrames()
+      val preset = performanceLaunch.preset
+      if (
+        preset != null &&
+          !prepareNav3PerformancePreset(
+            preset = preset,
+            state = performanceState,
+            backStack = backStack,
+            onMaxCapturedBackStackEntriesChange = { maxCapturedBackStackEntries = it },
+          )
+      ) {
+        // Leaving Performance cancels the preset. Don't start the run on another scenario.
+        return@LaunchedEffect
+      }
+      performanceLaunch.mapperMode?.let { mode -> performanceState.updateMapperMode(mode) }
+      performanceLaunch.integrationMode?.let { mode ->
+        performanceState.updateIntegrationMode(mode)
+      }
+      performanceLaunch.run?.let { run ->
+        awaitNav3PerformanceFrames()
+        runNav3Performance(run = run, state = performanceState, backStack = backStack)
+      }
+    }
+  }
+
   LaunchedEffect(selectedScenario, sentryBackStack.lastOrNull()) {
     tagCurrentNavigationSampleScenario(selectedScenario.label)
   }
@@ -373,18 +458,7 @@ private fun Nav3SampleApp(
         maxCapturedBackStackEntries = maxCapturedBackStackEntries,
         onTransactionHistoryClick = onShowTransactionHistorySheet,
         onRouteWorkSettingsClick = onShowRouteWorkSettings,
-        onScenarioSelected = { scenario ->
-          if (scenario != Nav3Scenario.PERFORMANCE && performanceState.performanceRunActive) {
-            performanceState.cancelPerformanceRun()
-          }
-          selectedScenario = scenario
-          performanceState.stopAutomaticWork()
-          backStack.openScenario(scenario)
-          if (scenario == Nav3Scenario.PERFORMANCE) {
-            performanceState.resetCounters()
-            performanceState.markNavigationMutation()
-          }
-        },
+        onScenarioSelected = selectScenario,
       )
     },
     bottomBar = {
@@ -408,6 +482,10 @@ private fun Nav3SampleApp(
             performanceState.recordFirstDraw()
           },
         onBack = {
+          NavigationSessionLog.recordBack(
+            host = activity?.javaClass?.simpleName ?: "Nav3Activity",
+            topRoute = backStack.lastOrNull(),
+          )
           if (backStack.size > 1) {
             backStack.removeLastOrNull()
           } else {
@@ -415,13 +493,9 @@ private fun Nav3SampleApp(
           }
         },
         sceneStrategies = listOf(dialogSceneStrategy, bottomSheetSceneStrategy),
-        transitionSpec = {
-          fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
-            .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
-        },
+        transitionSpec = { nav3RouteTransition(animate = !performanceState.performanceRunActive) },
         popTransitionSpec = {
-          fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
-            .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
+          nav3RouteTransition(animate = !performanceState.performanceRunActive)
         },
         entryProvider =
           entryProvider {
@@ -620,4 +694,16 @@ private fun Nav3SampleApp(
 }
 
 private const val NAV3_TAG = "Nav3Activity"
+
+// Performance runs navigate every two frames, so fades never finish and every outgoing route stays
+// composed; when the run ends, they all recompose into the full panel at once and run out of
+// memory.
+private fun nav3RouteTransition(animate: Boolean): ContentTransform =
+  if (animate) {
+    fadeIn(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS))
+      .togetherWith(fadeOut(animationSpec = tween(COMPOSE_ROUTE_TRANSITION_MILLIS)))
+  } else {
+    ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+  }
+
 private const val COMPOSE_ROUTE_TRANSITION_MILLIS = 350

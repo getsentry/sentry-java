@@ -80,6 +80,30 @@ class CookieUtilsTest {
   }
 
   @Test
+  fun `cookie deny list filters spring default authentication cookies`() {
+    assertThat(
+        CookieUtils.filterCookies(
+          "theme=dark; remember-me=YWxpY2U6MTIzOnNpZw; SESSION=abc",
+          KeyValueCollectionBehavior.denyList(),
+          emptyList(),
+        ),
+      )
+      .isEqualTo("theme=dark; remember-me=[Filtered]; SESSION=[Filtered]")
+  }
+
+  @Test
+  fun `cookie allow list filters spring default authentication cookies even when allowed`() {
+    assertThat(
+        CookieUtils.filterCookies(
+          "remember-me=YWxpY2U6MTIzOnNpZw",
+          KeyValueCollectionBehavior.allowList("remember-me"),
+          emptyList(),
+        ),
+      )
+      .isEqualTo("remember-me=[Filtered]")
+  }
+
+  @Test
   fun `cookie allow list only retains allowed non-sensitive values`() {
     assertThat(
         CookieUtils.filterCookies(
@@ -398,6 +422,18 @@ class CookieUtilsTest {
       headers!![0],
     )
     assertEquals("Cookie_1=value1; SID=[Filtered]", headers!![1])
+  }
+
+  @Test
+  fun `filtering security cookies from header filters spring default authentication cookies`() {
+    val headers =
+      CookieUtils.filterOutSecurityCookiesFromHeader(
+        listOf("theme=dark; remember-me=YWxpY2U6MTIzOnNpZw; SESSION=abc"),
+        "Cookie",
+        null,
+      )
+
+    assertThat(headers).containsExactly("theme=dark; remember-me=[Filtered]; SESSION=[Filtered]")
   }
 
   @Test

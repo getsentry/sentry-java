@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
+@HybridSdkApi
 @ApiStatus.Internal
 public final class SentryExecutorService implements ISentryExecutorService {
 
@@ -63,6 +64,20 @@ public final class SentryExecutorService implements ISentryExecutorService {
 
   public SentryExecutorService() {
     this(new ScheduledThreadPoolExecutor(1, new SentryExecutorServiceThreadFactory()), null);
+  }
+
+  /**
+   * Creates the executor that schedules timeouts, such as a transaction's idle and deadline
+   * timeouts.
+   *
+   * <p>Not prewarmed: its single worker thread starts on the first scheduled timeout and is then
+   * reused across all transactions. Idle timeouts are cancelled and rescheduled per child span, so
+   * it removes cancelled timeouts from its queue instead of letting them pile up.
+   */
+  @ApiStatus.Internal
+  public static @NotNull SentryExecutorService createTimerExecutor(
+      final @Nullable SentryOptions options) {
+    return new SentryExecutorService(options, true, TIMER_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS);
   }
 
   private boolean isQueueAvailable() {

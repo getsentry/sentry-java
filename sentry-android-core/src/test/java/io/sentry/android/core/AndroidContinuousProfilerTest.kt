@@ -95,6 +95,8 @@ class AndroidContinuousProfilerTest {
         options.profilingTracesDirPath,
         options.profilingTracesHz,
         { options.executorService },
+        options.epochClock,
+        options.monotonicTicker,
       )
     }
   }
@@ -126,6 +128,8 @@ class AndroidContinuousProfilerTest {
 
     AndroidOptionsInitializer.initializeIntegrationsAndProcessors(
       fixture.options,
+      fixture.options.executorService,
+      fixture.options.timerExecutorService,
       context,
       buildInfoProvider,
       loadClass,

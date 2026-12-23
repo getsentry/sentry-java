@@ -1,10 +1,10 @@
 ##---------------Begin: proguard configuration for NDK  ----------
 
 # The Android SDK checks at runtime if this class is available via Class.forName
--keep class io.sentry.android.ndk.SentryNdk { *; }
-
-# The JNI layer uses this class through reflection
--keep class io.sentry.protocol.DebugImage { *; }
+-keep class io.sentry.android.ndk.SentryNdk {
+    public static void init(...);
+    public static void close();
+}
 
 # For native methods, see http://proguard.sourceforge.net/manual/examples.html#native
 -keepclasseswithmembernames,includedescriptorclasses class io.sentry.** {

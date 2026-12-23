@@ -38,6 +38,13 @@ Every line we merge is code we maintain long-term for hundreds of thousands of a
 
 You are welcome to use whatever tools you prefer for making a contribution. However, any changes you propose have to be understood, reviewed and tested by you, a human, first, before you submit a pull request with them for the Sentry team to review. If we feel like that didn't happen, we will close the PR outright. For example, we won't review visibly AI-generated PRs from an agent instructed to look for and "fix" open issues in the repo. This aligns with our SDK principle: [every line has an owner](https://develop.sentry.dev/sdk/getting-started/principles/#every-line-has-an-owner).
 
+## AI Review Findings
+
+AI reviewers, such as Warden and Junior, leave findings as review threads. Before you resolve one,
+reply in the thread with whether the finding is real, a false positive, or partially correct, and a
+short reason. We re-read these replies to improve our review skills, so don't resolve an AI finding
+without one.
+
 # Requirements
 
 The project requires JDK 21. Gradle finds it through
@@ -90,6 +97,75 @@ or
 ```
 
 However, if your change did not intend to modify the public API, consider changing the method/property visibility or removing the change altogether.
+
+# Changelog
+
+If your change is user-facing, add an entry under the `## Unreleased` section of
+[CHANGELOG.md](CHANGELOG.md). Start the entry with the product or integration it affects, so users
+can find the changes relevant to them:
+
+```markdown
+- Session Replay: Fix first recording segment missing for replays in `buffer` mode ([#5753](https://github.com/getsentry/sentry-java/pull/5753))
+```
+
+Pick the prefix from the lists below. Reuse an existing prefix instead of inventing a variant. The
+prefix names a product, not the type of change: the subsection already says whether it is a fix or a
+feature, so don't use prefixes like `Fix:` or `Ref:`.
+
+Products, for changes to a feature that can span several modules:
+
+| Prefix           | Covers                                                                      |
+|------------------|-----------------------------------------------------------------------------|
+| `Crons`          | Check-ins and monitors                                                      |
+| `Distribution`   | `sentry-android-distribution`                                               |
+| `Feature Flags`  | `addFeatureFlag` and the feature flag buffer                                |
+| `Logs`           | `Sentry.logger()` and log forwarding                                        |
+| `Metrics`        | `Sentry.metrics()`                                                          |
+| `NDK`            | `sentry-android-ndk` and `sentry-android-ndk-outproc`                       |
+| `Profiling`      | Android and JVM profiling, including `sentry-async-profiler`                |
+| `Session Replay` | Session Replay, including masking                                           |
+| `Tracing`        | Transactions, spans, trace propagation and Android app start, TTID and TTFD |
+| `User Feedback`  | The feedback API, widget and shake-to-report                                |
+
+Integrations, for changes to one integration module:
+
+| Prefix               | Modules                                                                  |
+|----------------------|--------------------------------------------------------------------------|
+| `Apache HTTP Client` | `sentry-apache-http-client-5`                                            |
+| `Apollo`             | `sentry-apollo`, `sentry-apollo-3`, `sentry-apollo-4`, `sentry-apollo-5` |
+| `Compose`            | `sentry-compose`                                                         |
+| `Fragment`           | `sentry-android-fragment`                                                |
+| `GraphQL`            | `sentry-graphql`, `sentry-graphql-22`, `sentry-graphql-core`             |
+| `JCache`             | `sentry-jcache`                                                          |
+| `JDBC`               | `sentry-jdbc`                                                            |
+| `JUL`                | `sentry-jul`                                                             |
+| `Kafka`              | `sentry-kafka`                                                           |
+| `Kotlin Extensions`  | `sentry-kotlin-extensions`                                               |
+| `Ktor Client`        | `sentry-ktor-client`                                                     |
+| `LaunchDarkly`       | `sentry-launchdarkly-android`, `sentry-launchdarkly-server`              |
+| `Log4j2`             | `sentry-log4j2`                                                          |
+| `Logback`            | `sentry-logback`                                                         |
+| `Nav2`               | `sentry-android-navigation`                                              |
+| `Nav3`               | `sentry-android-navigation3`                                             |
+| `OkHttp`             | `sentry-okhttp`                                                          |
+| `OpenFeature`        | `sentry-openfeature`                                                     |
+| `OpenFeign`          | `sentry-openfeign`                                                       |
+| `OpenTelemetry`      | `sentry-opentelemetry-*`                                                 |
+| `Quartz`             | `sentry-quartz`                                                          |
+| `Reactor`            | `sentry-reactor`                                                         |
+| `Servlet`            | `sentry-servlet`, `sentry-servlet-jakarta`                               |
+| `Spring`             | `sentry-spring`, `sentry-spring-jakarta`, `sentry-spring-7`              |
+| `Spring Boot`        | `sentry-spring-boot*`                                                    |
+| `SQLite`             | `sentry-android-sqlite`                                                  |
+| `Timber`             | `sentry-android-timber`                                                  |
+
+When none of these fits, use:
+
+- `Android` for a change that only affects Android apps
+- `Backend` for a change that only affects JVM backend apps
+- `Core` for a change to the core workings of the SDK that affects every platform
+
+If your change needs no entry, add `#skip-changelog` to the PR description.
 
 # Linking issues
 

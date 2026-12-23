@@ -9,6 +9,7 @@ import static java.lang.String.format;
 import com.jakewharton.nopen.annotation.Open;
 import io.sentry.DateUtils;
 import io.sentry.Hint;
+import io.sentry.HybridSdkApi;
 import io.sentry.ISentryLifecycleToken;
 import io.sentry.SentryCrashLastRunState;
 import io.sentry.SentryEnvelope;
@@ -54,12 +55,16 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@HybridSdkApi
 @Open
 @ApiStatus.Internal
 public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
 
   /** File suffix added to all serialized envelopes files. */
   public static final String SUFFIX_ENVELOPE_FILE = ".envelope";
+
+  /** File prefix added to cached crash envelopes so they are sent ahead of regular envelopes. */
+  public static final String PREFIX_CRASH_ENVELOPE_FILE = "crash-";
 
   public static final String PREFIX_CURRENT_SESSION_FILE = "session";
 
@@ -182,7 +187,7 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     // TODO: probably we need to update the current session file for session updates to because of
     // hardcrash events
 
-    final File envelopeFile = getEnvelopeFile(envelope);
+    final File envelopeFile = getEnvelopeFile(envelope, hint);
     if (envelopeFile.exists()) {
       options
           .getLogger()
@@ -282,6 +287,7 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   private void writeCrashMarkerFile() {
     final File crashMarkerFile = new File(options.getCacheDirPath(), CRASH_MARKER_FILE);
     try (final OutputStream outputStream = new FileOutputStream(crashMarkerFile)) {
+      @SuppressWarnings("deprecation")
       final String timestamp = DateUtils.getTimestamp(DateUtils.getCurrentDateTime());
       outputStream.write(timestamp.getBytes(UTF_8));
       outputStream.flush();
@@ -400,7 +406,7 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   public void discard(final @NotNull SentryEnvelope envelope) {
     Objects.requireNonNull(envelope, "Envelope is required.");
 
-    final File envelopeFile = getEnvelopeFile(envelope);
+    final File envelopeFile = getEnvelopeFile(envelope, null);
     if (envelopeFile.delete()) {
       options
           .getLogger()
@@ -424,20 +430,42 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
    * through {@link #storeInternal}, which creates the directory up front.
    *
    * @param envelope the SentryEnvelope object
+   * @param hint optional hint used to classify crash envelopes when assigning a new file name
    * @return the file
    */
-  private @NotNull File getEnvelopeFile(final @NotNull SentryEnvelope envelope) {
+  private @NotNull File getEnvelopeFile(
+      final @NotNull SentryEnvelope envelope, final @Nullable Hint hint) {
     try (final @NotNull ISentryLifecycleToken ignored = cacheLock.acquire()) {
       final @NotNull String fileName;
       if (fileNameMap.containsKey(envelope)) {
         fileName = fileNameMap.get(envelope);
       } else {
-        fileName = SentryUUID.generateSentryId() + SUFFIX_ENVELOPE_FILE;
+        final String prefix =
+            hint != null && isCrashEventEnvelope(envelope, hint) ? PREFIX_CRASH_ENVELOPE_FILE : "";
+        fileName = prefix + SentryUUID.generateSentryId() + SUFFIX_ENVELOPE_FILE;
         fileNameMap.put(envelope, fileName);
       }
 
       return new File(directory.getFile(), fileName);
     }
+  }
+
+  /**
+   * Checks whether the envelope is a crash event envelope. An uncaught exception with an active
+   * transaction reuses the same {@code UncaughtExceptionHint} when force-finishing the transaction,
+   * so we also check item types to avoid treating that transaction envelope as a crash event.
+   */
+  protected static boolean isCrashEventEnvelope(
+      final @NotNull SentryEnvelope envelope, final @NotNull Hint hint) {
+    if (!HintUtils.hasType(hint, UncaughtExceptionHandlerIntegration.UncaughtExceptionHint.class)) {
+      return false;
+    }
+    for (final SentryEnvelopeItem item : envelope.getItems()) {
+      if (item.getHeader() != null && SentryItemType.Event.equals(item.getHeader().getType())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public static @NotNull File getCurrentSessionFile(final @NotNull String cacheDirPath) {

@@ -1,9 +1,11 @@
 package io.sentry.android.replay
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat.JPEG
 import android.graphics.Bitmap.Config.ARGB_8888
+import android.graphics.Color
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +16,7 @@ import io.sentry.Hint
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.CONNECTED
 import io.sentry.IConnectionStatusProvider.ConnectionStatus.DISCONNECTED
 import io.sentry.IScopes
+import io.sentry.ISentryExecutorService
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryEvent
@@ -45,6 +48,7 @@ import io.sentry.android.replay.util.ReplayShadowMediaCodec
 import io.sentry.cache.PersistingOptionsObserver
 import io.sentry.cache.PersistingScopeObserver
 import io.sentry.cache.tape.QueueFile
+import io.sentry.internal.InternalServices
 import io.sentry.protocol.SdkVersion
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryId
@@ -53,7 +57,10 @@ import io.sentry.rrweb.RRWebInteractionEvent
 import io.sentry.rrweb.RRWebInteractionEvent.InteractionType
 import io.sentry.rrweb.RRWebMetaEvent
 import io.sentry.rrweb.RRWebVideoEvent
-import io.sentry.transport.CurrentDateProvider
+import io.sentry.time.EpochClock
+import io.sentry.time.SystemEpochClock
+import io.sentry.time.TestMonotonicTicker
+import io.sentry.time.Timestamp
 import io.sentry.transport.ICurrentDateProvider
 import io.sentry.transport.RateLimiter
 import io.sentry.util.thread.IThreadChecker
@@ -66,6 +73,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.awaitility.kotlin.await
 import org.junit.Rule
@@ -86,8 +94,10 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric.buildActivity
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30], shadows = [ReplayShadowMediaCodec::class])
@@ -145,7 +155,7 @@ class ReplayIntegrationTest {
       recorderProvider: (() -> Recorder)? = null,
       replayCaptureStrategyProvider: ((isFullSession: Boolean) -> CaptureStrategy)? = null,
       gestureRecorderProvider: (() -> GestureRecorder)? = null,
-      dateProvider: ICurrentDateProvider = CurrentDateProvider.getInstance(),
+      epochClock: EpochClock? = null,
       mainLooperHandler: MainLooperHandler = mock {
         doAnswer {
             (it.arguments[0] as Runnable).run()
@@ -164,7 +174,7 @@ class ReplayIntegrationTest {
       }
       return ReplayIntegration(
         context,
-        dateProvider,
+        epochClock,
         recorderProvider,
         replayCacheProvider = { _ -> replayCache },
         replayCaptureStrategyProvider = replayCaptureStrategyProvider,
@@ -249,6 +259,53 @@ class ReplayIntegrationTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertThat(replay.isRecording).isTrue()
+  }
+
+  @Test
+  fun `reads the wall clock from the internal services without a date provider`() {
+    var clockReads = 0
+    val epochClock = EpochClock {
+      clockReads++
+      Timestamp.ofEpochNanos(1_000_000_000L)
+    }
+    val services =
+      InternalServices.builder()
+        .epochClock(epochClock)
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .executorService(mock())
+        .buildForTest()
+    val replay = fixture.getSut(context)
+
+    replay.register(fixture.scopes, fixture.options, services)
+    replay.start()
+
+    assertTrue(replay.isRecording)
+    assertNotEquals(SentryId.EMPTY_ID, fixture.scope.replayId)
+    assertTrue(clockReads > 0)
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `reads the wall clock from the date provider passed to the deprecated constructor`() {
+    var providerReads = 0
+    val dateProvider = ICurrentDateProvider {
+      providerReads++
+      1_000L
+    }
+    val replay =
+      ReplayIntegration(
+        context,
+        dateProvider,
+        recorderProvider = { mock<Recorder>() },
+        replayCacheProvider = { _ -> fixture.replayCache },
+      )
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertTrue(replay.isRecording)
+    assertTrue(providerReads > 0)
   }
 
   @Test
@@ -716,19 +773,18 @@ class ReplayIntegrationTest {
   fun `stale capture callback cannot mutate restarted replay`() {
     val oldReplayId = SentryId()
     val newReplayId = SentryId()
-    var onSegmentSent: ((Date) -> Unit)? = null
+    var onSegmentSent: ((Int, Date?) -> Unit)? = null
     val oldStrategy = mock<BufferCaptureStrategy>()
     whenever(oldStrategy.currentReplayId).thenReturn(oldReplayId)
     whenever(oldStrategy.convert()).thenReturn(oldStrategy)
     doAnswer {
         @Suppress("UNCHECKED_CAST")
-        onSegmentSent = it.arguments[1] as (Date) -> Unit
+        onSegmentSent = it.arguments[1] as (Int, Date?) -> Unit
       }
       .whenever(oldStrategy)
       .captureReplay(any(), any())
     val newStrategy = mock<CaptureStrategy>()
     whenever(newStrategy.currentReplayId).thenReturn(newReplayId)
-    whenever(newStrategy.currentSegment).thenThrow(AssertionError("stale callback"))
     var starts = 0
     val replay =
       fixture.getSut(
@@ -746,27 +802,30 @@ class ReplayIntegrationTest {
     replay.stop()
     replay.start()
     shadowOf(Looper.getMainLooper()).idle()
-    onSegmentSent?.invoke(Date())
+    onSegmentSent?.invoke(0, Date())
     shadowOf(Looper.getMainLooper()).idle()
 
     assertThat(replay.replayId).isEqualTo(newReplayId)
+    // Verify setters directly: onSegmentSent assigns currentSegment without reading the getter.
+    verify(newStrategy, never()).currentSegment = any()
+    verify(newStrategy, never()).segmentTimestamp = any()
+    verify(newStrategy, never()).isFlushed = any()
   }
 
   @Test
   fun `flush followed by immediate stop advances the converted strategy segment`() {
     val replayId = SentryId()
-    var onSegmentSent: ((Date) -> Unit)? = null
+    var onSegmentSent: ((Int, Date?) -> Unit)? = null
     val bufferStrategy = mock<BufferCaptureStrategy>()
     whenever(bufferStrategy.currentReplayId).thenReturn(replayId)
     doAnswer {
         @Suppress("UNCHECKED_CAST")
-        onSegmentSent = it.arguments[0] as (Date) -> Unit
+        onSegmentSent = it.arguments[0] as (Int, Date?) -> Unit
       }
       .whenever(bufferStrategy)
       .flush(any())
     val sessionStrategy = mock<SessionCaptureStrategy>()
     whenever(sessionStrategy.currentReplayId).thenReturn(replayId)
-    whenever(sessionStrategy.currentSegment).thenReturn(0)
     whenever(bufferStrategy.convert()).thenReturn(sessionStrategy)
     val replay =
       fixture.getSut(
@@ -788,9 +847,9 @@ class ReplayIntegrationTest {
     // the flushed segment completes on the replay executor after stop ran on the main thread,
     // but before the stop segment of the converted strategy is created
     val timestamp = Date()
-    onSegmentSent!!.invoke(timestamp)
+    onSegmentSent!!.invoke(2, timestamp)
 
-    verify(sessionStrategy).currentSegment = 1
+    verify(sessionStrategy).currentSegment = 3
     verify(sessionStrategy).segmentTimestamp = timestamp
     verify(sessionStrategy).isFlushed = true
   }
@@ -1037,6 +1096,22 @@ class ReplayIntegrationTest {
 
     verify(captureStrategy).onConfigurationChanged(eq(recorderConfig))
     verify(recorder, times(1)).start()
+  }
+
+  @Test
+  fun `register finalizes the previous replay on the services' executor`() {
+    val executor = mock<ISentryExecutorService>()
+    val services =
+      InternalServices.builder()
+        .executorService(executor)
+        .epochClock(SystemEpochClock.getInstance())
+        .monotonicTicker(fixture.options.monotonicTicker)
+        .buildForTest()
+    val replay = fixture.getSut(context)
+
+    replay.register(fixture.scopes, fixture.options, services)
+
+    verify(executor).submit(any<Runnable>())
   }
 
   @Test
@@ -1505,10 +1580,7 @@ class ReplayIntegrationTest {
           BufferCaptureStrategy(
             fixture.options,
             fixture.scopes,
-            // make time jump so session strategy will immediately cut a segment on next frame
-            ICurrentDateProvider {
-              System.currentTimeMillis() + fixture.options.sessionReplay.sessionSegmentDuration
-            },
+            SystemEpochClock.getInstance(),
             fixture.options.monotonicTicker,
             // run tasks synchronously in tests
             mock {
@@ -1549,6 +1621,275 @@ class ReplayIntegrationTest {
 
     // Should capture a session segment after conversion without additional config changes
     verify(fixture.scopes).captureReplay(any(), any())
+  }
+
+  private fun createQueuedBufferReplay(
+    nowProvider: () -> Long,
+    ticker: TestMonotonicTicker,
+    holdQueue: () -> Boolean,
+    queuedTasks: ArrayDeque<Runnable>,
+    capturedSegmentIds: MutableList<Int>,
+  ): ReplayIntegration {
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenAnswer {
+      nowProvider() - VIDEO_DURATION
+    }
+    val replayExecutor =
+      mock<java.util.concurrent.ScheduledExecutorService> {
+        whenever(mock.submit(any<Runnable>())).doAnswer { invocation ->
+          val task = invocation.arguments[0] as Runnable
+          if (holdQueue()) queuedTasks.addLast(task) else task.run()
+          null
+        }
+      }
+    val persistingExecutor =
+      mock<java.util.concurrent.ScheduledExecutorService> {
+        whenever(mock.submit(any<Runnable>())).doAnswer { invocation ->
+          (invocation.arguments[0] as Runnable).run()
+          null
+        }
+      }
+    doAnswer { invocation ->
+        capturedSegmentIds += (invocation.arguments[0] as io.sentry.SentryReplayEvent).segmentId
+        SentryId()
+      }
+      .whenever(fixture.scopes)
+      .captureReplay(any(), any())
+
+    val epochClock = EpochClock {
+      Timestamp.ofEpochNanos(TimeUnit.MILLISECONDS.toNanos(nowProvider()))
+    }
+    fixture.options.cacheDirPath = tmpDir.newFolder().absolutePath
+    return fixture.getSut(
+      context,
+      sessionSampleRate = 0.0,
+      onErrorSampleRate = 1.0,
+      epochClock = epochClock,
+      recorderProvider = { mock() },
+      replayCaptureStrategyProvider = {
+        BufferCaptureStrategy(
+          fixture.options,
+          fixture.scopes,
+          epochClock,
+          ticker,
+          replayExecutor,
+          persistingExecutor,
+        ) { _ ->
+          fixture.replayCache
+        }
+      },
+    )
+  }
+
+  @Test
+  fun `queued configuration change before captureReplay does not repeat session segment id`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+
+    holdQueue = true
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
+  }
+
+  @Test
+  fun `queued frame rotating out a buffered segment before captureReplay does not skip a session segment id`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+
+    // Buffer two segments: segment 0 ends at now, segment 1 ends 20s later
+    replay.pause()
+    replay.resume()
+    now += 20_000L
+    ticker.advance(20_000L, TimeUnit.MILLISECONDS)
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+
+    // Move past errorReplayDuration for segment 0 only, then queue add_frame ahead of captureReplay
+    now += 15_000L
+    ticker.advance(15_000L, TimeUnit.MILLISECONDS)
+    holdQueue = true
+    replay.onScreenshotRecorded(mock())
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1, 2).inOrder()
+  }
+
+  @Test
+  fun `queued pause before captureReplay advances session segment id even when current segment fails`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    var holdQueue = false
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        // Call 1 (pause) and call 3 (session) succeed; call 2 (capture_replay current segment)
+        // fails
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { holdQueue }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    replay.onConfigurationChanged(ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000))
+
+    holdQueue = true
+    replay.pause()
+    replay.captureReplay(false)
+
+    holdQueue = false
+    while (queuedTasks.isNotEmpty()) {
+      queuedTasks.removeFirst().run()
+    }
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
+  }
+
+  @Test
+  fun `buffered-only captureReplay keeps converted segmentTimestamp after idle gap`() {
+    var now = 1_720_693_524_000L
+    val ticker = TestMonotonicTicker()
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { false }, queuedTasks, capturedSegmentIds)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val config = ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000)
+    replay.onConfigurationChanged(config)
+    replay.onConfigurationChanged(config.copy(recordingWidth = 200, recordingHeight = 100))
+
+    now += 20_000L
+    ticker.advance(20_000L, TimeUnit.MILLISECONDS)
+    replay.captureReplay(false)
+
+    // 1s after conversion is still inside the first session segment; rewinding segmentTimestamp to
+    // the buffered segment would emit a premature catch-up segment here.
+    now += 1_000L
+    ticker.advance(1_000L, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+    assertThat(capturedSegmentIds).containsExactly(0)
+
+    val remaining = fixture.options.sessionReplay.sessionSegmentDuration - 1_000L
+    now += remaining
+    ticker.advance(remaining, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
+  }
+
+  @Test
+  fun `buffered-only captureReplay keeps converted segmentTimestamp across backward wall-clock jump`() {
+    val initialNow = 1_720_693_524_000L
+    var now = initialNow
+    val ticker = TestMonotonicTicker()
+    val queuedTasks = ArrayDeque<Runnable>()
+    val capturedSegmentIds = mutableListOf<Int>()
+    var createCalls = 0
+    whenever(
+        fixture.replayCache.createVideoOf(
+          anyLong(),
+          anyLong(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          anyInt(),
+          any(),
+        ),
+      )
+      .thenAnswer {
+        if (++createCalls == 2) null else GeneratedVideo(File("0.mp4"), 5, VIDEO_DURATION)
+      }
+    val replay =
+      createQueuedBufferReplay({ now }, ticker, { false }, queuedTasks, capturedSegmentIds)
+    // Pre-jump frame stays on the old timeline until followJump buffers it.
+    whenever(fixture.replayCache.firstFrameTimestamp()).thenReturn(initialNow - VIDEO_DURATION)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    replay.onConfigurationChanged(ScreenshotRecorderConfig(100, 200, 1f, 1f, 1, 20_000))
+
+    now -= 600_000L
+    replay.onScreenshotRecorded(mock())
+    replay.captureReplay(false)
+
+    now += fixture.options.sessionReplay.sessionSegmentDuration
+    ticker.advance(fixture.options.sessionReplay.sessionSegmentDuration, TimeUnit.MILLISECONDS)
+    replay.onScreenshotRecorded(mock())
+
+    assertThat(capturedSegmentIds).containsExactly(0, 1).inOrder()
   }
 
   @Test
@@ -1976,11 +2317,189 @@ class ReplayIntegrationTest {
     assertTrue(replay.persistingExecutor.isShutdown)
   }
 
+  @Test
+  fun `records with the recorder set with setRecorder`() {
+    val recorder = mock<Recorder>()
+    val replay = fixture.getSut(context)
+    replay.setRecorder(recorder)
+
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    verify(recorder).start()
+  }
+
+  @Test
+  fun `setRecorder after register keeps the registered recorder`() {
+    val registered = mock<Recorder>()
+    val late = mock<Recorder>()
+    val replay = fixture.getSut(context)
+    replay.setRecorder(registered)
+    replay.register(fixture.scopes, fixture.options)
+
+    replay.setRecorder(late)
+    replay.start()
+
+    verify(registered).start()
+    verify(late, never()).start()
+  }
+
+  @Test
+  fun `sizes the recorder set with setRecorder from the app's window on each start`() {
+    val recorder = mock<Recorder>()
+    val replay =
+      fixture.getSut(context, replayCaptureStrategyProvider = { mock<CaptureStrategy>() })
+    replay.setRecorder(recorder)
+    replay.register(fixture.scopes, fixture.options)
+    val root = buildActivity(Activity::class.java).setup().get().window.decorView
+    val config =
+      ScreenshotRecorderConfig.fromSize(
+        context,
+        fixture.options.sessionReplay,
+        root.width,
+        root.height,
+      )
+
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+    replay.stop()
+    replay.start()
+    replay.rootViewsSpy.listeners.forEach { it.onRootViewsChanged(root, true) }
+
+    verify(recorder, times(2)).onConfigurationChanged(config)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `pixel frames are stored as frames of their size`() {
+    val frames = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      val bitmap = it.arguments[0] as Bitmap
+      frames += bitmap.copy(bitmap.config!!, false)
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    fixture.scopes.configureScope { it.screen = "MainActivity" }
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    // Red and blue equal in both colours: Robolectric's native bitmaps use the host's byte order.
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    val callback: ScreenshotRecorderCallback = replay
+    callback.onScreenshotRecorded(green + white, 2, 1)
+    callback.onScreenshotRecorded(white + green, 1, 2)
+
+    verify(fixture.replayCache, times(2))
+      .addFrame(any<Bitmap>(), eq(1720693523997), eq("MainActivity"))
+    assertThat(frames.map { it.width to it.height }).containsExactly(2 to 1, 1 to 2).inOrder()
+    assertThat(frames[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(frames[0].getPixel(1, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(frames[1].getPixel(0, 1)).isEqualTo(Color.GREEN)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `pixel frames of the same size reuse one bitmap`() {
+    val stored = mutableListOf<Bitmap>()
+    val copies = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      val bitmap = it.arguments[0] as Bitmap
+      stored += bitmap
+      copies += bitmap.copy(bitmap.config!!, false)
+    }
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            ((it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit)).invoke(
+              fixture.replayCache,
+              1720693523997,
+            )
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+
+    val green = byteArrayOf(0, -1, 0, -1)
+    val white = byteArrayOf(-1, -1, -1, -1)
+    replay.onScreenshotRecorded(green + white, 2, 1)
+    replay.onScreenshotRecorded(white + green, 2, 1)
+
+    assertThat(stored).hasSize(2)
+    assertThat(stored[1]).isSameInstanceAs(stored[0])
+    assertThat(stored[1].isRecycled).isFalse()
+    assertThat(copies[0].getPixel(0, 0)).isEqualTo(Color.GREEN)
+    assertThat(copies[1].getPixel(0, 0)).isEqualTo(Color.WHITE)
+    assertThat(copies[1].getPixel(1, 0)).isEqualTo(Color.GREEN)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `stop releases the pixel frames' bitmap after the queued frames`() {
+    val stored = mutableListOf<Bitmap>()
+    whenever(fixture.replayCache.addFrame(any<Bitmap>(), any(), anyOrNull())).doAnswer {
+      stored += it.arguments[0] as Bitmap
+    }
+    lateinit var replay: ReplayIntegration
+    val captureStrategy =
+      mock<CaptureStrategy> {
+        doAnswer {
+            val store = it.arguments[1] as ReplayCache.(frameTimestamp: Long) -> Unit
+            replay.replayExecutor.submit { store(fixture.replayCache, 1720693523997) }
+          }
+          .whenever(mock)
+          .onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+      }
+    replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+    replay.start()
+    val executorHeld = CountDownLatch(1)
+    replay.replayExecutor.submit { executorHeld.await(10, TimeUnit.SECONDS) }
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+
+    replay.stop()
+    executorHeld.countDown()
+    replay.replayExecutor.submit {}!!.get(10, TimeUnit.SECONDS)
+
+    assertThat(stored).hasSize(1)
+    assertThat(stored[0].isRecycled).isTrue()
+  }
+
+  @Test
+  fun `pixel frames are dropped while stopped or paused, or of the wrong size`() {
+    val captureStrategy = mock<CaptureStrategy>()
+    val replay = fixture.getSut(context, replayCaptureStrategyProvider = { captureStrategy })
+    replay.register(fixture.scopes, fixture.options)
+
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+    replay.start()
+    replay.onScreenshotRecorded(ByteArray(4), 2, 1)
+    replay.onScreenshotRecorded(ByteArray(0), 0, 0)
+    replay.pause()
+    replay.onScreenshotRecorded(ByteArray(8), 2, 1)
+
+    verify(captureStrategy, never()).onScreenshotRecorded(anyOrNull<Bitmap>(), any())
+  }
+
   private fun getSessionCaptureStrategy(options: SentryOptions): SessionCaptureStrategy =
     SessionCaptureStrategy(
       options,
       null,
-      CurrentDateProvider.getInstance(),
+      SystemEpochClock.getInstance(),
       options.monotonicTicker,
       executor =
         mock {

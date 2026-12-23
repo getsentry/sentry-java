@@ -47,12 +47,12 @@ internal class PersistableLinkedList(
     if (options.threadChecker.isMainThread) {
       persistingExecutor.submit {
         val stringWriter = StringWriter()
-        options.serializer.serialize(recording, BufferedWriter(stringWriter))
+        options.getSerializer().serialize(recording, BufferedWriter(stringWriter))
         cache.persistSegmentValues(propertyName, stringWriter.toString())
       }
     } else {
       val stringWriter = StringWriter()
-      options.serializer.serialize(recording, BufferedWriter(stringWriter))
+      options.getSerializer().serialize(recording, BufferedWriter(stringWriter))
       cache.persistSegmentValues(propertyName, stringWriter.toString())
     }
   }
