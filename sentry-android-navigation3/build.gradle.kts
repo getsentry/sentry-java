@@ -137,12 +137,13 @@ tasks.withType<Detekt>().configureEach {
 tasks.withType<Test>().configureEach {
   // With -Pnav3.updateGoldens or -Pnav3.updateGoldens=true, NavStatePublishingGoldenTest writes
   // its transcripts to the golden files instead of checking them.
-  systemProperty(
-    "nav3.updateGoldens",
+  val updateGoldens =
     providers
       .gradleProperty("nav3.updateGoldens")
       .map { it.isEmpty() || it.toBoolean() }
       .getOrElse(false)
-      .toString(),
-  )
+  systemProperty("nav3.updateGoldens", updateGoldens.toString())
+  if (updateGoldens) {
+    doNotTrackState("Writes the golden files, which aren't declared as outputs")
+  }
 }
