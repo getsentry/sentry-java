@@ -87,6 +87,46 @@ class NavEffectOwnerTest {
   }
 
   @Test
+  fun `isHostActivity - is true for an owner that is the activity`() {
+    val owner = NavEffectOwner(profileActivity, profileActivity)
+
+    assertThat(owner.isHostActivity).isTrue()
+  }
+
+  @Test
+  fun `isHostActivity - is true for an owner whose LifecycleOwner shares the activity's lifecycle`() {
+    val lifecycleOwner =
+      object : LifecycleOwner {
+        override val lifecycle: Lifecycle = profileActivity.lifecycle
+      }
+
+    val owner = NavEffectOwner(lifecycleOwner, profileActivity)
+
+    assertThat(owner.isHostActivity).isTrue()
+  }
+
+  @Test
+  fun `isHostActivity - is false for an owner that isn't the activity`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity)
+
+    assertThat(owner.isHostActivity).isFalse()
+  }
+
+  @Test
+  fun `isHostActivity - is false if the activity isn't a LifecycleOwner`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, hostActivity = Activity())
+
+    assertThat(owner.isHostActivity).isFalse()
+  }
+
+  @Test
+  fun `isHostActivity - is false if the activity is unknown`() {
+    val owner = NavEffectOwner(profileActivity, hostActivity = null)
+
+    assertThat(owner.isHostActivity).isFalse()
+  }
+
+  @Test
   fun `isInDialogWindowOf() - returns false for a view in the activity's own window`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val view = View(activity)

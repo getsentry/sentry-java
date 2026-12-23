@@ -75,7 +75,10 @@ internal class NavLeaseCoordinator(
    */
   private val activityWatcher =
     NavActivityWatcher(
-      onActivityCreatedOrResumed = ::onActivityCreatedOrResumed,
+      onActivityCreated = { onActivityCreatedOrResumed(it, event = "created") },
+      onActivityResumed = { onActivityCreatedOrResumed(it, event = "resumed") },
+      onActivityPaused = {},
+      onActivityDestroying = {},
       onActivityDestroyed = ::onAnyActivityDestroyed,
       apiLevel = apiLevel,
     )
@@ -468,10 +471,13 @@ internal class NavLeaseCoordinator(
     it.canReceiveLease && it.isActivityNavRoot(activity)
   }
 
-  /** Withdraws the lease when [activity] appears to cover a non-resumed nav root. */
+  /**
+   * Withdraws the lease when [activity] appears to cover a non-resumed nav root. Traces [event] as
+   * what happened to [activity].
+   */
   private fun onActivityCreatedOrResumed(
     activity: Activity,
-    event: NavActivityWatcher.ActivityEvent,
+    event: String,
   ) {
     // Assume the created or resumed `activity` is covering the current leaseholder if i) the
     // leaseholder itself isn't resumed, ii) `activity` isn't the leaseholder's host Activity, and
@@ -485,7 +491,7 @@ internal class NavLeaseCoordinator(
       return
     }
 
-    holder.trace { "${activity.debugName} ${event.description}" }
+    holder.trace { "${activity.debugName} $event" }
     if (isActivityNavRoot(activity)) {
       holder.trace {
         "  lease kept: ${holder.label} (${activity.debugName} hosts a nav root, which takes the " +
