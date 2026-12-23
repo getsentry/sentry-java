@@ -20,6 +20,14 @@ plugins {
   id("io.sentry.dependency-matrix")
 }
 
+// The oldest versions this module supports, which it must compile against. The Compose compiler
+// emits calls into the Compose runtime it compiles against, so compiling against a newer version
+// makes our composables crash with a NoSuchMethodError in apps that use an older one.
+val composeFloor = dependencyMatrix.oldestVersion("sentry-compose-ui-versions.json")
+// These must match the pins of the oldest version in gradle/sentry-compose-ui-versions.json.
+val material3Floor = "1.2.1"
+val navigationFloor = "2.7.7"
+
 kotlin {
   explicitApi()
 
@@ -61,13 +69,19 @@ kotlin {
         api(projects.sentry)
         api(projects.sentryAndroidNavigation)
 
-        compileOnly(libs.androidx.compose.material3)
-        compileOnly(libs.androidx.navigation.compose)
+        compileOnly("androidx.compose.foundation:foundation") { version { strictly(composeFloor) } }
+        compileOnly("androidx.compose.runtime:runtime") { version { strictly(composeFloor) } }
+        compileOnly("androidx.compose.ui:ui") { version { strictly(composeFloor) } }
+        compileOnly("androidx.compose.material3:material3") { version { strictly(material3Floor) } }
+        compileOnly("androidx.navigation:navigation-compose") {
+          version { strictly(navigationFloor) }
+        }
         implementation(libs.androidx.lifecycle.common.java8)
       }
     }
     getByName("androidUnitTest") {
       dependencies {
+        implementation(libs.androidx.compose.material3)
         implementation(libs.androidx.compose.ui.test.junit4)
         implementation(libs.androidx.navigation.compose)
         implementation(libs.androidx.test.ext.junit)
@@ -143,7 +157,7 @@ dependencyMatrix {
         "androidx.compose.animation",
         "androidx.compose.runtime",
       ),
-    versionsFile = "compose-ui-versions.json",
+    versionsFile = "sentry-compose-ui-versions.json",
   )
 }
 

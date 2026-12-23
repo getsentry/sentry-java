@@ -37,7 +37,7 @@ jobs:
           - name: Replay Coil 3
             module: sentry-android-replay
             task: coil3Test
-          # Runs every version in gradle/compose-ui-versions.json
+          # Runs every version in gradle/sentry-compose-ui-versions.json
           - name: sentry-compose Compose UI
             module: sentry-compose
             task: composeUiTest
