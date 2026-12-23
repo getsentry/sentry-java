@@ -13,15 +13,19 @@ import org.jetbrains.annotations.Nullable;
 public final class AnrCulpritIdentifier {
 
   // common Java and Android packages who are less relevant for being the actual culprit
-  private static final List<String> systemAndFrameworkPackages = new ArrayList<>(11);
+  private static final List<String> systemAndFrameworkPackages = new ArrayList<>(15);
 
   static {
     systemAndFrameworkPackages.add("java.lang");
     systemAndFrameworkPackages.add("java.util");
+    systemAndFrameworkPackages.add("java.nio");
+    systemAndFrameworkPackages.add("dalvik.");
+    systemAndFrameworkPackages.add("libcore.");
 
     systemAndFrameworkPackages.add("android.app");
-    systemAndFrameworkPackages.add("android.os.Handler");
-    systemAndFrameworkPackages.add("android.os.Looper");
+    systemAndFrameworkPackages.add("android.graphics");
+    systemAndFrameworkPackages.add("android.os.");
+    systemAndFrameworkPackages.add("android.text");
     systemAndFrameworkPackages.add("android.view");
     systemAndFrameworkPackages.add("android.widget");
     systemAndFrameworkPackages.add("com.android.internal");

@@ -194,6 +194,22 @@ class AnrCulpritIdentifierTest {
   }
 
   @Test
+  fun `isSystemFrame returns true for android graphics, text and os packages`() {
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("android.graphics.HardwareRenderer"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("android.graphics.text.LineBreaker"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("android.text.StaticLayout"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("android.os.MessageQueue"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("android.os.Binder"))
+  }
+
+  @Test
+  fun `isSystemFrame returns true for runtime packages`() {
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("java.nio.Buffer"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("dalvik.system.VMStack"))
+    assertEquals(true, AnrCulpritIdentifier.isSystemFrame("libcore.io.Linux"))
+  }
+
+  @Test
   fun `isSystemFrame returns true for internal android packages`() {
     assertEquals(true, AnrCulpritIdentifier.isSystemFrame("com.android.internal.os.ZygoteInit"))
     assertEquals(true, AnrCulpritIdentifier.isSystemFrame("com.google.android.gms.common.api.Api"))
