@@ -66,8 +66,13 @@ internal class MaskRenderer : Closeable {
             }
             is TextViewHierarchyNode -> {
               val textColor = node.layout?.dominantTextColor ?: node.dominantColor ?: Color.BLACK
-              node.layout.getVisibleRects(node.visibleRect, node.paddingLeft, node.paddingTop) to
-                textColor
+              node.layout.getVisibleRects(
+                node.visibleRect,
+                node.layoutLeft,
+                node.layoutTop,
+                node.layoutScaleX,
+                node.layoutScaleY,
+              ) to textColor
             }
             else -> {
               listOf(node.visibleRect) to Color.BLACK

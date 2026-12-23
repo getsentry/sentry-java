@@ -26,6 +26,7 @@ import io.sentry.android.replay.util.SentryReplayDebug
 import io.sentry.android.replay.util.boundsInWindow
 import io.sentry.android.replay.util.findTextColor
 import io.sentry.android.replay.util.isMaskableImage
+import io.sentry.android.replay.util.originAndScaleInWindow
 import io.sentry.android.replay.util.toOpaque
 import io.sentry.android.replay.util.toRect
 import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.GenericViewHierarchyNode
@@ -205,14 +206,25 @@ internal object ComposeViewHierarchyNode {
         // TODO: support editable text (currently there's a way to get @Composable's padding only
         // via reflection, and we can't reliably mask input fields based on TextLayout, so we mask
         // the whole view instead)
+        // a rotated text has no per-line rects in the window, so it's masked as a whole
+        val originAndScale =
+          if (textLayoutResult != null && !isEditable && isLaidOut) {
+            node.coordinates.originAndScaleInWindow(_rootCoordinates?.get())
+          } else {
+            null
+          }
         TextViewHierarchyNode(
           layout =
-            if (textLayoutResult != null && !isEditable && isLaidOut) {
+            if (textLayoutResult != null && originAndScale != null) {
               ComposeTextLayout(textLayoutResult)
             } else {
               null
             },
           dominantColor = textColor?.toArgb()?.toOpaque(),
+          layoutLeft = originAndScale?.first?.x ?: 0f,
+          layoutTop = originAndScale?.first?.y ?: 0f,
+          layoutScaleX = originAndScale?.second?.x ?: 1f,
+          layoutScaleY = originAndScale?.second?.y ?: 1f,
           x = visibleRect.left,
           y = visibleRect.top,
           width = node.width,
