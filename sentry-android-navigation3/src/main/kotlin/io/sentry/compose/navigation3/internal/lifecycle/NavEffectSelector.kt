@@ -15,7 +15,7 @@ internal class NavEffectSelector(
   /**
    * Logs each [NavEvent] handled by this selector and the nav effect selected after each event.
    *
-   * **Rules of use**
+   * **Usage**
    *
    * The selector must write one "event line" to the [NavDecisionLog] for every [NavEvent] it
    * [handles][handle], including an event that doesn't change the selection. Otherwise, different
