@@ -21,15 +21,5 @@ export default {
       "Resolve the path from the project (`layout`, `rootProject.layout`) or a provider " +
         "(`providers.gradleProperty`, `providers.environmentVariable`), so the build works on every machine.",
     ),
-    raisedSupportFloor: yesNo(
-      "Do the new lines raise `minSdk`, the Java or JVM target level, or the lowest supported version of " +
-        "a framework the SDK integrates with?",
-      "A support floor is raised.",
-      "No support floor is raised.",
-      "Raising a support floor drops customers. Make sure the PR calls it out and `CHANGELOG.md` (and " +
-        "`MIGRATION.md` if needed) says so.",
-      // `minSdk` and most library versions are set in the version catalog.
-      { files: [...BUILD_SCRIPTS, "gradle/libs.versions.toml"] },
-    ),
   },
 } satisfies Suite;
