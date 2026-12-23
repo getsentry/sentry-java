@@ -1,4 +1,5 @@
 # A DialogFragment with a nav effect shows over a Fragment that stays resumed, then is dismissed.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

@@ -1,4 +1,5 @@
 # On API 29+, two Activities with nav effects share a split screen, where both are resumed (multi-resume). An Activity without a nav effect opens over the one whose nav effect isn't published, then closes. The published one stays resumed and navigates meanwhile. Multi-resume with a nav effect in each resumed Activity is an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises. Below API 29, Android resumes one Activity at a time unless the device and the app opt in to multi-resume, so a device below API 29 isn't expected to produce this event order. No device below API 29 has been checked for it.
+# Device check: none. The device check script has no multi-resume flow, because multi-resume with a nav effect in each resumed Activity is an unsupported setup. The steps follow a decision log recorded on API 37.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates DetailActivity

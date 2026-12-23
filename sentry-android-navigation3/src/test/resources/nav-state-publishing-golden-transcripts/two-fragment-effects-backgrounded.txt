@@ -1,4 +1,5 @@
 # An Activity shows two Fragments with nav effects side by side, and goes to the background and back. The Activity pauses before its Fragments, which pause in the order they were added. Two Fragments with nav effects that the user can interact with at once are an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises.
+# Device check: none. The device check app shows no two Fragments with nav effects side by side, because that is an unsupported setup.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

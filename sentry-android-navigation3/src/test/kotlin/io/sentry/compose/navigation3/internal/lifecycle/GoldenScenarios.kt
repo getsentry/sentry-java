@@ -11,12 +11,27 @@ private const val UNSUPPORTED_MULTI_RESUME_SETUP =
     "multi-resume, so a device below API 29 isn't expected to produce this event order. No " +
     "device below API 29 has been checked for it."
 
+private val NOT_CHECKED_IN_MULTI_RESUME =
+  DeviceCheck.NotChecked(
+    "The device check script has no multi-resume flow, because multi-resume with a nav effect in " +
+      "each resumed Activity is an unsupported setup. The steps follow a decision log recorded " +
+      "on API 37.",
+  )
+
+private val NOT_CHECKED_WITHOUT_A_SCOPE =
+  DeviceCheck.NotChecked(
+    "The device check app can't withhold the scope without closing the SDK, which also stops " +
+      "the decision log from reaching logcat. Apart from the scope, the scenario's steps are " +
+      "those of activity-over-activity, which has a recorded device check.",
+  )
+
 // A single Activity
 
 private val singleActivity =
   GoldenScenario(
     "single-activity",
     "One Activity with a nav effect launches, navigates, and goes to the background and back.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -34,6 +49,7 @@ private val activityRecreated =
   GoldenScenario(
     "activity-recreated",
     "An Activity with a nav effect is destroyed and recreated, e.g., on a configuration change.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -58,6 +74,7 @@ private val activityOverActivity =
   GoldenScenario(
     "activity-over-activity",
     "An Activity with a nav effect opens over another, then the user goes back to the first.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -85,6 +102,7 @@ private val translucentActivityOverActivity =
     "translucent-activity-over-activity",
     "A translucent Activity with a nav effect opens over another, which pauses but never " +
       "stops, then closes.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -111,6 +129,7 @@ private val incomingActivityLeavesBeforeOutgoingStops =
     "A translucent Activity with a nav effect opens over another, which pauses but never stops. " +
       "The incoming Activity's nav effect is published, then leaves the composition. " +
       "Nothing is published until the outgoing Activity resumes.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -138,6 +157,7 @@ private val predictiveBackBetweenActivities =
     "The user starts a back gesture from an Activity with a nav effect to another. The gesture " +
       "starts the Activity beneath without resuming it. The user cancels the gesture, which " +
       "stops the Activity beneath again, then goes back.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -168,6 +188,7 @@ private val activityWithoutNavEffectOverActivity =
     "activity-without-nav-effect-over-activity",
     "An Activity without a nav effect opens over one with a nav effect, then closes, which lets the " +
       "nav effect beneath retry a blocked nav transaction.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -194,6 +215,7 @@ private val backToActivityWithoutNavEffect =
     "back-to-activity-without-nav-effect",
     "An Activity with a nav effect opens over one without, then the user goes back. The " +
       "Activity beneath resumes, which unpublishes the nav effect of the paused one.",
+    DeviceCheck.Recorded,
   ) {
     val settings = activity(SettingsActivity::class)
     settings.create()
@@ -222,6 +244,7 @@ private val fragmentReplaced =
     "fragment-replaced",
     "A Fragment with a nav effect replaces another in the same Activity, then is popped. The " +
       "replaced Fragment's view is destroyed, so popping back creates a new one.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -259,6 +282,7 @@ private val fragmentHostRecreated =
       "configuration change. The Activity is destroyed before its Fragment, so below API 29 " +
       "the nav state pipeline hears of the Activity's destruction while the Fragment's nav " +
       "effect is still published.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -292,6 +316,7 @@ private val viewPagerPagesWithNavEffects =
     "view-pager-pages-with-nav-effects",
     "ViewPager2 shows the first of three pages with nav effects and preloads the second. The " +
       "user swipes to the second page, which preloads the third, and back.",
+    DeviceCheck.Recorded,
   ) {
     val pager = activity(PagerActivity::class)
     pager.create()
@@ -324,6 +349,7 @@ private val viewPagerPageWithoutNavEffect =
     "view-pager-page-without-nav-effect",
     "ViewPager2 shows a page with a nav effect next to one without. The user swipes to the page " +
       "without and back.",
+    DeviceCheck.Recorded,
   ) {
     val pager = activity(PagerActivity::class)
     pager.create()
@@ -353,6 +379,7 @@ private val dialogFragmentOverFragment =
     "dialog-fragment-over-fragment",
     "A DialogFragment with a nav effect shows over a Fragment that stays resumed, then is " +
       "dismissed.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -381,6 +408,7 @@ private val dialogFragmentShownAtLaunch =
     "An Activity opens showing a DialogFragment with a nav effect over a Fragment with one. The " +
       "dialog's window composes first, then the Fragment beneath, and the user dismisses the " +
       "dialog.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -409,6 +437,7 @@ private val dialogFragmentRestoredAfterRecreation =
       "their Activity is recreated, e.g., on a configuration change. Both are restored " +
       "together, and the dialog's window composes first. The DialogFragment's nav effect stays " +
       "published as the Fragment beneath composes.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -457,6 +486,7 @@ private val dialogFragmentRestoredInPreservedWindow =
       "screen. Android reuses the Activity's window, so the Fragment beneath composes as soon " +
       "as its view is created, before the Activity resumes. The dialog's new window composes " +
       "once the dialog has resumed.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -508,6 +538,7 @@ private val hiddenFragmentRestoredInPreservedWindow =
       "setMaxLifecycle(). Android reuses the Activity's window, so both Fragments compose " +
       "as soon as their views are created, before the Activity resumes, and the hidden one " +
       "composes last. The visible Fragment's nav effect is published again once it resumes.",
+    DeviceCheck.Recorded,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -552,6 +583,7 @@ private val noScopeWhileActivityOpens =
     "no-scope-while-activity-opens",
     "The SDK provides no scope (e.g., it's closed) while an Activity with a nav effect opens over " +
       "another, then provides one again before the user goes back.",
+    NOT_CHECKED_WITHOUT_A_SCOPE,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -582,6 +614,7 @@ private val scopeReturnsAsOutgoingActivityStops =
     "The user goes back from an Activity with a nav effect to another while the SDK briefly " +
       "provides no scope, so the returning nav effect isn't published when it resumes. The " +
       "scope is back when the outgoing Activity stops, which publishes the returning nav effect.",
+    NOT_CHECKED_WITHOUT_A_SCOPE,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -617,6 +650,10 @@ private val twoFragmentEffectsBackgrounded =
       "Two Fragments with nav effects that the user can interact with at once are an unsupported " +
       "setup, so the transcript records what the policy does there, not behavior that the SDK " +
       "promises.",
+    DeviceCheck.NotChecked(
+      "The device check app shows no two Fragments with nav effects side by side, because that " +
+        "is an unsupported setup.",
+    ),
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -656,6 +693,7 @@ private val activityOpensInOtherPane =
       "Activity's content composes. Then the first Activity pauses, e.g., as Android recreates " +
       "it in its new size. " +
       UNSUPPORTED_MULTI_RESUME_SETUP,
+    NOT_CHECKED_IN_MULTI_RESUME,
   ) {
     val home = activity(HomeActivity::class)
     home.create()
@@ -681,6 +719,7 @@ private val activityWithoutNavEffectOpensInOtherPane =
       "(multi-resume). An Activity without a nav effect opens over the one whose nav effect isn't " +
       "published, then closes. The published one stays resumed and navigates meanwhile. " +
       UNSUPPORTED_MULTI_RESUME_SETUP,
+    NOT_CHECKED_IN_MULTI_RESUME,
   ) {
     val detail = activity(DetailActivity::class)
     detail.create()

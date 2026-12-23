@@ -1,4 +1,5 @@
 # The SDK provides no scope (e.g., it's closed) while an Activity with a nav effect opens over another, then provides one again before the user goes back.
+# Device check: none. The device check app can't withhold the scope without closing the SDK, which also stops the decision log from reaching logcat. Apart from the scope, the scenario's steps are those of activity-over-activity, which has a recorded device check.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
