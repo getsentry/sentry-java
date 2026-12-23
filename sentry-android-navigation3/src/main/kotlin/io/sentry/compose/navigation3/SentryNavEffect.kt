@@ -77,7 +77,11 @@ import org.jetbrains.annotations.ApiStatus
  * @param backStackEntryMapper Maps each entry of the [backStack] to a name and optional arguments
  *   for display in Sentry. See the [BackStackEntryMapper] KDoc for best practices and built-in
  *   mappers.
- * @param options The kinds of navigation info this effect should record.
+ * @param options The kinds of navigation info this effect should record. If they change, the
+ *   current screen isn't recorded again, and the new options apply from the next navigation on.
+ *   There are two exceptions. A change to how the back stack is captured applies to later events at
+ *   once, but not to the running navigation transaction. Disabling navigation transactions finishes
+ *   the running one.
  */
 @ApiStatus.Experimental
 @Composable

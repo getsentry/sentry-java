@@ -13,6 +13,7 @@
 
 - Nav3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath ([#6952](https://github.com/getsentry/sentry-java/pull/6952))
 - Nav3: When an Activity or Fragment calls several `SentryNavEffect`s, only the one that entered the composition last now records navigation. Previously, each of them did. A `SentryNavEffect` in a Compose `Dialog` still records alongside one in the content beneath the `Dialog` ([#TBD](https://github.com/getsentry/sentry-java/pull/TBD))
+- Nav3: Changing the `options` of a `SentryNavEffect` no longer records the current screen again. Previously, it added a second breadcrumb for the screen and restarted its navigation transaction ([#TBD](https://github.com/getsentry/sentry-java/pull/TBD))
 
 ### Fixes
 

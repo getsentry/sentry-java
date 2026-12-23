@@ -66,10 +66,6 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * 3. When the nav effect leaves the composition, call [BackStackConnection.dispose].
  *
- * If a nav effect must start over while it's in the composition, call
- * [BackStackConnection.dispose], then [BackStackConnection.reconnect] rather than [connect].
- * Otherwise, the nav effect would count as the newest one.
- *
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the main thread.
@@ -88,10 +84,8 @@ internal class BackStackInputRouter(
   private val decisionLog: NavDecisionLog = DefaultNavDecisionLog(),
 ) {
 
-  /** The connections that haven't been disposed, sorted by [Connection.place]. */
+  /** The connections that haven't been disposed, in the order in which they were made. */
   private val connections = mutableListOf<Connection>()
-
-  private var nextPlace = 0
 
   private val recordings = mutableMapOf<RecordingKey, Recording>()
 
@@ -99,12 +93,9 @@ internal class BackStackInputRouter(
    * Connects [input], which may be chosen or passed over from now on, until the returned connection
    * is disposed.
    */
-  fun connect(input: BackStackInput): BackStackConnection = connect(input, place = nextPlace++)
-
-  private fun connect(input: BackStackInput, place: Int): BackStackConnection {
-    val connection = Connection(input, place)
+  fun connect(input: BackStackInput): BackStackConnection {
+    val connection = Connection(input)
     connections += connection
-    connections.sortBy { it.place }
     route()
 
     if (!connection.isRecorded) {
@@ -164,7 +155,7 @@ internal class BackStackInputRouter(
     }
   }
 
-  private inner class Connection(val input: BackStackInput, val place: Int) : BackStackConnection {
+  private inner class Connection(val input: BackStackInput) : BackStackConnection {
 
     /** Kept while the input isn't recorded too, so that a handover can continue from it. */
     var latestSnapshot: BackStackSnapshot<*>? = null
@@ -186,11 +177,6 @@ internal class BackStackInputRouter(
         route()
       }
     }
-
-    override fun reconnect(input: BackStackInput): BackStackConnection {
-      dispose()
-      return connect(input, place)
-    }
   }
 
   /** An [observer], and the connection whose snapshots it's receiving. */
@@ -201,7 +187,7 @@ internal class BackStackInputRouter(
 internal interface BackStackConnection {
 
   /**
-   * Reports the back stack's new state.
+   * Reports a change to the back stack, or to the options that apply to it.
    *
    * Callers must not report the same state twice in a row, as doing so may duplicate Sentry data.
    */
@@ -209,15 +195,6 @@ internal interface BackStackConnection {
 
   /** Disconnects the input. Repeated calls no-op. */
   fun dispose()
-
-  /**
-   * Replaces this connection with a new one for [input], and disposes this one if it hasn't been
-   * disposed.
-   *
-   * The new connection takes this one's place in the order that decides which input is the newest.
-   * It starts without a snapshot, so the caller must report the back stack's state to it.
-   */
-  fun reconnect(input: BackStackInput): BackStackConnection
 }
 
 /**

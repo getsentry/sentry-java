@@ -48,7 +48,10 @@ internal fun <T : Any> BackStackInputEffect(
   // replaces the connector. The context's identity can change more often (e.g., if the host app
   // provides a new ContextThemeWrapper on every recomposition), and reconnecting for those changes
   // would needlessly finish the nav transaction.
-  DisposableEffect(connector, options) {
+  //
+  // Don't key on options either. Reconnecting for new options would let an older nav effect of the
+  // same owner take over for a moment, and would make this one the newest.
+  DisposableEffect(connector) {
     // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
     // returned by createConfigurationContext(). The view keeps the context it was created with,
     // which normally belongs to the Activity that displays the view.
@@ -77,18 +80,13 @@ internal fun <T : Any> BackStackInputEffect(
   }
 }
 
-/**
- * Lets the effect that connects an input share the connection with the one that updates it.
- *
- * An input that's connected again after [disconnect], e.g., because the nav effect's options have
- * changed, doesn't become the newest one.
- */
+/** Lets the effect that connects an input share the connection with the one that updates it. */
 private class InputConnector(private val router: BackStackInputRouter) {
 
   private var connection: BackStackConnection? = null
 
   fun connect(input: BackStackInput) {
-    connection = connection?.reconnect(input) ?: router.connect(input)
+    connection = router.connect(input)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
@@ -97,5 +95,6 @@ private class InputConnector(private val router: BackStackInputRouter) {
 
   fun disconnect() {
     connection?.dispose()
+    connection = null
   }
 }

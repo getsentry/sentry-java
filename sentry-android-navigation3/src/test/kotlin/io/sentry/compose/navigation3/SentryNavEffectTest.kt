@@ -818,7 +818,7 @@ class SentryNavEffectTest {
   }
 
   @Test
-  fun `changing options applies the new observer configuration`() {
+  fun `changing options doesn't record the current screen again, but updates the captured back stack at once`() {
     val fixture = Fixture()
     val backStack = mutableStateListOf<Any>(HomeRoute())
     val options = mutableStateOf(SentryNavOptions { captureBackStack = true })
@@ -826,26 +826,57 @@ class SentryNavEffectTest {
     composeRule.setContent {
       SentryNavEffect(
         backStack = backStack,
-        options = options.value,
         backStackEntryMapper = defaultEntryMapper,
+        options = options.value,
+        scopes = fixture.scopes,
+        router = fixture.router,
+      )
+    }
+    composeRule.waitForIdle()
+    val backStackBefore = fixture.scope.navigationBackStack()
+
+    composeRule.runOnIdle { options.value = SentryNavOptions { captureBackStack = false } }
+    composeRule.waitForIdle()
+
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/HomeRoute")
+    assertThat(fixture.transactions.map { it.name }).containsExactly("/HomeRoute")
+    assertThat(fixture.transactions.single().isFinished).isFalse()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.single())
+    assertThat(fixture.scope.screen).isEqualTo("/HomeRoute")
+
+    assertThat(backStackBefore).containsExactly(mapOf("entry" to "/HomeRoute"))
+    assertThat(fixture.scope.navigationBackStack()).isNull()
+  }
+
+  @Test
+  fun `changed options apply to the next navigation`() {
+    val fixture = Fixture()
+    val backStack = mutableStateListOf<Any>(HomeRoute())
+    val options = mutableStateOf(SentryNavOptions { enableNavigationBreadcrumbs = false })
+
+    composeRule.setContent {
+      SentryNavEffect(
+        backStack = backStack,
+        backStackEntryMapper = defaultEntryMapper,
+        options = options.value,
         scopes = fixture.scopes,
         router = fixture.router,
       )
     }
     composeRule.waitForIdle()
 
-    val originalTransaction = composeRule.runOnIdle { fixture.transactions.single() }
-
-    composeRule.runOnIdle { options.value = SentryNavOptions { captureBackStack = false } }
+    composeRule.runOnIdle {
+      options.value = SentryNavOptions { enableNavigationBreadcrumbs = true }
+    }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { backStack.add(ProfileRoute("123")) }
     composeRule.waitForIdle()
 
-    assertThat(originalTransaction.isFinished).isTrue()
-    assertThat(fixture.transactions).hasSize(2)
-    assertThat(fixture.transactions.last().name).isEqualTo("/HomeRoute")
-    assertThat(fixture.transactions.last().isFinished).isFalse()
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
-    assertThat(fixture.scope.screen).isEqualTo("/HomeRoute")
-    assertThat(fixture.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/ProfileRoute")
+    assertThat(fixture.breadcrumbs.single().data["from"]).isEqualTo("/HomeRoute")
+    assertThat(fixture.transactions.map { it.name })
+      .containsExactly("/HomeRoute", "/ProfileRoute")
+      .inOrder()
   }
 
   @Test

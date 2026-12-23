@@ -75,7 +75,9 @@ internal class NavRecording {
     backStack: List<Any>,
     mapper: BackStackEntryMapper<Any> = BackStackEntryMapper.SerialName,
     options: SentryNavOptions = SentryNavOptions(),
-  ) = SentryNavEffect(backStack, mapper, options, scopes, router)
+  ) {
+    SentryNavEffect(backStack, mapper, options, scopes, router)
+  }
 
   /** What an auto-instrumented `NavDisplay` calls in place of `rememberDecoratedNavEntries`. */
   @Composable
@@ -101,7 +103,7 @@ internal class NavRecording {
     backStack: List<Any>,
     entryDecorators: List<NavEntryDecorator<Any>> = emptyList(),
     content: @Composable (Any) -> Unit = {},
-  ) =
+  ) {
     NavDisplay(
       entries =
         rememberAutoNavEntries(backStack, entryDecorators) { key ->
@@ -109,11 +111,14 @@ internal class NavRecording {
         },
       onBack = {},
     )
+  }
 }
 
 /** Composes [content] in a subcomposition, i.e., during layout, as a `Scaffold` does. */
 @Composable
-internal fun Subcomposed(content: @Composable () -> Unit) = SubcomposeLayout { constraints ->
-  val placeables = subcompose(Unit, content).map { it.measure(constraints) }
-  layout(constraints.minWidth, constraints.minHeight) { placeables.forEach { it.place(0, 0) } }
+internal fun Subcomposed(content: @Composable () -> Unit) {
+  SubcomposeLayout { constraints ->
+    val placeables = subcompose(Unit, content).map { it.measure(constraints) }
+    layout(constraints.minWidth, constraints.minHeight) { placeables.forEach { it.place(0, 0) } }
+  }
 }
