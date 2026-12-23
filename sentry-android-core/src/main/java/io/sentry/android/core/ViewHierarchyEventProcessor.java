@@ -18,6 +18,7 @@ import io.sentry.android.core.internal.util.AndroidThreadChecker;
 import io.sentry.android.core.internal.util.ClassUtil;
 import io.sentry.android.core.internal.util.Debouncer;
 import io.sentry.internal.eventprocessor.SentryEventProcessor;
+import io.sentry.internal.hints.NonErrored;
 import io.sentry.internal.viewhierarchy.ViewHierarchyExporter;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.protocol.ViewHierarchy;
@@ -69,7 +70,9 @@ public final class ViewHierarchyEventProcessor implements SentryEventProcessor {
 
   @Override
   public @NotNull SentryEvent process(final @NotNull SentryEvent event, final @NotNull Hint hint) {
-    if (!event.isErrored()) {
+    // A non-errored event, such as a non-fatal ANR, does not need a capture of the UI. The capture
+    // runs on the main thread and can cause the next hang.
+    if (!event.isErrored() || HintUtils.hasType(hint, NonErrored.class)) {
       return event;
     }
 
