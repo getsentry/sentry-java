@@ -68,9 +68,9 @@ internal val BackStackInput.recordingKey: RecordingKey
  * Chooses which of the [inputs] to record. The result has at most one input for each
  * [RecordingKey].
  *
- * [inputs] must be in the order in which they were connected. The rules are:
+ * [inputs] must be in the order in which their nav effects entered the composition. The rules are:
  *
- * - The newest manual input for each [RecordingKey] is chosen, i.e., the one connected last.
+ * - The newest manual input for each [RecordingKey] is chosen, i.e., the last one in [inputs].
  *
  * - Auto inputs are passed over if the Activity or Fragment that owns them hosts a manual input. A
  *   manual input in a Compose `Dialog` only affects auto inputs that are in a `Dialog` too, because

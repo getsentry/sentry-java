@@ -232,6 +232,112 @@ class SeveralNavEffectsIntegrationTest {
     assertThat(recording.scope.transaction?.name).isEqualTo("/detail")
   }
 
+  @Test
+  fun `changing the options of the older of two manual nav effects keeps the newer one's record`() {
+    val olderBackStack = mutableStateListOf<Any>(Home)
+    val newerBackStack = mutableStateListOf<Any>(Picker)
+    val olderOptions = mutableStateOf(SentryNavOptions())
+    composeRule.setContent {
+      recording.ManualNavEffect(olderBackStack, options = olderOptions.value)
+      recording.ManualNavEffect(newerBackStack)
+    }
+    composeRule.waitForIdle()
+    val screensBefore = recording.recordedScreens
+    val pickerTransaction = recording.scope.transaction
+
+    composeRule.runOnIdle {
+      olderOptions.value = SentryNavOptions { maxCapturedBackStackEntries = 1 }
+    }
+    composeRule.waitForIdle()
+    val screenAfterChange = recording.scope.screen
+    val transactionAfterChange = recording.scope.transaction
+    composeRule.runOnIdle { olderBackStack += Login }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { newerBackStack += Detail }
+    composeRule.waitForIdle()
+
+    assertThat(screenAfterChange).isEqualTo("/picker")
+    assertThat(pickerTransaction?.name).isEqualTo("/picker")
+    assertThat(transactionAfterChange).isSameInstanceAs(pickerTransaction)
+    assertThat(recording.recordedScreens).isEqualTo(screensBefore + "/detail")
+    assertThat(recording.scope.screen).isEqualTo("/detail")
+  }
+
+  @Test
+  fun `the older of two manual nav effects records with its changed options once the newer one leaves`() {
+    val olderOptions = mutableStateOf(SentryNavOptions())
+    val isNewerShown = mutableStateOf(true)
+    composeRule.setContent {
+      recording.ManualNavEffect(listOf(Home), options = olderOptions.value)
+      if (isNewerShown.value) {
+        recording.ManualNavEffect(listOf(Picker))
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle {
+      olderOptions.value = SentryNavOptions { enableNavigationTransactions = false }
+    }
+    composeRule.waitForIdle()
+    val screenBesideNewer = recording.scope.screen
+    composeRule.runOnIdle { isNewerShown.value = false }
+    composeRule.waitForIdle()
+
+    assertThat(screenBesideNewer).isEqualTo("/picker")
+    assertThat(recording.scope.screen).isEqualTo("/home")
+    assertThat(recording.scope.transaction).isNull()
+  }
+
+  @Test
+  fun `the newer of two manual nav effects still records after its options change`() {
+    val olderBackStack = mutableStateListOf<Any>(Home)
+    val newerBackStack = mutableStateListOf<Any>(Picker)
+    val newerOptions = mutableStateOf(SentryNavOptions())
+    composeRule.setContent {
+      recording.ManualNavEffect(olderBackStack)
+      recording.ManualNavEffect(newerBackStack, options = newerOptions.value)
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle {
+      newerOptions.value = SentryNavOptions { maxCapturedBackStackEntries = 1 }
+    }
+    composeRule.waitForIdle()
+    val screenAfterChange = recording.scope.screen
+    val screensAfterChange = recording.recordedScreens
+    composeRule.runOnIdle { olderBackStack += Login }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { newerBackStack += Detail }
+    composeRule.waitForIdle()
+
+    assertThat(screenAfterChange).isEqualTo("/picker")
+    assertThat(recording.recordedScreens).isEqualTo(screensAfterChange + "/detail")
+  }
+
+  @Test
+  fun `the newer of two manual nav effects still records after the options of both change in one frame`() {
+    val olderBackStack = mutableStateListOf<Any>(Home)
+    val newerBackStack = mutableStateListOf<Any>(Picker)
+    val options = mutableStateOf(SentryNavOptions())
+    composeRule.setContent {
+      recording.ManualNavEffect(olderBackStack, options = options.value)
+      recording.ManualNavEffect(newerBackStack, options = options.value)
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { options.value = SentryNavOptions { maxCapturedBackStackEntries = 1 } }
+    composeRule.waitForIdle()
+    val screenAfterChange = recording.scope.screen
+    val screensAfterChange = recording.recordedScreens
+    composeRule.runOnIdle { olderBackStack += Login }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { newerBackStack += Detail }
+    composeRule.waitForIdle()
+
+    assertThat(screenAfterChange).isEqualTo("/picker")
+    assertThat(recording.recordedScreens).isEqualTo(screensAfterChange + "/detail")
+  }
+
   // endregion
 
   // region animations between nav effects

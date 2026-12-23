@@ -18,7 +18,7 @@ e.g., those of two `NavDisplay`s side by side, this has the following consequenc
 
 - If they enter the composition in one frame, each may record its first screen, although only the newest one records from then on.
 - If they leave the composition in one frame, an older one may record its screen again just before it leaves.
-- If the options of an older one change, it reconnects to `BackStackInputRouter`, so it becomes the newest one.
+- If the options of the newest one change, an older one may record its screen again just before the newest one does.
 - If a `Crossfade` between two of them is reversed before it ends, the screen that the user returns to is recorded only once the animation
   ends.
 

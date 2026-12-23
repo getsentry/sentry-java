@@ -339,6 +339,128 @@ class BackStackInputRouterTest {
 
   // endregion
 
+  // region reconnecting
+
+  @Test
+  fun `an owner's only input starts a new record when it reconnects`() {
+    val fixture = Fixture.create()
+    val connection = fixture.router.connect(fixture.manualInput())
+    connection.onBackStackChanged(snapshot(home))
+    connection.dispose()
+
+    val reconnected = connection.reconnect(fixture.manualInput())
+    reconnected.onBackStackChanged(snapshot(home))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Home")
+    assertThat(fixture.transactions.first().isFinished).isTrue()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
+    assertThat(fixture.transactions.last().isFinished).isFalse()
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+  }
+
+  @Test
+  fun `an older input that reconnects leaves the record of the newest one alone`() {
+    val fixture = Fixture.create()
+    val older = fixture.router.connect(fixture.manualInput())
+    older.onBackStackChanged(snapshot(home))
+    val newest = fixture.router.connect(fixture.manualInput())
+    newest.onBackStackChanged(snapshot(detail))
+    older.dispose()
+
+    val reconnected = older.reconnect(fixture.manualInput())
+    reconnected.onBackStackChanged(snapshot(settings))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
+    assertThat(fixture.transactions.last().isFinished).isFalse()
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+  }
+
+  @Test
+  fun `the newest input takes over from an older one again when it reconnects`() {
+    val fixture = Fixture.create()
+    val older = fixture.router.connect(fixture.manualInput())
+    older.onBackStackChanged(snapshot(home))
+    val newest = fixture.router.connect(fixture.manualInput())
+    newest.onBackStackChanged(snapshot(detail))
+    newest.dispose()
+
+    val reconnected = newest.reconnect(fixture.manualInput())
+    reconnected.onBackStackChanged(snapshot(detail))
+    older.onBackStackChanged(snapshot(home, settings))
+
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Detail")
+    assertThat(fixture.recordedScreens()).doesNotContain("/Settings")
+  }
+
+  @Test
+  fun `a waiting input that reconnects repeatedly doesn't take over before a newer waiting one`() {
+    val fixture = Fixture.create()
+    val oldest = fixture.router.connect(fixture.manualInput())
+    val middle = fixture.router.connect(fixture.manualInput())
+    val newest = fixture.router.connect(fixture.manualInput())
+    newest.onBackStackChanged(snapshot(home))
+    middle.onBackStackChanged(snapshot(detail))
+
+    val reconnected = oldest.reconnect(fixture.manualInput()).reconnect(fixture.manualInput())
+    reconnected.onBackStackChanged(snapshot(settings))
+    newest.dispose()
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+  }
+
+  @Test
+  fun `a waiting input that reconnects still takes over before an older waiting one`() {
+    val fixture = Fixture.create()
+    val oldest = fixture.router.connect(fixture.manualInput())
+    val middle = fixture.router.connect(fixture.manualInput())
+    val newest = fixture.router.connect(fixture.manualInput())
+    newest.onBackStackChanged(snapshot(home))
+    oldest.onBackStackChanged(snapshot(settings))
+
+    val reconnected = middle.reconnect(fixture.manualInput())
+    reconnected.onBackStackChanged(snapshot(detail))
+    newest.dispose()
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+  }
+
+  @Test
+  fun `a waiting input that reconnects doesn't record the screen it showed before`() {
+    val fixture = Fixture.create()
+    val waiting = fixture.router.connect(fixture.manualInput())
+    val newest = fixture.router.connect(fixture.manualInput())
+    newest.onBackStackChanged(snapshot(home))
+    waiting.onBackStackChanged(snapshot(settings))
+
+    val reconnected = waiting.reconnect(fixture.manualInput())
+    newest.dispose()
+    val screensBeforeFirstSnapshot = fixture.recordedScreens()
+    reconnected.onBackStackChanged(snapshot(detail))
+
+    assertThat(screensBeforeFirstSnapshot).containsExactly("/Home")
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+  }
+
+  @Test
+  fun `reconnecting disposes a connection that is still in use`() {
+    val fixture = Fixture.create()
+    val connection = fixture.router.connect(fixture.manualInput())
+    connection.onBackStackChanged(snapshot(home))
+
+    connection.reconnect(fixture.manualInput())
+    connection.onBackStackChanged(snapshot(home, detail))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home")
+    assertThat(fixture.transactions.single().isFinished).isTrue()
+    assertThat(fixture.scope.screen).isNull()
+  }
+
+  // endregion
+
   // region inputs of one Activity that record separately
 
   @Test

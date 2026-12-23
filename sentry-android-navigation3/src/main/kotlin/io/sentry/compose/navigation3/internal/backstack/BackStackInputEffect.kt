@@ -41,15 +41,14 @@ internal fun <T : Any> BackStackInputEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val connector =
-    remember(scopes, options, lifecycleOwner.lifecycle, router) { InputConnector(router) }
+  val connector = remember(scopes, lifecycleOwner.lifecycle, router) { InputConnector(router) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
   // replaces the connector. The context's identity can change more often (e.g., if the host app
   // provides a new ContextThemeWrapper on every recomposition), and reconnecting for those changes
   // would needlessly finish the nav transaction.
-  DisposableEffect(connector) {
+  DisposableEffect(connector, options) {
     // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
     // returned by createConfigurationContext(). The view keeps the context it was created with,
     // which normally belongs to the Activity that displays the view.
@@ -72,19 +71,24 @@ internal fun <T : Any> BackStackInputEffect(
   // it with the previous one.
   val copy = backStack.toList()
 
-  DisposableEffect(connector, BackStackKey(copy)) {
+  DisposableEffect(connector, options, BackStackKey(copy)) {
     connector.onBackStackChanged(BackStackSnapshot(copy, entryMapper, options))
     onDispose {}
   }
 }
 
-/** Lets the effect that connects an input share the connection with the one that updates it. */
+/**
+ * Lets the effect that connects an input share the connection with the one that updates it.
+ *
+ * An input that's connected again after [disconnect], e.g., because the nav effect's options have
+ * changed, doesn't become the newest one.
+ */
 private class InputConnector(private val router: BackStackInputRouter) {
 
   private var connection: BackStackConnection? = null
 
   fun connect(input: BackStackInput) {
-    connection = router.connect(input)
+    connection = connection?.reconnect(input) ?: router.connect(input)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
@@ -93,6 +97,5 @@ private class InputConnector(private val router: BackStackInputRouter) {
 
   fun disconnect() {
     connection?.dispose()
-    connection = null
   }
 }
