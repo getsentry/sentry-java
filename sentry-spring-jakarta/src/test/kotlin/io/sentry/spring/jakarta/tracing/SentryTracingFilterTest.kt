@@ -1,5 +1,6 @@
 package io.sentry.spring.jakarta.tracing
 
+import io.sentry.DefaultSpanFactory
 import io.sentry.ILogger
 import io.sentry.IScopes
 import io.sentry.PropagationContext
@@ -338,6 +339,18 @@ class SentryTracingFilterTest {
         anyOrNull(),
         anyOrNull(),
       )
+  }
+
+  @Test
+  fun `creates transaction for Spotlight if performance is disabled`() {
+    fixture.options.tracesSampleRate = null
+    fixture.options.spanFactory = DefaultSpanFactory()
+    fixture.options.setUnsampledEnvelopeCallback { _, _ -> }
+    val filter = fixture.getSut()
+
+    filter.doFilter(fixture.request, fixture.response, fixture.chain)
+
+    verify(fixture.scopes).startTransaction(any(), any<TransactionOptions>())
   }
 
   @Test

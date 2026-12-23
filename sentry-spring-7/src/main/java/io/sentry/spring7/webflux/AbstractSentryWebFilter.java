@@ -61,7 +61,7 @@ public abstract class AbstractSentryWebFilter implements WebFilter {
       final @Nullable TransactionContext transactionContext =
           requestScopes.continueTrace(sentryTraceHeader, baggageHeaders);
 
-      if (requestScopes.getOptions().isTracingEnabled()
+      if (requestScopes.getOptions().isTransactionRecordingEnabled()
           && shouldTraceRequest(requestScopes, request)) {
         return startTransaction(requestScopes, request, transactionContext, origin);
       }
