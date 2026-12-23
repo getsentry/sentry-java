@@ -40,6 +40,7 @@ import io.sentry.android.core.ActivityLifecycleIntegration
 import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
+import io.sentry.compose.navigation3.internal.backstack.BackStackInputRouter
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import org.junit.After
@@ -1490,7 +1491,7 @@ class SentryNavEffectLifecycleIntegrationTest {
 
     val scope = Scope(options)
     val scopes = Scopes(scope, Scope(options), Scope(options), "navigation lifecycle test")
-    val pipeline = NavStatePipeline()
+    val router = BackStackInputRouter(NavStatePipeline())
     val navOptions = SentryNavOptions()
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 
@@ -1599,7 +1600,7 @@ class SentryNavEffectLifecycleIntegrationTest {
         events += "$route:composed(${lifecycle.currentState})"
         onDispose {}
       }
-      SentryNavEffect(backStack(route), mapper, navOptions, scopes, pipeline)
+      SentryNavEffect(backStack(route), mapper, navOptions, scopes, router)
     }
 
     companion object {

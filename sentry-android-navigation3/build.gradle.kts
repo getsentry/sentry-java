@@ -79,12 +79,17 @@ android {
 
 kotlin { explicitApi() }
 
+sentryApiValidation { ignoredPackages.add("io.sentry.compose.navigation3.internal") }
+
 dependencies {
   implementation(projects.sentry)
 
   compileOnly(libs.androidx.compose.runtime)
   compileOnly(libs.androidx.compose.ui)
   compileOnly(libs.androidx.lifecycle.runtime.compose)
+  // Only SentryNavAutoInstrumentation uses navigation3-runtime. It's called from navigation3-ui's
+  // NavDisplay, so apps that reach it always have it.
+  compileOnly(libs.androidx.navigation3.runtime)
   compileOnly(libs.kotlinx.serialization.core) {
     version { strictly(kotlinxSerializationFloor) }
   }
@@ -95,6 +100,8 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.fragment)
   testImplementation(libs.androidx.lifecycle.runtime)
+  testImplementation(libs.androidx.navigation3.runtime)
+  testImplementation(libs.androidx.navigation3.ui)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)

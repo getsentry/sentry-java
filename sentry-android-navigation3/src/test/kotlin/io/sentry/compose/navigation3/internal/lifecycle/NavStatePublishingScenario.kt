@@ -18,6 +18,16 @@ import io.sentry.IScopes
 import io.sentry.Scope
 import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryBackStackEntry
+import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.backstack.BackStackConnection
+import io.sentry.compose.navigation3.internal.backstack.BackStackInput
+import io.sentry.compose.navigation3.internal.backstack.BackStackInputRouter
+import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
+import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.AUTO
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.MANUAL
 import java.io.File
 import kotlin.reflect.KClass
 import org.mockito.Mockito
@@ -224,20 +234,33 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         .configureScope(any())
     }
 
-  private val pipeline =
-    NavStatePipeline(
-      apiLevel = apiLevel,
-      decisionLog = { line ->
-        val logged = line()
-        // A change line begins with CHANGE_LINE_PREFIX, which nests it under its event line.
-        lines +=
-          if (logged.startsWith(CHANGE_LINE_PREFIX)) {
-            "$TRANSCRIPT_CHANGE_LINE_INDENT$logged"
-          } else {
-            "$TRANSCRIPT_EVENT_LINE_PREFIX$logged"
-          }
-      },
-    )
+  private val decisionLog = NavDecisionLog { line ->
+    val logged = line()
+    // A change line begins with CHANGE_LINE_PREFIX, which nests it under its event line.
+    lines +=
+      if (logged.startsWith(CHANGE_LINE_PREFIX)) {
+        "$TRANSCRIPT_CHANGE_LINE_INDENT$logged"
+      } else {
+        "$TRANSCRIPT_EVENT_LINE_PREFIX$logged"
+      }
+  }
+
+  private val pipeline = NavStatePipeline(decisionLog = decisionLog, apiLevel = apiLevel)
+
+  /** Passes each registration to [pipeline], with a nav state that also updates [published]. */
+  private val recordingPipeline =
+    mock<NavStatePipeline>().also { recordingPipeline ->
+      doAnswer { register(it.getArgument(0), it.getArgument(1), it.getArgument(2)) }
+        .whenever(recordingPipeline)
+        .register(any(), any(), any())
+    }
+
+  private val router = BackStackInputRouter(recordingPipeline, decisionLog)
+
+  private val entryMapper = ForwardingBackStackEntryMapper {
+    BackStackEntryMapper<String> { SentryBackStackEntry(it) }
+  }
+  private val navOptions = SentryNavOptions()
 
   private val application = mock<Application>()
   private val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
@@ -255,8 +278,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
    */
   private val instancesByName = mutableMapOf<String, MutableSet<Lifecycle>>()
 
-  /** The number of nav effects so far of each owner, by the owner's lifecycle. */
-  private val effectCounts = mutableMapOf<Lifecycle, Int>()
+  /** The number of registrations so far of each owner, by the owner's lifecycle. */
+  private val registrationCounts = mutableMapOf<Lifecycle, Int>()
   private var lastState = describeState()
 
   init {
@@ -304,6 +327,34 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     return "$name#${instances.indexOf(lifecycle) + 1}"
   }
 
+  /**
+   * Registers [owner] with the [pipeline], under the label that the decision log gives the
+   * registration, e.g., `HomeActivity#1 effect`.
+   */
+  private fun register(
+    scopes: IScopes,
+    owner: NavEffectOwner,
+    navState: IStagedNavState,
+  ): NavEffectRegistration? {
+    val number = (registrationCounts[owner.lifecycle] ?: 0) + 1
+    val ownerName = numberedName(owner.name, owner.lifecycle)
+    val label = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
+
+    return pipeline.register(scopes, owner, RecordedNavState(label, navState))?.also {
+      registrationCounts[owner.lifecycle] = number
+    }
+  }
+
+  /** Who added a nav effect to a scenario's content. */
+  enum class EffectKind {
+    /** The host app, by calling `SentryNavEffect`. */
+    MANUAL,
+    /** The Sentry Android Gradle Plugin, for a `NavDisplay`. */
+    AUTO;
+
+    val label: String = name.lowercase()
+  }
+
   /** Something with a lifecycle that a scenario moves through states one step at a time. */
   abstract inner class LifecycleHandle(val name: String) {
 
@@ -312,8 +363,15 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
 
-    /** This handle, as the owner of a nav effect that [compose] returns. */
-    protected abstract fun navEffectOwner(): NavEffectOwner
+    /** This handle, as the owner of the `SentryNavEffect`s that its content calls. */
+    abstract fun navEffectOwner(): NavEffectOwner
+
+    /**
+     * The handle whose lifecycle the View tree of this handle's content has. It owns the auto nav
+     * effects in the content.
+     */
+    protected open val viewTreeHandle: LifecycleHandle
+      get() = this
 
     open fun create() = move("creates", CREATED)
 
@@ -339,19 +397,85 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * created composes on ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the
      * nav effect.
      */
-    fun compose(destination: String): NavEffect {
-      val effect = NavEffect(navEffectOwner())
+    fun compose(destination: String): NavEffect =
+      composeAll(
+          "$name's content composes, showing $destination",
+          listOf(navEffect(MANUAL, destination)),
+        )
+        .single()
+
+    /**
+     * Like [compose], but for content that has a nav effect of each of the [kinds], in that order.
+     * Each of them first shows [destination].
+     */
+    fun composeWith(destination: String, vararg kinds: EffectKind): List<NavEffect> {
+      val effects = kinds.map { navEffect(it, destination) }
+      return composeAll(
+        "$name's content composes with nav effects (${effects.joinToString()}), showing $destination",
+        effects,
+      )
+    }
+
+    private fun composeAll(description: String, effects: List<NavEffect>): List<NavEffect> {
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
-          Lifecycle.Event.ON_CREATE -> effect.attach()
-          Lifecycle.Event.ON_DESTROY -> effect.dispose()
+          Lifecycle.Event.ON_CREATE -> effects.forEach { it.attach() }
+          // Compose disposes effects in the reverse of the order in which it composed them.
+          Lifecycle.Event.ON_DESTROY -> effects.asReversed().forEach { it.dispose() }
           else -> Unit
         }
       }
-      step("$name's content composes, showing $destination") {
-        lifecycle.addObserver(composition)
+      step(description) { lifecycle.addObserver(composition) }
+      return effects
+    }
+
+    /**
+     * Adds a nav effect of [kind] to this handle's content, which has already been composed, and
+     * returns it. The scenario must remove it with [leave] before it destroys this handle.
+     */
+    fun join(kind: EffectKind, destination: String): NavEffect {
+      val effect = navEffect(kind, destination)
+      step("Nav effects ($effect) join $name's content, showing $destination") {
+        effect.attach()
       }
       return effect
+    }
+
+    /**
+     * Navigates the back stack that all of [effects], nav effects in this handle's content,
+     * observe. They're updated in the order given, which must be the order they were composed in.
+     */
+    fun navigate(effects: List<NavEffect>, destination: String) =
+      step(
+        "The back stack of $name's nav effects (${effects.joinToString()}) navigates to $destination",
+      ) {
+        effects.forEach { it.update(destination) }
+      }
+
+    /** Removes [effects] from this handle's content in one frame, disposing them in this order. */
+    fun leave(vararg effects: NavEffect) =
+      step("Nav effects (${effects.joinToString()}) leave $name's content") {
+        effects.forEach { it.dispose() }
+      }
+
+    private val effectCountByKind = mutableMapOf<EffectKind, Int>()
+
+    private fun navEffect(kind: EffectKind, destination: String): NavEffect {
+      val number = (effectCountByKind[kind] ?: 0) + 1
+      effectCountByKind[kind] = number
+      val label = if (number == 1) kind.label else "${kind.label} $number"
+      val viewTreeOwner = viewTreeHandle.navEffectOwner()
+      val input =
+        when (kind) {
+          MANUAL ->
+            BackStackInput.Manual(
+              scopes,
+              navEffectOwner(),
+              viewTreeLifecycle = viewTreeOwner.lifecycle,
+            )
+          AUTO -> BackStackInput.Auto(scopes, viewTreeOwner)
+        }
+      return NavEffect(input, destination, label)
     }
 
     /**
@@ -435,6 +559,45 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     /** Like [fragment], but for a `DialogFragment`, whose content is in a dialog window. */
     fun dialogFragment(name: String): FragmentHandle =
       FragmentHandle(name, this, isInDialogWindow = true).also { fragments += it }
+
+    /** A Navigation 2 destination named [name] in this Activity's content, INITIALIZED. */
+    fun nav2Destination(name: String): Nav2DestinationHandle = Nav2DestinationHandle(name, this)
+
+    /**
+     * Shows a Compose `Dialog` from this Activity's content. The `Dialog`'s content calls a
+     * `SentryNavEffect` that shows [destination], and has the Activity's lifecycle.
+     */
+    fun showComposeDialog(destination: String): NavEffect {
+      val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
+      val effect = NavEffect(BackStackInput.Manual(scopes, owner, lifecycle), destination, "manual")
+      step("$name's content shows a Dialog with a nav effect, showing $destination") {
+        effect.attach()
+      }
+      return effect
+    }
+  }
+
+  /**
+   * A Navigation 2 destination. It provides its own `LocalLifecycleOwner` to its content, whose
+   * View tree has the lifecycle of the [host].
+   */
+  inner class Nav2DestinationHandle(name: String, private val host: ActivityHandle) :
+    LifecycleHandle(name) {
+
+    private val backStackEntry =
+      object : LifecycleOwner {
+        override val lifecycle: Lifecycle
+          get() = this@Nav2DestinationHandle.lifecycle
+      }
+
+    override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(backStackEntry)
+
+    override val activity: Activity = host.activity
+
+    override val viewTreeHandle: LifecycleHandle
+      get() = host
+
+    override fun navEffectOwner(): NavEffectOwner = NavEffectOwner(name, lifecycle, activity)
   }
 
   /** A Fragment, whose lifecycle a scenario moves on its own, apart from its host Activity's. */
@@ -468,59 +631,63 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   }
 
   /** A nav effect, which records the navigation of the content that calls it. */
-  inner class NavEffect(private val owner: NavEffectOwner) {
+  inner class NavEffect(
+    private val input: BackStackInput,
+    private val destination: String,
+    /** Tells this nav effect apart from the others in the same content, e.g., `auto 2`. */
+    private val label: String,
+  ) {
 
-    /** The nav effect's label in the decision log, e.g., `HomeActivity#1 effect`. */
-    val label: String
-
-    private var registration: NavEffectRegistration? = null
-
-    init {
-      val effectCount = (effectCounts[owner.lifecycle] ?: 0) + 1
-      effectCounts[owner.lifecycle] = effectCount
-
-      val ownerName = numberedName(owner.name, owner.lifecycle)
-      label = if (effectCount == 1) "$ownerName effect" else "$ownerName effect $effectCount"
-    }
+    private var connection: BackStackConnection? = null
 
     /**
      * Attaches the nav effect and applies its first back stack update, as its first composition
      * does.
      */
     fun attach() {
-      registration = pipeline.register(scopes, owner, RecordedNavState(label))
-      registration?.onBackStackUpdate()
+      connection = router.connect(input)
+      update(destination)
     }
 
     /** A back stack update, as the nav effect applies one when the app navigates. */
     fun navigate(destination: String) =
-      step("${owner.name}'s effect navigates to $destination") { registration?.onBackStackUpdate() }
+      step("${input.owner.name}'s effect navigates to $destination") { update(destination) }
 
     /**
      * Removes the nav effect from the composition while its owner stays, e.g., behind a condition.
      */
-    fun leave() = step("${owner.name}'s effect leaves the composition") { dispose() }
+    fun leave() = step("${input.owner.name}'s effect leaves the composition") { dispose() }
 
     /** Disposes the nav effect, as disposing its composition does. */
     fun dispose() {
-      registration?.dispose()
+      connection?.dispose()
     }
+
+    /** Applies a back stack update without starting a step. */
+    fun update(destination: String) {
+      connection?.onBackStackChanged(
+        BackStackSnapshot(listOf(destination), entryMapper, navOptions),
+      )
+    }
+
+    override fun toString(): String = label
   }
 
-  /** Tracks which nav effects' nav state is published. */
-  private inner class RecordedNavState(private val label: String) : IStagedNavState {
+  /** Passes each call to [delegate], and tracks which nav effects' nav state is published. */
+  private inner class RecordedNavState(
+    private val label: String,
+    private val delegate: IStagedNavState,
+  ) : IStagedNavState by delegate {
 
     override fun publishTo(scope: IScope) {
       published += label
+      delegate.publishTo(scope)
     }
-
-    override fun retryTransactionPublication(scope: IScope) = Unit
 
     override fun unpublishFrom(scope: IScope) {
       published -= label
+      delegate.unpublishFrom(scope)
     }
-
-    override fun onUnregistered(scope: IScope?) = Unit
   }
 }
 

@@ -10,6 +10,7 @@ import io.sentry.util.ExceptionUtils
  *
  * In particular, we log:
  *
+ * - which nav effect records, if several belong to the same Activity or Fragment;
  * - each event that [NavEffectSelector] handles;
  * - the nav effect the selector chooses; and
  * - the changes [NavStatePublisher] makes to the globally shared `IScope` as the selected nav
@@ -42,9 +43,10 @@ import io.sentry.util.ExceptionUtils
  *
  * **Permitted writers**
  *
- * Only [NavEffectSelector] and [NavStatePublisher] may write `line`s. [NavEffectSelector] may only
- * write "event lines", and [NavStatePublisher] may only write "change lines". The KDoc of each
- * class defines its kind of line and states the rules for it.
+ * Only [NavEffectSelector], [NavStatePublisher], and `BackStackInputRouter` may write `line`s.
+ * [NavEffectSelector] may only write "event lines", [NavStatePublisher] may only write "change
+ * lines", and `BackStackInputRouter` may only write "input lines". The KDoc of each class defines
+ * its kind of line and states the rules for it.
  *
  * **Prohibited content**
  *
@@ -56,7 +58,8 @@ import io.sentry.util.ExceptionUtils
  * - Nav data (screen names, routes, route arguments, and nav contexts). These can contain user
  *   data, and the log is written to logcat, which is often attached to bug reports. Identify nav
  *   effects, their owners, and Activities only by class name and number, e.g., `HomeActivity#1
- *   effect`.
+ *   effect`. Input lines identify owners by class name alone, because the owners aren't numbered
+ *   until they're registered with the [NavStatePipeline].
  *
  * - The outcome of a call on a nav effect's nav state, e.g., whether a nav transaction was started
  *   or dropped.

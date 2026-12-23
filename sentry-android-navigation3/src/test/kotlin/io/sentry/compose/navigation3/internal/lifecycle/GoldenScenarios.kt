@@ -781,4 +781,4 @@ internal val goldenScenarios: List<GoldenScenario> =
     twoFragmentEffectsBackgrounded,
     activityOpensInOtherPane,
     activityWithoutNavEffectOpensInOtherPane,
-  )
+  ) + severalNavEffectsScenarios

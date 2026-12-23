@@ -54,6 +54,19 @@ class BackStackObserverTest {
     val enableScreenTracking: Boolean = true,
   )
 
+  /** A back stack whose snapshots all have the same mapper and options. */
+  private class ObservedBackStack(
+    private val observer: BackStackObserver,
+    private val entryMapper: ForwardingBackStackEntryMapper<Any>,
+    private val options: SentryNavOptions,
+  ) {
+
+    fun onBackStackChanged(entries: List<Any>) =
+      observer.onBackStackChanged(BackStackSnapshot(entries, entryMapper, options))
+
+    fun dispose() = observer.dispose()
+  }
+
   private class Fixture {
     private val defaultEntryMapper =
       BackStackEntryMapper<Any> { entry ->
@@ -100,12 +113,13 @@ class BackStackObserverTest {
     fun getSut(
       config: ObserverConfig = ObserverConfig(),
       entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
-    ): BackStackObserver<Any> {
+    ): ObservedBackStack {
       scope.options.isEnableScreenTracking = config.enableScreenTracking
       navScopes = publishedNavScopes()
 
-      return BackStackObserver(
-        scopes = navScopes,
+      return ObservedBackStack(
+        observer = BackStackObserver(navScopes),
+        entryMapper = ForwardingBackStackEntryMapper { entryMapper },
         options =
           SentryNavOptions {
             enableNavigationBreadcrumbs = config.enableNavigationBreadcrumbs
@@ -113,8 +127,13 @@ class BackStackObserverTest {
             captureBackStack = config.captureBackStack
             maxCapturedBackStackEntries = config.maxCapturedBackStackEntries
           },
-        entryMapper = ForwardingBackStackEntryMapper { entryMapper },
       )
+    }
+
+    /** An observer for tests whose snapshots differ in their mapper or options. */
+    fun getObserver(): BackStackObserver {
+      navScopes = publishedNavScopes()
+      return BackStackObserver(navScopes)
     }
 
     /**
@@ -859,6 +878,138 @@ class BackStackObserverTest {
   }
 
   @Test
+  fun `onBackStackChanged keeps the current screen's record when only the snapshot's mapper changes`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home, name = { "first-mapper" }))
+    val transaction = fixture.startedTransactions.single()
+
+    observer.onBackStackChanged(snapshot(home, name = { "second-mapper" }))
+
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/first-mapper")
+    assertThat(fixture.scope.screen).isEqualTo("/first-mapper")
+    assertThat(fixture.startedTransactions).containsExactly(transaction)
+    assertThat(transaction.name).isEqualTo("/first-mapper")
+    assertThat(transaction.isFinished).isFalse()
+  }
+
+  @Test
+  fun `onBackStackChanged applies a new mapper to the captured back stack even if the top is unchanged`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home, name = { "first-mapper" }))
+
+    observer.onBackStackChanged(snapshot(home, name = { "second-mapper" }))
+
+    assertThat(fixture.scope.navigationBackStack())
+      .containsExactly(mapOf("entry" to "/second-mapper"))
+  }
+
+  @Test
+  fun `onBackStackChanged names both ends of the next navigation with a mapper that changed before it`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home, name = { "first-mapper" }))
+    observer.onBackStackChanged(snapshot(home, name = { "second-mapper" }))
+
+    observer.onBackStackChanged(
+      snapshot(home, CartScreen("1"), name = { if (it === home) "second-mapper" else "cart" }),
+    )
+
+    assertThat(fixture.breadcrumbs.last().data)
+      .containsExactly("from", "/second-mapper", "to", "/cart")
+    assertThat(fixture.scope.screen).isEqualTo("/cart")
+    assertThat(fixture.startedTransactions.last().name).isEqualTo("/cart")
+  }
+
+  @Test
+  fun `onBackStackChanged finishes the running nav transaction when a snapshot's options disable nav transactions`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home))
+    val transaction = fixture.startedTransactions.single()
+
+    observer.onBackStackChanged(
+      snapshot(home, options = SentryNavOptions { enableNavigationTransactions = false }),
+    )
+
+    assertThat(transaction.isFinished).isTrue()
+    assertThat(fixture.scope.transaction).isNull()
+    assertThat(fixture.scope.screen).isEqualTo("/HomeScreen")
+    assertThat(fixture.breadcrumbs).hasSize(1)
+  }
+
+  @Test
+  fun `onBackStackChanged starts no nav transaction until the next navigation when a snapshot's options enable them`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(
+      snapshot(home, options = SentryNavOptions { enableNavigationTransactions = false }),
+    )
+
+    observer.onBackStackChanged(snapshot(home))
+    val startedBeforeNavigating = fixture.startedTransactions.map { it.name }
+    observer.onBackStackChanged(snapshot(home, CartScreen("1")))
+
+    assertThat(startedBeforeNavigating).isEmpty()
+    assertThat(fixture.startedTransactions.map { it.name }).containsExactly("/CartScreen")
+  }
+
+  @Test
+  fun `onBackStackChanged clears the captured back stack when a snapshot's options disable capturing it`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home))
+
+    observer.onBackStackChanged(
+      snapshot(home, options = SentryNavOptions { captureBackStack = false }),
+    )
+
+    assertThat(fixture.scope.navigationBackStack()).isNull()
+    assertThat(fixture.scope.screen).isEqualTo("/HomeScreen")
+  }
+
+  @Test
+  fun `onBackStackChanged captures the back stack when a snapshot's options enable capturing it`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(
+      snapshot(home, options = SentryNavOptions { captureBackStack = false }),
+    )
+
+    observer.onBackStackChanged(snapshot(home))
+
+    assertThat(fixture.scope.navigationBackStack()).containsExactly(mapOf("entry" to "/HomeScreen"))
+    assertThat(fixture.breadcrumbs).hasSize(1)
+  }
+
+  @Test
+  fun `onBackStackChanged emits no breadcrumb for a navigation whose snapshot's options disable breadcrumbs`() {
+    val fixture = Fixture()
+    val observer = fixture.getObserver()
+    val home = HomeScreen()
+    observer.onBackStackChanged(snapshot(home))
+
+    observer.onBackStackChanged(
+      snapshot(
+        home,
+        CartScreen("1"),
+        options = SentryNavOptions { enableNavigationBreadcrumbs = false },
+      ),
+    )
+
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/HomeScreen")
+    assertThat(fixture.scope.screen).isEqualTo("/CartScreen")
+  }
+
+  @Test
   fun `dispose keeps a screen name that was set after the observer recorded its own`() {
     val fixture = Fixture()
     val sut = fixture.getSut()
@@ -886,6 +1037,18 @@ class BackStackObserverTest {
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.last())
     assertThat(fixture.scope.screen).isEqualTo("/HomeScreen")
   }
+
+  private fun snapshot(
+    vararg entries: Any,
+    name: (Any) -> String = { it::class.simpleName!! },
+    options: SentryNavOptions = SentryNavOptions(),
+  ): BackStackSnapshot<Any> =
+    BackStackSnapshot(
+      entries = entries.toList(),
+      entryMapper =
+        ForwardingBackStackEntryMapper { BackStackEntryMapper { SentryBackStackEntry(name(it)) } },
+      options = options,
+    )
 
   private fun IScope.navigationBackStack(): List<Map<String, Any?>>? {
     val navigationContext = contexts[NAVIGATION_CONTEXT_KEY] as? Map<*, *> ?: return null

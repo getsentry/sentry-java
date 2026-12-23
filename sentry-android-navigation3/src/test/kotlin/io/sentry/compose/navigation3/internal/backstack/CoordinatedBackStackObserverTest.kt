@@ -443,6 +443,19 @@ class CoordinatedBackStackObserverTest {
     assertThat(settingsTransaction.isFinished).isFalse()
   }
 
+  /** A back stack whose snapshots all have the same mapper and options. */
+  private class ObservedBackStack(
+    private val observer: CoordinatedBackStackObserver,
+    private val entryMapper: ForwardingBackStackEntryMapper<String>,
+    private val options: SentryNavOptions,
+  ) {
+
+    fun onBackStackChanged(entries: List<String>) =
+      observer.onBackStackChanged(BackStackSnapshot(entries, entryMapper, options))
+
+    fun dispose() = observer.dispose()
+  }
+
   private class Fixture(val pipeline: NavStatePipeline = NavStatePipeline()) {
     val scope =
       Scope(
@@ -488,24 +501,20 @@ class CoordinatedBackStackObserverTest {
       lifecycle: Lifecycle = resumedLifecycle(),
       options: SentryNavOptions = SentryNavOptions(),
       arguments: (String) -> Map<String, Any?>? = { null },
-    ): CoordinatedBackStackObserver<String> =
-      CoordinatedBackStackObserver(
-          scopes = scopes,
-          options = options,
-          entryMapper =
-            ForwardingBackStackEntryMapper {
-              BackStackEntryMapper<String> { SentryBackStackEntry(it, arguments(it)) }
-            },
-          pipeline = pipeline,
-        )
-        .apply {
-          attach(
-            NavEffectOwner(
-              lifecycleOwners.single { it.lifecycle === lifecycle },
-              hostActivity = null,
-            ),
-          )
-        }
+    ): ObservedBackStack {
+      val observer = CoordinatedBackStackObserver(scopes, pipeline)
+      observer.attach(
+        NavEffectOwner(lifecycleOwners.single { it.lifecycle === lifecycle }, hostActivity = null),
+      )
+      return ObservedBackStack(
+        observer = observer,
+        entryMapper =
+          ForwardingBackStackEntryMapper {
+            BackStackEntryMapper { SentryBackStackEntry(it, arguments(it)) }
+          },
+        options = options,
+      )
+    }
 
     /**
      * Owners of the lifecycles created by [resumedLifecycle]. `LifecycleRegistry` holds its owner

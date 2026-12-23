@@ -1,0 +1,98 @@
+package io.sentry.compose.navigation3.internal.backstack
+
+import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.LifecycleOwner
+import io.sentry.IScopes
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.findActivity
+import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
+
+/**
+ * Connects a nav effect to the [router] while the nav effect is in the composition, and passes on
+ * each update of its [backStack].
+ *
+ * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
+ * @param createInput Returns the nav effect's input, given its owner and the `View` that hosts the
+ *   composition. Called each time the nav effect connects.
+ */
+@Suppress("LongParameterList")
+@Composable
+internal fun <T : Any> BackStackInputEffect(
+  backStack: List<T>,
+  backStackEntryMapper: BackStackEntryMapper<T>,
+  options: SentryNavOptions,
+  scopes: IScopes,
+  router: BackStackInputRouter,
+  lifecycleOwner: LifecycleOwner,
+  createInput: (owner: NavEffectOwner, view: View) -> BackStackInput,
+) {
+  val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
+  val entryMapper = remember {
+    ForwardingBackStackEntryMapper { currentBackStackEntryMapper.value }
+  }
+  val context = LocalContext.current
+  val view = LocalView.current
+
+  val connector =
+    remember(scopes, options, lifecycleOwner.lifecycle, router) { InputConnector(router) }
+
+  // Intentionally don't key on context or view. They're only used to find the Activity and window
+  // that display the nav effect, which can't change without the lifecycle changing too, and that
+  // replaces the connector. The context's identity can change more often (e.g., if the host app
+  // provides a new ContextThemeWrapper on every recomposition), and reconnecting for those changes
+  // would needlessly finish the nav transaction.
+  DisposableEffect(connector) {
+    // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
+    // returned by createConfigurationContext(). The view keeps the context it was created with,
+    // which normally belongs to the Activity that displays the view.
+    val activity = context.findActivity() ?: view.context.findActivity()
+    val owner =
+      NavEffectOwner(
+        lifecycleOwner = lifecycleOwner,
+        hostActivity = activity,
+        isInDialogWindow = view.isInDialogWindowOf(activity),
+      )
+    connector.connect(createInput(owner, view))
+    onDispose { connector.disconnect() }
+  }
+
+  // Intentionally don't remember this copy. Snapshot-backed lists mutate in place, so
+  // remember(backStack) { backStack.toList() } would cache a stale copy. (The key reference
+  // retained by remember() and the backStack reference passed to this effect would point to the
+  // same instance, causing remember() to always return the originally copied list.) Making a fresh
+  // copy ensures a stable snapshot for the duration of each update and lets BackStackKey compare
+  // it with the previous one.
+  val copy = backStack.toList()
+
+  DisposableEffect(connector, BackStackKey(copy)) {
+    connector.onBackStackChanged(BackStackSnapshot(copy, entryMapper, options))
+    onDispose {}
+  }
+}
+
+/** Lets the effect that connects an input share the connection with the one that updates it. */
+private class InputConnector(private val router: BackStackInputRouter) {
+
+  private var connection: BackStackConnection? = null
+
+  fun connect(input: BackStackInput) {
+    connection = router.connect(input)
+  }
+
+  fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
+    connection?.onBackStackChanged(snapshot)
+  }
+
+  fun disconnect() {
+    connection?.dispose()
+    connection = null
+  }
+}

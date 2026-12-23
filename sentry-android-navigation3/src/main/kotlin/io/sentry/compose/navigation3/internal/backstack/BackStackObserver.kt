@@ -8,7 +8,6 @@ import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel.INFO
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BuildConfig
-import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.backstack.BackStackConverter.RetentionPolicy
 import io.sentry.compose.navigation3.internal.backstack.PreparedChange.BackStackHasNewTop
@@ -33,8 +32,10 @@ import io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion
 import java.lang.ref.WeakReference
 
 /**
- * Observes the back stack managed by a single [SentryNavEffect] and records Sentry state as the
- * back stack is updated.
+ * Records Sentry state as a back stack is updated.
+ *
+ * The back stack is passed in as a series of [BackStackSnapshot]s. Each snapshot has its own mapper
+ * and options, so consecutive snapshots may come from different nav effects.
  *
  * **Top of the stack == the current screen**
  *
@@ -59,24 +60,15 @@ import java.lang.ref.WeakReference
  * [dispose] (e.g., via invocation from an `*Effect` or another form of thread confinement).
  */
 @Suppress("TooManyFunctions")
-internal class BackStackObserver<T : Any>(
-  private val scopes: INavScopes,
-  private val options: SentryNavOptions,
-  entryMapper: ForwardingBackStackEntryMapper<T>,
-) {
-
-  private val backStackConverter = BackStackConverter(entryMapper, scopes.options.logger)
+internal class BackStackObserver(private val scopes: INavScopes) {
 
   private val navBreadcrumbs = NavBreadcrumbs(scopes)
   private val navScreen = NavScreen()
-  private val navContext = NavContext(options)
+  private val navContext = NavContext()
 
   // Safe because the host back stack retains the current top entry strongly between updates.
-  private var previousTop: WeakReference<T>? = null
+  private var previousTop: WeakReference<Any>? = null
   private var previousTopNormalized: NormalizedSentryBackStackEntry? = null
-
-  private val areNavigationTransactionsEnabled: Boolean
-    get() = scopes.options.isTracingEnabled && options.enableNavigationTransactions
 
   init {
     addIntegrationToSdkVersion("ComposeNavigation3")
@@ -90,7 +82,7 @@ internal class BackStackObserver<T : Any>(
   }
 
   /**
-   * Updates Sentry nav state based on the provided [backStack].
+   * Updates Sentry nav state based on the provided [snapshot].
    *
    * **Data generated**
    *
@@ -106,16 +98,22 @@ internal class BackStackObserver<T : Any>(
    * irrespective of whether the top of the back stack changes, as the host app may have modified
    * non-top entries.
    *
-   * Defaults can be configured via the [SentryNavOptions] instance passed to this class's
-   * constructor. (Screen names can be disabled via [SentryOptions.setEnableScreenTracking].)
+   * Defaults can be configured via the snapshot's [SentryNavOptions]. (Screen names can be disabled
+   * via [SentryOptions.setEnableScreenTracking].)
+   *
+   * If the top of the back stack is unchanged, a snapshot with a different mapper or different
+   * options doesn't record the current screen again: its screen name, breadcrumb, and running nav
+   * transaction stay as they are. The new mapper and options apply to the record of the back stack
+   * right away, and to whatever is recorded later. The exception is a snapshot whose options
+   * disable nav transactions, which finishes the running nav transaction.
    *
    * **Not idempotent**
    *
    * This method is ***not*** idempotent. Callers should protect against repeat invocations with the
    * same back stack to avoid emitting duplicate Sentry data.
    */
-  internal fun onBackStackChanged(backStack: List<T>) {
-    val change = prepareChange(backStack)
+  internal fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
+    val change = prepareChange(snapshot)
     scopes.configureScope { scope -> applyChange(scope, change) }
   }
 
@@ -129,9 +127,9 @@ internal class BackStackObserver<T : Any>(
     scopes.configureScope { scope -> tearDown(scope) }
   }
 
-  private fun prepareChange(backStack: List<T>): PreparedChange<T> {
-    val topEntry = backStack.lastOrNull() ?: return BackStackIsEmpty
-    val data = backStack.extractData()
+  private fun prepareChange(snapshot: BackStackSnapshot<*>): PreparedChange {
+    val topEntry = snapshot.entries.lastOrNull() ?: return BackStackIsEmpty
+    val data = snapshot.extractData()
 
     return if (topEntry === previousTop?.get()) {
       BackStackHasSameTop(data)
@@ -140,7 +138,7 @@ internal class BackStackObserver<T : Any>(
     }
   }
 
-  private fun applyChange(scope: INavScope, change: PreparedChange<T>) {
+  private fun applyChange(scope: INavScope, change: PreparedChange) {
     when (change) {
       is BackStackIsEmpty -> handleEmptyBackStack(scope)
       is BackStackHasNewTop -> handleNewTop(scope, change.previousTop, change.backStack)
@@ -152,19 +150,19 @@ internal class BackStackObserver<T : Any>(
    * Extracts Sentry-compatible data from the receiver (i.e., the host app back stack) in the form
    * of a [BackStackData] instance.
    *
-   * Throws if the receiver is empty.
+   * Throws if the receiver has no entries.
    */
-  private fun List<T>.extractData(): BackStackData<T> {
-    check(this.isNotEmpty())
+  private fun <T : Any> BackStackSnapshot<T>.extractData(): BackStackData {
+    check(entries.isNotEmpty())
 
-    val topEntry = this.last()
+    val topEntry = entries.last()
     val shouldCaptureBackStack = options.captureBackStack && options.maxCapturedBackStackEntries > 0
 
     val entriesToConvert =
       when {
         shouldCaptureBackStack ->
           // Reverse entries so they're displayed with the newest entry on top in the Sentry UI.
-          this.takeLast(options.maxCapturedBackStackEntries).asReversed()
+          entries.takeLast(options.maxCapturedBackStackEntries).asReversed()
 
         // We always need to convert the top entry for use with breadcrumbs, etc., even if we're
         // not capturing the back stack.
@@ -172,22 +170,21 @@ internal class BackStackObserver<T : Any>(
       }
 
     val normalizedEntries =
-      backStackConverter.convert(
-        backStack = entriesToConvert,
-        retentionPolicy = RetentionPolicy.KEEP_FIRST,
-      )
+      BackStackConverter(entryMapper, scopes.options.logger)
+        .convert(backStack = entriesToConvert, retentionPolicy = RetentionPolicy.KEEP_FIRST)
 
     return BackStackData(
       topEntry = topEntry,
       topEntryNormalized = normalizedEntries.first(),
       capturedEntriesNormalized = if (shouldCaptureBackStack) normalizedEntries else emptyList(),
+      options = options,
     )
   }
 
   private fun handleNewTop(
     scope: INavScope,
     previousTop: NormalizedSentryBackStackEntry?,
-    currentBackStack: BackStackData<T>,
+    currentBackStack: BackStackData,
   ) {
     val currentTop = currentBackStack.topEntryNormalized
 
@@ -197,13 +194,13 @@ internal class BackStackObserver<T : Any>(
       navScreen.update(scope, currentTop)
     }
 
-    if (options.enableNavigationBreadcrumbs) {
+    if (currentBackStack.options.enableNavigationBreadcrumbs) {
       navBreadcrumbs.emit(fromEntry = previousTop, toEntry = currentBackStack.topEntryNormalized)
     }
 
     scope.finishNavTransaction()
 
-    if (areNavigationTransactionsEnabled) {
+    if (currentBackStack.areNavigationTransactionsEnabled) {
       scope.startNavTransaction(navTransactionRequestFor(currentBackStack))
     } else {
       scope.rotatePropagationContext()
@@ -212,13 +209,16 @@ internal class BackStackObserver<T : Any>(
     storePreviousTop(currentBackStack)
   }
 
-  private fun handleSameTop(scope: INavScope, backStack: BackStackData<T>) {
+  private fun handleSameTop(scope: INavScope, backStack: BackStackData) {
     navContext.update(scope, backStack.capturedEntriesNormalized)
 
     // Keeps the nav context of transactions started later for the same destination (e.g., when the
     // user returns to the nav effect) in step with the back stack.
-    if (areNavigationTransactionsEnabled) {
+    if (backStack.areNavigationTransactionsEnabled) {
       scope.updateNavTransactionRequest(navTransactionRequestFor(backStack))
+    } else {
+      // The previous snapshot's options may have enabled nav transactions.
+      scope.finishNavTransaction()
     }
 
     storePreviousTop(backStack)
@@ -228,7 +228,10 @@ internal class BackStackObserver<T : Any>(
     tearDown(scope)
   }
 
-  private fun storePreviousTop(backStack: BackStackData<T>) {
+  private val BackStackData.areNavigationTransactionsEnabled: Boolean
+    get() = scopes.options.isTracingEnabled && options.enableNavigationTransactions
+
+  private fun storePreviousTop(backStack: BackStackData) {
     previousTop = WeakReference(backStack.topEntry)
     previousTopNormalized = backStack.topEntryNormalized
   }
@@ -238,7 +241,7 @@ internal class BackStackObserver<T : Any>(
     previousTopNormalized = null
   }
 
-  private fun navTransactionRequestFor(backStack: BackStackData<T>): NavTransactionRequest {
+  private fun navTransactionRequestFor(backStack: BackStackData): NavTransactionRequest {
     val top = backStack.topEntryNormalized
 
     return NavTransactionRequest.forDestination(
@@ -266,26 +269,26 @@ internal class BackStackObserver<T : Any>(
  * exceptions thrown during state computation would be swallowed by `configureScope`'s over-broad
  * `catch` clause.
  */
-private sealed interface PreparedChange<out T : Any> {
+private sealed interface PreparedChange {
 
   /** The incoming back stack is empty. */
-  data object BackStackIsEmpty : PreparedChange<Nothing>
+  data object BackStackIsEmpty : PreparedChange
 
   /**
    * The top of the back stack has changed, and one or more entries below it may have been updated.
    */
-  data class BackStackHasNewTop<T : Any>(
+  data class BackStackHasNewTop(
     val previousTop: NormalizedSentryBackStackEntry?,
-    val backStack: BackStackData<T>,
-  ) : PreparedChange<T>
+    val backStack: BackStackData,
+  ) : PreparedChange
 
   /** The top of the back stack is unchanged, but one or more entries below it have been updated. */
-  data class BackStackHasSameTop<T : Any>(val backStack: BackStackData<T>) : PreparedChange<T>
+  data class BackStackHasSameTop(val backStack: BackStackData) : PreparedChange
 }
 
 /** Info extracted from the host app's back stack in a form suitable for Sentry data. */
-private data class BackStackData<T>(
-  val topEntry: T,
+private data class BackStackData(
+  val topEntry: Any,
   val topEntryNormalized: NormalizedSentryBackStackEntry,
   /**
    * [NormalizedSentryBackStackEntry]s representing the newest
@@ -294,10 +297,12 @@ private data class BackStackData<T>(
    * Possibly empty.
    */
   val capturedEntriesNormalized: List<NormalizedSentryBackStackEntry>,
+  /** The options of the [BackStackSnapshot] that the info was extracted from. */
+  val options: SentryNavOptions,
 )
 
 /** A helper class for updating [nav context][NAVIGATION_CONTEXT_KEY]. */
-private class NavContext(private val options: SentryNavOptions) {
+private class NavContext {
 
   fun update(scope: INavScope, backStackEntries: List<NormalizedSentryBackStackEntry>) {
     if (backStackEntries.isEmpty()) {
@@ -323,7 +328,7 @@ private class NavContext(private val options: SentryNavOptions) {
    * transaction prevents misassociation.
    */
   fun forTransaction(capturedEntries: List<NormalizedSentryBackStackEntry>): Map<String, Any> =
-    if (options.captureBackStack && capturedEntries.isNotEmpty()) {
+    if (capturedEntries.isNotEmpty()) {
       mapOf(NAVIGATION_CONTEXT_KEY to capturedEntries.toBackStackMap())
     } else {
       emptyMap()
@@ -400,6 +405,9 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  *
  * Coordination is achieved via [NavScopes].
  *
+ * One instance records for all nav effects that have the same [RecordingKey].
+ * [BackStackInputRouter] chooses the nav effect whose snapshots the instance receives.
+ *
  * **Usage**
  *
  * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
@@ -413,23 +421,18 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
  * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner, and the Android framework
  * invokes those callbacks from the main thread.
  */
-internal class CoordinatedBackStackObserver<T : Any>(
-  scopes: IScopes,
-  options: SentryNavOptions,
-  entryMapper: ForwardingBackStackEntryMapper<T>,
-  pipeline: NavStatePipeline,
-) {
+internal class CoordinatedBackStackObserver(scopes: IScopes, pipeline: NavStatePipeline) {
 
   private val navScopes = NavScopes(scopes, pipeline)
-  private val observer = BackStackObserver(navScopes, options, entryMapper)
+  private val observer = BackStackObserver(navScopes)
 
   fun attach(owner: NavEffectOwner) {
     navScopes.attach(owner)
   }
 
-  fun onBackStackChanged(backStack: List<T>) {
+  fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
     navScopes.onBackStackUpdate()
-    observer.onBackStackChanged(backStack)
+    observer.onBackStackChanged(snapshot)
   }
 
   fun dispose() {
@@ -439,30 +442,3 @@ internal class CoordinatedBackStackObserver<T : Any>(
     navScopes.dispose()
   }
 }
-
-/**
- * The [NavStatePipeline] shared by default by all [CoordinatedBackStackObserver]s.
- *
- * **Lifetime**
- *
- * The default instance lives as long as the process, since it follows nav effect lifecycles rather
- * than the SDK's. Closing and re-initializing the SDK doesn't require a reset because:
- *
- * - `SentryNavEffect` resolves the current scopes on every call;
- *
- * - while the SDK is closed, [NavStatePipeline] keeps tracking Activities and nav effects, but
- *   publishes nothing, since there's no scope; and
- *
- * - unpublishing compares by reference, so values published to an earlier scope don't affect the
- *   current one.
- *
- * Not resetting has two limitations:
- *
- * - The new scope has no screen name or navigation context until the published nav effect navigates
- *   or another nav effect is published, because [NavStatePipeline] doesn't detect the new scope.
- *
- * - A nav transaction that's still running when the SDK is closed and re-initialized can be bound
- *   to the new scope the next time it's published, although its client has been closed. Spans then
- *   attach to it, and are lost, until it times out or the next navigation finishes it.
- */
-internal val defaultNavStatePipeline: NavStatePipeline = NavStatePipeline()

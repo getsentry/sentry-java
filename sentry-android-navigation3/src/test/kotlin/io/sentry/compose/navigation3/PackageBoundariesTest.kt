@@ -125,6 +125,27 @@ class PackageBoundariesTest {
     assertThat(violations).isEmpty()
   }
 
+  @Test
+  fun `only the sagp package may import AndroidX Nav3`() {
+    // An app can call SentryNavEffect without having navigation3-runtime, a compileOnly dependency.
+    val otherSources = sources.filterNot { it.packageName.isIn(SAGP) }
+
+    val violations = otherSources.importsMatching { it.isIn("androidx.navigation3") }
+
+    assertThat(otherSources).isNotEmpty()
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
+  fun `no other package imports the sagp package`() {
+    val otherSources = sources.filterNot { it.packageName.isIn(SAGP) }
+
+    val violations = otherSources.importsMatching { it.isIn(SAGP) }
+
+    assertThat(sources.filter { it.packageName.isIn(SAGP) }).isNotEmpty()
+    assertThat(violations).isEmpty()
+  }
+
   // Check that the import reader finds the declarations the rules inspect.
 
   @Test
@@ -192,6 +213,7 @@ class PackageBoundariesTest {
     const val LIFECYCLE = "$ROOT.internal.lifecycle"
     const val CONTRACT = "$ROOT.internal.contract"
     const val COMMON = "$ROOT.internal.common"
+    const val SAGP = "$ROOT.internal.sagp"
     const val MAPPER_FACTORY_PATH =
       "$SOURCE_ROOT/io/sentry/compose/navigation3/internal/backstack/BuiltInBackStackEntryMappers.kt"
 

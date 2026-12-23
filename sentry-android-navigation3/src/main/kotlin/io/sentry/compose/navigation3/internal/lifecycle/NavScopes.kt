@@ -21,6 +21,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *       ↓ calls
  *  SentryNavEffect (a nav effect)
  *       ↓
+ *   BackStackInputRouter (chooses between nav effects with the same owner)
+ *       ↓
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
@@ -45,7 +47,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * **Usage**
  *
- * 1. Create one `NavScopes` instance per `SentryNavEffect`.
+ * 1. Create one `NavScopes` instance per `SentryNavEffect`. `SentryNavEffect`s that take over from
+ *    one another, and of which only one records at a time, must share an instance.
  *
  * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).
