@@ -91,25 +91,27 @@ dependencies {
 
   testImplementation(projects.sentryAndroidCore)
   testImplementation(projects.sentryTestSupport)
+
   testImplementation(libs.androidx.compose.ui.test.junit4)
-  testImplementation(libs.androidx.fragment.ktx)
+  testImplementation(libs.androidx.fragment)
+  testImplementation(libs.androidx.lifecycle.runtime)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
   testImplementation(libs.androidx.viewpager2)
   testImplementation(libs.google.truth)
   testImplementation(libs.kotlin.test.junit)
-  testImplementation(libs.mockito.core)
-  testImplementation(libs.mockito.kotlin)
-  testImplementation(libs.roboelectric)
   testImplementation(libs.kotlinx.serialization.core) {
     version { strictly(kotlinxSerializationFloor) }
   }
+  testImplementation(libs.mockito.core)
+  testImplementation(libs.mockito.kotlin)
+  testImplementation(libs.roboelectric)
 }
 
-// Apps may ship a newer kotlinx.serialization than the one this module compiles against.
-// .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the floor,
-// the latest stable release, and the latest release candidate, if there's a newer one.
 dependencyMatrix {
+  // Apps may ship a newer kotlinx.serialization than the one this module compiles against.
+  // .github/workflows/android-integration-matrix.yml runs the unit tests on each version: the
+  // floor, the latest stable release, and the latest release candidate, if there's a newer one.
   androidUnitTests(
     name = "kotlinxSerialization",
     // The whole group would also force kotlinx-coroutines.
