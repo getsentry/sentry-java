@@ -21,8 +21,8 @@ import java.lang.ref.WeakReference
  * publish nav data to a shared [IScope].
  *
  * `NavScopes` instances register as [candidates][Candidate] for lease ownership via [register],
- * each on behalf of its [nav root][NavRootInfo]. Each candidate observes its nav root's lifecycle
- * until it's disposed.
+ * each on behalf of its [nav root][NavEffectOwner]. Each candidate observes its nav root's
+ * lifecycle until it's disposed.
  *
  * See the package README for the lease policy this class enforces.
  *
@@ -81,33 +81,33 @@ internal class NavLeaseCoordinator(
     )
 
   /**
-   * Registers a [nav root][rootInfo] as a lease candidate until disposal or lifecycle destruction.
+   * Registers a [nav root][owner] as a lease candidate until disposal or lifecycle destruction.
    *
    * Returns `null` if the lifecycle is already destroyed.
    */
   fun register(
     scopes: IScopes,
-    rootInfo: NavRootInfo,
-    publisher: INavStatePublisher,
+    owner: NavEffectOwner,
+    publisher: IStagedNavState,
   ): NavLeaseRegistration? {
-    val lifecycle = rootInfo.lifecycle
+    val lifecycle = owner.lifecycle
     val lifecycleState = lifecycle.currentState
-    val name = rootInfo.name ?: "NavRoot"
+    val name = owner.name
 
     if (lifecycleState == Lifecycle.State.DESTROYED) {
       trace(scopes.options) { "nav root $name not registered (its lifecycle is already destroyed)" }
       return null
     }
 
-    rootInfo.activity?.application?.let { activityWatcher.watch(it) }
+    owner.hostActivity?.application?.let { activityWatcher.watch(it) }
 
     val initialResumeOrder = if (lifecycleState == Lifecycle.State.RESUMED) ++resumeOrder else 0
     val number = (registrationsByName[name] ?: 0) + 1
     registrationsByName[name] = number
     val candidate =
-      Candidate(rootInfo, "$name#$number", lifecycleState, initialResumeOrder, publisher, scopes)
+      Candidate(owner, "$name#$number", lifecycleState, initialResumeOrder, publisher, scopes)
     candidate.trace {
-      val host = rootInfo.activity?.debugName ?: "an unknown Activity"
+      val host = owner.hostActivity?.debugName ?: "an unknown Activity"
       "${candidate.label} registered ($lifecycleState, in $host)"
     }
 
@@ -529,17 +529,17 @@ internal class NavLeaseCoordinator(
   }
 
   /**
-   * A [nav root][rootInfo] eligible to hold the lease managed by [NavLeaseCoordinator].
+   * A [nav root][owner] eligible to hold the lease managed by [NavLeaseCoordinator].
    *
    * [Disposed][dispose] upon the nav root's destruction.
    */
   private inner class Candidate(
-    rootInfo: NavRootInfo,
+    owner: NavEffectOwner,
     /** This candidate's name in traces, unique within the coordinator. */
     val name: String,
     initialState: Lifecycle.State,
     initialResumeOrder: Long,
-    val publisher: INavStatePublisher,
+    val publisher: IStagedNavState,
     private val scopes: IScopes,
   ) : NavLeaseRegistration, LifecycleEventObserver {
 
@@ -549,14 +549,14 @@ internal class NavLeaseCoordinator(
 
     // Held weakly because candidates live in a process-wide coordinator: if disposal fails before
     // the candidate is removed, it must not keep its destroyed host Activity alive.
-    private val hostActivityRef: WeakReference<Activity>? = rootInfo.activity?.let(::WeakReference)
+    private val hostActivityRef: WeakReference<Activity>? = owner.hostActivity?.let(::WeakReference)
 
     /** The Activity hosting this nav root, or `null` if it's unknown or has been collected. */
     val hostActivity: Activity?
       get() = hostActivityRef?.get()
 
     /** Whether this nav root's content is in a dialog window above its host Activity's window. */
-    val isInDialogWindow: Boolean = rootInfo.isInDialogWindow
+    val isInDialogWindow: Boolean = owner.isInDialogWindow
 
     /**
      * Whether this nav root is in its host Activity's own window, beneath [other]'s dialog window
@@ -609,7 +609,7 @@ internal class NavLeaseCoordinator(
     override val hasLease: Boolean
       get() = leaseHolder === this
 
-    private val lifecycle: Lifecycle = rootInfo.lifecycle
+    private val lifecycle: Lifecycle = owner.lifecycle
 
     /** Whether this candidate has stopped since registration. */
     var wasStopped: Boolean = false
@@ -729,13 +729,13 @@ internal interface NavLeaseRegistration {
 
   /**
    * Unregisters the candidate, releases its lease, and unpublishes its nav state. Calls
-   * [INavStatePublisher.onUnregistered] even if cleanup throws. Repeated calls do nothing.
+   * [IStagedNavState.onUnregistered] even if cleanup throws. Repeated calls do nothing.
    */
   fun dispose()
 }
 
-/** Publishes a [NavLeaseCoordinator.Candidate]'s nav state to the shared [IScope]. */
-internal interface INavStatePublisher {
+/** The staged nav state of a [NavLeaseCoordinator.Candidate], published to the shared [IScope]. */
+internal interface IStagedNavState {
 
   /** Publishes the candidate's staged nav state to [scope]. */
   fun publishTo(scope: IScope)

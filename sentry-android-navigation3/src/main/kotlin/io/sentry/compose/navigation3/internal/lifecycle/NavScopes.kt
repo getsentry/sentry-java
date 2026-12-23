@@ -5,7 +5,6 @@ import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.IScope
 import io.sentry.IScopes
-import io.sentry.PropagationContext
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
@@ -37,11 +36,11 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * and publish their navigation data to the shared `IScope`. (The lease policy is implemented by
  * [NavLeaseCoordinator].)
  *
- * `NavScopes` instances without a lease write to their own copy of [stagedNavTransaction] and
- * [stagedNavData], which lets them preserve their latest updates without overwriting another
- * instance's transaction or published data. When an instance acquires the lease, it writes its
- * staged transaction and data to the shared `IScope` (subject to any publishing conditions, e.g.,
- * staged transactions are dropped if another transaction is already bound to the shared `IScope`).
+ * `NavScopes` instances without a lease write to their own [stagedNavState], which lets them
+ * preserve their latest updates without overwriting another instance's transaction or published
+ * data. When an instance acquires the lease, it writes its staged transaction and data to the
+ * shared `IScope` (subject to any publishing conditions, e.g., staged transactions are dropped if
+ * another transaction is already bound to the shared `IScope`).
  *
  * **Usage**
  *
@@ -50,7 +49,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * 2. Pass the same [NavLeaseCoordinator] instance to all `NavScopes` whose effects must be
  *    coordinated (i.e., that target the same `IScope`).
  *
- * 3. Call [attach] with the effect's [nav root][NavRootInfo] before the first back stack update.
+ * 3. Call [attach] with the effect's [owner][NavEffectOwner] before the first back stack update.
  *
  * 4. Call [onBackStackUpdate] before applying each back stack update.
  *
@@ -74,22 +73,23 @@ internal class NavScopes(
   /** This instance's registration with the [coordinator], while it's attached. */
   private var registration: NavLeaseRegistration? = null
 
-  private val stagedNavTransaction =
-    StagedNavTransaction(delegate, delegate.options.monotonicTicker)
-  private val stagedNavData = StagedNavData()
-
-  private val navStatePublisher = NavStatePublisher()
+  private val stagedNavState =
+    StagedNavState(
+      delegate,
+      hasLease = { registration?.hasLease == true },
+      detachFromOwner = ::detach,
+    )
 
   /**
-   * Registers this [NavScopes] instance with the lifecycle of the effect's nav root, described by
-   * [rootInfo].
+   * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the nav
+   * effect's [owner].
    *
-   * No-ops if the caller tries to attach more than once or if the nav root has already been
+   * No-ops if the caller tries to attach more than once or if that lifecycle has already been
    * destroyed.
    */
-  fun attach(rootInfo: NavRootInfo) {
+  fun attach(owner: NavEffectOwner) {
     val currentLifecycle = attachedLifecycle
-    val incomingLifecycle = rootInfo.lifecycle
+    val incomingLifecycle = owner.lifecycle
 
     if (currentLifecycle != null) {
       if (currentLifecycle !== incomingLifecycle) {
@@ -108,7 +108,7 @@ internal class NavScopes(
     }
 
     attachedLifecycle = incomingLifecycle
-    registration = coordinator.register(delegate, rootInfo, navStatePublisher)
+    registration = coordinator.register(delegate, owner, stagedNavState)
   }
 
   /**
@@ -135,113 +135,38 @@ internal class NavScopes(
    */
   fun dispose() {
     registration?.dispose()
-    stagedNavTransaction.forget()
+    stagedNavState.forgetNavTransaction()
+    detach()
+  }
+
+  private fun detach() {
     attachedLifecycle = null
     registration = null
   }
 
   /**
-   * Publishes this instance's [stagedNavTransaction] and [stagedNavData] to the shared [IScope]
-   * while it holds the nav lease, as directed by the [coordinator].
-   */
-  private inner class NavStatePublisher : INavStatePublisher {
-
-    override fun publishTo(scope: IScope) {
-      // Publishing the data first ensures a staged transaction is sampled against the rotated
-      // propagation context when it starts.
-      stagedNavData.publishTo(scope)
-      stagedNavTransaction.publishTo(scope)
-    }
-
-    override fun retryTransactionPublication(scope: IScope) {
-      stagedNavTransaction.retryPublishIfBlocked(scope)
-    }
-
-    override fun unpublishFrom(scope: IScope) {
-      stagedNavTransaction.unpublishFrom(scope)
-      stagedNavData.clearPublishedStateFrom(scope)
-    }
-
-    override fun onUnregistered(scope: IScope?) {
-      // Unregistering on destroy detaches this instance, as dispose() does.
-      attachedLifecycle = null
-      registration = null
-
-      if (scope != null) {
-        stagedNavTransaction.finish(scope)
-      } else {
-        // Without a scope (e.g., the SDK is disabled), the transaction can't be sent and will time
-        // out anyway. Not finishing it immediately lets us ensure the error-handling policy from
-        // IScopes.configureScope covers all SDK work.
-        stagedNavTransaction.forget()
-      }
-    }
-  }
-
-  /**
-   * An [INavScope] that maintains a [stagedNavTransaction] and [stagedNavData], and only writes to
-   * or reads from the [delegate IScope][IScope] when this instance holds the nav lease.
+   * An [INavScope] that passes each read and write to [stagedNavState], which stages a write or
+   * makes it in [delegate], depending on whether this instance holds the nav lease.
    */
   private inner class NavScope(private val delegate: IScope) : INavScope {
 
     override var screen: String?
-      get() = if (hasLease) delegate.screen else stagedNavData.screen
-      set(value) {
-        stagedNavData.stageScreen(value)
-        if (hasLease) {
-          stagedNavData.publishScreen(delegate)
-        }
-      }
+      get() = stagedNavState.screen(delegate)
+      set(value) = stagedNavState.setScreen(delegate, value)
 
-    private val hasLease: Boolean
-      get() = registration?.hasLease == true
+    override fun setNavigationContext(value: Any?) =
+      stagedNavState.setNavigationContext(delegate, value)
 
-    override fun setNavigationContext(value: Any?) {
-      stagedNavData.stageNavigationContext(value)
-      if (hasLease) {
-        stagedNavData.publishNavigationContext(delegate)
-      }
-    }
+    override fun rotatePropagationContext() = stagedNavState.rotatePropagationContext(delegate)
 
-    override fun rotatePropagationContext() {
-      if (hasLease) {
-        delegate.withPropagationContext { delegate.propagationContext = PropagationContext() }
-      } else {
-        stagedNavData.deferPropagationContextRotation()
-      }
-    }
+    override fun updateNavTransactionRequest(request: NavTransactionRequest) =
+      stagedNavState.updateNavTransactionRequest(request)
 
-    override fun updateNavTransactionRequest(request: NavTransactionRequest) {
-      stagedNavTransaction.updateRequest(request)
-    }
+    /** See [StagedNavState.startNavTransaction]. */
+    override fun startNavTransaction(request: NavTransactionRequest) =
+      stagedNavState.startNavTransaction(delegate, request)
 
-    /**
-     * Starts and binds a nav transaction with the nav lease, or defers it until the lease is
-     * acquired (see [StagedNavTransaction]). Callers must [finish][finishNavTransaction] the
-     * previous nav transaction first.
-     *
-     * **Deferred transactions may mis-parent spans generated before lease acquisition**
-     *
-     * A deferred transaction starts when the lease is acquired, which may be later than when its
-     * destination starts doing work (e.g., ViewPager2 can precompose offscreen pages, or an
-     * Activity that navigates from a result callback before it resumes). Spans created in the
-     * meantime attach to whichever transaction is bound to the scope at that time, usually the
-     * leaseholder's.
-     */
-    override fun startNavTransaction(request: NavTransactionRequest) {
-      stagedNavTransaction.stage(request)
-      if (hasLease) {
-        // Don't retry b/c ui.load retry is only for returns to a nav root, not for navigation
-        // within it.
-        stagedNavTransaction.publishTo(delegate, canRetry = false)
-      } else {
-        stagedNavData.deferPropagationContextRotation()
-      }
-    }
-
-    override fun finishNavTransaction() {
-      stagedNavTransaction.finish(delegate)
-    }
+    override fun finishNavTransaction() = stagedNavState.finishNavTransaction(delegate)
   }
 }
 

@@ -443,7 +443,11 @@ class NavScopeTest {
     private fun resumedNavScopes(): NavScopes =
       NavScopes(scopes, coordinator).also {
         it.attach(
-          NavRootInfo(TestLifecycleOwner().also(lifecycleOwners::add).lifecycle, activity = null),
+          NavEffectOwner(
+            "NavRoot",
+            TestLifecycleOwner().also(lifecycleOwners::add).lifecycle,
+            hostActivity = null,
+          ),
         )
       }
 

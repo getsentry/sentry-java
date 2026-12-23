@@ -14,9 +14,8 @@ import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.CoordinatedBackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.backstack.defaultNavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
-import io.sentry.compose.navigation3.internal.lifecycle.NavRootInfo
-import io.sentry.compose.navigation3.internal.lifecycle.debugName
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 import org.jetbrains.annotations.ApiStatus
@@ -134,10 +133,9 @@ internal fun <T : Any> SentryNavEffect(
   DisposableEffect(observer) {
     val activity = context.findActivity()
     observer.attach(
-      NavRootInfo(
-        lifecycle = lifecycle,
-        activity = activity,
-        name = lifecycleOwner.debugName,
+      NavEffectOwner(
+        lifecycleOwner = lifecycleOwner,
+        hostActivity = activity,
         isInDialogWindow = view.isInDialogWindowOf(activity),
       ),
     )
