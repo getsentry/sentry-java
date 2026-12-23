@@ -70,17 +70,22 @@ internal val BackStackInput.recordingKey: RecordingKey
  *
  * [inputs] must be in the order in which they were connected. The rules are:
  *
- * - The first manual input for each [RecordingKey] is chosen.
+ * - The newest manual input for each [RecordingKey] is chosen, i.e., the one connected last.
  *
  * - Auto inputs are passed over if the Activity or Fragment that owns them hosts a manual input. A
  *   manual input in a Compose `Dialog` only affects auto inputs that are in a `Dialog` too, because
  *   the content beneath a `Dialog` keeps its own record.
  *
- * - The first of the remaining auto inputs for each lifecycle is chosen.
+ * - The newest of the remaining auto inputs for each lifecycle is chosen.
+ *
+ * The newest input is chosen because an app may animate from one input's content to another's,
+ * e.g., with `Crossfade`. Both inputs are connected until the animation ends, but the user is
+ * already on the newer one's screen.
  */
 internal fun inputsToRecord(inputs: List<BackStackInput>): List<BackStackInput> {
-  val manualInputs = inputs.filterIsInstance<BackStackInput.Manual>()
-  val autoInputs = inputs.filterIsInstance<BackStackInput.Auto>()
+  val newestFirst = inputs.asReversed()
+  val manualInputs = newestFirst.filterIsInstance<BackStackInput.Manual>()
+  val autoInputs = newestFirst.filterIsInstance<BackStackInput.Auto>()
 
   return manualInputs.distinctBy { it.recordingKey } +
     autoInputs

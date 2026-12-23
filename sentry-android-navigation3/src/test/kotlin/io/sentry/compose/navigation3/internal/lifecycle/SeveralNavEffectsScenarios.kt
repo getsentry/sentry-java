@@ -99,7 +99,8 @@ private val firstNavDisplayLeaves =
   GoldenScenario(
     "sagp-first-nav-display-leaves",
     "One Activity shows a second auto-instrumented NavDisplay beside its first. The second " +
-      "navigates, which isn't recorded. Then the first leaves, and the second navigates again.",
+      "takes over and navigates. Then the first leaves, which changes nothing, and the second " +
+      "navigates again.",
     NOT_CHECKED_WITH_SAGP,
   ) {
     val home = launch(HomeActivity::class)
@@ -115,7 +116,7 @@ private val siblingNavDisplaysLeaveTogether =
     "sagp-sibling-nav-displays-leave-together",
     "One Activity shows two auto-instrumented NavDisplays side by side, then stops showing both " +
       "in one frame. Compose disposes the second one's nav effect first, the reverse of the " +
-      "order they were composed in, so the second one never records.",
+      "order they were composed in, so the first one takes over just before it leaves too.",
     NOT_CHECKED_WITH_SAGP,
   ) {
     val home = launch(HomeActivity::class)
@@ -147,8 +148,8 @@ private val siblingOutlivesFirstInUnpublishedPane =
     "sagp-sibling-nav-display-in-pane-beside-published-pane",
     "Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. The " +
       "detail pane composes last and is published. The list pane shows a second NavDisplay, " +
-      "which navigates, then stops showing its first, and the second navigates again. The " +
-      "detail pane stays published throughout. " +
+      "which takes over in that pane and navigates. Then the list pane stops showing its first, " +
+      "and the second navigates again. The detail pane stays published throughout. " +
       UNSUPPORTED_PANES,
     NOT_CHECKED_WITH_SAGP,
   ) {
@@ -235,8 +236,8 @@ private val composeDialogOverActivity =
     "An Activity with a nav effect shows a Compose Dialog with one, which navigates, then closes. " +
       "Both nav effects have the Activity's lifecycle, but each records.",
     DeviceCheck.NotChecked(
-      "No device has been checked for this scenario, because the device check app shows no " +
-        "Compose Dialog. The order of the steps is an assumption.",
+      "The device check app shows no Compose Dialog. The order of the steps comes from emulator " +
+        "runs of a modified app on API 28 and API 37.",
     ),
   ) {
     val home = launch(HomeActivity::class)

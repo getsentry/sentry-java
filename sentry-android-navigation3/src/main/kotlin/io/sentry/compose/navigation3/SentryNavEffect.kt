@@ -69,7 +69,7 @@ import org.jetbrains.annotations.ApiStatus
  * *Limited support for simultaneously active `SentryNavEffect`s*: Multiple `SentryNavEffect`s are
  * supported only in certain setups: roughly, one effect per Activity or Fragment, placed next to
  * (and not inside) its `NavDisplay`. If an Activity or Fragment calls several effects from its own
- * content, only the first one records. See the
+ * content, only the one that entered the composition last records. See the
  * [Navigation for Android docs](https://docs.sentry.io/platforms/android/integrations/navigation/#supported-setups)
  * for a detailed list of supported vs unsupported configurations.
  *

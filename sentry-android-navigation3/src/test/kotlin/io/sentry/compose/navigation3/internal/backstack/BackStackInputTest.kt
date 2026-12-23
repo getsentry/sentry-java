@@ -49,17 +49,17 @@ class BackStackInputTest {
   }
 
   @Test
-  fun `inputsToRecord() - chooses the first of an owner's manual inputs`() {
-    val first = manualInput()
+  fun `inputsToRecord() - chooses the newest of an owner's manual inputs`() {
+    val newest = manualInput()
 
-    assertThat(inputsToRecord(listOf(first, manualInput()))).containsExactly(first)
+    assertThat(inputsToRecord(listOf(manualInput(), newest))).containsExactly(newest)
   }
 
   @Test
-  fun `inputsToRecord() - chooses the first of an owner's auto inputs`() {
-    val first = autoInput()
+  fun `inputsToRecord() - chooses the newest of an owner's auto inputs`() {
+    val newest = autoInput()
 
-    assertThat(inputsToRecord(listOf(first, autoInput()))).containsExactly(first)
+    assertThat(inputsToRecord(listOf(autoInput(), newest))).containsExactly(newest)
   }
 
   @Test
@@ -80,11 +80,19 @@ class BackStackInputTest {
   }
 
   @Test
-  fun `inputsToRecord() - chooses the first of an owner's auto inputs even if one is in a Dialog`() {
+  fun `inputsToRecord() - chooses only the auto input in a Dialog if it's newer than the one beneath`() {
     val beneath = autoInput()
     val inDialog = autoInput(isInDialogWindow = true)
 
-    assertThat(inputsToRecord(listOf(beneath, inDialog))).containsExactly(beneath)
+    assertThat(inputsToRecord(listOf(beneath, inDialog))).containsExactly(inDialog)
+  }
+
+  @Test
+  fun `inputsToRecord() - chooses only the auto input beneath a Dialog if it's newer than the one in the Dialog`() {
+    val inDialog = autoInput(isInDialogWindow = true)
+    val beneath = autoInput()
+
+    assertThat(inputsToRecord(listOf(inDialog, beneath))).containsExactly(beneath)
   }
 
   @Test
@@ -112,12 +120,12 @@ class BackStackInputTest {
   }
 
   @Test
-  fun `inputsToRecord() - chooses an auto input beneath a Dialog if an earlier one in the Dialog is passed over`() {
-    val autoInDialog = autoInput(isInDialogWindow = true)
+  fun `inputsToRecord() - chooses an auto input beneath a Dialog if a newer one in the Dialog is passed over`() {
     val autoBeneath = autoInput()
+    val autoInDialog = autoInput(isInDialogWindow = true)
     val manualInDialog = manualInput(isInDialogWindow = true)
 
-    assertThat(inputsToRecord(listOf(autoInDialog, autoBeneath, manualInDialog)))
+    assertThat(inputsToRecord(listOf(autoBeneath, autoInDialog, manualInDialog)))
       .containsExactly(autoBeneath, manualInDialog)
   }
 

@@ -201,6 +201,8 @@ Errors found:
 
 - A scenario attached a nav effect after its lifecycle had replayed its earlier events. On a device, the nav effect's first back stack
   update comes first.
+- A scenario attached the nav effect of a Compose `Dialog` directly. On a device, Compose composes the `Dialog`'s content while it adds its
+  own lifecycle observer, so the nav effect receives its earlier lifecycle events after its first back stack update.
 - A scenario composed a Fragment added to a running Activity after the Fragment started. On a device, the Fragment composes while its view
   is still `CREATED`.
 

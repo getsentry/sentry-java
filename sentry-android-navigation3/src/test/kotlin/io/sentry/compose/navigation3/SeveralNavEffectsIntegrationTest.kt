@@ -3,7 +3,12 @@ package io.sentry.compose.navigation3
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,6 +20,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.junit.Rule
@@ -51,6 +57,8 @@ class SeveralNavEffectsIntegrationTest {
   @Serializable @SerialName("home") private data object Home
 
   @Serializable @SerialName("detail") private data object Detail
+
+  @Serializable @SerialName("login") private data object Login
 
   @Serializable @SerialName("picker") private data object Picker
 
@@ -177,19 +185,115 @@ class SeveralNavEffectsIntegrationTest {
   // region several manual nav effects
 
   @Test
-  fun `the first of two manual nav effects in an Activity records`() {
-    val secondBackStack = mutableStateListOf<Any>(Picker)
+  fun `only the last of two manual nav effects in an Activity records navigation`() {
+    val firstBackStack = mutableStateListOf<Any>(Home)
+    val lastBackStack = mutableStateListOf<Any>(Picker)
     composeRule.setContent {
-      recording.ManualNavEffect(listOf(Home))
-      recording.ManualNavEffect(secondBackStack)
+      recording.ManualNavEffect(firstBackStack)
+      recording.ManualNavEffect(lastBackStack)
+    }
+    composeRule.waitForIdle()
+    val screenBefore = recording.scope.screen
+    val screensBefore = recording.recordedScreens
+
+    composeRule.runOnIdle { firstBackStack += Login }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { lastBackStack += Detail }
+    composeRule.waitForIdle()
+
+    assertThat(screenBefore).isEqualTo("/picker")
+    assertThat(recording.recordedScreens).isEqualTo(screensBefore + "/detail")
+    assertThat(recording.scope.screen).isEqualTo("/detail")
+  }
+
+  @Test
+  fun `a manual nav effect records its latest screen after a newer one beside it leaves`() {
+    val backStack = mutableStateListOf<Any>(Home)
+    val isNewerShown = mutableStateOf(false)
+    composeRule.setContent {
+      recording.ManualNavEffect(backStack)
+      if (isNewerShown.value) {
+        recording.ManualNavEffect(listOf(Picker))
+      }
     }
     composeRule.waitForIdle()
 
-    composeRule.runOnIdle { secondBackStack += Detail }
+    composeRule.runOnIdle { isNewerShown.value = true }
+    composeRule.waitForIdle()
+    composeRule.runOnIdle { backStack += Detail }
+    composeRule.waitForIdle()
+    val screenBesideNewer = recording.scope.screen
+    composeRule.runOnIdle { isNewerShown.value = false }
     composeRule.waitForIdle()
 
-    assertThat(recording.recordedScreens).containsExactly("/home")
+    assertThat(screenBesideNewer).isEqualTo("/picker")
+    assertThat(recording.recordedScreens).containsExactly("/home", "/picker", "/detail").inOrder()
+    assertThat(recording.scope.screen).isEqualTo("/detail")
+    assertThat(recording.scope.transaction?.name).isEqualTo("/detail")
+  }
+
+  // endregion
+
+  // region animations between nav effects
+
+  @Test
+  fun `a manual nav effect that fades in records its screen while the previous one is fading out`() {
+    val fade = LoginToHomeFade(recording)
+    composeRule.setContent { fade.Content { backStack -> recording.ManualNavEffect(backStack) } }
+    composeRule.waitForIdle()
+
+    composeRule.mainClock.autoAdvance = false
+    composeRule.runOnIdle { fade.isLoggedIn.value = true }
+    composeRule.waitForIdle()
+    composeRule.mainClock.advanceTimeBy(FADE_MILLIS / 2L)
+    composeRule.waitForIdle()
+    val composedMidway = fade.composedScreens.toList()
+    val recordedMidway = recording.recordedScreens
+    val screenMidway = recording.scope.screen
+    composeRule.mainClock.autoAdvance = true
+    composeRule.waitForIdle()
+
+    assertThat(composedMidway).containsExactly(Login, Home)
+    assertThat(recordedMidway).containsExactly("/login", "/home").inOrder()
+    assertThat(screenMidway).isEqualTo("/home")
+    assertThat(fade.transactionsAtLaunch).containsExactly(Login, "/login", Home, "/home")
+
+    assertThat(fade.composedScreens).containsExactly(Home)
+    assertThat(recording.recordedScreens).isEqualTo(recordedMidway)
+    assertThat(recording.transactions.map { it.name }).containsExactly("/login", "/home").inOrder()
     assertThat(recording.scope.screen).isEqualTo("/home")
+    assertThat(recording.scope.transaction).isSameInstanceAs(recording.transactions.last())
+  }
+
+  @Test
+  fun `a NavDisplay that fades in records its screen while the previous one is fading out`() {
+    val fade = LoginToHomeFade(recording)
+    composeRule.setContent {
+      fade.Content { backStack -> recording.InstrumentedNavDisplay(backStack) }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.mainClock.autoAdvance = false
+    composeRule.runOnIdle { fade.isLoggedIn.value = true }
+    composeRule.waitForIdle()
+    composeRule.mainClock.advanceTimeBy(FADE_MILLIS / 2L)
+    composeRule.waitForIdle()
+    val composedMidway = fade.composedScreens.toList()
+    val recordedMidway = recording.recordedScreens
+    val screenMidway = recording.scope.screen
+    composeRule.mainClock.autoAdvance = true
+    composeRule.waitForIdle()
+
+    assertThat(composedMidway).containsExactly(Login, Home)
+    assertThat(recordedMidway).containsExactly("/login", "/home").inOrder()
+    assertThat(screenMidway).isEqualTo("/home")
+    assertThat(fade.transactionsAtLaunch).containsExactly(Login, "/login", Home, "/home")
+
+    assertThat(fade.composedScreens).containsExactly(Home)
+    assertThat(recording.recordedScreens).isEqualTo(recordedMidway)
+    assertThat(recording.transactions.map { it.name }).containsExactly("/login", "/home").inOrder()
+    assertThat(recording.scope.screen).isEqualTo("/home")
+    assertThat(recording.scope.transaction).isSameInstanceAs(recording.transactions.last())
   }
 
   // endregion
@@ -246,32 +350,59 @@ class SeveralNavEffectsIntegrationTest {
     assertThat(homeTransaction.isFinished).isFalse()
   }
 
+  @Test
+  fun `a NavDisplay in a Dialog records until the Dialog closes, then the NavDisplay beneath records again`() {
+    val isDialogShown = mutableStateOf(false)
+    composeRule.setContent {
+      recording.InstrumentedNavDisplay(listOf(Home))
+      if (isDialogShown.value) {
+        Dialog(onDismissRequest = {}) { recording.InstrumentedNavDisplay(listOf(Picker)) }
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { isDialogShown.value = true }
+    composeRule.waitForIdle()
+    val screenInDialog = recording.scope.screen
+    val transactionInDialog = recording.scope.transaction
+    composeRule.runOnIdle { isDialogShown.value = false }
+    composeRule.waitForIdle()
+
+    assertThat(screenInDialog).isEqualTo("/picker")
+    assertThat(transactionInDialog?.name).isEqualTo("/picker")
+    assertThat(transactionInDialog?.isFinished).isTrue()
+    assertThat(recording.scope.screen).isEqualTo("/home")
+    assertThat(recording.scope.transaction?.name).isEqualTo("/home")
+    assertThat(recording.scope.transaction?.isFinished).isFalse()
+  }
+
   // endregion
 
   // region sibling NavDisplays
 
   @Test
-  fun `the second of two sibling NavDisplays records its screen once the first leaves`() {
-    val isFirstShown = mutableStateOf(true)
+  fun `the first of two sibling NavDisplays records its screen once the second leaves`() {
+    val isSecondShown = mutableStateOf(true)
     composeRule.setContent {
-      if (isFirstShown.value) {
-        recording.InstrumentedNavDisplay(listOf(Home))
+      recording.InstrumentedNavDisplay(listOf(Home))
+      if (isSecondShown.value) {
+        recording.InstrumentedNavDisplay(listOf(Detail))
       }
-      recording.InstrumentedNavDisplay(listOf(Detail))
     }
     composeRule.waitForIdle()
+    val screenBefore = recording.scope.screen
     val screensBefore = recording.recordedScreens
 
-    composeRule.runOnIdle { isFirstShown.value = false }
+    composeRule.runOnIdle { isSecondShown.value = false }
     composeRule.waitForIdle()
 
-    assertThat(screensBefore).containsExactly("/home")
-    assertThat(recording.recordedScreens).containsExactly("/home", "/detail").inOrder()
-    assertThat(recording.scope.screen).isEqualTo("/detail")
+    assertThat(screenBefore).isEqualTo("/detail")
+    assertThat(recording.recordedScreens).isEqualTo(screensBefore + "/home")
+    assertThat(recording.scope.screen).isEqualTo("/home")
   }
 
   @Test
-  fun `sibling NavDisplays that leave in one frame record nothing more`() {
+  fun `sibling NavDisplays that leave in one frame clear the scope`() {
     val areShown = mutableStateOf(true)
     composeRule.setContent {
       if (areShown.value) {
@@ -280,16 +411,20 @@ class SeveralNavEffectsIntegrationTest {
       }
     }
     composeRule.waitForIdle()
+    val screenBefore = recording.scope.screen
 
     composeRule.runOnIdle { areShown.value = false }
     composeRule.waitForIdle()
 
-    assertThat(recording.recordedScreens).containsExactly("/home")
+    assertThat(screenBefore).isEqualTo("/detail")
     assertThat(recording.scope.screen).isNull()
+    assertThat(recording.scope.transaction).isNull()
+    assertThat(recording.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
+    assertThat(recording.transactions.filterNot { it.isFinished }).isEmpty()
   }
 
   @Test
-  fun `sibling NavDisplays in separate subcompositions that leave in one frame record nothing more`() {
+  fun `sibling NavDisplays in subcompositions that leave in one frame clear the scope`() {
     val areShown = mutableStateOf(true)
     composeRule.setContent {
       if (areShown.value) {
@@ -298,12 +433,16 @@ class SeveralNavEffectsIntegrationTest {
       }
     }
     composeRule.waitForIdle()
+    val screenBefore = recording.scope.screen
 
     composeRule.runOnIdle { areShown.value = false }
     composeRule.waitForIdle()
 
-    assertThat(recording.recordedScreens).containsExactly("/home")
+    assertThat(screenBefore).isEqualTo("/detail")
     assertThat(recording.scope.screen).isNull()
+    assertThat(recording.scope.transaction).isNull()
+    assertThat(recording.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
+    assertThat(recording.transactions.filterNot { it.isFinished }).isEmpty()
   }
 
   // endregion
@@ -372,5 +511,33 @@ class SeveralNavEffectsIntegrationTest {
   private class TestOwner : LifecycleOwner {
     override val lifecycle =
       LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+  }
+
+  /** Fades from a login screen to a home screen, each of which has its own back stack. */
+  private class LoginToHomeFade(private val recording: NavRecording) {
+
+    val isLoggedIn = mutableStateOf(false)
+
+    val composedScreens = mutableListOf<Any>()
+
+    /** The name of the scope's transaction when each screen's `LaunchedEffect` ran. */
+    val transactionsAtLaunch = mutableMapOf<Any, String?>()
+
+    @Composable
+    fun Content(navEffect: @Composable (backStack: List<Any>) -> Unit) {
+      Crossfade(isLoggedIn.value, animationSpec = tween(FADE_MILLIS)) { isHome ->
+        val screen: Any = if (isHome) Home else Login
+        navEffect(listOf(screen))
+        LaunchedEffect(Unit) { transactionsAtLaunch[screen] = recording.scope.transaction?.name }
+        DisposableEffect(Unit) {
+          composedScreens += screen
+          onDispose { composedScreens -= screen }
+        }
+      }
+    }
+  }
+
+  private companion object {
+    const val FADE_MILLIS = 300
   }
 }

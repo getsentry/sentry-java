@@ -66,6 +66,21 @@ class BackStackInputRouterTest {
   }
 
   @Test
+  fun `records nothing from an input once a newer one of the same kind records`() {
+    val fixture = Fixture.create()
+    val older = fixture.router.connect(fixture.manualInput())
+    val newer = fixture.router.connect(fixture.manualInput())
+    newer.onBackStackChanged(snapshot(settings))
+
+    older.onBackStackChanged(snapshot(home))
+    older.onBackStackChanged(snapshot(home, detail))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Settings")
+    assertThat(fixture.transactions.map { it.name }).containsExactly("/Settings")
+    assertThat(fixture.scope.screen).isEqualTo("/Settings")
+  }
+
+  @Test
   fun `records inputs with different scopes independently`() {
     val fixture = Fixture.create()
     val otherFixture = Fixture.create()
@@ -113,6 +128,22 @@ class BackStackInputRouterTest {
   }
 
   @Test
+  fun `disposing the connection of an input that a newer one took over from leaves the record alone`() {
+    val fixture = Fixture.create()
+    val older = fixture.router.connect(fixture.manualInput())
+    older.onBackStackChanged(snapshot(home))
+    val newer = fixture.router.connect(fixture.manualInput())
+    newer.onBackStackChanged(snapshot(detail))
+
+    older.dispose()
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
+    assertThat(fixture.transactions.last().isFinished).isFalse()
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+  }
+
+  @Test
   fun `disposing a connection again leaves the record of the input that took over alone`() {
     val fixture = Fixture.create()
     val manual = fixture.router.connect(fixture.manualInput())
@@ -143,6 +174,22 @@ class BackStackInputRouterTest {
   // endregion
 
   // region handovers
+
+  @Test
+  fun `a newer input takes over from an older one of the same kind and records its screen`() {
+    val fixture = Fixture.create()
+    val older = fixture.router.connect(fixture.manualInput())
+    older.onBackStackChanged(snapshot(home))
+
+    val newer = fixture.router.connect(fixture.manualInput())
+    newer.onBackStackChanged(snapshot(detail))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.breadcrumbs.last().data["from"]).isEqualTo("/Home")
+    assertThat(fixture.transactions.first().isFinished).isTrue()
+    assertThat(fixture.scope.transaction?.name).isEqualTo("/Detail")
+    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+  }
 
   @Test
   fun `a manual input that connects after an auto input takes over without recording the screen again`() {
@@ -210,13 +257,13 @@ class BackStackInputRouterTest {
   @Test
   fun `an input that takes over records its own latest screen if it shows another one`() {
     val fixture = Fixture.create()
-    val first = fixture.router.connect(fixture.autoInput())
-    val second = fixture.router.connect(fixture.autoInput())
-    first.onBackStackChanged(snapshot(home))
-    second.onBackStackChanged(snapshot(settings))
-    second.onBackStackChanged(snapshot(settings, detail))
+    val waiting = fixture.router.connect(fixture.autoInput())
+    val newest = fixture.router.connect(fixture.autoInput())
+    newest.onBackStackChanged(snapshot(home))
+    waiting.onBackStackChanged(snapshot(settings))
+    waiting.onBackStackChanged(snapshot(settings, detail))
 
-    first.dispose()
+    newest.dispose()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
     assertThat(fixture.breadcrumbs.last().data["from"]).isEqualTo("/Home")
@@ -228,12 +275,12 @@ class BackStackInputRouterTest {
   @Test
   fun `an input with an empty back stack clears the record when it takes over`() {
     val fixture = Fixture.create()
-    val first = fixture.router.connect(fixture.autoInput())
-    val second = fixture.router.connect(fixture.autoInput())
-    first.onBackStackChanged(snapshot(home))
-    second.onBackStackChanged(snapshot())
+    val waiting = fixture.router.connect(fixture.autoInput())
+    val newest = fixture.router.connect(fixture.autoInput())
+    newest.onBackStackChanged(snapshot(home))
+    waiting.onBackStackChanged(snapshot())
 
-    first.dispose()
+    newest.dispose()
 
     assertThat(fixture.scope.screen).isNull()
     assertThat(fixture.scope.transaction).isNull()
@@ -259,16 +306,16 @@ class BackStackInputRouterTest {
   }
 
   @Test
-  fun `a waiting manual input takes over before a waiting auto input that connected earlier`() {
+  fun `a waiting manual input takes over before a waiting auto input that connected later`() {
     val fixture = Fixture.create()
-    val firstManual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
-    val secondManual = fixture.router.connect(fixture.manualInput())
-    firstManual.onBackStackChanged(snapshot(home))
-    auto.onBackStackChanged(snapshot(detail))
-    secondManual.onBackStackChanged(snapshot(settings))
+    val waitingManual = fixture.router.connect(fixture.manualInput())
+    val waitingAuto = fixture.router.connect(fixture.autoInput())
+    val newestManual = fixture.router.connect(fixture.manualInput())
+    newestManual.onBackStackChanged(snapshot(home))
+    waitingAuto.onBackStackChanged(snapshot(detail))
+    waitingManual.onBackStackChanged(snapshot(settings))
 
-    firstManual.dispose()
+    newestManual.dispose()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Settings").inOrder()
   }
@@ -348,13 +395,13 @@ class BackStackInputRouterTest {
   @Test
   fun `an input of a destroyed owner records nothing when it takes over`() {
     val fixture = Fixture.create()
-    val first = fixture.router.connect(fixture.autoInput())
-    val second = fixture.router.connect(fixture.autoInput())
-    first.onBackStackChanged(snapshot(home))
-    second.onBackStackChanged(snapshot(detail))
+    val waiting = fixture.router.connect(fixture.autoInput())
+    val newest = fixture.router.connect(fixture.autoInput())
+    newest.onBackStackChanged(snapshot(home))
+    waiting.onBackStackChanged(snapshot(detail))
     fixture.activityLifecycle.currentState = DESTROYED
 
-    first.dispose()
+    newest.dispose()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
     assertThat(fixture.scope.screen).isNull()

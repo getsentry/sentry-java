@@ -10,3 +10,17 @@ its KDoc describes how it works. Choosing between the nav effects of *different*
 
 It also contains implementations of our built-in `BackStackEntryMapper`s that host apps can use to generate names and optional arguments
 from their back stack.
+
+## Limitations of several nav effects
+
+The newest eligible nav effect of an Activity or Fragment records. If nav effects of one kind show different back stacks at the same time,
+e.g., those of two `NavDisplay`s side by side, this has the following consequences:
+
+- If they enter the composition in one frame, each may record its first screen, although only the newest one records from then on.
+- If they leave the composition in one frame, an older one may record its screen again just before it leaves.
+- If the options of an older one change, it reconnects to `BackStackInputRouter`, so it becomes the newest one.
+- If a `Crossfade` between two of them is reversed before it ends, the screen that the user returns to is recorded only once the animation
+  ends.
+
+A `NavDisplay` in a Compose `Dialog` beside another `NavDisplay` ends the other one's record while the `Dialog` is shown. When the `Dialog`
+closes, the screen beneath is recorded again.

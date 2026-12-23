@@ -11,7 +11,7 @@ nav effects of the same Activity or Fragment:
 1. If the `NavDisplay` is in an entry of another instrumented `NavDisplay`, it gets no auto nav effect. The outermost one records.
 2. If the host app calls `SentryNavEffect` in the same Activity or Fragment, that nav effect records instead. A `SentryNavEffect` in a Compose
    `Dialog` doesn't affect the auto nav effect of a `NavDisplay` beneath the `Dialog`.
-3. Otherwise, the auto nav effect that was added first records.
+3. Otherwise, the auto nav effect that was added last records.
 
 The entry point applies rule 1. `BackStackInputRouter` applies the other two.
 

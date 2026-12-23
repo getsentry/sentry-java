@@ -571,7 +571,14 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
       val effect = NavEffect(BackStackInput.Manual(scopes, owner, lifecycle), destination, "manual")
       step("$name's content shows a Dialog with a nav effect, showing $destination") {
-        effect.attach()
+        // Compose composes the Dialog's content while it adds its own lifecycle observer.
+        lifecycle.addObserver(
+          LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_CREATE) {
+              effect.attach()
+            }
+          },
+        )
       }
       return effect
     }

@@ -1,4 +1,4 @@
-# Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. The detail pane composes last and is published. The list pane shows a second NavDisplay, which navigates, then stops showing its first, and the second navigates again. The detail pane stays published throughout. Two Fragments with nav effects that the user can interact with at once are an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises.
+# Two Fragment panes are resumed side by side, each with an auto-instrumented NavDisplay. The detail pane composes last and is published. The list pane shows a second NavDisplay, which takes over in that pane and navigates. Then the list pane stops showing its first, and the second navigates again. The detail pane stays published throughout. Two Fragments with nav effects that the user can interact with at once are an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises.
 # Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
 # Same below API 29 and on API 29+.
 
@@ -29,10 +29,10 @@
     saw DetailPane#1 effect resumed; selected: DetailPane#1 effect in HomeActivity#1
   => new published state: DetailPane#1 effect
 ▶ Nav effects (auto 2) join ListPane's content, showing Item
-    saw ListPane: ignoring auto nav effect
-▶ The back stack of ListPane's nav effects (auto 2) navigates to Item 2
-▶ Nav effects (auto) leave ListPane's content
     saw ListPane: switching from auto nav effect to auto nav effect
     saw ListPane#1 effect updating its back stack; selected: DetailPane#1 effect in HomeActivity#1
+▶ The back stack of ListPane's nav effects (auto 2) navigates to Item 2
+    saw ListPane#1 effect updating its back stack; selected: DetailPane#1 effect in HomeActivity#1
+▶ Nav effects (auto) leave ListPane's content
 ▶ The back stack of ListPane's nav effects (auto 2) navigates to Item 3
     saw ListPane#1 effect updating its back stack; selected: DetailPane#1 effect in HomeActivity#1

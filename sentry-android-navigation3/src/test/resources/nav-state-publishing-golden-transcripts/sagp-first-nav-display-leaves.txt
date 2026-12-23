@@ -1,4 +1,4 @@
-# One Activity shows a second auto-instrumented NavDisplay beside its first. The second navigates, which isn't recorded. Then the first leaves, and the second navigates again.
+# One Activity shows a second auto-instrumented NavDisplay beside its first. The second takes over and navigates. Then the first leaves, which changes nothing, and the second navigates again.
 # Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
 # Same below API 29 and on API 29+.
 
@@ -14,10 +14,10 @@
     saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
   => new published state: HomeActivity#1 effect
 ▶ Nav effects (auto 2) join HomeActivity's content, showing Detail
-    saw HomeActivity: ignoring auto nav effect
-▶ The back stack of HomeActivity's nav effects (auto 2) navigates to Item
-▶ Nav effects (auto) leave HomeActivity's content
     saw HomeActivity: switching from auto nav effect to auto nav effect
     saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+▶ The back stack of HomeActivity's nav effects (auto 2) navigates to Item
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+▶ Nav effects (auto) leave HomeActivity's content
 ▶ The back stack of HomeActivity's nav effects (auto 2) navigates to Item 2
     saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect

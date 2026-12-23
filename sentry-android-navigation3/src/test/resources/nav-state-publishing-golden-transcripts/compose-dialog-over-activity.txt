@@ -1,5 +1,5 @@
 # An Activity with a nav effect shows a Compose Dialog with one, which navigates, then closes. Both nav effects have the Activity's lifecycle, but each records.
-# Device check: none. No device has been checked for this scenario, because the device check app shows no Compose Dialog. The order of the steps is an assumption.
+# Device check: none. The device check app shows no Compose Dialog. The order of the steps comes from emulator runs of a modified app on API 28 and API 37.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
@@ -18,6 +18,9 @@
     saw HomeActivity#1 effect 2 updating its back stack; selected: HomeActivity#1 effect 2
       unpublishing HomeActivity#1 effect
       publishing HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 created; selected: HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 started; selected: HomeActivity#1 effect 2
+    saw HomeActivity#1 effect 2 resumed; selected: HomeActivity#1 effect 2
   => new published state: HomeActivity#1 effect 2
 ▶ HomeActivity's effect navigates to Picked
     saw HomeActivity#1 effect 2 updating its back stack; selected: HomeActivity#1 effect 2
