@@ -1,5 +1,4 @@
 // The test app that scripts/check-nav3-golden-transcripts-on-device.py drives. See README.md.
-import groovy.json.JsonSlurper
 
 plugins {
   id("com.android.application")
@@ -10,14 +9,6 @@ plugins {
 }
 
 val sentryVersion = libs.versions.sentry.get()
-
-// The newest androidx.fragment that the unit tests in sentry-android-navigation3 run on.
-val androidxFragmentVersion =
-  providers
-    .fileContents(layout.settingsDirectory.file("../gradle/androidx-fragment-versions.json"))
-    .asText
-    .map { json -> (JsonSlurper().parseText(json) as List<*>).last() as String }
-    .get()
 
 android {
   namespace = "io.sentry.tests.nav3.devicecheck"
@@ -52,8 +43,8 @@ dependencies {
 
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.foundation)
+  implementation(libs.androidx.fragment)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.viewpager2)
-  implementation("androidx.fragment:fragment:$androidxFragmentVersion")
 }
