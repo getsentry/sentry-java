@@ -23,6 +23,10 @@ internal class NavRootInfo(
    */
   val activity: Activity?,
   /**
+   * A short name for the nav root in debug output, e.g., its class name, or `null` if it has none.
+   */
+  val name: String? = null,
+  /**
    * Whether the nav root's content is in a window of its own above its host Activity's window, as a
    * `DialogFragment`'s content is.
    */
