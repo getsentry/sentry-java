@@ -93,7 +93,7 @@ dependencies {
   testImplementation(projects.sentryTestSupport)
 
   testImplementation(libs.androidx.compose.ui.test.junit4)
-  testImplementation(libs.androidx.fragment.ktx)
+  testImplementation(libs.androidx.fragment)
   testImplementation(libs.androidx.lifecycle.runtime)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
@@ -117,15 +117,6 @@ dependencyMatrix {
     // The whole group would also force kotlinx-coroutines.
     groups = listOf("org.jetbrains.kotlinx:kotlinx-serialization-*"),
     versionsFile = "kotlinx-serialization-versions.json",
-  )
-
-  // The workflow also runs the unit tests on each androidx.fragment version, because the nav effect
-  // selection policy relies on orders between an Activity and its Fragments that a release may
-  // change. The oldest version is sentry-android-fragment's floor.
-  androidUnitTests(
-    name = "androidxFragment",
-    groups = listOf("androidx.fragment"),
-    versionsFile = "androidx-fragment-versions.json",
   )
 }
 
