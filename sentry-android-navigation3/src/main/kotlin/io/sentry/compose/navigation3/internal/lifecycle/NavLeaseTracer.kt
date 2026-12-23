@@ -31,10 +31,3 @@ internal object LoggerNavLeaseTracer : NavLeaseTracer {
     }
   }
 }
-
-/**
- * A short name for the receiver's class, for debug output: its simple name, or its full name if
- * it's anonymous.
- */
-internal val Any.debugName: String
-  get() = javaClass.simpleName.ifEmpty { javaClass.name }
