@@ -1,5 +1,5 @@
 // The linter's globs have no brace expansion, so each extension is its own glob.
-export const MAIN_JAVA = ["**/src/main/**/*.java"];
+const MAIN_JAVA = ["**/src/main/**/*.java"];
 // sentry-compose is multiplatform and keeps its Android code in `androidMain`.
 export const MAIN_KOTLIN = ["**/src/main/**/*.kt", "**/src/androidMain/**/*.kt"];
 export const MAIN_SOURCES = [...MAIN_JAVA, ...MAIN_KOTLIN];

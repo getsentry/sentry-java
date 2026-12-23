@@ -1,13 +1,11 @@
 // Questions a decision model answers about each changed file on a pull request. Rules here need only
 // the changed lines of one file, and need judgment: anything a parser can decide (banned calls or
 // imports, formatting, unused code) belongs in Spotless, detekt, Error Prone, or Android Lint. Rules
-// that need reading across files belong in the Warden `java-sdk-review` skill.
+// that need reading across files belong in the `java-sdk-review` skill.
 import type { Config, Model } from "@sentry/decision-model-linter";
 
-import android from "./suites/android.ts";
 import gradle from "./suites/gradle.ts";
 import instrumentation from "./suites/instrumentation.ts";
-import kotlinInterop from "./suites/kotlin-interop.ts";
 import publicApi from "./suites/public-api.ts";
 import resources from "./suites/resources.ts";
 import safety from "./suites/safety.ts";
@@ -38,5 +36,5 @@ export default {
     "build-logic/**",
     "buildSrc/**",
   ],
-  suites: { safety, tests, publicApi, kotlinInterop, android, instrumentation, resources, gradle },
+  suites: { safety, tests, publicApi, instrumentation, resources, gradle },
 } satisfies Config;

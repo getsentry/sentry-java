@@ -14,37 +14,15 @@ export default {
       "The new lines release each resource independently, or release at most one.",
       "Release each resource in its own `finally` (or try-with-resources), so one failure does not leak the others.",
     ),
-    replacedCloseableNotClosed: yesNo(
-      "Do the new lines add a setter or assignment that replaces a closeable resource (executor, stream, " +
-        "transport) without closing the old one or documenting that the caller must?",
-      "A closeable resource is replaced without closing the old one.",
-      "The new lines replace no closeable resource, or close or document the old one.",
-      "Close the resource being replaced, or document that the caller owns it.",
-    ),
-    heldSdkExecutor: yesNo(
-      "Do the new lines store the SDK's executor (`getExecutorService()` or `getTimerExecutorService()`) " +
-        "in a field, or capture it in a long-lived object, instead of reading it from the options each " +
-        "time it is used?",
-      "The SDK's executor is held instead of read from the options when used.",
-      "The new lines don't hold the SDK's executor, or only read it into a local variable before using it.",
-      "Read the executor from the options each time. The options replace the no-op executor when the SDK " +
-        "starts, and re-init closes and replaces it, so a held reference can run nothing or a closed executor.",
-    ),
     timeoutOnWorkerExecutor: yesNo(
       "Do the new lines schedule a timeout or deadline (a callback that fires if something hasn't " +
         "happened in time) on `getExecutorService()` rather than `getTimerExecutorService()`?",
       "A timeout is scheduled on the worker executor.",
       "The new lines schedule no timeout, or schedule it on `getTimerExecutorService()`.",
-      "Schedule timeouts on `options.getTimerExecutorService()`. On the worker executor they queue behind " +
+      "Schedule timeouts on `InternalServices.getTimerExecutorService()`. On the worker executor they queue behind " +
         "cached envelopes and other work, and fire late.",
-    ),
-    unitlessQuantity: yesNo(
-      "Do the new lines add a numeric field, parameter, or method for a time or size whose name has no " +
-        "unit (`Ms`, `Millis`, `Nanos`, `Seconds`, `Bytes`) and whose type does not carry one? A name " +
-        "that overrides or mirrors an existing SDK or third-party API is not a finding.",
-      "A time or size quantity has no unit in its name or type.",
-      "Every new time or size quantity names its unit, or there are none.",
-      "Add the unit to the name, for example `timeoutMs` or `maxSizeBytes`.",
+      // jev also reports delayed work that isn't a timeout, such as a batch flush, but below 0.9.
+      { threshold: 0.9 },
     ),
     unexplainedWorkaround: yesNo(
       "Do the new lines add code whose reason is not obvious and that a future maintainer would likely " +
@@ -53,8 +31,6 @@ export default {
       "Non-obvious code has no comment explaining why it is there.",
       "The new lines are self-explanatory, or carry a comment explaining why.",
       "Add a comment explaining why this is needed, so it is not reverted later.",
-      // High threshold: "needs a comment" is easy to over-report.
-      { threshold: 0.9 },
     ),
   },
 } satisfies Suite;

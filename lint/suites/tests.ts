@@ -1,4 +1,4 @@
-// Warden never reviews test files, so every test rule lives here.
+// The `java-sdk-review` skill checks what tests assert and whether they are flaky.
 import type { Suite } from "@sentry/decision-model-linter";
 
 import { TEST_SOURCES } from "../files.ts";

@@ -1,5 +1,3 @@
-// Whether code is on a hot path depends on its callers, so the `java-sdk-review` skill checks wasted
-// work there.
 import type { Suite } from "@sentry/decision-model-linter";
 
 import { MAIN_KOTLIN, MAIN_SOURCES } from "../files.ts";
