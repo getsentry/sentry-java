@@ -11,11 +11,11 @@
 
 ### Features
 
-- Spotlight: Read the `SENTRY_SPOTLIGHT` environment variable, which turns Spotlight on and can hold its URL ([#7005](https://github.com/getsentry/sentry-java/pull/7005))
+- Core: Read the `SENTRY_SPOTLIGHT` environment variable, which turns Spotlight on and can hold its URL ([#7005](https://github.com/getsentry/sentry-java/pull/7005))
 
 ### Fixes
 
-- Spotlight: Send pending envelopes to Spotlight on `Sentry.close()`, and print the first failure when `debug` is off ([#7005](https://github.com/getsentry/sentry-java/pull/7005))
+- Core: Send pending envelopes to Spotlight on `Sentry.close()`, and print the first failure when `debug` is off ([#7005](https://github.com/getsentry/sentry-java/pull/7005))
 - Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))
 
 ## 8.69.1
