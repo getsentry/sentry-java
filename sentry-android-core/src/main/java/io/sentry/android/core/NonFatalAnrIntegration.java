@@ -26,6 +26,8 @@ import io.sentry.exception.ExceptionMechanismException;
 import io.sentry.internal.hints.NonErrored;
 import io.sentry.protocol.Mechanism;
 import io.sentry.protocol.SentryException;
+import io.sentry.protocol.SentryStackFrame;
+import io.sentry.protocol.SentryStackTrace;
 import io.sentry.protocol.SentryThread;
 import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
@@ -97,12 +99,14 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
 
     private final @NotNull IScopes scopes;
     private final @NotNull SentryAndroidOptions options;
+    private final @NotNull SentryStackTraceFactory stackTraceFactory;
     private final @NotNull SentryExceptionFactory exceptionFactory;
 
     Reporter(final @NotNull IScopes scopes, final @NotNull SentryAndroidOptions options) {
       this.scopes = scopes;
       this.options = options;
-      this.exceptionFactory = new SentryExceptionFactory(new SentryStackTraceFactory(options));
+      this.stackTraceFactory = new SentryStackTraceFactory(options);
+      this.exceptionFactory = new SentryExceptionFactory(stackTraceFactory);
     }
 
     @Override
@@ -142,6 +146,8 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
       final @NotNull Mechanism mechanism = new Mechanism();
       mechanism.setType("NonFatalAnr");
       mechanism.setHandled(true);
+      // The type and value are made by the SDK, so Sentry groups by the stack trace only.
+      mechanism.setSynthetic(true);
 
       final @NotNull StackTraceElement[] stack =
           culprit == null ? new StackTraceElement[0] : culprit.getStack();
@@ -151,6 +157,12 @@ public final class NonFatalAnrIntegration implements Integration, Closeable {
           exceptionFactory.getSentryExceptions(
               new ExceptionMechanismException(
                   mechanism, new NonFatalAnr(message, stack), null, false));
+      // The factory drops the frames of the SDK from a handled exception, but work of the SDK on
+      // the main thread can be the culprit of the hang, and the message names its top frame.
+      final @Nullable List<SentryStackFrame> frames = stackTraceFactory.getStackFrames(stack, true);
+      if (frames != null && !frames.isEmpty()) {
+        exceptions.get(0).setStacktrace(new SentryStackTrace(frames));
+      }
       final long mainThreadId =
           AndroidThreadChecker.getThreadId(Looper.getMainLooper().getThread());
       for (final @NotNull SentryException exception : exceptions) {
