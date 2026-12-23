@@ -36,6 +36,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.text.TextLayoutResult
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -231,6 +232,33 @@ internal fun LayoutCoordinates.boundsInWindow(rootCoordinates: LayoutCoordinates
   val bottom = fastMaxOf(topLeftY, topRightY, bottomLeftY, bottomRightY)
 
   return Rect(left, top, right, bottom)
+}
+
+/**
+ * Returns the unclipped window position of this layout's origin and the scale from its pixels to
+ * window pixels, or null if it is rotated, as its content is then not axis-aligned in the window.
+ */
+internal fun LayoutCoordinates.originAndScaleInWindow(
+  rootCoordinates: LayoutCoordinates?,
+): Pair<Offset, Offset>? {
+  val root = rootCoordinates ?: findRootCoordinates()
+  val width = size.width.toFloat()
+  val height = size.height.toFloat()
+  if (width <= 0f || height <= 0f) {
+    return null
+  }
+
+  val origin = root.localToWindow(root.localPositionOf(this, Offset.Zero))
+  val topRight = root.localToWindow(root.localPositionOf(this, Offset(width, 0f)))
+  val bottomLeft = root.localToWindow(root.localPositionOf(this, Offset(0f, height)))
+  // Compose has no public API for the accumulated rotation, so detect it from where the corners
+  // land: an axis-aligned layout keeps its top edge horizontal and its left edge vertical. Allow
+  // half a pixel of skew across the whole layout, as float errors (e.g. sin(180°) != 0) would
+  // otherwise mask the whole text, and roundOut of the line rects already absorbs that much.
+  if (abs(topRight.y - origin.y) > 0.5f || abs(bottomLeft.x - origin.x) > 0.5f) {
+    return null
+  }
+  return origin to Offset((topRight.x - origin.x) / width, (bottomLeft.y - origin.y) / height)
 }
 
 internal fun Rect.toRect(): android.graphics.Rect {
