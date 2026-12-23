@@ -50,6 +50,11 @@ public final class SpotlightIntegration
     if (options.getBeforeEnvelopeCallback() == null && options.isEnableSpotlight()) {
       executorService = new SentryExecutorService(options);
       options.setBeforeEnvelopeCallback(this);
+      // On Android, processing an unsampled transaction can use up the app start data, which is
+      // only sent once
+      if (!Platform.isAndroid()) {
+        options.setUnsampledEnvelopeCallback(this);
+      }
       logger.log(DEBUG, "SpotlightIntegration enabled.");
       addIntegrationToSdkVersion("Spotlight");
     } else {
@@ -155,6 +160,7 @@ public final class SpotlightIntegration
     executorService.close(options != null ? options.getShutdownTimeoutMillis() : 0);
     if (options != null && options.getBeforeEnvelopeCallback() == this) {
       options.setBeforeEnvelopeCallback(null);
+      options.setUnsampledEnvelopeCallback(null);
     }
   }
 }

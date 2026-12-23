@@ -4,6 +4,7 @@ import io.sentry.internal.LegacyOptionsBridge;
 import io.sentry.profiling.ProfileRecordingState;
 import io.sentry.protocol.Contexts;
 import io.sentry.protocol.SentryId;
+import io.sentry.protocol.SentrySpan;
 import io.sentry.protocol.SentryTransaction;
 import io.sentry.protocol.TransactionNameSource;
 import io.sentry.time.Deadline;
@@ -311,7 +312,25 @@ public final class SentryTracer implements ITransaction {
 
       transaction.getMeasurements().putAll(root.getMeasurements());
       scopes.captureTransaction(transaction, traceContext(), hint, profilingTraceData);
+
+      if (!Boolean.TRUE.equals(isSampled())
+          && scopes.getOptions().getUnsampledEnvelopeCallback() != null) {
+        captureUnsampledTransaction(hint);
+      }
     }
+  }
+
+  /** Captures a copy with all spans, which the transaction that counts as lost doesn't have. */
+  private void captureUnsampledTransaction(final @Nullable Hint hint) {
+    final @NotNull SentryTransaction transaction = new SentryTransaction(this);
+    for (final @NotNull Span span : children) {
+      transaction.getSpans().add(new SentrySpan(span));
+    }
+    transaction.getMeasurements().putAll(root.getMeasurements());
+    scopes.configureScope(
+        ScopeType.COMBINED,
+        scope ->
+            scope.getClient().captureTransaction(transaction, traceContext(), scope, hint, null));
   }
 
   private void cancelIdleTimer() {
