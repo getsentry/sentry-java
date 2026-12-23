@@ -7,6 +7,16 @@
 > - The Android `minSdk` will be raised from 21 to 24. See [#5508](https://github.com/getsentry/sentry-java/issues/5508).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Behavioral Changes
+
+- Nav3: When an Activity opens over another and its `SentryNavEffect` leaves the composition before the Activity beneath resumes, events and transactions now carry no navigation data until that Activity resumes, instead of the navigation data of the Activity beneath ([#6952](https://github.com/getsentry/sentry-java/pull/6952))
+
+### Fixes
+
+- Nav3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can neither be found from its `LocalContext` nor its `LocalView` once the user moves to another Activity ([#6952](https://github.com/getsentry/sentry-java/pull/6952))
+
 ## 8.69.1
 
 ### Fixes

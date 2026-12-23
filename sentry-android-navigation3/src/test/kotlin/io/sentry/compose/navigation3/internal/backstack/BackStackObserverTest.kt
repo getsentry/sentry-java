@@ -24,8 +24,8 @@ import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.contract.ArgumentDropReason.Companion.ARGUMENT_DROP_REASON_KEY
 import io.sentry.compose.navigation3.internal.contract.UNKNOWN_ENTRY_NAME
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.protocol.App
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
@@ -102,7 +102,7 @@ class BackStackObserverTest {
       entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
     ): BackStackObserver<Any> {
       scope.options.isEnableScreenTracking = config.enableScreenTracking
-      navScopes = leaseholderNavScopes()
+      navScopes = publishedNavScopes()
 
       return BackStackObserver(
         scopes = navScopes,
@@ -118,18 +118,18 @@ class BackStackObserverTest {
     }
 
     /**
-     * Real [NavScopes] that hold the nav lease for the whole test, so [BackStackObserver] writes
-     * straight through to [scope] without lease coordination getting in the way.
+     * Real [NavScopes] whose nav effect is published for the whole test, so that
+     * [BackStackObserver] writes straight through to [scope].
      */
-    private fun leaseholderNavScopes(): NavScopes {
+    private fun publishedNavScopes(): NavScopes {
       val owner =
         object : LifecycleOwner {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-      return NavScopes(scopes, NavLeaseCoordinator()).apply {
-        attach(NavEffectOwner("NavRoot", owner.lifecycle, hostActivity = null))
-        // The sole resumed owner's first update acquires the lease, which it then keeps.
+      return NavScopes(scopes, NavStatePipeline()).apply {
+        attach(NavEffectOwner(owner, hostActivity = null))
+        // The only nav effect is published on its first back stack update, and stays published.
         onBackStackUpdate()
       }
     }

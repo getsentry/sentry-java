@@ -1,0 +1,52 @@
+# An Activity with a nav effect opens over another, then the user goes back to the first.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect created; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect started; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 effect paused; selected: HomeActivity#1 effect
+    saw HomeActivity#1 paused; selected: HomeActivity#1 effect
+▶ Android creates DetailActivity
+    saw DetailActivity#1 created; selected: none (no eligible nav effect in DetailActivity#1)
+      unpublishing HomeActivity#1 effect
+  => new published state: none
+▶ Android starts DetailActivity
+▶ Android resumes DetailActivity
+    saw DetailActivity#1 resumed; selected: none (no eligible nav effect in DetailActivity#1)
+▶ DetailActivity's content composes, showing Detail
+    saw DetailActivity#1 effect registered (owner RESUMED, in DetailActivity#1); selected: none (no eligible nav effect in DetailActivity#1)
+    saw DetailActivity#1 effect updating its back stack; selected: DetailActivity#1 effect
+      publishing DetailActivity#1 effect
+    saw DetailActivity#1 effect created; selected: DetailActivity#1 effect
+    saw DetailActivity#1 effect started; selected: DetailActivity#1 effect
+    saw DetailActivity#1 effect resumed; selected: DetailActivity#1 effect
+  => new published state: DetailActivity#1 effect
+▶ Android stops HomeActivity
+    saw HomeActivity#1 effect stopped; selected: DetailActivity#1 effect
+▶ Android pauses DetailActivity
+    saw DetailActivity#1 effect paused; selected: DetailActivity#1 effect
+    saw DetailActivity#1 paused; selected: DetailActivity#1 effect
+▶ Android starts HomeActivity
+    saw HomeActivity#1 effect started; selected: DetailActivity#1 effect
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 effect
+      unpublishing DetailActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ Android stops DetailActivity
+    saw DetailActivity#1 effect stopped; selected: HomeActivity#1 effect
+▶ Android destroys DetailActivity
+    saw DetailActivity#1 effect unregistered; selected: HomeActivity#1 effect
+    saw DetailActivity#1 being destroyed; selected: HomeActivity#1 effect
+    saw DetailActivity#1 destroyed; selected: HomeActivity#1 effect
+      retrying the nav transaction of HomeActivity#1 effect if the ui.load of DetailActivity#1 blocked it

@@ -16,40 +16,42 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * Needed because all `SentryNavEffect`s mutate a single [IScope] instance by default and will
  * clobber or interleave one another's updates unless properly managed:
- * ```
- * Nav root (Activity or Fragment)
- *       ↓ owns / calls
- *  SentryNavEffect
+ * ```text
+ * Activity or Fragment
+ *       ↓ calls
+ *  SentryNavEffect (a nav effect)
  *       ↓
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions
  *     └── NavScopes           — controls if nav data + txns reach the real scope
+ *               │               (see the NavStatePipeline KDoc for more details)
  *               ↓
- *        NavLeaseCoordinator — arbitrates ownership across all observers
- *               ↓
- *          shared IScope
+ *         shared IScope
  * ```
  *
- * **Only leaseholders start nav transactions or publish nav data**
+ * **Publishing nav data**
  *
- * This class works by only allowing `NavScopes` instances holding a lease to start nav transactions
- * and publish their navigation data to the shared `IScope`. (The lease policy is implemented by
- * [NavLeaseCoordinator].)
+ * Each `NavScopes` instance does one of two things with the nav state its `SentryNavEffect`
+ * generates:
  *
- * `NavScopes` instances without a lease write to their own [stagedNavState], which lets them
- * preserve their latest updates without overwriting another instance's transaction or published
- * data. When an instance acquires the lease, it writes its staged transaction and data to the
- * shared `IScope` (subject to any publishing conditions, e.g., staged transactions are dropped if
- * another transaction is already bound to the shared `IScope`).
+ * 1. publishes the nav state directly to the shared `IScope`, or
+ *
+ * 2. writes the nav state to a staging area until its effect has the right to publish to the
+ *    `IScope`.
+ *
+ * The decision as to which (single) effect is allowed to publish at a given moment – and therefore
+ * which effects need to stage their data – is made by the nav state pipeline. See the
+ * [NavStatePipeline] KDoc for more details.
  *
  * **Usage**
  *
- * 1. Create a `NavScopes` instance per `SentryNavEffect`.
+ * 1. Create one `NavScopes` instance per `SentryNavEffect`.
  *
- * 2. Pass the same [NavLeaseCoordinator] instance to all `NavScopes` whose effects must be
- *    coordinated (i.e., that target the same `IScope`).
+ * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
+ *    (i.e., that target the same `IScope`).
  *
- * 3. Call [attach] with the effect's [owner][NavEffectOwner] before the first back stack update.
+ * 3. Call [attach] with the nav effect's [owner][NavEffectOwner] before the first back stack
+ *    update.
  *
  * 4. Call [onBackStackUpdate] before applying each back stack update.
  *
@@ -57,12 +59,12 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * **Thread safety**
  *
- * This class is ***not*** thread-safe. Lifecycle callbacks and method invocations should be
- * confined to the same thread.
+ * This class is ***not*** thread-safe. Lifecycle callbacks and method invocations must be confined
+ * to the same thread.
  */
 internal class NavScopes(
   private val delegate: IScopes,
-  private val coordinator: NavLeaseCoordinator,
+  private val pipeline: NavStatePipeline,
 ) : INavScopes {
 
   override val options: SentryOptions
@@ -70,15 +72,10 @@ internal class NavScopes(
 
   private var attachedLifecycle: Lifecycle? = null
 
-  /** This instance's registration with the [coordinator], while it's attached. */
-  private var registration: NavLeaseRegistration? = null
+  /** This instance's registration with [pipeline], while it's attached. */
+  private var registration: NavEffectRegistration? = null
 
-  private val stagedNavState =
-    StagedNavState(
-      delegate,
-      hasLease = { registration?.hasLease == true },
-      detachFromOwner = ::detach,
-    )
+  private val stagedNavState = StagedNavState(delegate, detachFromOwner = ::detach)
 
   /**
    * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the nav
@@ -103,17 +100,15 @@ internal class NavScopes(
       return
     }
 
-    if (incomingLifecycle.currentState == Lifecycle.State.DESTROYED) {
-      return
-    }
-
+    // register() refuses a destroyed lifecycle and logs the refusal, so this instance stays
+    // unattached then.
+    registration = pipeline.register(delegate, owner, stagedNavState) ?: return
     attachedLifecycle = incomingLifecycle
-    registration = coordinator.register(delegate, owner, stagedNavState)
   }
 
   /**
-   * Announces that a back stack update is about to be applied, so this instance can acquire the nav
-   * lease if it's eligible.
+   * Announces that a back stack update is about to be applied, so this instance can be published if
+   * the user is on its nav effect.
    *
    * Must be called before each update.
    */
@@ -129,10 +124,7 @@ internal class NavScopes(
     delegate.addBreadcrumb(breadcrumb, hint)
   }
 
-  /**
-   * Releases the lease (if held), unpublishes this instance's nav state, and finishes its nav
-   * transaction.
-   */
+  /** Unpublishes this instance's nav state and finishes its nav transaction. */
   fun dispose() {
     registration?.dispose()
     stagedNavState.forgetNavTransaction()
@@ -146,7 +138,7 @@ internal class NavScopes(
 
   /**
    * An [INavScope] that passes each read and write to [stagedNavState], which stages a write or
-   * makes it in [delegate], depending on whether this instance holds the nav lease.
+   * makes it in [delegate], depending on whether this instance is published.
    */
   private inner class NavScope(private val delegate: IScope) : INavScope {
 
@@ -197,8 +189,8 @@ internal sealed interface INavScopes {
  * Protects against accidental misuse of what would otherwise be a partially-implemented `IScope`
  * interface. New operations against the underlying `IScope` instance must be added here. Operations
  * not directly delegable to `IScope` should ***not*** be added. The exception is the nav
- * transaction lifecycle ([startNavTransaction] and [finishNavTransaction]), which depends on the
- * nav lease and so has no `IScope` equivalent.
+ * transaction lifecycle ([startNavTransaction] and [finishNavTransaction]), which depends on
+ * whether the nav effect is published and so has no `IScope` equivalent.
  */
 internal sealed interface INavScope {
 
@@ -230,13 +222,13 @@ internal sealed interface INavScope {
    * transaction is already bound to it, in which case none is started.
    *
    * (Note: Callers must first [finish][finishNavTransaction] the nav transaction most recently
-   * requested, if any. Otherwise, with the nav lease, it blocks the new one while it's bound;
-   * without the lease, it's replaced without being finished.)
+   * requested, if any. Otherwise, while the nav effect is published, it blocks the new one while
+   * it's bound; while it isn't, it's replaced without being finished.)
    *
-   * The start may be deferred until the nav lease is acquired, in which case whether another
+   * The start may be deferred until the nav effect is published, in which case whether another
    * transaction blocks it is decided then (see [StagedNavTransaction.publishTo]). Either way, the
    * request is kept until the next [finishNavTransaction], so that a new transaction can be started
-   * from it if the user returns to the nav root after this one finished.
+   * from it if the user returns to the nav effect after this one finished.
    */
   fun startNavTransaction(request: NavTransactionRequest)
 

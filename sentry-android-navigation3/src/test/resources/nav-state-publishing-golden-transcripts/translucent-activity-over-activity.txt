@@ -1,0 +1,48 @@
+# A translucent Activity with a nav effect opens over another, which pauses but never stops, then closes.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ HomeActivity's content composes, showing Home
+    saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect created; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect started; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ Android pauses HomeActivity
+    saw HomeActivity#1 effect paused; selected: HomeActivity#1 effect
+    saw HomeActivity#1 paused; selected: HomeActivity#1 effect
+▶ Android creates TranslucentDetailActivity
+    saw TranslucentDetailActivity#1 created; selected: none (no eligible nav effect in TranslucentDetailActivity#1)
+      unpublishing HomeActivity#1 effect
+  => new published state: none
+▶ Android starts TranslucentDetailActivity
+▶ Android resumes TranslucentDetailActivity
+    saw TranslucentDetailActivity#1 resumed; selected: none (no eligible nav effect in TranslucentDetailActivity#1)
+▶ TranslucentDetailActivity's content composes, showing Detail
+    saw TranslucentDetailActivity#1 effect registered (owner RESUMED, in TranslucentDetailActivity#1); selected: none (no eligible nav effect in TranslucentDetailActivity#1)
+    saw TranslucentDetailActivity#1 effect updating its back stack; selected: TranslucentDetailActivity#1 effect
+      publishing TranslucentDetailActivity#1 effect
+    saw TranslucentDetailActivity#1 effect created; selected: TranslucentDetailActivity#1 effect
+    saw TranslucentDetailActivity#1 effect started; selected: TranslucentDetailActivity#1 effect
+    saw TranslucentDetailActivity#1 effect resumed; selected: TranslucentDetailActivity#1 effect
+  => new published state: TranslucentDetailActivity#1 effect
+▶ Android pauses TranslucentDetailActivity
+    saw TranslucentDetailActivity#1 effect paused; selected: TranslucentDetailActivity#1 effect
+    saw TranslucentDetailActivity#1 paused; selected: TranslucentDetailActivity#1 effect
+▶ Android resumes HomeActivity
+    saw HomeActivity#1 resumed; selected: HomeActivity#1 effect
+      unpublishing TranslucentDetailActivity#1 effect
+      publishing HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
+  => new published state: HomeActivity#1 effect
+▶ Android stops TranslucentDetailActivity
+    saw TranslucentDetailActivity#1 effect stopped; selected: HomeActivity#1 effect
+▶ Android destroys TranslucentDetailActivity
+    saw TranslucentDetailActivity#1 effect unregistered; selected: HomeActivity#1 effect
+    saw TranslucentDetailActivity#1 being destroyed; selected: HomeActivity#1 effect
+    saw TranslucentDetailActivity#1 destroyed; selected: HomeActivity#1 effect
+      retrying the nav transaction of HomeActivity#1 effect if the ui.load of TranslucentDetailActivity#1 blocked it

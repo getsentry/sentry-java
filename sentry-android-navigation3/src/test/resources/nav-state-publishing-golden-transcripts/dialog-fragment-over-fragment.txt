@@ -1,0 +1,38 @@
+# A DialogFragment with a nav effect shows over a Fragment that stays resumed, then is dismissed.
+# Same below API 29 and on API 29+.
+
+▶ Android creates HomeActivity
+▶ Android starts HomeActivity
+▶ Android resumes HomeActivity
+▶ Android creates MainFragment
+▶ Android starts MainFragment
+▶ Android resumes MainFragment
+▶ MainFragment's content composes, showing Main
+    saw MainFragment#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw MainFragment#1 effect updating its back stack; selected: MainFragment#1 effect in HomeActivity#1
+      publishing MainFragment#1 effect
+    saw MainFragment#1 effect created; selected: MainFragment#1 effect in HomeActivity#1
+    saw MainFragment#1 effect started; selected: MainFragment#1 effect in HomeActivity#1
+    saw MainFragment#1 effect resumed; selected: MainFragment#1 effect in HomeActivity#1
+  => new published state: MainFragment#1 effect
+▶ Android creates PickerDialog
+▶ Android starts PickerDialog
+▶ Android resumes PickerDialog
+▶ PickerDialog's content composes, showing Picker
+    saw PickerDialog#1 effect registered (owner RESUMED, in HomeActivity#1); selected: MainFragment#1 effect in HomeActivity#1
+    saw PickerDialog#1 effect updating its back stack; selected: PickerDialog#1 effect in HomeActivity#1
+      unpublishing MainFragment#1 effect
+      publishing PickerDialog#1 effect
+    saw PickerDialog#1 effect created; selected: PickerDialog#1 effect in HomeActivity#1
+    saw PickerDialog#1 effect started; selected: PickerDialog#1 effect in HomeActivity#1
+    saw PickerDialog#1 effect resumed; selected: PickerDialog#1 effect in HomeActivity#1
+  => new published state: PickerDialog#1 effect
+▶ Android pauses PickerDialog
+    saw PickerDialog#1 effect paused; selected: MainFragment#1 effect in HomeActivity#1
+      unpublishing PickerDialog#1 effect
+      publishing MainFragment#1 effect
+  => new published state: MainFragment#1 effect
+▶ Android stops PickerDialog
+    saw PickerDialog#1 effect stopped; selected: MainFragment#1 effect in HomeActivity#1
+▶ Android destroys PickerDialog
+    saw PickerDialog#1 effect unregistered; selected: MainFragment#1 effect in HomeActivity#1

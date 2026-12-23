@@ -16,9 +16,9 @@ import java.util.concurrent.TimeUnit
  * A `SentryNavEffect`'s nav state. It's staged until the effect is selected to write its data to
  * the Android SDK's globally shared [IScope].
  *
- * [NavLeaseCoordinator] calls the [IStagedNavState] methods to publish and unpublish the staged
- * data. `SentryNavEffect` calls the other methods via [NavScopes] to read and write the effect's
- * nav data.
+ * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged data.
+ * `SentryNavEffect` calls the other methods via [NavScopes] to read and write the effect's nav
+ * data.
  *
  * **Thread safety**
  *
@@ -27,14 +27,6 @@ import java.util.concurrent.TimeUnit
 @Suppress("TooManyFunctions")
 internal class StagedNavState(
   scopes: IScopes,
-  /**
-   * Returns whether the nav effect holds the nav lease, which then decides [isPublished], or `null`
-   * to let the publisher's calls decide it.
-   *
-   * Needed only by [NavLeaseCoordinator], and must be removed along with it: without a scope, the
-   * coordinator can take the lease from a nav effect whose nav state is still published.
-   */
-  private val hasLease: (() -> Boolean)? = null,
   /**
    * Detaches the nav effect from its owner. Called when the nav effect is unregistered, e.g.,
    * because its lifecycle was destroyed.
@@ -47,11 +39,9 @@ internal class StagedNavState(
 
   /**
    * Whether this nav state is in the shared [IScope], according to the publisher's last call to
-   * [publishTo], [unpublishFrom], or [onUnregistered]. If [hasLease] isn't `null`, it decides
-   * instead.
+   * [publishTo], [unpublishFrom], or [onUnregistered].
    */
   var isPublished = false
-    get() = hasLease?.invoke() ?: field
     private set
 
   override fun publishTo(scope: IScope) {

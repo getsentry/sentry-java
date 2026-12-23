@@ -41,7 +41,7 @@ import io.sentry.android.core.BuildInfoProvider
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.android.core.performance.AppStartMetrics
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
-import io.sentry.compose.navigation3.internal.lifecycle.NavLeaseCoordinator
+import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,11 +127,12 @@ class SentryNavEffectLifecycleIntegrationTest {
   }
 
   /**
-   * Below API 29, there's no `onActivityPreCreated`, so the outgoing Activity's lease is withdrawn
-   * from `onActivityCreated` if `ActivityLifecycleIntegration` finds that the scope's transaction
-   * slot is taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load` transaction
-   * remains unbound. The incoming Activity's first nav transaction takes the freed slot instead (a
-   * known limitation – see `NavLeaseCoordinator`).
+   * Below API 29, there's no `onActivityPreCreated`, so the outgoing Activity's nav effect is
+   * unpublished only in `onActivityCreated`, after `ActivityLifecycleIntegration` has found the
+   * scope's transaction slot taken. `ActivityLifecycleIntegration` doesn't try again, so its
+   * `ui.load` transaction remains unbound. The incoming Activity's first nav transaction takes the
+   * freed slot instead (a known limitation – see "Limitation below API 29" in the
+   * `internal.lifecycle` package README).
    */
   @Test
   @Config(sdk = [28])
@@ -315,8 +316,9 @@ class SentryNavEffectLifecycleIntegrationTest {
 
   /**
    * Below API 29, the covering Activity's `ui.load` transaction only binds if the scope's
-   * transaction slot is free when the Activity is created (see `NavLeaseCoordinator`), e.g.,
-   * because Home's nav transaction has already finished.
+   * transaction slot is free when the Activity is created (see "Limitation below API 29" in the
+   * `internal.lifecycle` package README), e.g., because Home's nav transaction has already
+   * finished.
    */
   @Test
   @Config(sdk = [28])
@@ -881,7 +883,7 @@ class SentryNavEffectLifecycleIntegrationTest {
     assertThat(fixture.scope.navigationEntries()).containsExactly("/Home")
   }
 
-  // Nav roots without a SentryNavEffect
+  // Activities and Fragments without a SentryNavEffect
 
   @Test
   fun `swiping to a view pager page without an effect clears the outgoing page's nav data and transaction`() {
@@ -979,7 +981,7 @@ class SentryNavEffectLifecycleIntegrationTest {
       idle()
     }
 
-    // A new process starts with a new scope and coordinator.
+    // A new process starts with a new scope and nav state pipeline.
     val fixture = Fixture.create()
     val activity =
       Robolectric.buildActivity(PlainPageViewPagerActivity::class.java).setup(savedInstanceState)
@@ -1074,13 +1076,13 @@ class SentryNavEffectLifecycleIntegrationTest {
   }
 
   /**
-   * Below API 29, there's no `onActivityPreCreated`, so the lease is withdrawn from
+   * Below API 29, there's no `onActivityPreCreated`, so the nav effect is unpublished only in
    * `onActivityCreated`, after `ActivityLifecycleIntegration` has found the scope's transaction
    * slot taken. `ActivityLifecycleIntegration` doesn't try again, so its `ui.load` transaction
-   * stays unbound (a known limitation – see `NavLeaseCoordinator`). The covered Activity's nav data
-   * and transaction are still removed, so they aren't attributed to the Activity. The screen
-   * `ActivityLifecycleIntegration` set for the Activity is left in place, as it isn't the covered
-   * Activity's.
+   * stays unbound (a known limitation – see "Limitation below API 29" in the `internal.lifecycle`
+   * package README). The covered Activity's nav data and transaction are still removed, so they
+   * aren't attributed to the Activity. The screen `ActivityLifecycleIntegration` set for the
+   * Activity is left in place, as it isn't the covered Activity's.
    */
   @Test
   @Config(sdk = [28])
@@ -1488,7 +1490,7 @@ class SentryNavEffectLifecycleIntegrationTest {
 
     val scope = Scope(options)
     val scopes = Scopes(scope, Scope(options), Scope(options), "navigation lifecycle test")
-    val coordinator = NavLeaseCoordinator()
+    val pipeline = NavStatePipeline()
     val navOptions = SentryNavOptions()
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 
@@ -1564,7 +1566,8 @@ class SentryNavEffectLifecycleIntegrationTest {
      * with nav transactions for the scope's transaction slot as it does in an app.
      *
      * Call it before building any Activity: the SDK registers the integration at initialization, so
-     * its callbacks run before those the coordinator registers when the first effect attaches.
+     * its callbacks run before those the nav state pipeline registers when the first nav effect is
+     * registered.
      *
      * Limiting it to [tracedActivityClass] keeps the other Activities' nav transactions bindable,
      * as the tests expect.
@@ -1596,7 +1599,7 @@ class SentryNavEffectLifecycleIntegrationTest {
         events += "$route:composed(${lifecycle.currentState})"
         onDispose {}
       }
-      SentryNavEffect(backStack(route), mapper, navOptions, scopes, coordinator)
+      SentryNavEffect(backStack(route), mapper, navOptions, scopes, pipeline)
     }
 
     companion object {

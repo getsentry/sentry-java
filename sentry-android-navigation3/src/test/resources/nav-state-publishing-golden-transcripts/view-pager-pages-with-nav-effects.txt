@@ -1,0 +1,47 @@
+# ViewPager2 shows the first of three pages with nav effects and preloads the second. The user swipes to the second page, which preloads the third, and back.
+# Same below API 29 and on API 29+.
+
+▶ Android creates PagerActivity
+▶ Android starts PagerActivity
+▶ Android resumes PagerActivity
+▶ Android creates FirstPage
+▶ FirstPage's content composes, showing First
+    saw FirstPage#1 effect registered (owner CREATED, in PagerActivity#1); selected: none (no eligible nav effect in PagerActivity#1)
+    saw FirstPage#1 effect updating its back stack; selected: none (no eligible nav effect in PagerActivity#1)
+    saw FirstPage#1 effect created; selected: none (no eligible nav effect in PagerActivity#1)
+▶ Android starts FirstPage
+    saw FirstPage#1 effect started; selected: none (no eligible nav effect in PagerActivity#1)
+▶ Android resumes FirstPage
+    saw FirstPage#1 effect resumed; selected: FirstPage#1 effect in PagerActivity#1
+      publishing FirstPage#1 effect
+  => new published state: FirstPage#1 effect
+▶ Android creates SecondPage
+▶ SecondPage's content composes, showing Second
+    saw SecondPage#1 effect registered (owner CREATED, in PagerActivity#1); selected: FirstPage#1 effect in PagerActivity#1
+    saw SecondPage#1 effect updating its back stack; selected: FirstPage#1 effect in PagerActivity#1
+    saw SecondPage#1 effect created; selected: FirstPage#1 effect in PagerActivity#1
+▶ Android starts SecondPage
+    saw SecondPage#1 effect started; selected: FirstPage#1 effect in PagerActivity#1
+▶ Android creates ThirdPage
+▶ ThirdPage's content composes, showing Third
+    saw ThirdPage#1 effect registered (owner CREATED, in PagerActivity#1); selected: FirstPage#1 effect in PagerActivity#1
+    saw ThirdPage#1 effect updating its back stack; selected: FirstPage#1 effect in PagerActivity#1
+    saw ThirdPage#1 effect created; selected: FirstPage#1 effect in PagerActivity#1
+▶ Android starts ThirdPage
+    saw ThirdPage#1 effect started; selected: FirstPage#1 effect in PagerActivity#1
+▶ Android pauses FirstPage
+    saw FirstPage#1 effect paused; selected: none (no eligible nav effect in PagerActivity#1)
+      unpublishing FirstPage#1 effect
+  => new published state: none
+▶ Android resumes SecondPage
+    saw SecondPage#1 effect resumed; selected: SecondPage#1 effect in PagerActivity#1
+      publishing SecondPage#1 effect
+  => new published state: SecondPage#1 effect
+▶ Android pauses SecondPage
+    saw SecondPage#1 effect paused; selected: none (no eligible nav effect in PagerActivity#1)
+      unpublishing SecondPage#1 effect
+  => new published state: none
+▶ Android resumes FirstPage
+    saw FirstPage#1 effect resumed; selected: FirstPage#1 effect in PagerActivity#1
+      publishing FirstPage#1 effect
+  => new published state: FirstPage#1 effect

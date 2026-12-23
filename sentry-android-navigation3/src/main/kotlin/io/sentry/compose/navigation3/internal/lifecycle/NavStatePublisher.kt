@@ -16,7 +16,7 @@ internal class NavStatePublisher(
   /**
    * Logs each call made by this publisher to publish, unpublish, or retry a nav effect's nav state.
    *
-   * **Rules of use**
+   * **Usage**
    *
    * The publisher must write one "change line" to the [NavDecisionLog] for each
    * [unpublishFrom][IStagedNavState.unpublishFrom], [publishTo][IStagedNavState.publishTo], or
