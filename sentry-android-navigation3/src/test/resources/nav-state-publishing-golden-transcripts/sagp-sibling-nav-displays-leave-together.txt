@@ -1,5 +1,5 @@
 # One Activity shows two auto-instrumented NavDisplays side by side, then stops showing both in one frame. Compose disposes the second one's nav effect first, the reverse of the order they were composed in, so the first one takes over just before it leaves too.
-# Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

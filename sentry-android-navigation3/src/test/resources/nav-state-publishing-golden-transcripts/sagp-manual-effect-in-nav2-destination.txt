@@ -1,21 +1,20 @@
 # A Navigation 2 destination calls SentryNavEffect before its auto-instrumented NavDisplay, navigates, stops calling it, and navigates again. The manual nav effect belongs to the destination and the auto one to the Activity, so the Activity's nav effect is published in place of the destination's.
-# Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity
 ▶ Android starts HomeActivity
 ▶ Android resumes HomeActivity
 ▶ Android creates ShopDestination
-▶ Android starts ShopDestination
-▶ Android resumes ShopDestination
 ▶ ShopDestination's content composes with nav effects (manual, auto), showing Shop
-    saw ShopDestination#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
-    saw ShopDestination#1 effect updating its back stack; selected: ShopDestination#1 effect in HomeActivity#1
-      publishing ShopDestination#1 effect
+    saw ShopDestination#1 effect registered (owner CREATED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
+    saw ShopDestination#1 effect updating its back stack; selected: none (no eligible nav effect in HomeActivity#1)
     saw HomeActivity: ignoring auto nav effect
-    saw ShopDestination#1 effect created; selected: ShopDestination#1 effect in HomeActivity#1
-    saw ShopDestination#1 effect started; selected: ShopDestination#1 effect in HomeActivity#1
+▶ Android starts ShopDestination
+    saw ShopDestination#1 effect started; selected: none (no eligible nav effect in HomeActivity#1)
+▶ Android resumes ShopDestination
     saw ShopDestination#1 effect resumed; selected: ShopDestination#1 effect in HomeActivity#1
+      publishing ShopDestination#1 effect
   => new published state: ShopDestination#1 effect
 ▶ The back stack of ShopDestination's nav effects (manual, auto) navigates to Cart
     saw ShopDestination#1 effect updating its back stack; selected: ShopDestination#1 effect in HomeActivity#1

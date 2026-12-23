@@ -1,5 +1,5 @@
 # One Activity shows a second auto-instrumented NavDisplay beside its first. The second takes over and navigates. Then the first leaves, which changes nothing, and the second navigates again.
-# Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
 ▶ Android creates HomeActivity

@@ -8,11 +8,19 @@ import android.widget.LinearLayout
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.window.Dialog
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 
 /**
  * The golden scenarios' `HomeActivity`.
@@ -28,6 +36,9 @@ class HomeActivity : FragmentActivity() {
 
     when (val content = HomeContent.of(intent)) {
       HomeContent.NAV_EFFECT -> showObservedNavDisplay()
+      HomeContent.SEVERAL_NAV_EFFECTS -> showSeveralNavEffects()
+      HomeContent.NAV2_DESTINATION -> showNav2Destination()
+      HomeContent.PANES -> showPanes(savedInstanceState == null)
       HomeContent.LIST_FRAGMENT,
       HomeContent.LIST_FRAGMENT_WITH_HIDDEN_FRAGMENT,
       HomeContent.MAIN_FRAGMENT,
@@ -37,14 +48,68 @@ class HomeActivity : FragmentActivity() {
 
   private fun showObservedNavDisplay() {
     setContent {
+      var showsDialog by remember { mutableStateOf(false) }
+
       Column(Modifier.safeDrawingPadding()) {
         ControlButton("Open DetailActivity") { open(DetailActivity::class.java) }
+        ControlButton("Open auto-instrumented DetailActivity") {
+          startActivity(DetailActivity.autoInstrumentedIntent(this@HomeActivity))
+        }
         ControlButton("Open TranslucentDetailActivity") {
           open(TranslucentDetailActivity::class.java)
         }
         ControlButton("Open SettingsActivity") { open(SettingsActivity::class.java) }
+        ControlButton("Show Compose Dialog") { showsDialog = true }
         ObservedNavDisplay("Home", navigatesTo = "Detail")
       }
+      if (showsDialog) {
+        Dialog(onDismissRequest = { showsDialog = false }) {
+          Column {
+            ControlButton("Close Dialog") { showsDialog = false }
+            ObservedNavDisplay("Picker", navigatesTo = "Picked")
+          }
+        }
+      }
+    }
+  }
+
+  private fun showSeveralNavEffects() {
+    val navEffects = NavEffects.of(intent)
+    setContent { Column(Modifier.safeDrawingPadding()) { SeveralNavEffects(navEffects) } }
+  }
+
+  private fun showNav2Destination() {
+    val navEffects = NavEffects.of(intent)
+    setContent {
+      Column(Modifier.safeDrawingPadding()) {
+        NavHost(rememberNavController(), startDestination = "shop") {
+          composable("shop") { SeveralNavEffects(navEffects) }
+        }
+      }
+    }
+  }
+
+  /**
+   * Shows a [ListPane] and a [DetailPane] side by side. Adds them only if [isFirstCreation].
+   *
+   * Both are in one container, because `FragmentManager` destroys the views of Fragments in
+   * different containers in an arbitrary order, which can differ from the scenario's.
+   */
+  private fun showPanes(isFirstCreation: Boolean) {
+    setContentView(
+      LinearLayout(this).apply {
+        id = R.id.fragment_container
+        fitsSystemWindows = true
+      },
+    )
+
+    if (isFirstCreation) {
+      supportFragmentManager
+        .beginTransaction()
+        .setReorderingAllowed(true)
+        .add(R.id.fragment_container, ListPane())
+        .add(R.id.fragment_container, DetailPane())
+        .commit()
     }
   }
 
@@ -63,7 +128,10 @@ class HomeActivity : FragmentActivity() {
             HomeContent.MAIN_FRAGMENT -> ControlButton("Show PickerDialog") { showPickerDialog() }
             HomeContent.LIST_FRAGMENT_WITH_HIDDEN_FRAGMENT,
             HomeContent.MAIN_FRAGMENT_WITH_DIALOG,
-            HomeContent.NAV_EFFECT -> Unit
+            HomeContent.NAV_EFFECT,
+            HomeContent.SEVERAL_NAV_EFFECTS,
+            HomeContent.NAV2_DESTINATION,
+            HomeContent.PANES -> Unit
           }
         }
       }
@@ -112,7 +180,10 @@ class HomeActivity : FragmentActivity() {
           .commitNow()
         showPickerDialog()
       }
-      HomeContent.NAV_EFFECT -> Unit
+      HomeContent.NAV_EFFECT,
+      HomeContent.SEVERAL_NAV_EFFECTS,
+      HomeContent.NAV2_DESTINATION,
+      HomeContent.PANES -> Unit
     }
   }
 
@@ -142,8 +213,20 @@ class HomeActivity : FragmentActivity() {
 
 /** The content of a [HomeActivity], named by [extraValue] in the [EXTRA] intent extra. */
 internal enum class HomeContent(private val extraValue: String) {
-  /** A nav effect in the Activity's own content, with buttons that open the other Activities. */
+  /**
+   * A nav effect in the Activity's own content, with buttons that open the other Activities, and
+   * one that shows a Compose `Dialog` with a nav effect.
+   */
   NAV_EFFECT("nav-effect"),
+
+  /** The [NavEffects] that the intent names, in the Activity's own content. */
+  SEVERAL_NAV_EFFECTS("several-nav-effects"),
+
+  /** The [NavEffects] that the intent names, in a Navigation 2 destination. */
+  NAV2_DESTINATION("nav2-destination"),
+
+  /** A [ListPane] with the [NavEffects] that the intent names, and a [DetailPane] beside it. */
+  PANES("panes"),
 
   /** A [ListFragment], with a button that replaces it with a [DetailFragment]. */
   LIST_FRAGMENT("list-fragment"),

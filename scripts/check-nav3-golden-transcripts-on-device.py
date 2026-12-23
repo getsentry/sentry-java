@@ -37,7 +37,7 @@ The app's Activities have the names that the scenarios give them, e.g., HomeActi
 their names as they are. A device names a Fragment `Fragment` or `Dialog` rather than after its class. Before
 comparing, the check therefore renames each Fragment in the golden transcript to its name on a device (see
 FRAGMENT_NAMES), and numbers the renamed Fragments by first appearance, which is the order in which a device
-numbers them.
+numbers them. An input line names a Fragment without a number, so it's only renamed.
 
 The script records each result in RECORD, which NavStatePublishingDeviceChecksTest checks against the golden
 files:
@@ -87,7 +87,8 @@ EVENT_LINE_PREFIX = "    saw "
 CHANGE_LINE_PREFIX = "      "
 API_HEADING = re.compile(r"^## (Below API 29|API 29\+)$")
 
-# The names that the scenarios give their Fragments, each with the name that a device gives the Fragment.
+# The names that the scenarios give their Fragments and Navigation 2 destinations, each with the name that a
+# device gives the Fragment or destination.
 # See "Decision log" in the lifecycle package's README for how a device names a nav effect's owner.
 FRAGMENT_NAMES = {
     "ListFragment": "Fragment",
@@ -97,6 +98,9 @@ FRAGMENT_NAMES = {
     "FirstPage": "Fragment",
     "SecondPage": "Fragment",
     "ThirdPage": "Fragment",
+    "ListPane": "Fragment",
+    "DetailPane": "Fragment",
+    "ShopDestination": "Fragment",
 }
 
 serial = None
@@ -512,6 +516,42 @@ def flow_view_pager(pages):
     return flow
 
 
+def flow_several_nav_effects(nav_effects, *buttons, content="several-nav-effects"):
+    """Shows [content] in HomeActivity with [nav_effects] (see NavEffects in the app), then taps [buttons]."""
+
+    def flow():
+        launch("HomeActivity", shows="First 1", **{"content": content, "nav-effects": nav_effects})
+        for button in buttons:
+            tap(button)
+            settle()
+
+    return flow
+
+
+def flow_auto_effect_alone():
+    flow_several_nav_effects("auto", "Navigate first")()
+    key("HOME")
+    time.sleep(1.5)
+    settle()
+    start("HomeActivity")
+    wait_for("First 2")
+
+
+def flow_pane_host_recreated():
+    flow_several_nav_effects("manual-then-two-auto", content="panes")()
+    recreate_with_night_mode()
+
+
+def flow_compose_dialog():
+    launch("HomeActivity", shows="Home")
+    tap("Show Compose Dialog")
+    wait_for("Picker")
+    tap("Navigate to Picked")
+    wait_for("Picked")
+    tap("Close Dialog")
+    wait_for("Home")
+
+
 # endregion
 
 # region checks
@@ -550,6 +590,61 @@ CHECKS = [
     Check("hidden-fragment-restored-in-preserved-window", flow_hidden_fragment_restored_in_preserved_window),
     Check("view-pager-pages-with-nav-effects", flow_view_pager("nav-effects")),
     Check("view-pager-page-without-nav-effect", flow_view_pager("nav-effect-and-plain")),
+    Check("compose-dialog-over-activity", flow_compose_dialog),
+    Check("sagp-auto-effect-alone", flow_auto_effect_alone),
+    Check("sagp-manual-then-auto", flow_several_nav_effects("manual-then-auto", "Navigate first")),
+    Check("sagp-auto-then-manual", flow_several_nav_effects("auto-then-manual", "Navigate first")),
+    Check(
+        "sagp-manual-leaves",
+        flow_several_nav_effects(
+            "manual-then-auto", "Navigate first", "Toggle SentryNavEffect", "Navigate first"
+        ),
+    ),
+    Check(
+        "sagp-manual-effect-joins-and-leaves",
+        flow_several_nav_effects(
+            "auto", "Toggle SentryNavEffect", "Navigate first", "Toggle SentryNavEffect", "Navigate first"
+        ),
+    ),
+    Check(
+        "sagp-first-nav-display-leaves",
+        flow_several_nav_effects(
+            "auto", "Show second", "Navigate second", "Remove first", "Navigate second"
+        ),
+    ),
+    Check("sagp-sibling-nav-displays-leave-together", flow_several_nav_effects("two-auto", "Remove both")),
+    Check(
+        "sagp-manual-effect-in-pane-beside-published-pane",
+        flow_several_nav_effects(
+            "auto",
+            "Toggle SentryNavEffect",
+            "Navigate first",
+            "Toggle SentryNavEffect",
+            "Navigate first",
+            content="panes",
+        ),
+    ),
+    Check(
+        "sagp-sibling-nav-display-in-pane-beside-published-pane",
+        flow_several_nav_effects(
+            "auto", "Show second", "Navigate second", "Remove first", "Navigate second", content="panes"
+        ),
+    ),
+    Check("sagp-pane-host-recreated-with-several-effects", flow_pane_host_recreated),
+    Check(
+        "sagp-auto-activity-over-manual-activity",
+        flow_open_from_home("Open auto-instrumented DetailActivity", shows="Detail"),
+    ),
+    Check(
+        "sagp-manual-effect-in-nav2-destination",
+        flow_several_nav_effects(
+            "manual-then-auto",
+            "Navigate first",
+            "Toggle SentryNavEffect",
+            "Navigate first",
+            content="nav2-destination",
+        ),
+    ),
 ]
 
 # endregion
@@ -593,11 +688,13 @@ def golden_lines(golden, api):
 
 def with_device_names(lines):
     """The golden transcript's [lines], with each Fragment renamed to its name on a device."""
-    fragment = re.compile(r"\b(%s)#(\d+)\b" % "|".join(map(re.escape, FRAGMENT_NAMES)))
+    fragment = re.compile(r"\b(%s)(?:#\d+)?\b" % "|".join(map(re.escape, FRAGMENT_NAMES)))
     numbers, counts = {}, {}
 
     def replace(match):
         device_name = FRAGMENT_NAMES[match.group(1)]
+        if match.group(0) == match.group(1):
+            return device_name
         if match.group(0) not in numbers:
             counts[device_name] = counts.get(device_name, 0) + 1
             numbers[match.group(0)] = counts[device_name]

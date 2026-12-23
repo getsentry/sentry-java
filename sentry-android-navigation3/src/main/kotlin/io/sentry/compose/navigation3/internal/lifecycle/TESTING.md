@@ -205,6 +205,8 @@ Errors found:
   own lifecycle observer, so the nav effect receives its earlier lifecycle events after its first back stack update.
 - A scenario composed a Fragment added to a running Activity after the Fragment started. On a device, the Fragment composes while its view
   is still `CREATED`.
+- A scenario composed a Navigation 2 destination after the destination resumed. On a device, `NavHost` composes the destination while it's
+  still `CREATED`, so its `SentryNavEffect` isn't published until the destination resumes.
 
 ### Fragment lifecycles
 
@@ -219,7 +221,8 @@ Errors found:
 - A scenario paused and stopped an Activity's Fragments most recently added first. On a device, `FragmentManager` pauses, stops, starts, and
   resumes them in the order they were added, so a host Fragment pauses before a dialog shown over it.
 - A scenario destroyed an Activity's Fragments most recently added first. On a device, `FragmentManager` destroys each `DialogFragment`
-  first, then the Fragments in a container, in the order they were added.
+  first, then the Fragments in a container, in the order they were added. If the Fragments are in different containers, the order is
+  arbitrary, so a scenario can only pin the order for Fragments in one container.
 
 ### Window composition order
 

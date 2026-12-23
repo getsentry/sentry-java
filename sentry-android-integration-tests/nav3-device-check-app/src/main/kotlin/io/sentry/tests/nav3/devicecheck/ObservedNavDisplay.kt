@@ -48,4 +48,4 @@ internal fun ControlButton(label: String, onClick: () -> Unit) {
 }
 
 /** Names each destination after its back stack entry, which is the destination's name. */
-private val DestinationName = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
+internal val DestinationName = BackStackEntryMapper<String> { SentryBackStackEntry(it) }

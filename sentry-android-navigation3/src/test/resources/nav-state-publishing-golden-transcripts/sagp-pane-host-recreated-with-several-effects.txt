@@ -1,5 +1,5 @@
 # The list pane of two Fragment panes has a manual and two auto nav effects. The Activity is recreated, e.g., on a configuration change, which restores both panes with the same nav effects. Two Fragments with nav effects that the user can interact with at once are an unsupported setup, so the transcript records what the policy does there, not behavior that the SDK promises.
-# Device check: none. No device has been checked for this scenario, because the device check app isn't built with the Sentry Android Gradle Plugin. The order of the steps is an assumption.
+# Device check: recorded in nav-state-publishing-device-checks.tsv.
 
 ## Below API 29
 

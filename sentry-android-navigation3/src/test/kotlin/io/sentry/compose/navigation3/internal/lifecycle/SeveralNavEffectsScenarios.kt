@@ -13,12 +13,6 @@ import kotlin.reflect.KClass
 // A NavDisplay in an entry of another one gets no auto nav effect, so no scenario has one.
 // SentryNavAutoInstrumentationTest covers nesting.
 
-private val NOT_CHECKED_WITH_SAGP =
-  DeviceCheck.NotChecked(
-    "No device has been checked for this scenario, because the device check app isn't built with " +
-      "the Sentry Android Gradle Plugin. The order of the steps is an assumption.",
-  )
-
 private const val UNSUPPORTED_PANES =
   "Two Fragments with nav effects that the user can interact with at once are an unsupported " +
     "setup, so the transcript records what the policy does there, not behavior that the SDK " +
@@ -29,7 +23,7 @@ private val autoEffectAlone =
     "sagp-auto-effect-alone",
     "One Activity whose only nav effect is auto launches, navigates, and goes to the background " +
       "and back.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val effects = home.composeWith("Home", AUTO)
@@ -45,7 +39,7 @@ private val manualThenAuto =
     "sagp-manual-then-auto",
     "One Activity calls SentryNavEffect before its auto-instrumented NavDisplay, for the same " +
       "back stack, then navigates. Only the manual nav effect records.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val effects = home.composeWith("Home", MANUAL, AUTO)
@@ -58,7 +52,7 @@ private val autoThenManual =
     "One Activity calls SentryNavEffect after its auto-instrumented NavDisplay, for the same " +
       "back stack, then navigates. The manual nav effect takes over in the frame in which both " +
       "compose, and the pipeline sees one nav effect throughout.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val effects = home.composeWith("Home", AUTO, MANUAL)
@@ -71,7 +65,7 @@ private val manualLeaves =
     "One Activity calls SentryNavEffect before its auto-instrumented NavDisplay, then stops " +
       "calling it, e.g., behind a condition, and navigates. The auto nav effect takes over " +
       "without a change to what's published.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val (manual, auto) = home.composeWith("Home", MANUAL, AUTO)
@@ -85,7 +79,7 @@ private val manualJoinsAndLeaves =
     "sagp-manual-effect-joins-and-leaves",
     "One Activity with an auto-instrumented NavDisplay starts calling SentryNavEffect for the " +
       "NavDisplay's back stack, navigates, stops calling it, and navigates again.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val (auto) = home.composeWith("Home", AUTO)
@@ -101,7 +95,7 @@ private val firstNavDisplayLeaves =
     "One Activity shows a second auto-instrumented NavDisplay beside its first. The second " +
       "takes over and navigates. Then the first leaves, which changes nothing, and the second " +
       "navigates again.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val (first) = home.composeWith("List", AUTO)
@@ -117,7 +111,7 @@ private val siblingNavDisplaysLeaveTogether =
     "One Activity shows two auto-instrumented NavDisplays side by side, then stops showing both " +
       "in one frame. Compose disposes the second one's nav effect first, the reverse of the " +
       "order they were composed in, so the first one takes over just before it leaves too.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val (first, second) = home.composeWith("List", AUTO, AUTO)
@@ -132,7 +126,7 @@ private val manualJoinsUnpublishedPane =
       "SentryNavEffect, navigates, stops calling it, and navigates again. The detail pane stays " +
       "published throughout. " +
       UNSUPPORTED_PANES,
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val (_, list, detail) = launchPanes()
     val (auto) = list.composeWith("List", AUTO)
@@ -151,7 +145,7 @@ private val siblingOutlivesFirstInUnpublishedPane =
       "which takes over in that pane and navigates. Then the list pane stops showing its first, " +
       "and the second navigates again. The detail pane stays published throughout. " +
       UNSUPPORTED_PANES,
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val (_, list, detail) = launchPanes()
     val (first) = list.composeWith("List", AUTO)
@@ -169,7 +163,7 @@ private val paneHostRecreated =
       "recreated, e.g., on a configuration change, which restores both panes with the same nav " +
       "effects. " +
       UNSUPPORTED_PANES,
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val (home, list, detail) = launchPanes()
     list.composeWith("List", MANUAL, AUTO, AUTO)
@@ -193,7 +187,7 @@ private val autoActivityOverManualActivity =
     "sagp-auto-activity-over-manual-activity",
     "An Activity with an auto-instrumented NavDisplay opens over one that calls SentryNavEffect, " +
       "then the user goes back.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     home.composeWith("Home", MANUAL)
@@ -217,14 +211,14 @@ private val manualInNav2Destination =
       "navigates, stops calling it, and navigates again. The manual nav effect belongs to the " +
       "destination and the auto one to the Activity, so the Activity's nav effect is published " +
       "in place of the destination's.",
-    NOT_CHECKED_WITH_SAGP,
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     val destination = home.nav2Destination("ShopDestination")
     destination.create()
+    val (manual, auto) = destination.composeWith("Shop", MANUAL, AUTO)
     destination.start()
     destination.resume()
-    val (manual, auto) = destination.composeWith("Shop", MANUAL, AUTO)
     destination.navigate(listOf(manual, auto), "Cart")
     destination.leave(manual)
     destination.navigate(listOf(auto), "Checkout")
@@ -235,10 +229,7 @@ private val composeDialogOverActivity =
     "compose-dialog-over-activity",
     "An Activity with a nav effect shows a Compose Dialog with one, which navigates, then closes. " +
       "Both nav effects have the Activity's lifecycle, but each records.",
-    DeviceCheck.NotChecked(
-      "The device check app shows no Compose Dialog. The order of the steps comes from emulator " +
-        "runs of a modified app on API 28 and API 37.",
-    ),
+    DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
     home.compose("Home")

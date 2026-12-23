@@ -6,6 +6,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.TextView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.DialogFragment
@@ -18,7 +21,7 @@ abstract class NavEffectFragment(private val firstDestination: String) : Fragmen
     inflater: LayoutInflater,
     container: ViewGroup?,
     savedInstanceState: Bundle?,
-  ): View = observedNavDisplayView(firstDestination)
+  ): View = composeView { ObservedNavDisplay(firstDestination) }
 }
 
 /** The golden scenarios' `ListFragment`, which [DetailFragment] replaces. */
@@ -74,7 +77,7 @@ class PickerDialog : DialogFragment() {
     inflater: LayoutInflater,
     container: ViewGroup?,
     savedInstanceState: Bundle?,
-  ): View = observedNavDisplayView("Picker")
+  ): View = composeView { ObservedNavDisplay("Picker") }
 
   override fun onStart() {
     super.onStart()
@@ -82,10 +85,35 @@ class PickerDialog : DialogFragment() {
   }
 }
 
-private fun Fragment.observedNavDisplayView(firstDestination: String): View =
+/**
+ * The golden scenarios' `ListPane`, which has the [NavEffects] that its Activity's intent names.
+ */
+class ListPane : Fragment() {
+
+  override fun onCreateView(
+    inflater: LayoutInflater,
+    container: ViewGroup?,
+    savedInstanceState: Bundle?,
+  ): View {
+    val navEffects = NavEffects.of(requireActivity().intent)
+    return composeView { SeveralNavEffects(navEffects) }
+  }
+}
+
+/** The golden scenarios' `DetailPane`, which has an auto nav effect. */
+class DetailPane : Fragment() {
+
+  override fun onCreateView(
+    inflater: LayoutInflater,
+    container: ViewGroup?,
+    savedInstanceState: Bundle?,
+  ): View = composeView { InstrumentedNavDisplay(remember { mutableStateListOf("Detail") }) }
+}
+
+private fun Fragment.composeView(content: @Composable () -> Unit): View =
   ComposeView(requireContext()).apply {
     // Disposes the composition with the Fragment's view, so that the nav effect leaves when the
     // view is destroyed, e.g., when the Fragment is replaced.
     setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-    setContent { ObservedNavDisplay(firstDestination) }
+    setContent(content)
   }

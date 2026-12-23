@@ -389,9 +389,9 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Composes this handle's content, whose `SentryNavEffect` first shows [destination], and
      * returns its nav effect.
      *
-     * Models how Compose composes content into a window: the composition observes this handle's
-     * lifecycle and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's added.
-     * The nav effect therefore attaches, and applies its first back stack update, while that
+     * Models how Compose composes content into a window: the composition observes the lifecycle of
+     * the View tree and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's
+     * added. The nav effect therefore attaches, and applies its first back stack update, while that
      * ON_CREATE is being dispatched, and `LifecycleRegistry` replays later events to the
      * [NavStatePipeline] only after that dispatch returns. Content composed before its lifecycle is
      * created composes on ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the
@@ -425,7 +425,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
           else -> Unit
         }
       }
-      step(description) { lifecycle.addObserver(composition) }
+      step(description) { viewTreeHandle.lifecycle.addObserver(composition) }
       return effects
     }
 
