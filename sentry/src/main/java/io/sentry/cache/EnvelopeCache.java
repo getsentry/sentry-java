@@ -87,6 +87,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
    */
   private @Nullable String lastPersistedSessionId;
 
+  // Under sessionLock, the first writer can handle the last run before the init task runs.
+  private boolean previousSessionHandled;
+
   public static @NotNull IEnvelopeCache create(final @NotNull SentryOptions options) {
     final String cacheDirPath = options.getCacheDirPath();
     final int maxCacheItems = options.getMaxCacheItems();
@@ -146,9 +149,9 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
       try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
         final @Nullable Session startingSession = readSessionFromEnvelope(envelope);
         if (!isAlreadyPersisted(startingSession)) {
-          movePreviousSession(currentSessionFile, previousSessionFile);
-          if (startingSession != null) {
-            writeSessionToDisk(currentSessionFile, startingSession);
+          rotateSession(currentSessionFile, previousSessionFile);
+          if (startingSession != null && writeSessionToDisk(currentSessionFile, startingSession)) {
+            previousSessionHandled = true;
           }
         }
       }
@@ -375,8 +378,10 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   }
 
   private boolean writeSessionToDisk(final @NotNull File file, final @NotNull Session session) {
+    boolean opened = false;
     try (final OutputStream outputStream = new FileOutputStream(file);
         final Writer writer = new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8))) {
+      opened = true;
       options
           .getLogger()
           .log(DEBUG, "Overwriting session to offline storage: %s", session.getSessionId());
@@ -386,6 +391,12 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
       options
           .getLogger()
           .log(ERROR, e, "Error writing Session to offline storage: %s", session.getSessionId());
+      // A delayed SessionStart must not rotate a truncated file over the recovered session.
+      if (opened
+          && file.getName().equals(PREFIX_CURRENT_SESSION_FILE + SUFFIX_SESSION_FILE)
+          && !file.delete()) {
+        options.getLogger().log(WARNING, "Unable to delete the incomplete session file.");
+      }
       return false;
     }
     return true;
@@ -394,11 +405,17 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
   @ApiStatus.Internal
   public void persistCurrentSession(final @NotNull Session session) {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      final boolean written =
-          writeSessionToDisk(
-              getCurrentSessionFile(directory.getOrCreate().getAbsolutePath()), session);
-      // a failed write truncates the file, so there is no good copy left to protect
+      final String path = directory.getOrCreate().getAbsolutePath();
+      final File current = getCurrentSessionFile(path);
+      if (!previousSessionHandled) {
+        rotateSession(current, getPreviousSessionFile(path));
+      }
+      final boolean written = writeSessionToDisk(current, session);
       lastPersistedSessionId = written ? session.getSessionId() : null;
+      if (written) {
+        // Even if the rename failed, the file now belongs to this run.
+        previousSessionHandled = true;
+      }
     }
   }
 
@@ -534,34 +551,53 @@ public class EnvelopeCache extends CacheStrategy implements IEnvelopeCache {
     previousSessionLatch.countDown();
   }
 
+  /** A new initialization can reuse this cache when the caller reuses SentryOptions. */
+  @ApiStatus.Internal
+  public void resetPreviousSessionMove() {
+    try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
+      previousSessionHandled = false;
+      lastPersistedSessionId = null;
+    }
+  }
+
   public void movePreviousSession(
       final @NotNull File currentSessionFile, final @NotNull File previousSessionFile) {
     try (final @NotNull ISentryLifecycleToken ignored = sessionLock.acquire()) {
-      if (!currentSessionFile.exists()) {
-        return;
+      if (!previousSessionHandled) {
+        rotateSession(currentSessionFile, previousSessionFile);
       }
+    }
+  }
 
-      if (previousSessionFile.exists()) {
-        options.getLogger().log(DEBUG, "Previous session file already exists, deleting it.");
-        if (!previousSessionFile.delete()) {
-          options
-              .getLogger()
-              .log(WARNING, "Unable to delete previous session file: %s", previousSessionFile);
-        }
-      }
+  // Called under sessionLock. Later SessionStart envelopes still rotate different sessions.
+  private void rotateSession(
+      final @NotNull File currentSessionFile, final @NotNull File previousSessionFile) {
+    if (!currentSessionFile.exists()) {
+      previousSessionHandled = true;
+      return;
+    }
 
-      options.getLogger().log(INFO, "Moving current session to previous session.");
-
-      try {
-        final boolean renamed = currentSessionFile.renameTo(previousSessionFile);
-        if (!renamed) {
-          options.getLogger().log(WARNING, "Unable to move current session to previous session.");
-        }
-      } catch (Throwable e) {
+    if (previousSessionFile.exists()) {
+      options.getLogger().log(DEBUG, "Previous session file already exists, deleting it.");
+      if (!previousSessionFile.delete()) {
         options
             .getLogger()
-            .log(SentryLevel.ERROR, "Error moving current session to previous session.", e);
+            .log(WARNING, "Unable to delete previous session file: %s", previousSessionFile);
       }
+    }
+
+    options.getLogger().log(INFO, "Moving current session to previous session.");
+
+    try {
+      if (currentSessionFile.renameTo(previousSessionFile)) {
+        previousSessionHandled = true;
+      } else {
+        options.getLogger().log(WARNING, "Unable to move current session to previous session.");
+      }
+    } catch (SecurityException e) {
+      options
+          .getLogger()
+          .log(SentryLevel.ERROR, "Error moving current session to previous session.", e);
     }
   }
 }

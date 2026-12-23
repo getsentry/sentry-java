@@ -1953,6 +1953,75 @@ class SentryTest {
   }
 
   @Test
+  fun `delayed init move preserves the last run when the scope has switched sessions`() {
+    val executor = mock<ISentryExecutorService>()
+    val transport = mock<ITransport>()
+    initForTest {
+      it.dsn = dsn
+      it.release = "test@1"
+      it.cacheDirPath = tmpDir.newFolder().absolutePath
+      it.executorService = executor
+      it.setTransportFactory { _, _ -> transport }
+    }
+    val options = Sentry.getCurrentScopes().options
+    val current = EnvelopeCache.getCurrentSessionFile(options.cacheDirPath!!)
+    val previous = EnvelopeCache.getPreviousSessionFile(options.cacheDirPath!!)
+    current.parentFile.mkdirs()
+    val lastRun = Session(null, null, "test", "test@1")
+    current.bufferedWriter().use { options.serializer.serialize(lastRun, it) }
+    val move = argumentCaptor<MovePreviousSession>()
+    verify(executor).submit(move.capture())
+
+    Sentry.startSession()
+    val first = Sentry.getCurrentScopes().isolationScope.session!!
+    (options.envelopeDiskCache as EnvelopeCache).persistCurrentSession(first)
+    Sentry.startSession()
+    assertThat(Sentry.getCurrentScopes().isolationScope.session!!.sessionId)
+      .isNotEqualTo(first.sessionId)
+    move.firstValue.run()
+
+    fun readId(file: File) =
+      file.bufferedReader().use {
+        options.serializer.deserialize(it, Session::class.java)?.sessionId
+      }
+    assertThat(readId(previous)).isEqualTo(lastRun.sessionId)
+    assertThat(readId(current)).isEqualTo(first.sessionId)
+  }
+
+  @Test
+  fun `reinitializing with the same cache moves the first initialization's session`() {
+    val options =
+      SentryOptions().apply {
+        dsn = this@SentryTest.dsn
+        cacheDirPath = tmpDir.newFolder().absolutePath
+        executorService = ImmediateExecutorService()
+        setTransportFactory { _, _ -> mock<ITransport>() }
+      }
+    initForTest(options)
+    val cache = options.envelopeDiskCache as EnvelopeCache
+    val first = Session(null, null, "test", "test@1")
+    cache.persistCurrentSession(first)
+    val previous = EnvelopeCache.getPreviousSessionFile(options.cacheDirPath!!)
+    var recovered: String? = null
+    options.addIntegration { _, _ ->
+      if (previous.exists()) {
+        recovered =
+          previous.bufferedReader().use {
+            options.serializer.deserialize(it, Session::class.java)?.sessionId
+          }
+      }
+    }
+
+    // Re-init replaces the previous executor, so supply a fresh one to move the file before
+    // registration.
+    options.executorService = ImmediateExecutorService()
+    initForTest(options)
+
+    assertThat(options.envelopeDiskCache).isSameInstanceAs(cache)
+    assertThat(recovered).isEqualTo(first.sessionId)
+  }
+
+  @Test
   fun `init moves previous session to its own file`() {
     val cacheDir = tmpDir.newFolder().absolutePath
     lateinit var currentSessionFile: File
