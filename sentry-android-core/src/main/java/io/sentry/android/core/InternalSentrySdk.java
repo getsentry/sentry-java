@@ -24,6 +24,7 @@ import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.SentryOptions;
 import io.sentry.Session;
+import io.sentry.SessionMetrics;
 import io.sentry.UncaughtExceptionHandlerIntegration;
 import io.sentry.android.core.performance.ActivityLifecycleTimeSpan;
 import io.sentry.android.core.performance.AppStartMetrics;
@@ -198,6 +199,11 @@ public final class InternalSentrySdk {
       if (session != null) {
         final SentryEnvelopeItem sessionItem = SentryEnvelopeItem.fromSession(serializer, session);
         envelopeItems.add(sessionItem);
+        final @Nullable SentryEnvelopeItem metricsItem =
+            SessionMetrics.createEnvelopeItem(scopes, options, session);
+        if (metricsItem != null) {
+          envelopeItems.add(metricsItem);
+        }
         deleteCurrentSessionFile(
             options,
             // should be sync if going to crash or already not a main thread

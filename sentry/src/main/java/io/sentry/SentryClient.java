@@ -1,5 +1,7 @@
 package io.sentry;
 
+import io.sentry.cache.EnvelopeCache;
+import io.sentry.cache.IEnvelopeCache;
 import io.sentry.clientreport.DiscardReason;
 import io.sentry.exception.SentryEnvelopeException;
 import io.sentry.hints.AbnormalExit;
@@ -28,6 +30,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +45,10 @@ public final class SentryClient implements ISentryClient {
   private final @NotNull ITransport transport;
   private final @NotNull ILoggerBatchProcessor loggerBatchProcessor;
   private final @NotNull IMetricsBatchProcessor metricsBatchProcessor;
+
+  /** Id of the last session reported as ended, because a terminated session can be ended again. */
+  private final @NotNull AtomicReference<String> lastEndedMetricsSessionId =
+      new AtomicReference<>();
 
   @Override
   public boolean isEnabled() {
@@ -270,14 +277,18 @@ public final class SentryClient implements ISentryClient {
       final @Nullable TraceContext traceContext = getTraceContext(scope, hint, event);
       final boolean shouldSendAttachments = event != null;
       List<Attachment> attachments = shouldSendAttachments ? getAttachments(hint) : null;
+      final @NotNull List<SentryEnvelopeItem> extraItems = new ArrayList<>();
+      final @Nullable List<SentryEnvelopeItem> hintItems = hint.getEnvelopeItems();
+      if (shouldSendAttachments && hintItems != null) {
+        extraItems.addAll(hintItems);
+      }
+      final @Nullable SentryEnvelopeItem sessionMetricsItem =
+          createEndedSessionMetricsItem(session, scope);
+      if (sessionMetricsItem != null) {
+        extraItems.add(sessionMetricsItem);
+      }
       final @Nullable SentryEnvelope envelope =
-          buildEnvelope(
-              event,
-              attachments,
-              session,
-              traceContext,
-              null,
-              shouldSendAttachments ? hint.getEnvelopeItems() : null);
+          buildEnvelope(event, attachments, session, traceContext, null, extraItems);
 
       hint.clear();
       if (envelope != null) {
@@ -298,6 +309,33 @@ public final class SentryClient implements ISentryClient {
     }
 
     return sentryId;
+  }
+
+  private @Nullable SentryEnvelopeItem createEndedSessionMetricsItem(
+      final @Nullable Session session, final @Nullable IScope scope) {
+    if (session == null || scope == null || !session.isTerminated()) {
+      return null;
+    }
+    if (session.getStatus() == Session.State.Abnormal) {
+      // The app can recover from an ANR or be killed, so the session is reported when it is ended
+      // or on the next start. Without the status on disk, the next start would report an exit.
+      persistAbnormalSession(scope);
+      return null;
+    }
+    return createSessionMetricsItem(session, scope);
+  }
+
+  private void persistAbnormalSession(final @NotNull IScope scope) {
+    final @NotNull IEnvelopeCache cache = options.getEnvelopeDiskCache();
+    if (!SessionMetrics.isEnabled(options) || !(cache instanceof EnvelopeCache)) {
+      return;
+    }
+    // The scope's session lock keeps the session from being ended or replaced during the write.
+    scope.withSession(session -> {
+      if (session != null && session.getStatus() == Session.State.Abnormal) {
+        ((EnvelopeCache) cache).persistCurrentSession(session);
+      }
+    });
   }
 
   private void finalizeTransaction(final @NotNull IScope scope, final @NotNull Hint hint) {
@@ -966,15 +1004,49 @@ public final class SentryClient implements ISentryClient {
       return;
     }
 
-    SentryEnvelope envelope;
+    final @NotNull List<SentryEnvelopeItem> items = new ArrayList<>(2);
     try {
-      envelope = SentryEnvelope.from(options.getSerializer(), session, options.getSdkVersion());
+      // The envelope cache reads the session from the first item.
+      items.add(SentryEnvelopeItem.fromSession(options.getSerializer(), session));
     } catch (IOException e) {
       options.getLogger().log(SentryLevel.ERROR, "Failed to capture session.", e);
       return;
     }
+    final @Nullable List<SentryEnvelopeItem> extraItems =
+        hint == null ? null : hint.getEnvelopeItems();
+    if (extraItems != null) {
+      items.addAll(extraItems);
+    }
 
-    captureEnvelope(envelope, hint);
+    captureEnvelope(
+        new SentryEnvelope(new SentryEnvelopeHeader(null, options.getSdkVersion()), items), hint);
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public @Nullable SentryEnvelopeItem createSessionMetricsItem(
+      final @NotNull Session session, final @NotNull IScope scope) {
+    if (!SessionMetrics.isEnabled(options)) {
+      return null;
+    }
+    final @Nullable String sessionId = session.getSessionId();
+    if (session.isTerminated()
+        && sessionId != null
+        && sessionId.equals(lastEndedMetricsSessionId.getAndSet(sessionId))) {
+      return null;
+    }
+
+    final @NotNull List<SentryMetricsEvent> metrics = new ArrayList<>();
+    for (final @NotNull SentryMetricsEvent metric :
+        SessionMetrics.fromSession(session, scope, options)) {
+      final @Nullable SentryMetricsEvent processed = prepareMetric(metric, scope, new Hint());
+      if (processed != null) {
+        metrics.add(processed);
+      }
+    }
+    return metrics.isEmpty()
+        ? null
+        : SentryEnvelopeItem.fromMetrics(options.getSerializer(), new SentryMetricsEvents(metrics));
   }
 
   @ApiStatus.Internal
@@ -1428,26 +1500,34 @@ public final class SentryClient implements ISentryClient {
       @Nullable SentryMetricsEvent metricsEvent,
       final @Nullable IScope scope,
       @Nullable Hint hint) {
+    final @Nullable SentryMetricsEvent processed =
+        prepareMetric(metricsEvent, scope, hint == null ? new Hint() : hint);
+    if (processed != null) {
+      metricsBatchProcessor.add(processed);
+    }
+  }
+
+  /** Runs event processors and beforeSend, and returns null if the metric was dropped. */
+  private @Nullable SentryMetricsEvent prepareMetric(
+      @Nullable SentryMetricsEvent metricsEvent,
+      final @Nullable IScope scope,
+      final @NotNull Hint hint) {
     // Drop silently to prevent recursion; a log here can re-enter through a logging integration.
     if (SentryCallbackReentrancyGuard.isActive()) {
-      return;
-    }
-
-    if (hint == null) {
-      hint = new Hint();
+      return null;
     }
 
     if (metricsEvent != null && scope != null) {
       metricsEvent = processMetricsEvent(metricsEvent, scope.getEventProcessors(), hint);
       if (metricsEvent == null) {
-        return;
+        return null;
       }
     }
 
     if (metricsEvent != null) {
       metricsEvent = processMetricsEvent(metricsEvent, options.getEventProcessors(), hint);
       if (metricsEvent == null) {
-        return;
+        return null;
       }
     }
 
@@ -1458,11 +1538,9 @@ public final class SentryClient implements ISentryClient {
         options
             .getLogger()
             .log(SentryLevel.DEBUG, "Metrics Event was dropped by beforeSendMetrics");
-        return;
       }
-
-      metricsBatchProcessor.add(metricsEvent);
     }
+    return metricsEvent;
   }
 
   @ApiStatus.Internal

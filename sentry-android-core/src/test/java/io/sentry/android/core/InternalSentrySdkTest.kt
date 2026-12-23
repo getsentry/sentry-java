@@ -652,6 +652,29 @@ class InternalSentrySdkTest {
   }
 
   @Test
+  fun `captureEnvelope sends the session metrics of a crash and of the new session`() {
+    val fixture = Fixture()
+    fixture.init(context)
+    fixture.options.metrics.isEnableSessionTracking = true
+    Sentry.startSession()
+    fixture.capturedEnvelopes.clear()
+
+    fixture.captureEnvelopeWithEvent(fixture.createSentryEventWithUnhandledException(), true)
+
+    val metrics =
+      fixture.capturedEnvelopes.associate { envelope ->
+        val types = envelope.items.map { it.header.type }
+        val item = envelope.items.single { it.header.type == SentryItemType.TraceMetric }
+        types.first() to item.getMetrics(fixture.options.serializer)!!.items.single()
+      }
+    assertThat(metrics.keys).containsExactly(SentryItemType.Session, SentryItemType.Event)
+    assertThat(metrics[SentryItemType.Session]!!.name).isEqualTo("session.started")
+    val ended = metrics[SentryItemType.Event]!!
+    assertThat(ended.name).isEqualTo("session.ended")
+    assertThat(ended.attributes!!["session.status"]!!.value).isEqualTo("crashed")
+  }
+
+  @Test
   fun `captureEnvelopeNonTerminating then a crash finalizes old session and starts a new one`() {
     val fixture = Fixture()
     fixture.init(context)

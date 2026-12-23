@@ -260,6 +260,16 @@ class AndroidOptionsInitializerTest {
   }
 
   @Test
+  fun `SessionMetricsEventProcessor added to processors list`() {
+    fixture.initSut()
+
+    assertThat(
+        fixture.sentryOptions.eventProcessors.filterIsInstance<SessionMetricsEventProcessor>(),
+      )
+      .hasSize(1)
+  }
+
+  @Test
   fun `PerformanceAndroidEventProcessor added to processors list`() {
     fixture.initSut()
     val actual =
