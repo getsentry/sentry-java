@@ -67,6 +67,7 @@ public final class SentryTracer implements ITransaction {
   private final @NotNull Contexts contexts = new Contexts();
   private final @Nullable CompositePerformanceCollector compositePerformanceCollector;
   private final @NotNull TransactionOptions transactionOptions;
+  private final @Nullable Boolean parentSampled;
 
   public SentryTracer(final @NotNull TransactionContext context, final @NotNull IScopes scopes) {
     this(context, scopes, new TransactionOptions(), null);
@@ -97,6 +98,7 @@ public final class SentryTracer implements ITransaction {
         Boolean.TRUE.equals(isSampled()) ? compositePerformanceCollector : null;
     this.transactionNameSource = context.getTransactionNameSource();
     this.transactionOptions = transactionOptions;
+    this.parentSampled = context.getParentSampled();
 
     setDefaultSpanData(root);
 
@@ -1015,6 +1017,11 @@ public final class SentryTracer implements ITransaction {
   @Override
   public @Nullable TracesSamplingDecision getSamplingDecision() {
     return this.root.getSamplingDecision();
+  }
+
+  @Nullable
+  Boolean getParentSampled() {
+    return parentSampled;
   }
 
   @Override

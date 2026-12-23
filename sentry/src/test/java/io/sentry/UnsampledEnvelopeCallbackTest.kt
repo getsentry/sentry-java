@@ -25,6 +25,7 @@ class UnsampledEnvelopeCallbackTest {
       sampleRate = 0.0
       tracesSampleRate = 0.0
       setTransportFactory { _, _ -> transport }
+      spanFactory = DefaultSpanFactory()
       setUnsampledEnvelopeCallback { envelope, _ -> received.add(envelope) }
     }
 
@@ -107,5 +108,62 @@ class UnsampledEnvelopeCallbackTest {
     captureTransactionWithChild()
 
     assertThat(received).isEmpty()
+  }
+
+  @Test
+  fun `receives transactions without a traces sample rate, which do not count as lost`() {
+    options.tracesSampleRate = null
+
+    captureTransactionWithChild()
+
+    val transaction: SentryTransaction? =
+      received.single().items.single().getTransaction(options.serializer)
+    assertThat(transaction!!.spans.map { it.op }).containsExactly("child")
+    verifyNothingSentToSentry()
+    assertLost()
+  }
+
+  @Test
+  fun `records no transactions without a traces sample rate and a callback`() {
+    options.tracesSampleRate = null
+    options.unsampledEnvelopeCallback = null
+
+    assertThat(createScopes().startTransaction("name", "op").isNoOp).isTrue()
+    assertThat(createScopes().continueTrace(null, null)).isNull()
+  }
+
+  @Test
+  fun `trace headers have no sampling decision without a traces sample rate`() {
+    options.tracesSampleRate = null
+    val transaction =
+      createScopes()
+        .startTransaction(TransactionContext("name", "op", TracesSamplingDecision(true, 1.0)))
+
+    assertThat(transaction.toSentryTrace().isSampled).isNull()
+    assertThat(transaction.startChild("child").toSentryTrace().isSampled).isNull()
+    val baggage = transaction.toBaggageHeader(null)!!.value
+    assertThat(baggage).contains("sentry-sample_rand=")
+    assertThat(baggage).doesNotContain("sentry-sampled=")
+    assertThat(baggage).doesNotContain("sentry-sample_rate=")
+  }
+
+  @Test
+  fun `trace headers keep the incoming decision without a traces sample rate`() {
+    options.tracesSampleRate = null
+    val traceId = "bc6d53f15eb88f4320054569b8c553d4"
+    val incoming = "sentry-trace_id=$traceId,sentry-sampled=true,sentry-sample_rate=1"
+    val scopes = createScopes()
+    val context = scopes.continueTrace("$traceId-b72fa28504b07285-1", listOf(incoming))
+
+    val transaction = scopes.startTransaction(context!!)
+
+    assertThat(transaction.toSentryTrace().traceId.toString()).isEqualTo(traceId)
+    assertThat(transaction.toSentryTrace().isSampled).isTrue()
+    assertThat(transaction.startChild("child").toSentryTrace().isSampled).isTrue()
+    assertThat(transaction.toBaggageHeader(null)!!.value).contains("sentry-sampled=true")
+    transaction.finish()
+    assertThat(received).hasSize(1)
+    verifyNothingSentToSentry()
+    assertLost()
   }
 }

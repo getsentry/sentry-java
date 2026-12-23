@@ -12,7 +12,7 @@
 ### Features
 
 - Core: Read the `SENTRY_SPOTLIGHT` environment variable, which turns Spotlight on and can hold its URL ([#7005](https://github.com/getsentry/sentry-java/pull/7005))
-- Core: Send unsampled errors and transactions to Spotlight, except on Android ([#7006](https://github.com/getsentry/sentry-java/pull/7006))
+- Core: Send errors and transactions to Spotlight whatever the sample rates are, except on Android ([#7006](https://github.com/getsentry/sentry-java/pull/7006))
 
 ### Fixes
 

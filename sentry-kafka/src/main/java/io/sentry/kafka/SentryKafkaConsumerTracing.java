@@ -138,7 +138,7 @@ public final class SentryKafkaConsumerTracing {
       final @NotNull IScopes forkedScopes, final @NotNull ConsumerRecord<K, V> record) {
     try {
       final @Nullable TransactionContext continued = continueTrace(forkedScopes, record);
-      if (!forkedScopes.getOptions().isTracingEnabled()) {
+      if (!forkedScopes.getOptions().isTransactionRecordingEnabled()) {
         return null;
       }
 

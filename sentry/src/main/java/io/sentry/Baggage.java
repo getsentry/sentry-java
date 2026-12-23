@@ -542,7 +542,9 @@ public final class Baggage {
     setOrgId(sentryOptions.getEffectiveOrgId());
     setSampleRate(sampleRate(samplingDecision));
     setSampled(StringUtils.toString(sampled(samplingDecision)));
-    setSampleRand(sampleRand(samplingDecision));
+    if (samplingDecision != null) {
+      setSampleRand(sampleRand(samplingDecision));
+    }
   }
 
   @ApiStatus.Internal

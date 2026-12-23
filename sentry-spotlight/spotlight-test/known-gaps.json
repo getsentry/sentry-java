@@ -1,4 +1,3 @@
 {
-  "no-dsn": "The SDK doesn't start without a DSN, and baggage and requests to Sentry need one",
-  "no-sample-rate": "Transactions aren't recorded without a traces sample rate"
+  "no-dsn": "The SDK doesn't start without a DSN, and baggage and requests to Sentry need one"
 }

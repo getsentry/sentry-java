@@ -2023,6 +2023,17 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
+   * Whether to record transactions, which is also the case without tracing if Spotlight gets them.
+   * They then have no sampling decision, and Sentry doesn't get them. OpenTelemetry has its own
+   * recording.
+   */
+  @ApiStatus.Internal
+  public boolean isTransactionRecordingEnabled() {
+    return isTracingEnabled()
+        || (unsampledEnvelopeCallback != null && spanFactory instanceof DefaultSpanFactory);
+  }
+
+  /**
    * Returns the list of exception classes that once captured will not be sent to Sentry as {@link
    * SentryEvent}.
    *

@@ -160,7 +160,10 @@ public final class Span implements ISpan {
 
   @Override
   public @NotNull SentryTraceHeader toSentryTrace() {
-    return new SentryTraceHeader(context.getTraceId(), context.getSpanId(), context.getSampled());
+    // Without tracing, there is no decision, and the one of an incoming trace is passed on
+    final @Nullable Boolean sampled =
+        getSamplingDecision() == null ? transaction.getParentSampled() : isSampled();
+    return new SentryTraceHeader(context.getTraceId(), context.getSpanId(), sampled);
   }
 
   @Override
