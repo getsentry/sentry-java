@@ -208,8 +208,9 @@ historically upheld:
 An Activity's `onActivityResumed` callbacks run before its `Lifecycle` dispatches `ON_RESUME`, and its `onActivityPaused` callbacks after
 `ON_PAUSE`. The tests follow that order, but the policy gives the same result in either order.
 
-`AndroidOrderingAssumptionsTest` checks the first two orders against the real `FragmentActivity` and `Fragment`, at each androidx.fragment
-version in `gradle/androidx-fragment-versions.json`.
+`AndroidOrderingAssumptionsTest` checks the first two orders against the real `FragmentActivity` and `Fragment`. It runs on the
+`androidx-fragment` version in `gradle/libs.versions.toml`, which must be kept at the latest stable release. Both orders were also verified
+on androidx.fragment 1.3.5, the version that `sentry-android-fragment` compiles against.
 
 If one of these orders changes, nav data may be attributed to the wrong nav effect, or a nav transaction may go unbound, but nothing will
 throw.
