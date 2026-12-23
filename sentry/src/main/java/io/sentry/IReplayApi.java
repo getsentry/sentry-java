@@ -1,9 +1,12 @@
 package io.sentry;
 
+import org.jetbrains.annotations.ApiStatus;
+
 /**
  * Controls Session Replay. Methods may be called from any thread and return before the requested
  * operation completes.
  */
+@ApiStatus.NonExtendable
 public interface IReplayApi {
 
   /** Starts a new replay session. Does nothing if a replay is already being recorded. */

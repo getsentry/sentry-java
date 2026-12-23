@@ -1,9 +1,11 @@
 package io.sentry;
 
 import java.io.IOException;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+@ApiStatus.NonExtendable
 public interface ObjectWriter {
   ObjectWriter beginArray() throws IOException;
 

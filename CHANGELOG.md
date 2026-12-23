@@ -82,6 +82,10 @@
   - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0178)
   - [diff](https://github.com/getsentry/sentry-native/compare/0.17.7...0.17.8)
 
+### Internal
+
+- Core: Mark interfaces that only the SDK implements, such as `IScope`, `IScopes` and `ISpan`, `@ApiStatus.NonExtendable`, and give `ITransport.getRateLimiter` a default implementation ([#6914](https://github.com/getsentry/sentry-java/pull/6914))
+
 ## 8.68.0
 
 ### Behavioral Changes
