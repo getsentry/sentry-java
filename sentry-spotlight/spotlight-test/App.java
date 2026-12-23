@@ -1,17 +1,25 @@
+import io.sentry.BaggageHeader;
 import io.sentry.ITransaction;
 import io.sentry.Sentry;
+import io.sentry.SentryTraceHeader;
 import io.sentry.TransactionOptions;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
 
 /** Test app for the Spotlight job in .github/workflows/spotlight.yml. */
 public class App {
-  public static void main(String[] args) throws InterruptedException {
-    double rate = Double.parseDouble(System.getenv("TEST_SAMPLE_RATE"));
+  public static void main(String[] args) throws Exception {
+    String rate = System.getenv("TEST_SAMPLE_RATE");
     String spotlight = System.getenv("TEST_SPOTLIGHT");
     Sentry.init(
         options -> {
           options.setEnableExternalConfiguration(true);
-          options.setSampleRate(rate);
-          options.setTracesSampleRate(rate);
+          if (rate != null) {
+            options.setSampleRate(Double.valueOf(rate));
+            options.setTracesSampleRate(Double.valueOf(rate));
+          }
           options.getLogs().setEnabled(true);
           if (spotlight != null) {
             options.setEnableSpotlight(!spotlight.equals("false"));
@@ -32,9 +40,25 @@ public class App {
       Sentry.captureException(new RuntimeException("test-error " + round));
       Sentry.logger().info("test-log");
       Sentry.metrics().count("test-metric", 1.0);
+      sendRequest();
       transaction.finish();
       Sentry.flush(5000);
     }
     Sentry.close();
+  }
+
+  private static void sendRequest() throws IOException {
+    URL url = URI.create(System.getenv("TEST_REQUEST_URL")).toURL();
+    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+    SentryTraceHeader sentryTrace = Sentry.getTraceparent();
+    if (sentryTrace != null) {
+      connection.setRequestProperty(sentryTrace.getName(), sentryTrace.getValue());
+    }
+    BaggageHeader baggage = Sentry.getBaggage();
+    if (baggage != null) {
+      connection.setRequestProperty(baggage.getName(), baggage.getValue());
+    }
+    connection.getResponseCode();
+    connection.disconnect();
   }
 }
