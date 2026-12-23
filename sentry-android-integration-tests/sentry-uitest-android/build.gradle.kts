@@ -15,6 +15,9 @@ plugins {
 
 val sentryVersion = libs.versions.sentry.get()
 
+// droidsim's adb shell runs one command at a time, but the orchestrator needs a real shell.
+val useTestOrchestrator = System.getenv("USE_TEST_ORCHESTRATOR")?.toBoolean() ?: true
+
 android {
   compileSdk = libs.versions.compileSdk.get().toInt()
   compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
@@ -36,7 +39,7 @@ android {
     testInstrumentationRunnerArguments["clearPackageData"] = "true"
   }
 
-  testOptions { execution = "ANDROIDX_TEST_ORCHESTRATOR" }
+  testOptions { execution = if (useTestOrchestrator) "ANDROIDX_TEST_ORCHESTRATOR" else "HOST" }
 
   buildFeatures {
     // Determines whether to support View Binding.
