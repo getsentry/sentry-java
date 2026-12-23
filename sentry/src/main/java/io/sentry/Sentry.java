@@ -643,6 +643,7 @@ public final class Sentry {
     if (options.isEnableExternalConfiguration()) {
       options.merge(ExternalOptions.from(PropertiesProviderFactory.create(), options.getLogger()));
     }
+    options.applySpotlightEnvironmentVariable(System.getenv("SENTRY_SPOTLIGHT"));
 
     final String dsn = options.getDsn();
 
