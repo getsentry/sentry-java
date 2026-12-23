@@ -17,7 +17,8 @@
 // Source: https://github.com/google/gson
 // Tag: gson-parent-2.8.7
 // Commit Hash: 4520489c29e770c64b11ca35e0a0fdf17a1874ab
-// Changes: @ApiStatus.Internal, SuppressWarnings, Disable `JsonReaderInternalAccess.INSTANCE` & Imports
+// Changes: @ApiStatus.Internal, SuppressWarnings, Disable `JsonReaderInternalAccess.INSTANCE` & Imports,
+// add `isNextLong()`, backport `getPreviousPath()` from Gson 2.9.0
 
 package io.sentry.vendor.gson.stream;
 
@@ -927,7 +928,7 @@ public class JsonReader implements Closeable {
   /**
    * Returns true if the next token is an integer that {@link #nextLong()} returns without parsing
    * its text again: one written without a fraction or exponent that fits in a long, except
-   * {@code -0}. Added by Sentry.
+   * {@code -0}.
    */
   public boolean isNextLong() throws IOException {
     int p = peeked;
@@ -1486,7 +1487,6 @@ public class JsonReader implements Closeable {
   /**
    * Returns a <a href="http://goessner.net/articles/JsonPath/">JsonPath</a> to
    * the last value consumed, or to the current location if none was consumed yet.
-   * Backported from Gson 2.9.0.
    */
   public String getPreviousPath() {
     return getPath(true);
