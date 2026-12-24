@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3.internal.backstack
+package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -18,6 +18,8 @@ import io.sentry.TransactionOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
+import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration

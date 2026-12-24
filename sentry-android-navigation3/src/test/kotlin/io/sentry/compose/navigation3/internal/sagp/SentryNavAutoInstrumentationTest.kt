@@ -20,7 +20,7 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
-import io.sentry.compose.navigation3.NavRecording
+import io.sentry.compose.navigation3.internal.NavRecording
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertThrows

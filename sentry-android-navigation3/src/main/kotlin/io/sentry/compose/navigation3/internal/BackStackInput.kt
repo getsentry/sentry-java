@@ -1,7 +1,8 @@
-package io.sentry.compose.navigation3.internal.backstack
+package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
+import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 

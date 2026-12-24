@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3
+package io.sentry.compose.navigation3.internal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -14,7 +14,8 @@ import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
-import io.sentry.compose.navigation3.internal.backstack.BackStackInputRouter
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.sagp.SentryNavAutoInstrumentation
 import org.mockito.kotlin.any
@@ -76,7 +77,7 @@ internal class NavRecording {
     mapper: BackStackEntryMapper<Any> = BackStackEntryMapper.SerialName,
     options: SentryNavOptions = SentryNavOptions(),
   ) {
-    SentryNavEffect(backStack, mapper, options, scopes, router)
+    ManualNavEffect(backStack, mapper, options, scopes, router)
   }
 
   /** What an auto-instrumented `NavDisplay` calls in place of `rememberDecoratedNavEntries`. */

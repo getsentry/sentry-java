@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3.internal.backstack
+package io.sentry.compose.navigation3.internal
 
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -11,6 +11,9 @@ import androidx.lifecycle.LifecycleOwner
 import io.sentry.IScopes
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.backstack.BackStackKey
+import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
+import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf

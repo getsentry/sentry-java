@@ -17,10 +17,10 @@ import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.backstack.BackStackInput
-import io.sentry.compose.navigation3.internal.backstack.BackStackInputEffect
-import io.sentry.compose.navigation3.internal.backstack.BackStackInputRouter
-import io.sentry.compose.navigation3.internal.backstack.defaultBackStackInputRouter
+import io.sentry.compose.navigation3.internal.BackStackInput
+import io.sentry.compose.navigation3.internal.BackStackInputEffect
+import io.sentry.compose.navigation3.internal.BackStackInputRouter
+import io.sentry.compose.navigation3.internal.defaultBackStackInputRouter
 import org.jetbrains.annotations.ApiStatus
 
 /**

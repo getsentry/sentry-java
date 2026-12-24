@@ -21,9 +21,9 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.backstack.BackStackConnection
-import io.sentry.compose.navigation3.internal.backstack.BackStackInput
-import io.sentry.compose.navigation3.internal.backstack.BackStackInputRouter
+import io.sentry.compose.navigation3.internal.BackStackConnection
+import io.sentry.compose.navigation3.internal.BackStackInput
+import io.sentry.compose.navigation3.internal.BackStackInputRouter
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.AUTO

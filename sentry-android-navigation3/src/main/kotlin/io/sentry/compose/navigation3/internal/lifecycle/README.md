@@ -39,7 +39,7 @@ transitions and while overlays are shown. An effect called inside a `NavDisplay`
 a nav effect that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
-`BackStackInputRouter`, in the [`backstack` package](../backstack/README.md), chooses that nav effect before this package sees any of them.
+`BackStackInputRouter`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
 In this package's docs, "nav effect" therefore means the nav effect that records for its Activity or Fragment. If another one takes over,
 this package sees no change, because the two share one registration, `NavScopes`, and nav state.
 

@@ -2,8 +2,6 @@ package io.sentry.compose.navigation3.internal.backstack
 
 import io.sentry.Breadcrumb
 import io.sentry.Hint
-import io.sentry.IScope
-import io.sentry.IScopes
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel.INFO
 import io.sentry.SentryOptions
@@ -24,9 +22,6 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
 import io.sentry.compose.navigation3.internal.lifecycle.INavScope
 import io.sentry.compose.navigation3.internal.lifecycle.INavScopes
-import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
-import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
-import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.NavTransactionRequest
 import io.sentry.util.IntegrationUtils.addIntegrationToSdkVersion
 import java.lang.ref.WeakReference
@@ -396,49 +391,5 @@ private class NavBreadcrumbs(private val scopes: INavScopes) {
 
     val hint = Hint()
     scopes.addBreadcrumb(breadcrumb, hint)
-  }
-}
-
-/**
- * A [BackStackObserver] whose updates to a shared mutable [IScope] are coordinated with those of
- * other `BackStackObserver`s.
- *
- * Coordination is achieved via [NavScopes].
- *
- * One instance records for all nav effects that have the same [RecordingKey].
- * [BackStackInputRouter] chooses the nav effect whose snapshots the instance receives.
- *
- * **Usage**
- *
- * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
- *
- * Instances targeting the same [IScope] must be created with the same [NavStatePipeline].
- *
- * **Thread safety**
- *
- * This class is ***not*** thread-safe. Confine its use to the main thread. The [NavStatePipeline]
- * that its [NavScopes] registers with acts on the callbacks of the
- * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner, and the Android framework
- * invokes those callbacks from the main thread.
- */
-internal class CoordinatedBackStackObserver(scopes: IScopes, pipeline: NavStatePipeline) {
-
-  private val navScopes = NavScopes(scopes, pipeline)
-  private val observer = BackStackObserver(navScopes)
-
-  fun attach(owner: NavEffectOwner) {
-    navScopes.attach(owner)
-  }
-
-  fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
-    navScopes.onBackStackUpdate()
-    observer.onBackStackChanged(snapshot)
-  }
-
-  fun dispose() {
-    // Call disposal on both the observer and navScopes in case their (currently overlapping)
-    // implementations drift over time.
-    observer.dispose()
-    navScopes.dispose()
   }
 }
