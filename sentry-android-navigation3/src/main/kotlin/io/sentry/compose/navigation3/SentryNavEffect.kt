@@ -68,8 +68,7 @@ import org.jetbrains.annotations.ApiStatus
  *
  * *Limited support for simultaneously active `SentryNavEffect`s*: Multiple `SentryNavEffect`s are
  * supported only in certain setups: roughly, one effect per Activity or Fragment, placed next to
- * (and not inside) its `NavDisplay`. If an Activity or Fragment calls several effects from its own
- * content, only the one that entered the composition last records. See the
+ * (and not inside) its `NavDisplay`. See the
  * [Navigation for Android docs](https://docs.sentry.io/platforms/android/integrations/navigation/#supported-setups)
  * for a detailed list of supported vs unsupported configurations.
  *
@@ -77,11 +76,7 @@ import org.jetbrains.annotations.ApiStatus
  * @param backStackEntryMapper Maps each entry of the [backStack] to a name and optional arguments
  *   for display in Sentry. See the [BackStackEntryMapper] KDoc for best practices and built-in
  *   mappers.
- * @param options The kinds of navigation info this effect should record. If they change, the
- *   current screen isn't recorded again, and the new options apply from the next navigation on.
- *   There are two exceptions. A change to how the back stack is captured applies to later events at
- *   once, but not to the running navigation transaction. Disabling navigation transactions finishes
- *   the running one.
+ * @param options The kinds of navigation info this effect should record.
  */
 @ApiStatus.Experimental
 @Composable
