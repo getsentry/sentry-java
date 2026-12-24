@@ -8,6 +8,12 @@
 > - Apps that compile Kotlin will need Kotlin 2.0+. See [#6473](https://github.com/getsentry/sentry-java/issues/6473).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Features
+
+- OkHttp: Add `sentry.kind` `client` to OkHttp HTTP client spans ([#7014](https://github.com/getsentry/sentry-java/pull/7014))
+
 ## 9.0.0-alpha.2
 
 ### Breaking Changes
