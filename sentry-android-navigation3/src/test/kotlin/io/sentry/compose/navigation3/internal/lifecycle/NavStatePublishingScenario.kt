@@ -397,7 +397,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * created composes on ON_CREATE. The composition is disposed on ON_DESTROY, which disposes the
      * nav effect.
      */
-    fun compose(destination: String): NavEffect =
+    fun compose(destination: String): ScenarioNavEffect =
       composeAll(
           "$name's content composes, showing $destination",
           listOf(navEffect(MANUAL, destination)),
@@ -408,7 +408,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Like [compose], but for content that has a nav effect of each of the [kinds], in that order.
      * Each of them first shows [destination].
      */
-    fun composeWith(destination: String, vararg kinds: EffectKind): List<NavEffect> {
+    fun composeWith(destination: String, vararg kinds: EffectKind): List<ScenarioNavEffect> {
       val effects = kinds.map { navEffect(it, destination) }
       return composeAll(
         "$name's content composes with nav effects (${effects.joinToString()}), showing $destination",
@@ -416,7 +416,10 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       )
     }
 
-    private fun composeAll(description: String, effects: List<NavEffect>): List<NavEffect> {
+    private fun composeAll(
+      description: String,
+      effects: List<ScenarioNavEffect>,
+    ): List<ScenarioNavEffect> {
       val composition = LifecycleEventObserver { _, event ->
         when (event) {
           Lifecycle.Event.ON_CREATE -> effects.forEach { it.attach() }
@@ -433,7 +436,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Adds a nav effect of [kind] to this handle's content, which has already been composed, and
      * returns it. The scenario must remove it with [leave] before it destroys this handle.
      */
-    fun join(kind: EffectKind, destination: String): NavEffect {
+    fun join(kind: EffectKind, destination: String): ScenarioNavEffect {
       val effect = navEffect(kind, destination)
       step("Nav effects ($effect) join $name's content, showing $destination") {
         effect.attach()
@@ -445,7 +448,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Navigates the back stack that all of [effects], nav effects in this handle's content,
      * observe. They're updated in the order given, which must be the order they were composed in.
      */
-    fun navigate(effects: List<NavEffect>, destination: String) =
+    fun navigate(effects: List<ScenarioNavEffect>, destination: String) =
       step(
         "The back stack of $name's nav effects (${effects.joinToString()}) navigates to $destination",
       ) {
@@ -453,14 +456,14 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       }
 
     /** Removes [effects] from this handle's content in one frame, disposing them in this order. */
-    fun leave(vararg effects: NavEffect) =
+    fun leave(vararg effects: ScenarioNavEffect) =
       step("Nav effects (${effects.joinToString()}) leave $name's content") {
         effects.forEach { it.dispose() }
       }
 
     private val effectCountByKind = mutableMapOf<EffectKind, Int>()
 
-    private fun navEffect(kind: EffectKind, destination: String): NavEffect {
+    private fun navEffect(kind: EffectKind, destination: String): ScenarioNavEffect {
       val number = (effectCountByKind[kind] ?: 0) + 1
       effectCountByKind[kind] = number
       val label = if (number == 1) kind.label else "${kind.label} $number"
@@ -475,7 +478,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
             )
           AUTO -> BackStackInput.Auto(scopes, viewTreeOwner)
         }
-      return NavEffect(input, destination, label)
+      return ScenarioNavEffect(input, destination, label)
     }
 
     /**
@@ -567,14 +570,14 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * Shows a Compose `Dialog` from this Activity's content. The `Dialog`'s content has a nav
      * effect of [kind] that shows [destination], and has the Activity's lifecycle.
      */
-    fun showComposeDialog(destination: String, kind: EffectKind = MANUAL): NavEffect {
+    fun showComposeDialog(destination: String, kind: EffectKind = MANUAL): ScenarioNavEffect {
       val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
       val input =
         when (kind) {
           MANUAL -> BackStackInput.Manual(scopes, owner, lifecycle)
           AUTO -> BackStackInput.Auto(scopes, owner)
         }
-      val effect = NavEffect(input, destination, "${kind.label} in Dialog")
+      val effect = ScenarioNavEffect(input, destination, "${kind.label} in Dialog")
       step("$name's content shows a Dialog with a nav effect, showing $destination") {
         // Compose composes the Dialog's content while it adds its own lifecycle observer.
         lifecycle.addObserver(
@@ -645,7 +648,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   }
 
   /** A nav effect, which records the navigation of the content that calls it. */
-  inner class NavEffect(
+  inner class ScenarioNavEffect(
     private val input: BackStackInput,
     private val destination: String,
     /** Tells this nav effect apart from the others in the same content, e.g., `auto 2`. */
