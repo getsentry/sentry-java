@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Checks what's recorded for an Activity whose content has several nav effects, as Compose composes
- * and disposes them. `BackStackInputTest` covers the rules that choose between the nav effects.
+ * and disposes them. `NavEffectCandidateTest` covers the rules that choose between the nav effects.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])

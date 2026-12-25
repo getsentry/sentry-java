@@ -30,11 +30,11 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *  manual nav effect    auto nav effect    auto nav effect
  *          │                   │                  │
  *          └───────────────────┼──────────────────┘
- *                              │ BackStackInput, BackStackSnapshots
+ *                              │ NavEffectCandidate, BackStackSnapshots
  *                              ▼
  *                     NavEffectRouter                Which nav effect records
  *                              │                     for an Activity or Fragment?
- *                              │ the chosen input's
+ *                              │ the chosen candidate's
  *                              │ BackStackSnapshots
  *                              ▼
  *                CoordinatedBackStackObserver
@@ -47,25 +47,25 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *                        shared IScope
  * ```
  *
- * See [inputsToRecord] for the rules by which this class chooses an input.
+ * See [candidatesToRecord] for the rules by which this class chooses a candidate.
  *
  * **Handovers**
  *
- * The choice is made again whenever an input connects or disconnects. If a different input is
- * chosen for the same [RecordingKey], the observer stays, and continues from the new input's latest
- * snapshot. If the top of the back stack is the same entry as before, the current screen isn't
- * recorded again: its screen name, breadcrumb, and nav transaction stay as they are, even if the
- * new input's mapper would name the entry differently.
+ * The choice is made again whenever a candidate connects or disconnects. If a different candidate
+ * is chosen for the same [RecordingKey], the observer stays, and continues from the new candidate's
+ * latest snapshot. If the top of the back stack is the same entry as before, the current screen
+ * isn't recorded again: its screen name, breadcrumb, and nav transaction stay as they are, even if
+ * the new candidate's mapper would name the entry differently.
  *
  * **Usage**
  *
  * All nav effects that write to the same `IScope` must use the same instance.
  *
- * 1. When a nav effect enters the composition, call [connect] with its input.
+ * 1. When a nav effect enters the composition, call [connect] with a candidate that describes it.
  *
- * 2. Pass each update of its back stack to [BackStackConnection.onBackStackChanged].
+ * 2. Pass each update of its back stack to [NavEffectConnection.onBackStackChanged].
  *
- * 3. When the nav effect leaves the composition, call [BackStackConnection.dispose].
+ * 3. When the nav effect leaves the composition, call [NavEffectConnection.dispose].
  *
  * **Thread safety**
  *
@@ -76,9 +76,9 @@ internal class NavEffectRouter(
   /**
    * Logs the choices that the [NavStatePipeline] can't see.
    *
-   * This class must write one "input line" when an input connects but isn't chosen, and one when a
-   * recording is handed over. It must not write a line for the only input of an Activity or
-   * Fragment.
+   * This class must write one "router line" when a candidate connects but isn't chosen, and one
+   * when a recording is handed over. It must not write a line for the only candidate of an Activity
+   * or Fragment.
    *
    * See [NavDecisionLog] for the rules that every line must follow.
    */
@@ -91,26 +91,26 @@ internal class NavEffectRouter(
   private val recordings = mutableMapOf<RecordingKey, Recording>()
 
   /**
-   * Connects [input], which may be chosen or passed over from now on, until the returned connection
-   * is disposed.
+   * Connects [candidate], which may be chosen or passed over from now on, until the returned
+   * connection is disposed.
    */
-  fun connect(input: BackStackInput): BackStackConnection {
-    val connection = Connection(input)
+  fun connect(candidate: NavEffectCandidate): NavEffectConnection {
+    val connection = Connection(candidate)
     connections += connection
     route()
 
     if (!connection.isRecorded) {
-      decisionLog.log { "${input.owner.name}: ignoring ${input.kind} nav effect" }
+      decisionLog.log { "${candidate.owner.name}: ignoring ${candidate.kind} nav effect" }
     }
     return connection
   }
 
-  /** Makes the [recordings] match the inputs that [inputsToRecord] chooses. */
+  /** Makes the [recordings] match the candidates that [candidatesToRecord] chooses. */
   private fun route() {
-    val chosenInputs = inputsToRecord(connections.map { it.input })
-    val chosenConnections = connections.filter { it.input in chosenInputs }
+    val chosenCandidates = candidatesToRecord(connections.map { it.candidate })
+    val chosenConnections = connections.filter { it.candidate in chosenCandidates }
 
-    stopRecordingsExcept(chosenConnections.map { it.input.recordingKey }.toSet())
+    stopRecordingsExcept(chosenConnections.map { it.candidate.recordingKey }.toSet())
     chosenConnections.forEach(::recordFrom)
   }
 
@@ -119,7 +119,7 @@ internal class NavEffectRouter(
   }
 
   private fun recordFrom(connection: Connection) {
-    val recording = recordings[connection.input.recordingKey]
+    val recording = recordings[connection.candidate.recordingKey]
     when {
       recording == null -> startRecording(connection)
       recording.source !== connection -> handOver(recording, connection)
@@ -127,18 +127,19 @@ internal class NavEffectRouter(
   }
 
   private fun startRecording(connection: Connection) {
-    val input = connection.input
-    val observer = CoordinatedBackStackObserver(input.scopes, pipeline)
-    recordings[input.recordingKey] = Recording(observer, connection)
-    observer.attach(input.owner, input.isInDialogWindow)
+    val candidate = connection.candidate
+    val observer = CoordinatedBackStackObserver(candidate.scopes, pipeline)
+    recordings[candidate.recordingKey] = Recording(observer, connection)
+    observer.attach(candidate.owner, candidate.isInDialogWindow)
     recordLatestSnapshot(connection, observer)
   }
 
   private fun handOver(recording: Recording, connection: Connection) {
-    val input = connection.input
-    val previousKind = recording.source.input.kind
+    val candidate = connection.candidate
+    val previousKind = recording.source.candidate.kind
+    val newKind = candidate.kind
     decisionLog.log {
-      "${input.owner.name}: switching from $previousKind nav effect to ${input.kind} nav effect"
+      "${candidate.owner.name}: switching from $previousKind nav effect to $newKind nav effect"
     }
 
     recording.source = connection
@@ -149,16 +150,17 @@ internal class NavEffectRouter(
     connection: Connection,
     observer: CoordinatedBackStackObserver,
   ) {
-    // While an owner is being destroyed, its inputs disconnect one by one. The ones that remain are
+    // While an owner is being destroyed, its candidates disconnect one by one. Those that remain
+    // are
     // about to leave too, so the user isn't on their screens.
-    if (connection.input.owner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
+    if (connection.candidate.owner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
       connection.latestSnapshot?.let(observer::onBackStackChanged)
     }
   }
 
-  private inner class Connection(val input: BackStackInput) : BackStackConnection {
+  private inner class Connection(val candidate: NavEffectCandidate) : NavEffectConnection {
 
-    /** Kept while the input isn't recorded too, so that a handover can continue from it. */
+    /** Kept while the candidate isn't recorded too, so that a handover can continue from it. */
     var latestSnapshot: BackStackSnapshot<*>? = null
       private set
 
@@ -166,7 +168,7 @@ internal class NavEffectRouter(
       get() = recording != null
 
     private val recording: Recording?
-      get() = recordings[input.recordingKey]?.takeIf { it.source === this }
+      get() = recordings[candidate.recordingKey]?.takeIf { it.source === this }
 
     override fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
       latestSnapshot = snapshot
@@ -184,8 +186,8 @@ internal class NavEffectRouter(
   private class Recording(val observer: CoordinatedBackStackObserver, var source: Connection)
 }
 
-/** A [BackStackInput]'s connection to a [NavEffectRouter], until it's [disposed][dispose]. */
-internal interface BackStackConnection {
+/** A nav effect's connection to a [NavEffectRouter], until it's [disposed][dispose]. */
+internal interface NavEffectConnection {
 
   /**
    * Reports a change to the back stack, or to the options that apply to it.
@@ -194,7 +196,7 @@ internal interface BackStackConnection {
    */
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>)
 
-  /** Disconnects the input. Repeated calls no-op. */
+  /** Disconnects the nav effect. Repeated calls no-op. */
   fun dispose()
 }
 

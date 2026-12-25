@@ -30,7 +30,7 @@ internal fun <T : Any> TestNavEffect(
     router = router,
     lifecycleOwner = LocalLifecycleOwner.current,
   ) { owner, isInDialogWindow, view ->
-    BackStackInput.Manual(
+    NavEffectCandidate.Manual(
       scopes = scopes,
       owner = owner,
       isInDialogWindow = isInDialogWindow,

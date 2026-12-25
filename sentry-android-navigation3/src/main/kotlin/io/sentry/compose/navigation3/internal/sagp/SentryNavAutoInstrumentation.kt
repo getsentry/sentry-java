@@ -17,8 +17,8 @@ import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.BackStackInput
 import io.sentry.compose.navigation3.internal.NavEffect
+import io.sentry.compose.navigation3.internal.NavEffectCandidate
 import io.sentry.compose.navigation3.internal.NavEffectRouter
 import io.sentry.compose.navigation3.internal.defaultNavEffectRouter
 import org.jetbrains.annotations.ApiStatus
@@ -138,7 +138,7 @@ private fun <T : Any> AutoNavEffect(
     router = router,
     lifecycleOwner = lifecycleOwner,
   ) { owner, isInDialogWindow, _ ->
-    BackStackInput.Auto(scopes, owner, isInDialogWindow)
+    NavEffectCandidate.Auto(scopes, owner, isInDialogWindow)
   }
 }
 

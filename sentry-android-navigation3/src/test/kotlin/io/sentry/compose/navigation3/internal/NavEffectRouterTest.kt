@@ -37,12 +37,12 @@ class NavEffectRouterTest {
   private val detail = Entry("Detail")
   private val settings = Entry("Settings")
 
-  // region choosing an input
+  // region choosing a candidate
 
   @Test
-  fun `records each snapshot of an owner's only input`() {
+  fun `records each snapshot of an owner's only candidate`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualInput())
+    val connection = fixture.router.connect(fixture.manualCandidate())
 
     connection.onBackStackChanged(snapshot(home))
     connection.onBackStackChanged(snapshot(home, detail))
@@ -53,10 +53,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `records nothing from an input that is passed over`() {
+  fun `records nothing from a candidate that is passed over`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
 
     auto.onBackStackChanged(snapshot(home))
@@ -68,10 +68,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `records nothing from an input once a newer one of the same kind records`() {
+  fun `records nothing from a candidate once a newer one of the same kind records`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualInput())
-    val newer = fixture.router.connect(fixture.manualInput())
+    val older = fixture.router.connect(fixture.manualCandidate())
+    val newer = fixture.router.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(settings))
 
     older.onBackStackChanged(snapshot(home))
@@ -83,14 +83,14 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `records inputs with different scopes independently`() {
+  fun `records candidates with different scopes independently`() {
     val fixture = Fixture.create()
     val otherFixture = Fixture.create()
     val lifecycle = fixture.lifecycle()
-    val manual = fixture.router.connect(fixture.manualInput(lifecycle))
+    val manual = fixture.router.connect(fixture.manualCandidate(lifecycle))
     val auto =
       fixture.router.connect(
-        BackStackInput.Auto(
+        NavEffectCandidate.Auto(
           otherFixture.scopes,
           fixture.owner("HomeActivity", lifecycle),
           isInDialogWindow = false,
@@ -107,7 +107,7 @@ class NavEffectRouterTest {
   @Test
   fun `disposing an owner's only connection ends its record`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualInput())
+    val connection = fixture.router.connect(fixture.manualCandidate())
     connection.onBackStackChanged(snapshot(home))
 
     connection.dispose()
@@ -119,10 +119,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `disposing the connection of an input that is passed over leaves the record alone`() {
+  fun `disposing the connection of a candidate that is passed over leaves the record alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
 
@@ -134,11 +134,11 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `disposing the connection of an input that a newer one took over from leaves the record alone`() {
+  fun `disposing the connection of a candidate that a newer one took over from leaves the record alone`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualInput())
+    val older = fixture.router.connect(fixture.manualCandidate())
     older.onBackStackChanged(snapshot(home))
-    val newer = fixture.router.connect(fixture.manualInput())
+    val newer = fixture.router.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(detail))
 
     older.dispose()
@@ -150,10 +150,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `disposing a connection again leaves the record of the input that took over alone`() {
+  fun `disposing a connection again leaves the record of the candidate that took over alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     manual.dispose()
@@ -167,7 +167,7 @@ class NavEffectRouterTest {
   @Test
   fun `a snapshot from a disposed connection isn't recorded`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualInput())
+    val connection = fixture.router.connect(fixture.manualCandidate())
     connection.onBackStackChanged(snapshot(home))
     connection.dispose()
 
@@ -182,12 +182,12 @@ class NavEffectRouterTest {
   // region handovers
 
   @Test
-  fun `a newer input takes over from an older one of the same kind and records its screen`() {
+  fun `a newer candidate takes over from an older one of the same kind and records its screen`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualInput())
+    val older = fixture.router.connect(fixture.manualCandidate())
     older.onBackStackChanged(snapshot(home))
 
-    val newer = fixture.router.connect(fixture.manualInput())
+    val newer = fixture.router.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
@@ -198,12 +198,12 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `a manual input that connects after an auto input takes over without recording the screen again`() {
+  fun `a manual candidate that connects after an auto candidate takes over without recording the screen again`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.manualInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -214,11 +214,11 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `a manual input that took over names the next screen with its own mapper`() {
+  fun `a manual candidate that took over names the next screen with its own mapper`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
-    val manual = fixture.router.connect(fixture.manualInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     auto.onBackStackChanged(snapshot(home, detail))
@@ -231,12 +231,12 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `the record stays as it was until an input that took over reports its first snapshot`() {
+  fun `the record stays as it was until a candidate that took over reports its first snapshot`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    fixture.router.connect(fixture.manualInput())
+    fixture.router.connect(fixture.manualCandidate())
     auto.onBackStackChanged(snapshot(home, detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -245,10 +245,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `an auto input takes over from a disposed manual input without recording the same screen again`() {
+  fun `an auto candidate takes over from a disposed manual candidate without recording the same screen again`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
     auto.onBackStackChanged(snapshot(home))
 
@@ -261,10 +261,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `an input that takes over records its own latest screen if it shows another one`() {
+  fun `a candidate that takes over records its own latest screen if it shows another one`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoInput())
-    val newest = fixture.router.connect(fixture.autoInput())
+    val waiting = fixture.router.connect(fixture.autoCandidate())
+    val newest = fixture.router.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(settings))
     waiting.onBackStackChanged(snapshot(settings, detail))
@@ -279,10 +279,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `an input with an empty back stack clears the record when it takes over`() {
+  fun `a candidate with an empty back stack clears the record when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoInput())
-    val newest = fixture.router.connect(fixture.autoInput())
+    val waiting = fixture.router.connect(fixture.autoCandidate())
+    val newest = fixture.router.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot())
 
@@ -294,16 +294,16 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `the options of an input that takes over apply to the current screen`() {
+  fun `the options of a candidate that takes over apply to the current screen`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
     val options = SentryNavOptions {
       captureBackStack = false
       enableNavigationTransactions = false
     }
 
-    val manual = fixture.router.connect(fixture.manualInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, options = options))
 
     assertThat(fixture.transactions.single().isFinished).isTrue()
@@ -312,11 +312,11 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `a waiting manual input takes over before a waiting auto input that connected later`() {
+  fun `a waiting manual candidate takes over before a waiting auto candidate that connected later`() {
     val fixture = Fixture.create()
-    val waitingManual = fixture.router.connect(fixture.manualInput())
-    val waitingAuto = fixture.router.connect(fixture.autoInput())
-    val newestManual = fixture.router.connect(fixture.manualInput())
+    val waitingManual = fixture.router.connect(fixture.manualCandidate())
+    val waitingAuto = fixture.router.connect(fixture.autoCandidate())
+    val newestManual = fixture.router.connect(fixture.manualCandidate())
     newestManual.onBackStackChanged(snapshot(home))
     waitingAuto.onBackStackChanged(snapshot(detail))
     waitingManual.onBackStackChanged(snapshot(settings))
@@ -329,10 +329,10 @@ class NavEffectRouterTest {
   @Test
   fun `the nav state pipeline sees one nav effect for an owner throughout its handovers`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.manualInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home))
     manual.dispose()
 
@@ -345,14 +345,14 @@ class NavEffectRouterTest {
 
   // endregion
 
-  // region inputs of one Activity that record separately
+  // region candidates of one Activity that record separately
 
   @Test
-  fun `a manual input in a Dialog and the one beneath it each keep their own record`() {
+  fun `a manual candidate in a Dialog and the one beneath it each keep their own record`() {
     val fixture = Fixture.create()
-    val beneath = fixture.router.connect(fixture.manualInput())
+    val beneath = fixture.router.connect(fixture.manualCandidate())
     beneath.onBackStackChanged(snapshot(home))
-    val inDialog = fixture.router.connect(fixture.manualInput(isInDialogWindow = true))
+    val inDialog = fixture.router.connect(fixture.manualCandidate(isInDialogWindow = true))
     inDialog.onBackStackChanged(snapshot(detail))
     val screenWhileDialogIsShown = fixture.scope.screen
 
@@ -365,12 +365,12 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `a manual input with an owner inside the Activity ends the record of the Activity's auto input`() {
+  fun `a manual candidate with an owner inside the Activity ends the record of the Activity's auto candidate`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.nav2DestinationInput())
+    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
     val screenBeforeFirstSnapshot = fixture.scope.screen
     manual.onBackStackChanged(snapshot(detail))
 
@@ -380,10 +380,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `the Activity's auto input records its latest screen once a manual input inside the Activity is disposed`() {
+  fun `the Activity's auto candidate records its latest screen once a manual one inside the Activity is disposed`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.nav2DestinationInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home, detail))
@@ -399,10 +399,10 @@ class NavEffectRouterTest {
   // region destroyed owners
 
   @Test
-  fun `an input of a destroyed owner records nothing when it takes over`() {
+  fun `a candidate of a destroyed owner records nothing when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoInput())
-    val newest = fixture.router.connect(fixture.autoInput())
+    val waiting = fixture.router.connect(fixture.autoCandidate())
+    val newest = fixture.router.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(detail))
     fixture.activityLifecycle.currentState = DESTROYED
@@ -414,10 +414,10 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `a destroyed Activity's auto input records nothing once a manual input inside the Activity is disposed`() {
+  fun `a destroyed Activity's auto candidate records nothing once a manual one inside the Activity is disposed`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoInput())
-    val manual = fixture.router.connect(fixture.nav2DestinationInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     fixture.destinationLifecycle.currentState = DESTROYED
@@ -432,12 +432,12 @@ class NavEffectRouterTest {
   @Test
   fun `disposing a destroyed owner's connections leaves the next owner's record alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualInput())
-    val auto = fixture.router.connect(fixture.autoInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     fixture.activityLifecycle.currentState = DESTROYED
-    val recreated = fixture.router.connect(fixture.manualInput(fixture.lifecycle()))
+    val recreated = fixture.router.connect(fixture.manualCandidate(fixture.lifecycle()))
     recreated.onBackStackChanged(snapshot(detail))
 
     manual.dispose()
@@ -453,9 +453,9 @@ class NavEffectRouterTest {
   // region decision log
 
   @Test
-  fun `logs nothing about an owner's only input`() {
+  fun `logs nothing about an owner's only candidate`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualInput())
+    val connection = fixture.router.connect(fixture.manualCandidate())
 
     connection.onBackStackChanged(snapshot(home))
     connection.dispose()
@@ -464,11 +464,11 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `logs an input that is passed over once, when it connects`() {
+  fun `logs a candidate that is passed over once, when it connects`() {
     val fixture = Fixture.create()
-    fixture.router.connect(fixture.manualInput())
+    fixture.router.connect(fixture.manualCandidate())
 
-    val auto = fixture.router.connect(fixture.autoInput())
+    val auto = fixture.router.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
     auto.dispose()
 
@@ -476,11 +476,11 @@ class NavEffectRouterTest {
   }
 
   @Test
-  fun `logs each handover with the kinds of both inputs`() {
+  fun `logs each handover with the kinds of both candidates`() {
     val fixture = Fixture.create()
-    fixture.router.connect(fixture.autoInput())
+    fixture.router.connect(fixture.autoCandidate())
 
-    val manual = fixture.router.connect(fixture.manualInput())
+    val manual = fixture.router.connect(fixture.manualCandidate())
     manual.dispose()
 
     assertThat(fixture.routerLog)
@@ -567,28 +567,30 @@ class NavEffectRouterTest {
     /** The screens for which a breadcrumb was recorded. */
     fun recordedScreens(): List<Any?> = breadcrumbs.map { it.data["to"] }
 
-    fun manualInput(
+    fun manualCandidate(
       lifecycle: Lifecycle = activityLifecycle,
       isInDialogWindow: Boolean = false,
-    ): BackStackInput =
-      BackStackInput.Manual(
+    ): NavEffectCandidate =
+      NavEffectCandidate.Manual(
         scopes,
         owner("HomeActivity", lifecycle),
         isInDialogWindow,
         viewTreeLifecycle = lifecycle,
       )
 
-    /** The input of a `SentryNavEffect` in a Navigation 2 destination hosted by the Activity. */
-    fun nav2DestinationInput(): BackStackInput =
-      BackStackInput.Manual(
+    /**
+     * The candidate for a `SentryNavEffect` in a Navigation 2 destination hosted by the Activity.
+     */
+    fun nav2DestinationCandidate(): NavEffectCandidate =
+      NavEffectCandidate.Manual(
         scopes,
         owner("Destination", destinationLifecycle),
         isInDialogWindow = false,
         viewTreeLifecycle = activityLifecycle,
       )
 
-    fun autoInput(): BackStackInput =
-      BackStackInput.Auto(
+    fun autoCandidate(): NavEffectCandidate =
+      NavEffectCandidate.Auto(
         scopes,
         owner("HomeActivity", activityLifecycle),
         isInDialogWindow = false,

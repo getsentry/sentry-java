@@ -2,18 +2,19 @@ package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
-import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 
 /**
- * A source of [BackStackSnapshot]s that belongs to an Activity or Fragment, i.e., its [owner].
+ * A nav effect that [NavEffectRouter] may choose to record.
  *
- * Several inputs may have the same owner. [inputsToRecord] chooses between them.
+ * Several candidates may have the same [owner]. [candidatesToRecord] chooses between them. A chosen
+ * candidate is still a candidate, because the choice is made again whenever one connects or
+ * disconnects.
  */
-internal sealed interface BackStackInput {
+internal sealed interface NavEffectCandidate {
 
-  /** The scopes to record to. Inputs with different scopes don't affect each other. */
+  /** The scopes to record to. Candidates with different scopes don't affect each other. */
   val scopes: IScopes
 
   val owner: NavEffectOwner
@@ -28,10 +29,10 @@ internal sealed interface BackStackInput {
    */
   val isInDialogWindow: Boolean
 
-  /** A short name for the kind of input. Used by the [NavDecisionLog]. */
+  /** A short name for the kind of nav effect. Used by the [NavDecisionLog]. */
   val kind: String
 
-  /** The input of a `SentryNavEffect` called by the host app. */
+  /** A `SentryNavEffect` called by the host app. */
   class Manual(
     override val scopes: IScopes,
     override val owner: NavEffectOwner,
@@ -44,13 +45,13 @@ internal sealed interface BackStackInput {
      * provides another `LocalLifecycleOwner`, as Navigation 2 does for each of its destinations.
      */
     val viewTreeLifecycle: Lifecycle?,
-  ) : BackStackInput {
+  ) : NavEffectCandidate {
     override val kind: String
       get() = "manual"
   }
 
   /**
-   * The input of a nav effect added by auto-instrumentation.
+   * A nav effect added by auto-instrumentation.
    *
    * The [owner]'s lifecycle must be that of the Activity or Fragment that hosts the composition.
    */
@@ -58,14 +59,14 @@ internal sealed interface BackStackInput {
     override val scopes: IScopes,
     override val owner: NavEffectOwner,
     override val isInDialogWindow: Boolean,
-  ) : BackStackInput {
+  ) : NavEffectCandidate {
     override val kind: String
       get() = "auto"
   }
 }
 
 /**
- * Identifies the inputs that can take over from one another without ending the current screen's
+ * Identifies the candidates that can take over from one another without ending the current screen's
  * record, because they belong to the same content.
  *
  * [isInDialogWindow] sets the content of a Compose `Dialog` apart from the content beneath it. The
@@ -77,39 +78,39 @@ internal data class RecordingKey(
   private val isInDialogWindow: Boolean,
 )
 
-internal val BackStackInput.recordingKey: RecordingKey
+internal val NavEffectCandidate.recordingKey: RecordingKey
   get() = RecordingKey(scopes, owner.lifecycle, isInDialogWindow)
 
 /**
- * Chooses which of the [inputs] to record. The result has at most one input for each
+ * Chooses which of the [candidates] to record. The result has at most one candidate for each
  * [RecordingKey].
  *
- * [inputs] must be in the order in which they were connected. The rules are:
+ * [candidates] must be in the order in which they were connected. The rules are:
  *
- * - The newest manual input for each [RecordingKey] is chosen, i.e., the one connected last.
+ * - The newest manual candidate for each [RecordingKey] is chosen, i.e., the one connected last.
  *
- * - Auto inputs are passed over if the Activity or Fragment that owns them hosts a manual input. A
- *   manual input in a Compose `Dialog` only affects auto inputs that are in a `Dialog` too, because
- *   the content beneath a `Dialog` keeps its own record.
+ * - Auto candidates are passed over if the Activity or Fragment that owns them hosts a manual
+ *   candidate. A manual candidate in a Compose `Dialog` only affects auto candidates that are in a
+ *   `Dialog` too, because the content beneath a `Dialog` keeps its own record.
  *
- * - The newest of the remaining auto inputs for each lifecycle is chosen.
+ * - The newest of the remaining auto candidates for each lifecycle is chosen.
  *
- * The newest input is chosen because an app may animate from one input's content to another's,
- * e.g., with `Crossfade`. Both inputs are connected until the animation ends, but the user is
- * already on the newer one's screen.
+ * The newest candidate is chosen because an app may animate from one candidate's content to
+ * another's, e.g., with `Crossfade`. Both candidates are connected until the animation ends, but
+ * the user is already on the newer one's screen.
  */
-internal fun inputsToRecord(inputs: List<BackStackInput>): List<BackStackInput> {
-  val newestFirst = inputs.asReversed()
-  val manualInputs = newestFirst.filterIsInstance<BackStackInput.Manual>()
-  val autoInputs = newestFirst.filterIsInstance<BackStackInput.Auto>()
+internal fun candidatesToRecord(candidates: List<NavEffectCandidate>): List<NavEffectCandidate> {
+  val newestFirst = candidates.asReversed()
+  val manualCandidates = newestFirst.filterIsInstance<NavEffectCandidate.Manual>()
+  val autoCandidates = newestFirst.filterIsInstance<NavEffectCandidate.Auto>()
 
-  return manualInputs.distinctBy { it.recordingKey } +
-    autoInputs
-      .filter { auto -> manualInputs.none { it.suppresses(auto) } }
+  return manualCandidates.distinctBy { it.recordingKey } +
+    autoCandidates
+      .filter { auto -> manualCandidates.none { it.suppresses(auto) } }
       .distinctBy { it.scopes to it.owner.lifecycle }
 }
 
-private fun BackStackInput.Manual.suppresses(auto: BackStackInput.Auto): Boolean =
+private fun NavEffectCandidate.Manual.suppresses(auto: NavEffectCandidate.Auto): Boolean =
   scopes == auto.scopes &&
     (!isInDialogWindow || auto.isInDialogWindow) &&
     (owner.lifecycle == auto.owner.lifecycle || viewTreeLifecycle == auto.owner.lifecycle)

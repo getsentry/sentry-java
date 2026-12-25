@@ -267,14 +267,14 @@ the kind of instance:
 
 The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
 
-If an Activity or Fragment has several nav effects, `NavEffectRouter` also logs "input lines", which say which of them records:
+If an Activity or Fragment has several nav effects, `NavEffectRouter` also logs "router lines", which say which of them records:
 
 ```
 Nav3 effect: HomeActivity: ignoring auto nav effect
 Nav3 effect: HomeActivity: switching from manual nav effect to auto nav effect
 ```
 
-A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Input
+A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Router
 lines name the Activity or Fragment without a number.
 
 The indented lines under an event line are "change lines", which say what the publisher did in response:

@@ -25,8 +25,9 @@ import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
  * each update of its [backStack].
  *
  * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
- * @param createInput Returns the nav effect's input, given its owner, whether it's in a dialog
- *   window, and the `View` that hosts the composition. Called each time the nav effect connects.
+ * @param createCandidate Returns the candidate that describes the nav effect, given its owner,
+ *   whether it's in a dialog window, and the `View` that hosts the composition. Called each time
+ *   the nav effect connects.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -37,7 +38,8 @@ internal fun <T : Any> NavEffect(
   scopes: IScopes,
   router: NavEffectRouter,
   lifecycleOwner: LifecycleOwner,
-  createInput: (owner: NavEffectOwner, isInDialogWindow: Boolean, view: View) -> BackStackInput,
+  createCandidate:
+    (owner: NavEffectOwner, isInDialogWindow: Boolean, view: View) -> NavEffectCandidate,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val entryMapper = remember {
@@ -46,7 +48,7 @@ internal fun <T : Any> NavEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val connector = remember(scopes, lifecycleOwner.lifecycle, router) { InputConnector(router) }
+  val connector = remember(scopes, lifecycleOwner.lifecycle, router) { NavEffectConnector(router) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
@@ -68,7 +70,7 @@ internal fun <T : Any> NavEffect(
         hostActivity = activity,
         isInDialogWindow = isInDialogWindow,
       )
-    connector.connect(createInput(owner, isInDialogWindow, view))
+    connector.connect(createCandidate(owner, isInDialogWindow, view))
     onDispose { connector.disconnect() }
   }
 
@@ -86,13 +88,15 @@ internal fun <T : Any> NavEffect(
   }
 }
 
-/** Lets the effect that connects an input share the connection with the one that updates it. */
-private class InputConnector(private val router: NavEffectRouter) {
+/**
+ * Shares the nav effect's connection between the `DisposableEffect`s that connect and update it.
+ */
+private class NavEffectConnector(private val router: NavEffectRouter) {
 
-  private var connection: BackStackConnection? = null
+  private var connection: NavEffectConnection? = null
 
-  fun connect(input: BackStackInput) {
-    connection = router.connect(input)
+  fun connect(candidate: NavEffectCandidate) {
+    connection = router.connect(candidate)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {

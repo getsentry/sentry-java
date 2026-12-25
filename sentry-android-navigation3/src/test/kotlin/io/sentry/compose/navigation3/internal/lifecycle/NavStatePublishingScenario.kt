@@ -21,8 +21,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.BackStackConnection
-import io.sentry.compose.navigation3.internal.BackStackInput
+import io.sentry.compose.navigation3.internal.NavEffectCandidate
+import io.sentry.compose.navigation3.internal.NavEffectConnection
 import io.sentry.compose.navigation3.internal.NavEffectRouter
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
@@ -474,18 +474,18 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       effectCountByKind[kind] = number
       val label = if (number == 1) kind.label else "${kind.label} $number"
       val viewTreeOwner = viewTreeHandle.navEffectOwner()
-      val input =
+      val candidate =
         when (kind) {
           MANUAL ->
-            BackStackInput.Manual(
+            NavEffectCandidate.Manual(
               scopes,
               navEffectOwner(),
               isInDialogWindow,
               viewTreeLifecycle = viewTreeOwner.lifecycle,
             )
-          AUTO -> BackStackInput.Auto(scopes, viewTreeOwner, viewTreeHandle.isInDialogWindow)
+          AUTO -> NavEffectCandidate.Auto(scopes, viewTreeOwner, viewTreeHandle.isInDialogWindow)
         }
-      return ScenarioNavEffect(input, destination, label)
+      return ScenarioNavEffect(candidate, destination, label)
     }
 
     /**
@@ -579,12 +579,12 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      */
     fun showComposeDialog(destination: String, kind: EffectKind = MANUAL): ScenarioNavEffect {
       val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
-      val input =
+      val candidate =
         when (kind) {
-          MANUAL -> BackStackInput.Manual(scopes, owner, isInDialogWindow = true, lifecycle)
-          AUTO -> BackStackInput.Auto(scopes, owner, isInDialogWindow = true)
+          MANUAL -> NavEffectCandidate.Manual(scopes, owner, isInDialogWindow = true, lifecycle)
+          AUTO -> NavEffectCandidate.Auto(scopes, owner, isInDialogWindow = true)
         }
-      val effect = ScenarioNavEffect(input, destination, "${kind.label} in Dialog")
+      val effect = ScenarioNavEffect(candidate, destination, "${kind.label} in Dialog")
       step("$name's content shows a Dialog with a nav effect, showing $destination") {
         // Compose composes the Dialog's content while it adds its own lifecycle observer.
         lifecycle.addObserver(
@@ -654,31 +654,31 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
   /** A nav effect, which records the navigation of the content that calls it. */
   inner class ScenarioNavEffect(
-    private val input: BackStackInput,
+    private val candidate: NavEffectCandidate,
     private val destination: String,
     /** Tells this nav effect apart from the others in the same content, e.g., `auto 2`. */
     private val label: String,
   ) {
 
-    private var connection: BackStackConnection? = null
+    private var connection: NavEffectConnection? = null
 
     /**
      * Attaches the nav effect and applies its first back stack update, as its first composition
      * does.
      */
     fun attach() {
-      connection = router.connect(input)
+      connection = router.connect(candidate)
       update(destination)
     }
 
     /** A back stack update, as the nav effect applies one when the app navigates. */
     fun navigate(destination: String) =
-      step("${input.owner.name}'s effect navigates to $destination") { update(destination) }
+      step("${candidate.owner.name}'s effect navigates to $destination") { update(destination) }
 
     /**
      * Removes the nav effect from the composition while its owner stays, e.g., behind a condition.
      */
-    fun leave() = step("${input.owner.name}'s effect leaves the composition") { dispose() }
+    fun leave() = step("${candidate.owner.name}'s effect leaves the composition") { dispose() }
 
     /** Disposes the nav effect, as disposing its composition does. */
     fun dispose() {

@@ -45,7 +45,7 @@ import io.sentry.util.ExceptionUtils
  *
  * Only [NavEffectSelector], [NavStatePublisher], and `NavEffectRouter` may write `line`s.
  * [NavEffectSelector] may only write "event lines", [NavStatePublisher] may only write "change
- * lines", and `NavEffectRouter` may only write "input lines". The KDoc of each class defines its
+ * lines", and `NavEffectRouter` may only write "router lines". The KDoc of each class defines its
  * kind of line and states the rules for it.
  *
  * **Prohibited content**
@@ -58,7 +58,7 @@ import io.sentry.util.ExceptionUtils
  * - Nav data (screen names, routes, route arguments, and nav contexts). These can contain user
  *   data, and the log is written to logcat, which is often attached to bug reports. Identify nav
  *   effects, their owners, and Activities only by class name and number, e.g., `HomeActivity#1
- *   effect`. Input lines identify owners by class name alone, because the owners aren't numbered
+ *   effect`. Router lines identify owners by class name alone, because the owners aren't numbered
  *   until they're registered with the [NavStatePipeline].
  *
  * - The outcome of a call on a nav effect's nav state, e.g., whether a nav transaction was started
