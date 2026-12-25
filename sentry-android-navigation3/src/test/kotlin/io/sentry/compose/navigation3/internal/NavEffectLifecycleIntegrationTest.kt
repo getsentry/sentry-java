@@ -71,7 +71,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class BackStackInputEffectLifecycleIntegrationTest {
+class NavEffectLifecycleIntegrationTest {
 
   @After
   fun tearDown() {
@@ -1597,7 +1597,7 @@ class BackStackInputEffectLifecycleIntegrationTest {
      * The host-app setup under test: one `SentryNavEffect` in an Activity's or Fragment's content.
      */
     @Composable
-    fun NavEffect(route: String) {
+    fun NavEffectFor(route: String) {
       val lifecycle = LocalLifecycleOwner.current.lifecycle
       DisposableEffect(Unit) {
         events += "$route:composed(${lifecycle.currentState})"
@@ -1756,7 +1756,7 @@ class BackStackInputEffectLifecycleIntegrationTest {
       val fixture = Fixture.require()
       return ComposeView(context).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent { fixture.NavEffect(route) }
+        setContent { fixture.NavEffectFor(route) }
       }
     }
   }

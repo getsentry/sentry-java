@@ -6,7 +6,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.BackStackInput
-import io.sentry.compose.navigation3.internal.BackStackInputEffect
+import io.sentry.compose.navigation3.internal.NavEffect
 import io.sentry.compose.navigation3.internal.defaultBackStackInputRouter
 import org.jetbrains.annotations.ApiStatus
 
@@ -85,7 +85,7 @@ public fun <T : Any> SentryNavEffect(
 ) {
   val scopes = ScopesAdapter.getInstance()
 
-  BackStackInputEffect(
+  NavEffect(
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,

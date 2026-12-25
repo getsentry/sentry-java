@@ -35,8 +35,8 @@ import org.robolectric.annotation.Config
  * Composes the module's two entry points, i.e., the public [SentryNavEffect] and the Sentry Android
  * Gradle Plugin's [SentryNavAutoInstrumentation], against the initialized SDK.
  *
- * Only covers how they're connected to each other and to the SDK. `BackStackInputEffectTest` and
- * the integration tests beside it cover what a nav effect records.
+ * Only covers how they're connected to each other and to the SDK. `NavEffectTest` and the
+ * integration tests beside it cover what a nav effect records.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])

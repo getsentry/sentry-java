@@ -70,7 +70,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class BackStackInputEffectTest {
+class NavEffectTest {
 
   private val defaultEntryMapper =
     BackStackEntryMapper<Any> { entry ->
@@ -431,7 +431,7 @@ class BackStackInputEffectTest {
     composeRule.waitForIdle()
 
     val profileName =
-      "/io.sentry.compose.navigation3.internal.BackStackInputEffectTest.SerializableProfileRoute"
+      "/io.sentry.compose.navigation3.internal.NavEffectTest.SerializableProfileRoute"
     assertThat(fixture.breadcrumbs.first().data["to"]).isEqualTo("/SerializableHome")
     assertThat(fixture.transactions.first().name).isEqualTo("/SerializableHome")
     assertThat(fixture.scope.screen).isEqualTo("/unknown")
@@ -483,7 +483,7 @@ class BackStackInputEffectTest {
     composeRule.waitForIdle()
 
     val profileName =
-      "/io.sentry.compose.navigation3.internal.BackStackInputEffectTest.SerializableProfileRoute"
+      "/io.sentry.compose.navigation3.internal.NavEffectTest.SerializableProfileRoute"
     assertThat(fixture.scope.screen).isEqualTo("/unknown")
     assertThat(fixture.breadcrumbs.single().data["to_unknown_entry_reason"])
       .isEqualTo("entry_not_annotated")

@@ -19,7 +19,9 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * Connects a nav effect to the [router] while the nav effect is in the composition, and passes on
+ * The implementation shared by all nav effects, both manual and auto (see [BackStackInputRouter]).
+ *
+ * Connects the nav effect to the [router] while the nav effect is in the composition, and passes on
  * each update of its [backStack].
  *
  * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
@@ -28,7 +30,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
  */
 @Suppress("LongParameterList")
 @Composable
-internal fun <T : Any> BackStackInputEffect(
+internal fun <T : Any> NavEffect(
   backStack: List<T>,
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,

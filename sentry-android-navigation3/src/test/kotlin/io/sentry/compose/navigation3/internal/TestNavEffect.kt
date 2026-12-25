@@ -22,7 +22,7 @@ internal fun <T : Any> TestNavEffect(
   scopes: IScopes,
   router: BackStackInputRouter,
 ) {
-  BackStackInputEffect(
+  NavEffect(
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
