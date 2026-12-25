@@ -4,9 +4,14 @@ Package contains code for coordinating multiple `SentryNavEffect`s (aka, "nav ef
 so that overlapping effects (e.g., during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav
 transactions.
 
-This package is meant to encapsulate knowledge about the possibility of multiple `SentryNavEffect`s and the shared mutable state issues it
-raises. Addressing those concerns is complicated. Confining them here makes them easier to reason about and easier to swap for alternative
-implementations should we someday need to.
+In particular, this package:
+
+ - designates a single nav effect as having the right to publish its nav state (the "selected nav effect");
+ - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
+ - stages the nav state of every other nav effect until it's selected.
+
+This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectRouter` guarantees
+that assumption holds.
 
 ## Dependencies
 

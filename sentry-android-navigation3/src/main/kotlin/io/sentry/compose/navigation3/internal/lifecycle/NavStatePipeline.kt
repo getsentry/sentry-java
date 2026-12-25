@@ -19,7 +19,8 @@ import io.sentry.IScopes
  *
  * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only
  * `SentryNavEffect` in the host app's process. In reality, a host app might have multiple
- * `SentryNavEffect`s active at the same time.
+ * `SentryNavEffect`s active at the same time, e.g., one in each of two Activities during a
+ * transition.
  *
  * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
  * interfere with one another. The nav state pipeline implements the actual coordinating logic,
