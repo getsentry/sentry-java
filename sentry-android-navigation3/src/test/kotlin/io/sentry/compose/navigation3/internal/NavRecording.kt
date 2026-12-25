@@ -77,7 +77,7 @@ internal class NavRecording {
     mapper: BackStackEntryMapper<Any> = BackStackEntryMapper.SerialName,
     options: SentryNavOptions = SentryNavOptions(),
   ) {
-    ManualNavEffect(backStack, mapper, options, scopes, router)
+    TestNavEffect(backStack, mapper, options, scopes, router)
   }
 
   /** What an auto-instrumented `NavDisplay` calls in place of `rememberDecoratedNavEntries`. */

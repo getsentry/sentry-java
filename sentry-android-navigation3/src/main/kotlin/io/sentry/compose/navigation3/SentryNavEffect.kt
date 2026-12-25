@@ -1,9 +1,12 @@
 package io.sentry.compose.navigation3
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
-import io.sentry.compose.navigation3.internal.ManualNavEffect
+import io.sentry.compose.navigation3.internal.BackStackInput
+import io.sentry.compose.navigation3.internal.BackStackInputEffect
 import io.sentry.compose.navigation3.internal.defaultBackStackInputRouter
 import org.jetbrains.annotations.ApiStatus
 
@@ -80,11 +83,20 @@ public fun <T : Any> SentryNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions = SentryNavOptions(),
 ) {
-  ManualNavEffect(
+  val scopes = ScopesAdapter.getInstance()
+
+  BackStackInputEffect(
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
-    scopes = ScopesAdapter.getInstance(),
+    scopes = scopes,
     router = defaultBackStackInputRouter,
-  )
+    lifecycleOwner = LocalLifecycleOwner.current,
+  ) { owner, view ->
+    BackStackInput.Manual(
+      scopes = scopes,
+      owner = owner,
+      viewTreeLifecycle = view.findViewTreeLifecycleOwner()?.lifecycle,
+    )
+  }
 }

@@ -70,7 +70,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class ManualNavEffectTest {
+class BackStackInputEffectTest {
 
   private val defaultEntryMapper =
     BackStackEntryMapper<Any> { entry ->
@@ -176,7 +176,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(HomeRoute())
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -200,7 +200,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(HomeRoute())
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -228,7 +228,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -256,7 +256,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -290,7 +290,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(home, profile)
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -324,7 +324,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf(HomeRoute(), ProfileRoute("123"))
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions { maxCapturedBackStackEntries = 0 },
@@ -348,7 +348,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       recomposeTick.intValue
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -385,7 +385,7 @@ class ManualNavEffectTest {
     val observedTransactionNames = mutableListOf<String>()
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -414,7 +414,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(SerializableHomeRoute)
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
@@ -431,7 +431,7 @@ class ManualNavEffectTest {
     composeRule.waitForIdle()
 
     val profileName =
-      "/io.sentry.compose.navigation3.internal.ManualNavEffectTest.SerializableProfileRoute"
+      "/io.sentry.compose.navigation3.internal.BackStackInputEffectTest.SerializableProfileRoute"
     assertThat(fixture.breadcrumbs.first().data["to"]).isEqualTo("/SerializableHome")
     assertThat(fixture.transactions.first().name).isEqualTo("/SerializableHome")
     assertThat(fixture.scope.screen).isEqualTo("/unknown")
@@ -472,7 +472,7 @@ class ManualNavEffectTest {
       }
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
@@ -483,7 +483,7 @@ class ManualNavEffectTest {
     composeRule.waitForIdle()
 
     val profileName =
-      "/io.sentry.compose.navigation3.internal.ManualNavEffectTest.SerializableProfileRoute"
+      "/io.sentry.compose.navigation3.internal.BackStackInputEffectTest.SerializableProfileRoute"
     assertThat(fixture.scope.screen).isEqualTo("/unknown")
     assertThat(fixture.breadcrumbs.single().data["to_unknown_entry_reason"])
       .isEqualTo("entry_not_annotated")
@@ -508,7 +508,7 @@ class ManualNavEffectTest {
       }
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
@@ -537,7 +537,7 @@ class ManualNavEffectTest {
       BackStackEntryMapper<Any> { entry -> BackStackEntryMapper.SerialNameAndProperties.map(entry) }
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
@@ -564,7 +564,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(CheckoutRoute(cartId = "c-1", authToken = "secret"))
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -589,7 +589,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(AccountRoute(accountId = "a-1", email = "a@b.c"))
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -618,7 +618,7 @@ class ManualNavEffectTest {
       }
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = mapper,
         options = SentryNavOptions(),
@@ -641,7 +641,7 @@ class ManualNavEffectTest {
     val backStack = mutableStateListOf<Any>(CartRoute(cartId = "c-1"), BrokenRoute())
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
@@ -677,7 +677,7 @@ class ManualNavEffectTest {
       )
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -715,7 +715,7 @@ class ManualNavEffectTest {
       )
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -748,7 +748,7 @@ class ManualNavEffectTest {
     val entryMapper = mutableStateOf(defaultEntryMapper)
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -791,7 +791,7 @@ class ManualNavEffectTest {
     val entryMapper = mutableStateOf(defaultEntryMapper)
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
@@ -829,7 +829,7 @@ class ManualNavEffectTest {
     val options = mutableStateOf(SentryNavOptions { captureBackStack = true })
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = options.value,
@@ -860,7 +860,7 @@ class ManualNavEffectTest {
     val options = mutableStateOf(SentryNavOptions { enableNavigationBreadcrumbs = false })
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = backStack,
         backStackEntryMapper = defaultEntryMapper,
         options = options.value,
@@ -892,7 +892,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       if (isShown.value) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = backStack,
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -924,7 +924,7 @@ class ManualNavEffectTest {
       // The view belongs to no Activity, so only LocalContext can provide one.
       val applicationContext = LocalContext.current.applicationContext
       CompositionLocalProvider(LocalView provides remember { View(applicationContext) }) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -947,7 +947,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       CompositionLocalProvider(LocalContext provides LocalContext.current.applicationContext) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -970,7 +970,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       WithoutHostActivity(NavTestLifecycle()) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -992,7 +992,7 @@ class ManualNavEffectTest {
     val pipeline = mock<NavStatePipeline>()
 
     composeRule.setContent {
-      ManualNavEffect(
+      TestNavEffect(
         backStack = listOf<Any>(HomeRoute()),
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
@@ -1014,7 +1014,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       Dialog(onDismissRequest = {}) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -1038,7 +1038,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides fragmentViewLifecycleOwner) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -1067,7 +1067,7 @@ class ManualNavEffectTest {
 
     composeRule.setContent {
       WithoutHostActivity(NavTestLifecycle()) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
@@ -1090,7 +1090,7 @@ class ManualNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf("Home"),
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -1119,7 +1119,7 @@ class ManualNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = backStack,
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
@@ -1152,11 +1152,11 @@ class ManualNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(ownerA) {
-        ManualNavEffect(backStackA, mapper, options, fixture.scopes, fixture.router)
+        TestNavEffect(backStackA, mapper, options, fixture.scopes, fixture.router)
       }
       if (showB.value) {
         WithoutHostActivity(ownerB) {
-          ManualNavEffect(
+          TestNavEffect(
             listOf("Picker"),
             mapper,
             options,
@@ -1212,7 +1212,7 @@ class ManualNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(beneath) {
-        ManualNavEffect(
+        TestNavEffect(
           listOf("Products"),
           mapper,
           options,
@@ -1222,7 +1222,7 @@ class ManualNavEffectTest {
       }
       if (showTranslucent.value) {
         WithoutHostActivity(translucent) {
-          ManualNavEffect(
+          TestNavEffect(
             listOf("Checkout"),
             mapper,
             options,
@@ -1269,11 +1269,11 @@ class ManualNavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        ManualNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.router)
+        TestNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.router)
       }
       if (showCovering.value) {
         WithoutHostActivity(coveringOwner) {
-          ManualNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.router)
+          TestNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.router)
         }
       }
     }
@@ -1307,7 +1307,7 @@ class ManualNavEffectTest {
     val options = SentryNavOptions()
     composeRule.setContent {
       WithoutHostActivity(owner.value) {
-        ManualNavEffect(
+        TestNavEffect(
           backStack = listOf("Home"),
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,

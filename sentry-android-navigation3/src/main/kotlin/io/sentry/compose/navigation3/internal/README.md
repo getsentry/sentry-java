@@ -1,7 +1,7 @@
 # `io.sentry.compose.navigation3.internal`
 
-This package contains the implementation of `SentryNavEffect`, and the code that connects each nav effect to the back stack observer that
-records for it. Its subpackages contain the parts that this code combines.
+This package contains the code that connects each nav effect to the back stack observer that records for it. Its subpackages contain the
+parts that this code combines.
 
 An Activity or Fragment can have several nav effects, e.g., a `SentryNavEffect` that the host app calls and one that the Sentry Android
 Gradle Plugin adds. This package makes sure that only one of them records at a time. `BackStackInputRouter` is the entry point for that, and

@@ -71,7 +71,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
 @Suppress("LargeClass")
-class ManualNavEffectLifecycleIntegrationTest {
+class BackStackInputEffectLifecycleIntegrationTest {
 
   @After
   fun tearDown() {
@@ -1603,7 +1603,7 @@ class ManualNavEffectLifecycleIntegrationTest {
         events += "$route:composed(${lifecycle.currentState})"
         onDispose {}
       }
-      ManualNavEffect(backStack(route), mapper, navOptions, scopes, router)
+      TestNavEffect(backStack(route), mapper, navOptions, scopes, router)
     }
 
     companion object {

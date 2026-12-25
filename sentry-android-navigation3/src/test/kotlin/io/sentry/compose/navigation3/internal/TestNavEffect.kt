@@ -9,12 +9,13 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 
 /**
- * The implementation of [SentryNavEffect].
+ * Does what [SentryNavEffect] does, but with the given [scopes] and [router] instead of the ones
+ * that all nav effects share by default.
  *
- * It connects a [BackStackInput.Manual] to the [router], which decides whether the effect records.
+ * Must match the implementation of [SentryNavEffect]. `SentryNavEffectTest` covers the original.
  */
 @Composable
-internal fun <T : Any> ManualNavEffect(
+internal fun <T : Any> TestNavEffect(
   backStack: List<T>,
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
