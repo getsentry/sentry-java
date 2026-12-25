@@ -151,8 +151,7 @@ internal class NavEffectRouter(
     observer: CoordinatedBackStackObserver,
   ) {
     // While an owner is being destroyed, its candidates disconnect one by one. Those that remain
-    // are
-    // about to leave too, so the user isn't on their screens.
+    // are about to leave too, so the user isn't on their screens.
     if (connection.candidate.owner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
       connection.latestSnapshot?.let(observer::onBackStackChanged)
     }
