@@ -141,7 +141,7 @@ class NavEffectTest {
       }
     val scope = Scope(options)
     val scopes = mock<IScopes>()
-    val router = BackStackInputRouter(NavStatePipeline())
+    val router = NavEffectRouter(NavStatePipeline())
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
@@ -929,7 +929,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -952,7 +952,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -975,7 +975,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -997,7 +997,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        router = BackStackInputRouter(pipeline),
+        router = NavEffectRouter(pipeline),
       )
     }
     composeRule.waitForIdle()
@@ -1019,7 +1019,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -1043,7 +1043,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -1072,7 +1072,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          router = BackStackInputRouter(pipeline),
+          router = NavEffectRouter(pipeline),
         )
       }
     }
@@ -1420,7 +1420,7 @@ private class NavTestFixture {
   val scope = Scope(options)
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
-  val router = BackStackInputRouter(NavStatePipeline())
+  val router = NavEffectRouter(NavStatePipeline())
 
   init {
     val client = mock<ISentryClient>()

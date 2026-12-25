@@ -18,9 +18,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.BackStackInput
-import io.sentry.compose.navigation3.internal.BackStackInputRouter
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.defaultBackStackInputRouter
+import io.sentry.compose.navigation3.internal.NavEffectRouter
+import io.sentry.compose.navigation3.internal.defaultNavEffectRouter
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -63,7 +63,7 @@ public object SentryNavAutoInstrumentation {
       entryDecorators = entryDecorators,
       entryProvider = entryProvider,
       scopes = ScopesAdapter.getInstance(),
-      router = defaultBackStackInputRouter,
+      router = defaultNavEffectRouter,
     )
 
   @VisibleForTesting
@@ -73,7 +73,7 @@ public object SentryNavAutoInstrumentation {
     entryDecorators: List<NavEntryDecorator<T>>,
     entryProvider: (key: T) -> NavEntry<T>,
     scopes: IScopes,
-    router: BackStackInputRouter,
+    router: NavEffectRouter,
   ): List<NavEntry<T>> {
     // Must come before the entries are built, so that the spans of the initial destination are
     // captured in its nav transaction. SentryNavEffect's KDoc asks the same of manual callers.
@@ -115,7 +115,7 @@ public object SentryNavAutoInstrumentation {
 private fun <T : Any> AutoNavEffect(
   backStack: List<T>,
   scopes: IScopes,
-  router: BackStackInputRouter,
+  router: NavEffectRouter,
 ) {
   val lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner()
   if (lifecycleOwner == null) {

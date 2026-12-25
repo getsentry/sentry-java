@@ -7,7 +7,7 @@ import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.BackStackInput
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.defaultBackStackInputRouter
+import io.sentry.compose.navigation3.internal.defaultNavEffectRouter
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -90,7 +90,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = scopes,
-    router = defaultBackStackInputRouter,
+    router = defaultNavEffectRouter,
     lifecycleOwner = LocalLifecycleOwner.current,
   ) { owner, view ->
     BackStackInput.Manual(

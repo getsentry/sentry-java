@@ -43,10 +43,10 @@ import io.sentry.util.ExceptionUtils
  *
  * **Permitted writers**
  *
- * Only [NavEffectSelector], [NavStatePublisher], and `BackStackInputRouter` may write `line`s.
+ * Only [NavEffectSelector], [NavStatePublisher], and `NavEffectRouter` may write `line`s.
  * [NavEffectSelector] may only write "event lines", [NavStatePublisher] may only write "change
- * lines", and `BackStackInputRouter` may only write "input lines". The KDoc of each class defines
- * its kind of line and states the rules for it.
+ * lines", and `NavEffectRouter` may only write "input lines". The KDoc of each class defines its
+ * kind of line and states the rules for it.
  *
  * **Prohibited content**
  *

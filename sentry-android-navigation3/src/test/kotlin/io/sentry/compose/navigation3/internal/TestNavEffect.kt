@@ -20,7 +20,7 @@ internal fun <T : Any> TestNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  router: BackStackInputRouter,
+  router: NavEffectRouter,
 ) {
   NavEffect(
     backStack = backStack,

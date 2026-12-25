@@ -37,7 +37,7 @@ internal class NavRecording {
 
   val scope = Scope(options)
   private val scopes = mock<IScopes>()
-  private val router = BackStackInputRouter(NavStatePipeline())
+  private val router = NavEffectRouter(NavStatePipeline())
 
   val breadcrumbs = mutableListOf<Breadcrumb>()
   val transactions = mutableListOf<SentryTracer>()

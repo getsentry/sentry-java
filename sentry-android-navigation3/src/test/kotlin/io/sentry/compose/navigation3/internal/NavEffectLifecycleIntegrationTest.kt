@@ -1494,7 +1494,7 @@ class NavEffectLifecycleIntegrationTest {
 
     val scope = Scope(options)
     val scopes = Scopes(scope, Scope(options), Scope(options), "navigation lifecycle test")
-    val router = BackStackInputRouter(NavStatePipeline())
+    val router = NavEffectRouter(NavStatePipeline())
     val navOptions = SentryNavOptions()
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 

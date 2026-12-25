@@ -21,7 +21,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *       ↓ calls
  *  SentryNavEffect (a nav effect)
  *       ↓
- *   BackStackInputRouter (chooses between nav effects with the same owner)
+ *   NavEffectRouter (chooses between nav effects with the same owner)
  *       ↓
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions

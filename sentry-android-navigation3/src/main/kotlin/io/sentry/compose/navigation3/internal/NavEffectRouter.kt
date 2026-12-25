@@ -32,7 +32,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *          └───────────────────┼──────────────────┘
  *                              │ BackStackInput, BackStackSnapshots
  *                              ▼
- *                    BackStackInputRouter            Which nav effect records
+ *                     NavEffectRouter                Which nav effect records
  *                              │                     for an Activity or Fragment?
  *                              │ the chosen input's
  *                              │ BackStackSnapshots
@@ -71,7 +71,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the main thread.
  */
-internal class BackStackInputRouter(
+internal class NavEffectRouter(
   private val pipeline: NavStatePipeline,
   /**
    * Logs the choices that the [NavStatePipeline] can't see.
@@ -184,7 +184,7 @@ internal class BackStackInputRouter(
   private class Recording(val observer: CoordinatedBackStackObserver, var source: Connection)
 }
 
-/** A [BackStackInput]'s connection to a [BackStackInputRouter], until it's [disposed][dispose]. */
+/** A [BackStackInput]'s connection to a [NavEffectRouter], until it's [disposed][dispose]. */
 internal interface BackStackConnection {
 
   /**
@@ -199,7 +199,7 @@ internal interface BackStackConnection {
 }
 
 /**
- * The [BackStackInputRouter] shared by default by all nav effects.
+ * The [NavEffectRouter] shared by default by all nav effects.
  *
  * **Lifetime**
  *
@@ -224,5 +224,4 @@ internal interface BackStackConnection {
  *   to the new scope the next time it's published, although its client has been closed. Spans then
  *   attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultBackStackInputRouter: BackStackInputRouter =
-  BackStackInputRouter(NavStatePipeline())
+internal val defaultNavEffectRouter: NavEffectRouter = NavEffectRouter(NavStatePipeline())

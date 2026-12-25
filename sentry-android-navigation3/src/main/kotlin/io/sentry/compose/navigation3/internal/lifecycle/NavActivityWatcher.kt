@@ -41,8 +41,8 @@ import android.os.Bundle
  * **Lifetime**
  *
  * The callbacks are registered at most once per watcher and never unregistered. Like
- * `defaultBackStackInputRouter`, whose [NavStatePipeline] owns the watcher used in practice,
- * they're meant to live as long as the process.
+ * `defaultNavEffectRouter`, whose [NavStatePipeline] owns the watcher used in practice, they're
+ * meant to live as long as the process.
  */
 internal class NavActivityWatcher(
   private val onActivityCreated: (activity: Activity) -> Unit,

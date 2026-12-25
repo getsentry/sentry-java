@@ -29,7 +29,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class BackStackInputRouterTest {
+class NavEffectRouterTest {
 
   private class Entry(val name: String)
 
@@ -523,7 +523,7 @@ class BackStackInputRouterTest {
     val routerLog = mutableListOf<String>()
 
     val router =
-      BackStackInputRouter(
+      NavEffectRouter(
         pipeline = NavStatePipeline(decisionLog = { pipelineLog += it() }),
         decisionLog = { routerLog += it() },
       )

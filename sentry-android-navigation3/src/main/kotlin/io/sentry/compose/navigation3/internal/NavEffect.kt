@@ -19,7 +19,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * The implementation shared by all nav effects, both manual and auto (see [BackStackInputRouter]).
+ * The implementation shared by all nav effects, both manual and auto (see [NavEffectRouter]).
  *
  * Connects the nav effect to the [router] while the nav effect is in the composition, and passes on
  * each update of its [backStack].
@@ -35,7 +35,7 @@ internal fun <T : Any> NavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  router: BackStackInputRouter,
+  router: NavEffectRouter,
   lifecycleOwner: LifecycleOwner,
   createInput: (owner: NavEffectOwner, view: View) -> BackStackInput,
 ) {
@@ -86,7 +86,7 @@ internal fun <T : Any> NavEffect(
 }
 
 /** Lets the effect that connects an input share the connection with the one that updates it. */
-private class InputConnector(private val router: BackStackInputRouter) {
+private class InputConnector(private val router: NavEffectRouter) {
 
   private var connection: BackStackConnection? = null
 

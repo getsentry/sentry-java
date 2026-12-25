@@ -13,7 +13,7 @@ nav effects of the same Activity or Fragment:
    `Dialog` doesn't affect the auto nav effect of a `NavDisplay` beneath the `Dialog`.
 3. Otherwise, the auto nav effect that was added last records.
 
-The entry point applies rule 1. `BackStackInputRouter` applies the other two.
+The entry point applies rule 1. `NavEffectRouter` applies the other two.
 
 Don't document the entry point, here or elsewhere, as the call that records a `NavDisplay`. Later entry points may instrument other calls
 for the same `NavDisplay`, e.g., to support `NavDisplay(entries = ...)`, and take over that job.

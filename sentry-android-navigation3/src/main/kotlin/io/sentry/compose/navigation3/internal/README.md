@@ -4,7 +4,7 @@ This package contains the code that connects each nav effect to the back stack o
 parts that this code combines.
 
 An Activity or Fragment can have several nav effects, e.g., a `SentryNavEffect` that the host app calls and one that the Sentry Android
-Gradle Plugin adds. This package makes sure that only one of them records at a time. `BackStackInputRouter` is the entry point for that, and
+Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectRouter` is the entry point for that, and
 its KDoc describes how it works. Choosing between the nav effects of *different* Activities and Fragments is the job of the
 [`lifecycle` package](lifecycle/README.md).
 

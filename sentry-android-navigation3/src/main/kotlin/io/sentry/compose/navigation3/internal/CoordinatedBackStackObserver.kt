@@ -14,8 +14,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * Coordination is achieved via [NavScopes].
  *
- * One instance records for all nav effects that have the same [RecordingKey].
- * [BackStackInputRouter] chooses the nav effect whose snapshots the instance receives.
+ * One instance records for all nav effects that have the same [RecordingKey]. [NavEffectRouter]
+ * chooses the nav effect whose snapshots the instance receives.
  *
  * **Usage**
  *

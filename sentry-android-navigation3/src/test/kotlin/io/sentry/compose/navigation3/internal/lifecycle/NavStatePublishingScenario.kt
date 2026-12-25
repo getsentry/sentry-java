@@ -23,7 +23,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.BackStackConnection
 import io.sentry.compose.navigation3.internal.BackStackInput
-import io.sentry.compose.navigation3.internal.BackStackInputRouter
+import io.sentry.compose.navigation3.internal.NavEffectRouter
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.AUTO
@@ -255,7 +255,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         .register(any(), any(), any())
     }
 
-  private val router = BackStackInputRouter(recordingPipeline, decisionLog)
+  private val router = NavEffectRouter(recordingPipeline, decisionLog)
 
   private val entryMapper = ForwardingBackStackEntryMapper {
     BackStackEntryMapper<String> { SentryBackStackEntry(it) }

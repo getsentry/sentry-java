@@ -13,7 +13,7 @@ The golden tests are regression tests for the whole nav state pipeline. They rec
 of scenarios, and fail if any of those decisions change.
 
 `NavStatePublishingGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
-through a `BackStackInputRouter` and its `NavStatePipeline`. The scenarios are listed in `GoldenScenarios.kt`, and those in which one
+through a `NavEffectRouter` and its `NavStatePipeline`. The scenarios are listed in `GoldenScenarios.kt`, and those in which one
 Activity or Fragment has several nav effects in `SeveralNavEffectsScenarios.kt`. A scenario's transcript lists the scenario's steps, with
 the [decision log](README.md#decision-log) lines that each step produced nested under the step.
 
