@@ -100,7 +100,7 @@ internal class NavEffectRouter(
     route()
 
     if (!connection.isRecorded) {
-      decisionLog.log { "${candidate.owner.name}: ignoring ${candidate.kind} nav effect" }
+      decisionLog.log { "${candidate.owner.name}: ignoring ${candidate.logLabel} nav effect" }
     }
     return connection
   }
@@ -136,10 +136,10 @@ internal class NavEffectRouter(
 
   private fun handOver(recording: Recording, connection: Connection) {
     val candidate = connection.candidate
-    val previousKind = recording.source.candidate.kind
-    val newKind = candidate.kind
+    val previousLabel = recording.source.candidate.logLabel
+    val newLabel = candidate.logLabel
     decisionLog.log {
-      "${candidate.owner.name}: switching from $previousKind nav effect to $newKind nav effect"
+      "${candidate.owner.name}: switching from $previousLabel nav effect to $newLabel nav effect"
     }
 
     recording.source = connection
@@ -184,6 +184,14 @@ internal class NavEffectRouter(
   /** An [observer], and the connection whose snapshots it's receiving. */
   private class Recording(val observer: CoordinatedBackStackObserver, var source: Connection)
 }
+
+/** The word for this candidate's kind in the router lines. */
+private val NavEffectCandidate.logLabel: String
+  get() =
+    when (this) {
+      is NavEffectCandidate.Manual -> "manual"
+      is NavEffectCandidate.Auto -> "auto"
+    }
 
 /** A nav effect's connection to a [NavEffectRouter], until it's [disposed][dispose]. */
 internal interface NavEffectConnection {

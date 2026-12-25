@@ -2,7 +2,6 @@ package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
-import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 
 /**
@@ -31,9 +30,6 @@ internal sealed interface NavEffectCandidate {
    */
   val isInDialogWindow: Boolean
 
-  /** A short name for the kind of nav effect. Used by the [NavDecisionLog]. */
-  val kind: String
-
   /** A `SentryNavEffect` called by the host app. */
   class Manual(
     override val scopes: IScopes,
@@ -47,10 +43,7 @@ internal sealed interface NavEffectCandidate {
      * provides another `LocalLifecycleOwner`, as Navigation 2 does for each of its destinations.
      */
     val viewTreeLifecycle: Lifecycle?,
-  ) : NavEffectCandidate {
-    override val kind: String
-      get() = "manual"
-  }
+  ) : NavEffectCandidate
 
   /**
    * A nav effect added by auto-instrumentation.
@@ -61,10 +54,7 @@ internal sealed interface NavEffectCandidate {
     override val scopes: IScopes,
     override val owner: NavEffectOwner,
     override val isInDialogWindow: Boolean,
-  ) : NavEffectCandidate {
-    override val kind: String
-      get() = "auto"
-  }
+  ) : NavEffectCandidate
 }
 
 /**
