@@ -10,7 +10,7 @@ In particular, this package:
  - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
  - stages the nav state of every other nav effect until it's selected.
 
-This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectRouter` guarantees
+This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectFilter` guarantees
 that assumption holds.
 
 ## Dependencies
@@ -44,13 +44,13 @@ transitions and while overlays are shown. An effect called inside a `NavDisplay`
 a nav effect that pauses and resumes as navigation animates, rather than as its Activity or Fragment does.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
-`NavEffectRouter`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
+`NavEffectFilter`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
 In this package's docs, "nav effect" therefore means the nav effect that records for its Activity or Fragment. If another one takes over,
 this package sees no change, because the two share one registration, `NavScopes`, and nav state.
 
-Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. The router ignores them if they're redundant.
+Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. The filter ignores them if they're redundant.
 
-A `SentryNavEffect` in a Compose `Dialog` is an exception to the router's choice. It records alongside a nav effect in the content beneath,
+A `SentryNavEffect` in a Compose `Dialog` is an exception to the filter's choice. It records alongside a nav effect in the content beneath,
 although both belong to the same Activity or Fragment, and `NavEffectSelector` prefers the one in the `Dialog` while it's shown.
 
 ## Publishing
@@ -272,14 +272,14 @@ the kind of instance:
 
 The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
 
-If an Activity or Fragment has several nav effects, `NavEffectRouter` also logs "router lines", which say which of them records:
+If an Activity or Fragment has several nav effects, `NavEffectFilter` also logs "filter lines", which say which of them records:
 
 ```
 Nav3 effect: HomeActivity: ignoring auto nav effect
 Nav3 effect: HomeActivity: switching from manual nav effect to auto nav effect
 ```
 
-A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Router
+A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Filter
 lines name the Activity or Fragment without a number.
 
 The indented lines under an event line are "change lines", which say what the publisher did in response:

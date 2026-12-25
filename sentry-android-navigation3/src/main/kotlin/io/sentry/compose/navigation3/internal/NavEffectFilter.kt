@@ -7,7 +7,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * Ensures that each Activity or Fragment records the back stack of at most one of its nav effects.
+ * Filters out redundant nav effects, so that each Activity or Fragment records the back stack of at
+ * most one of its nav effects.
  *
  * **Why an Activity or Fragment can have several nav effects**
  *
@@ -32,7 +33,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *          └───────────────────┼──────────────────┘
  *                              │ NavEffectCandidate, BackStackSnapshots
  *                              ▼
- *                     NavEffectRouter                Which nav effect records
+ *                     NavEffectFilter                Which nav effect records
  *                              │                     for an Activity or Fragment?
  *                              │ the chosen candidate's
  *                              │ BackStackSnapshots
@@ -71,12 +72,12 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the main thread.
  */
-internal class NavEffectRouter(
+internal class NavEffectFilter(
   private val pipeline: NavStatePipeline,
   /**
    * Logs the choices that the [NavStatePipeline] can't see.
    *
-   * This class must write one "router line" when a candidate connects but isn't chosen, and one
+   * This class must write one "filter line" when a candidate connects but isn't chosen, and one
    * when a recording is handed over. It must not write a line for the only candidate of an Activity
    * or Fragment.
    *
@@ -97,7 +98,7 @@ internal class NavEffectRouter(
   fun connect(candidate: NavEffectCandidate): NavEffectConnection {
     val connection = Connection(candidate)
     connections += connection
-    route()
+    updateRecordings()
 
     if (!connection.isRecorded) {
       decisionLog.log { "${candidate.owner.name}: ignoring ${candidate.logLabel} nav effect" }
@@ -106,7 +107,7 @@ internal class NavEffectRouter(
   }
 
   /** Makes the [recordings] match the candidates that [candidatesToRecord] chooses. */
-  private fun route() {
+  private fun updateRecordings() {
     val chosenCandidates = candidatesToRecord(connections.map { it.candidate })
     val chosenConnections = connections.filter { it.candidate in chosenCandidates }
 
@@ -176,7 +177,7 @@ internal class NavEffectRouter(
 
     override fun dispose() {
       if (connections.remove(this)) {
-        route()
+        updateRecordings()
       }
     }
   }
@@ -185,7 +186,7 @@ internal class NavEffectRouter(
   private class Recording(val observer: CoordinatedBackStackObserver, var source: Connection)
 }
 
-/** The word for this candidate's kind in the router lines. */
+/** The word for this candidate's kind in the filter lines. */
 private val NavEffectCandidate.logLabel: String
   get() =
     when (this) {
@@ -193,7 +194,7 @@ private val NavEffectCandidate.logLabel: String
       is NavEffectCandidate.Auto -> "auto"
     }
 
-/** A nav effect's connection to a [NavEffectRouter], until it's [disposed][dispose]. */
+/** A nav effect's connection to a [NavEffectFilter], until it's [disposed][dispose]. */
 internal interface NavEffectConnection {
 
   /**
@@ -208,7 +209,7 @@ internal interface NavEffectConnection {
 }
 
 /**
- * The [NavEffectRouter] shared by default by all nav effects.
+ * The [NavEffectFilter] shared by default by all nav effects.
  *
  * **Lifetime**
  *
@@ -233,4 +234,4 @@ internal interface NavEffectConnection {
  *   to the new scope the next time it's published, although its client has been closed. Spans then
  *   attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultNavEffectRouter: NavEffectRouter = NavEffectRouter(NavStatePipeline())
+internal val defaultNavEffectFilter: NavEffectFilter = NavEffectFilter(NavStatePipeline())

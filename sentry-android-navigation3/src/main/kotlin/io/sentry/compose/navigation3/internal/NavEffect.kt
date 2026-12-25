@@ -22,7 +22,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
  * The implementation shared by all nav effects, both [manual][NavEffectCandidate.Manual] and
  * [auto][NavEffectCandidate.Auto].
  *
- * Connects the nav effect to the [router] while the nav effect is in the composition, and passes on
+ * Connects the nav effect to the [filter] while the nav effect is in the composition, and passes on
  * each update of its [backStack].
  *
  * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
@@ -37,7 +37,7 @@ internal fun <T : Any> NavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  router: NavEffectRouter,
+  filter: NavEffectFilter,
   lifecycleOwner: LifecycleOwner,
   createCandidate:
     (owner: NavEffectOwner, isInDialogWindow: Boolean, view: View) -> NavEffectCandidate,
@@ -49,7 +49,7 @@ internal fun <T : Any> NavEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val connector = remember(scopes, lifecycleOwner.lifecycle, router) { NavEffectConnector(router) }
+  val connector = remember(scopes, lifecycleOwner.lifecycle, filter) { NavEffectConnector(filter) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
@@ -92,12 +92,12 @@ internal fun <T : Any> NavEffect(
 /**
  * Shares the nav effect's connection between the `DisposableEffect`s that connect and update it.
  */
-private class NavEffectConnector(private val router: NavEffectRouter) {
+private class NavEffectConnector(private val filter: NavEffectFilter) {
 
   private var connection: NavEffectConnection? = null
 
   fun connect(candidate: NavEffectCandidate) {
-    connection = router.connect(candidate)
+    connection = filter.connect(candidate)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {

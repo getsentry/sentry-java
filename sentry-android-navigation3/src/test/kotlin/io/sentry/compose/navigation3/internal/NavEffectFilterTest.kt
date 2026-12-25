@@ -29,7 +29,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class NavEffectRouterTest {
+class NavEffectFilterTest {
 
   private class Entry(val name: String)
 
@@ -42,7 +42,7 @@ class NavEffectRouterTest {
   @Test
   fun `records each snapshot of an owner's only candidate`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualCandidate())
+    val connection = fixture.filter.connect(fixture.manualCandidate())
 
     connection.onBackStackChanged(snapshot(home))
     connection.onBackStackChanged(snapshot(home, detail))
@@ -55,8 +55,8 @@ class NavEffectRouterTest {
   @Test
   fun `records nothing from a candidate that is passed over`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
 
     auto.onBackStackChanged(snapshot(home))
@@ -70,8 +70,8 @@ class NavEffectRouterTest {
   @Test
   fun `records nothing from a candidate once a newer one of the same kind records`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualCandidate())
-    val newer = fixture.router.connect(fixture.manualCandidate())
+    val older = fixture.filter.connect(fixture.manualCandidate())
+    val newer = fixture.filter.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(settings))
 
     older.onBackStackChanged(snapshot(home))
@@ -87,9 +87,9 @@ class NavEffectRouterTest {
     val fixture = Fixture.create()
     val otherFixture = Fixture.create()
     val lifecycle = fixture.lifecycle()
-    val manual = fixture.router.connect(fixture.manualCandidate(lifecycle))
+    val manual = fixture.filter.connect(fixture.manualCandidate(lifecycle))
     val auto =
-      fixture.router.connect(
+      fixture.filter.connect(
         NavEffectCandidate.Auto(
           otherFixture.scopes,
           fixture.owner("HomeActivity", lifecycle),
@@ -107,7 +107,7 @@ class NavEffectRouterTest {
   @Test
   fun `disposing an owner's only connection ends its record`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualCandidate())
+    val connection = fixture.filter.connect(fixture.manualCandidate())
     connection.onBackStackChanged(snapshot(home))
 
     connection.dispose()
@@ -121,8 +121,8 @@ class NavEffectRouterTest {
   @Test
   fun `disposing the connection of a candidate that is passed over leaves the record alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
 
@@ -136,9 +136,9 @@ class NavEffectRouterTest {
   @Test
   fun `disposing the connection of a candidate that a newer one took over from leaves the record alone`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualCandidate())
+    val older = fixture.filter.connect(fixture.manualCandidate())
     older.onBackStackChanged(snapshot(home))
-    val newer = fixture.router.connect(fixture.manualCandidate())
+    val newer = fixture.filter.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(detail))
 
     older.dispose()
@@ -152,8 +152,8 @@ class NavEffectRouterTest {
   @Test
   fun `disposing a connection again leaves the record of the candidate that took over alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     manual.dispose()
@@ -167,7 +167,7 @@ class NavEffectRouterTest {
   @Test
   fun `a snapshot from a disposed connection isn't recorded`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualCandidate())
+    val connection = fixture.filter.connect(fixture.manualCandidate())
     connection.onBackStackChanged(snapshot(home))
     connection.dispose()
 
@@ -184,10 +184,10 @@ class NavEffectRouterTest {
   @Test
   fun `a newer candidate takes over from an older one of the same kind and records its screen`() {
     val fixture = Fixture.create()
-    val older = fixture.router.connect(fixture.manualCandidate())
+    val older = fixture.filter.connect(fixture.manualCandidate())
     older.onBackStackChanged(snapshot(home))
 
-    val newer = fixture.router.connect(fixture.manualCandidate())
+    val newer = fixture.filter.connect(fixture.manualCandidate())
     newer.onBackStackChanged(snapshot(detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
@@ -200,10 +200,10 @@ class NavEffectRouterTest {
   @Test
   fun `a manual candidate that connects after an auto candidate takes over without recording the screen again`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.manualCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -216,9 +216,9 @@ class NavEffectRouterTest {
   @Test
   fun `a manual candidate that took over names the next screen with its own mapper`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
-    val manual = fixture.router.connect(fixture.manualCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     auto.onBackStackChanged(snapshot(home, detail))
@@ -233,10 +233,10 @@ class NavEffectRouterTest {
   @Test
   fun `the record stays as it was until a candidate that took over reports its first snapshot`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    fixture.router.connect(fixture.manualCandidate())
+    fixture.filter.connect(fixture.manualCandidate())
     auto.onBackStackChanged(snapshot(home, detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -247,8 +247,8 @@ class NavEffectRouterTest {
   @Test
   fun `an auto candidate takes over from a disposed manual candidate without recording the same screen again`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
     auto.onBackStackChanged(snapshot(home))
 
@@ -263,8 +263,8 @@ class NavEffectRouterTest {
   @Test
   fun `a candidate that takes over records its own latest screen if it shows another one`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoCandidate())
-    val newest = fixture.router.connect(fixture.autoCandidate())
+    val waiting = fixture.filter.connect(fixture.autoCandidate())
+    val newest = fixture.filter.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(settings))
     waiting.onBackStackChanged(snapshot(settings, detail))
@@ -281,8 +281,8 @@ class NavEffectRouterTest {
   @Test
   fun `a candidate with an empty back stack clears the record when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoCandidate())
-    val newest = fixture.router.connect(fixture.autoCandidate())
+    val waiting = fixture.filter.connect(fixture.autoCandidate())
+    val newest = fixture.filter.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot())
 
@@ -296,14 +296,14 @@ class NavEffectRouterTest {
   @Test
   fun `the options of a candidate that takes over apply to the current screen`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
     val options = SentryNavOptions {
       captureBackStack = false
       enableNavigationTransactions = false
     }
 
-    val manual = fixture.router.connect(fixture.manualCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home, options = options))
 
     assertThat(fixture.transactions.single().isFinished).isTrue()
@@ -314,9 +314,9 @@ class NavEffectRouterTest {
   @Test
   fun `a waiting manual candidate takes over before a waiting auto candidate that connected later`() {
     val fixture = Fixture.create()
-    val waitingManual = fixture.router.connect(fixture.manualCandidate())
-    val waitingAuto = fixture.router.connect(fixture.autoCandidate())
-    val newestManual = fixture.router.connect(fixture.manualCandidate())
+    val waitingManual = fixture.filter.connect(fixture.manualCandidate())
+    val waitingAuto = fixture.filter.connect(fixture.autoCandidate())
+    val newestManual = fixture.filter.connect(fixture.manualCandidate())
     newestManual.onBackStackChanged(snapshot(home))
     waitingAuto.onBackStackChanged(snapshot(detail))
     waitingManual.onBackStackChanged(snapshot(settings))
@@ -329,10 +329,10 @@ class NavEffectRouterTest {
   @Test
   fun `the nav state pipeline sees one nav effect for an owner throughout its handovers`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.manualCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
     manual.onBackStackChanged(snapshot(home))
     manual.dispose()
 
@@ -350,9 +350,9 @@ class NavEffectRouterTest {
   @Test
   fun `a manual candidate in a Dialog and the one beneath it each keep their own record`() {
     val fixture = Fixture.create()
-    val beneath = fixture.router.connect(fixture.manualCandidate())
+    val beneath = fixture.filter.connect(fixture.manualCandidate())
     beneath.onBackStackChanged(snapshot(home))
-    val inDialog = fixture.router.connect(fixture.manualCandidate(isInDialogWindow = true))
+    val inDialog = fixture.filter.connect(fixture.manualCandidate(isInDialogWindow = true))
     inDialog.onBackStackChanged(snapshot(detail))
     val screenWhileDialogIsShown = fixture.scope.screen
 
@@ -367,10 +367,10 @@ class NavEffectRouterTest {
   @Test
   fun `a manual candidate with an owner inside the Activity ends the record of the Activity's auto candidate`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
+    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
     val screenBeforeFirstSnapshot = fixture.scope.screen
     manual.onBackStackChanged(snapshot(detail))
 
@@ -382,8 +382,8 @@ class NavEffectRouterTest {
   @Test
   fun `the Activity's auto candidate records its latest screen once a manual one inside the Activity is disposed`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home, detail))
@@ -401,8 +401,8 @@ class NavEffectRouterTest {
   @Test
   fun `a candidate of a destroyed owner records nothing when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.router.connect(fixture.autoCandidate())
-    val newest = fixture.router.connect(fixture.autoCandidate())
+    val waiting = fixture.filter.connect(fixture.autoCandidate())
+    val newest = fixture.filter.connect(fixture.autoCandidate())
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(detail))
     fixture.activityLifecycle.currentState = DESTROYED
@@ -416,8 +416,8 @@ class NavEffectRouterTest {
   @Test
   fun `a destroyed Activity's auto candidate records nothing once a manual one inside the Activity is disposed`() {
     val fixture = Fixture.create()
-    val auto = fixture.router.connect(fixture.autoCandidate())
-    val manual = fixture.router.connect(fixture.nav2DestinationCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     fixture.destinationLifecycle.currentState = DESTROYED
@@ -432,12 +432,12 @@ class NavEffectRouterTest {
   @Test
   fun `disposing a destroyed owner's connections leaves the next owner's record alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.router.connect(fixture.manualCandidate())
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     fixture.activityLifecycle.currentState = DESTROYED
-    val recreated = fixture.router.connect(fixture.manualCandidate(fixture.lifecycle()))
+    val recreated = fixture.filter.connect(fixture.manualCandidate(fixture.lifecycle()))
     recreated.onBackStackChanged(snapshot(detail))
 
     manual.dispose()
@@ -455,35 +455,35 @@ class NavEffectRouterTest {
   @Test
   fun `logs nothing about an owner's only candidate`() {
     val fixture = Fixture.create()
-    val connection = fixture.router.connect(fixture.manualCandidate())
+    val connection = fixture.filter.connect(fixture.manualCandidate())
 
     connection.onBackStackChanged(snapshot(home))
     connection.dispose()
 
-    assertThat(fixture.routerLog).isEmpty()
+    assertThat(fixture.filterLog).isEmpty()
   }
 
   @Test
   fun `logs a candidate that is passed over once, when it connects`() {
     val fixture = Fixture.create()
-    fixture.router.connect(fixture.manualCandidate())
+    fixture.filter.connect(fixture.manualCandidate())
 
-    val auto = fixture.router.connect(fixture.autoCandidate())
+    val auto = fixture.filter.connect(fixture.autoCandidate())
     auto.onBackStackChanged(snapshot(home))
     auto.dispose()
 
-    assertThat(fixture.routerLog).containsExactly("HomeActivity: ignoring auto nav effect")
+    assertThat(fixture.filterLog).containsExactly("HomeActivity: ignoring auto nav effect")
   }
 
   @Test
   fun `logs each handover with the kinds of both candidates`() {
     val fixture = Fixture.create()
-    fixture.router.connect(fixture.autoCandidate())
+    fixture.filter.connect(fixture.autoCandidate())
 
-    val manual = fixture.router.connect(fixture.manualCandidate())
+    val manual = fixture.filter.connect(fixture.manualCandidate())
     manual.dispose()
 
-    assertThat(fixture.routerLog)
+    assertThat(fixture.filterLog)
       .containsExactly(
         "HomeActivity: switching from auto nav effect to manual nav effect",
         "HomeActivity: switching from manual nav effect to auto nav effect",
@@ -524,12 +524,12 @@ class NavEffectRouterTest {
     val transactions = mutableListOf<SentryTracer>()
 
     val pipelineLog = mutableListOf<String>()
-    val routerLog = mutableListOf<String>()
+    val filterLog = mutableListOf<String>()
 
-    val router =
-      NavEffectRouter(
+    val filter =
+      NavEffectFilter(
         pipeline = NavStatePipeline(decisionLog = { pipelineLog += it() }),
-        decisionLog = { routerLog += it() },
+        decisionLog = { filterLog += it() },
       )
 
     /** Keeps the owners of the lifecycles alive, because `LifecycleRegistry` holds them weakly. */

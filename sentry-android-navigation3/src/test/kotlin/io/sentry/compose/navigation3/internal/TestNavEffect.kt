@@ -9,7 +9,7 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 
 /**
- * Does what [SentryNavEffect] does, but with the given [scopes] and [router] instead of the ones
+ * Does what [SentryNavEffect] does, but with the given [scopes] and [filter] instead of the ones
  * that all nav effects share by default.
  *
  * Must match the implementation of [SentryNavEffect]. `SentryNavEffectTest` covers the original.
@@ -20,14 +20,14 @@ internal fun <T : Any> TestNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  router: NavEffectRouter,
+  filter: NavEffectFilter,
 ) {
   NavEffect(
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = scopes,
-    router = router,
+    filter = filter,
     lifecycleOwner = LocalLifecycleOwner.current,
   ) { owner, isInDialogWindow, view ->
     NavEffectCandidate.Manual(

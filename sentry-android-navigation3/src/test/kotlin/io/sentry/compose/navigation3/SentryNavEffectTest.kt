@@ -45,7 +45,7 @@ class SentryNavEffectTest {
   private val breadcrumbs = mutableListOf<Breadcrumb>()
 
   // The outermost rule, so that the SDK is closed after the composition is disposed, which removes
-  // this test's nav effects from the process-wide router.
+  // this test's nav effects from the process-wide filter.
   @get:Rule(order = 0)
   val sdkRule =
     object : ExternalResource() {

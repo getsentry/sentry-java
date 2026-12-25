@@ -5,7 +5,7 @@ import io.sentry.IScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 
 /**
- * A nav effect that [NavEffectRouter] may choose to record.
+ * A nav effect that [NavEffectFilter] may choose to record.
  *
  * Several candidates may have the same [owner]. [candidatesToRecord] chooses between them. A chosen
  * candidate is still a candidate, because the choice is made again whenever one connects or

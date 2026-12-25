@@ -13,7 +13,7 @@ The golden tests are regression tests for the whole nav state pipeline. They rec
 of scenarios, and fail if any of those decisions change.
 
 `NavStatePublishingGoldenTest` runs whole scenarios (e.g., an Activity opening over another, ViewPager2 swipes, a dialog over a Fragment)
-through a `NavEffectRouter` and its `NavStatePipeline`. The scenarios are listed in `GoldenScenarios.kt`, and those in which one
+through a `NavEffectFilter` and its `NavStatePipeline`. The scenarios are listed in `GoldenScenarios.kt`, and those in which one
 Activity or Fragment has several nav effects in `SeveralNavEffectsScenarios.kt`. A scenario's transcript lists the scenario's steps, with
 the [decision log](README.md#decision-log) lines that each step produced nested under the step.
 
@@ -39,7 +39,7 @@ levels that produce the scenario's event order if Android produces it only on so
 In a transcript:
 
 - `▶` marks a step the scenario takes.
-- `saw` marks an event line or a router line, nested under the step that caused it.
+- `saw` marks an event line or a filter line, nested under the step that caused it.
 - Change lines are nested under the event line they respond to.
 - `=>` marks the nav effects that are published once the step is over, as recorded by the scenario from the pipeline's calls. A step without
   this line didn't change which nav effects are published.
@@ -116,7 +116,7 @@ To check a scenario that the script has no check for, e.g., with an app that isn
 The two show the same lines in different forms:
 
 - Logcat has no counterpart for a transcript's `▶` and `=>` lines. Skip them.
-- An event line or router line starts with `saw ` in a transcript. In logcat, it follows `Nav3 effect: `, with no indentation.
+- An event line or filter line starts with `saw ` in a transcript. In logcat, it follows `Nav3 effect: `, with no indentation.
 - A change line is nested under its event line in a transcript. In logcat, it follows `Nav3 effect: `, indented by `CHANGE_LINE_PREFIX`.
 - Scenarios name their Activities and Fragments, e.g., `HomeActivity`, which needn't match the app's class names. Map each name in the
   transcript to the app's class that plays its part. A device names each Fragment `Dialog` or `Fragment` rather than after its class
@@ -131,7 +131,7 @@ Nav3 effect:   publishing HomeActivity#1 effect
 Nav3 effect: HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
 ```
 
-The check passes if the event lines, router lines, and change lines match, in order.
+The check passes if the event lines, filter lines, and change lines match, in order.
 
 ### When a device check fails
 
@@ -147,7 +147,7 @@ again. If the device check found a new kind of error, add it under
 ### The device check record
 
 `src/test/resources/nav-state-publishing-device-checks.tsv` records the device checks that have passed. Each line names a golden file and
-the API level of a device, and holds the date of the pass and a hash of the event lines, router lines, and change lines of the transcript that
+the API level of a device, and holds the date of the pass and a hash of the event lines, filter lines, and change lines of the transcript that
 the device's decision log matched. Only the script writes the record:
 
 - When a check passes, the script adds or replaces the line for the golden file and the device's API level.
@@ -162,7 +162,7 @@ Each `GoldenScenario` has a `DeviceCheck`, which is written to the `# Device che
 
 `NavStatePublishingDeviceChecksTest` fails in each of these cases:
 
-- A golden file's event lines, router lines, or change lines have changed since a recorded device check of its transcript passed. Run the
+- A golden file's event lines, filter lines, or change lines have changed since a recorded device check of its transcript passed. Run the
   script for that golden file again, on a device with the recorded API level. If no such device is available, delete the line from the record.
 - A scenario with `DeviceCheck.Recorded` has a transcript without a recorded device check. A golden file with a transcript for each API
   level needs one recorded on a device below API 29 and one on a device with API 29+.
