@@ -9,14 +9,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Info about the owner of a `SentryNavEffect`, i.e., the Activity or Fragment whose content calls
- * the effect.
+ * An Activity or Fragment whose content calls one or more `SentryNavEffect`s.
  *
- * If the host app or a library provides another `LocalLifecycleOwner` to that content, as
- * Navigation 2 does for each of its destinations, the owner is that `LifecycleOwner` instead.
+ * (Note: If the host app or a library provides another `LocalLifecycleOwner` for that content, as
+ * Navigation 2 does for each of its destinations, the owner will be the provided `LifecycleOwner`
+ * instead.)
  *
- * Several nav effects may have the same owner. Info that can differ between them must not be stored
- * here.
+ * A host app may have multiple nav effect owners, each of which may have one or more
+ * `SentryNavEffect`s.
  */
 internal class NavEffectOwner
 @VisibleForTesting
@@ -32,6 +32,10 @@ internal constructor(
    *
    * For a Fragment, this is the lifecycle of the Fragment's view. A Fragment can outlive its view,
    * e.g., while another Fragment replaces it, and this lifecycle is destroyed when the view is.
+   *
+   * If the host app or a library provides another `LocalLifecycleOwner` for the owner's content, as
+   * Navigation 2 does for each of its destinations, this is the lifecycle of the provided
+   * `LifecycleOwner`.
    */
   val lifecycle: Lifecycle,
   /**

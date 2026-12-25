@@ -5,7 +5,7 @@ import io.sentry.IScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 
 /**
- * A nav effect that [NavEffectFilter] may choose to record.
+ * A `SentryNavEffect` that [NavEffectFilter] may choose to observe or ignore.
  *
  * Several candidates may have the same [owner]. [candidatesToRecord] chooses between them. A chosen
  * candidate is still a candidate, because the choice is made again whenever one connects or
@@ -30,7 +30,7 @@ internal sealed interface NavEffectCandidate {
    */
   val isInDialogWindow: Boolean
 
-  /** A `SentryNavEffect` called by the host app. */
+  /** A nav effect candidate called by the host app, i.e., a `SentryNavEffect`. */
   class Manual(
     override val scopes: IScopes,
     override val owner: NavEffectOwner,
@@ -46,7 +46,7 @@ internal sealed interface NavEffectCandidate {
   ) : NavEffectCandidate
 
   /**
-   * A nav effect added by auto-instrumentation.
+   * A nav effect candidate added by auto-instrumentation, i.e., an `AutoNavEffect`.
    *
    * The [owner]'s lifecycle must be that of the Activity or Fragment that hosts the composition.
    */

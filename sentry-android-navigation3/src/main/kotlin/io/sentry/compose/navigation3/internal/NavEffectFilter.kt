@@ -7,8 +7,59 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * Filters out redundant nav effects, so that each Activity or Fragment records the back stack of at
- * most one of its nav effects.
+ * A facility for ignoring all but one [NavEffect] per
+ * [NavEffectOwner][io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner].
+ *
+ * **The big picture: Managing access to the globally shared `IScope`**
+ *
+ * The Android SDK writes nav data to a globally shared `IScope` instance. To avoid overwriting or
+ * misattributing nav state, only one nav effect may write to that `IScope` at a time. We use a
+ * two-tiered system to ensure as much:
+ *
+ * - *Tier 1*: Filter out all but one candidate nav effect per Activity or Fragment. (The nav
+ *   effects that are kept are called the "filtered set".)
+ *
+ * - *Tier 2*: Select a single nav effect from the filtered set, based (roughly) on which nav effect
+ *   owner is currently in a resumed state. Publish the nav state of the selected effect to the
+ *   shared `IScope`.
+ *
+ * This class is in charge of (1); the [nav state pipeline][NavStatePipeline] handles (2).
+ *
+ * **Defining the filtered set**
+ *
+ * To construct the filtered set, we choose [manual][NavEffectCandidate.Manual] nav effects over
+ * [auto][NavEffectCandidate.Auto] effects, and newer nav effects over older effects of the same
+ * kind. The set is updated whenever a nav effect enters or leaves the composition, meaning an
+ * effect that is originally filtered out may join the set at a later time.
+ *
+ * Most owners will only have a single nav effect. Those that have multiples usually do so for one
+ * of the following reasons:
+ *
+ * 1. the host app manually invokes a single `SentryNavEffect` per owner but also uses Nav3
+ *    auto-instrumentation via the Sentry Android Gradle Plugin;
+ *
+ * 2. the host app switches between separate `NavDisplay` <> `SentryNavEffect` pairs in the same
+ *    owner (e.g., from a login flow to the main flow) and animates the change, so that both effects
+ *    are briefly in the composition; or
+ *
+ * 3. the host app has several `NavDisplay` <> `SentryNavEffect` pairs in the same owner permanently
+ *    (e.g., side by side).
+ *
+ * Our preferences follow from the first two reasons. In (1), both effects observe the same back
+ * stack, so ignoring the auto one loses nothing, and keeping the manual one respects the mapper and
+ * options that the host app chose. In (2), the newer effect belongs to the content that's replacing
+ * the older effect's, so it's the one for the screen that the user is moving to.
+ *
+ * Our public docs call out (3) as unsupported, so we ignore it here.
+ *
+ * This class doesn't merge the back stacks of several nav effects, but instead chooses one and
+ * ignores the others. In particular, it prefers [manual][NavEffectCandidate.Manual] effects to
+ * [auto][NavEffectCandidate.Auto] ones, and newer effects to older ones of the same kind.
+ *
+ * An owner usually has several nav effects for one of two reasons, neither of which warrants
+ * merging. If a manual and an auto nav effect observe the same back stack, the manual one has the
+ * host app's own mapper and options. If one nav effect's content is replacing another's, e.g., in a
+ * `Crossfade`, the user is already on the newer one's screen.
  *
  * **Why an Activity or Fragment can have several nav effects**
  *
@@ -28,7 +79,10 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * Two components decide what's written to the shared `IScope`:
  * ```text
- *  manual nav effect    auto nav effect    auto nav effect
+ *   Multiple nav effects in one owning Activity or Fragment
+ *
+ *   manual nav effect    auto nav effect    auto nav effect
+ *          │                   │                  │
  *          │                   │                  │
  *          └───────────────────┼──────────────────┘
  *                              │ NavEffectCandidate, BackStackSnapshots

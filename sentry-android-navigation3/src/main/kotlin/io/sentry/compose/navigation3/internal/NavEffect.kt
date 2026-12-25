@@ -19,16 +19,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * The implementation shared by all nav effects, both [manual][NavEffectCandidate.Manual] and
- * [auto][NavEffectCandidate.Auto].
- *
- * Connects the nav effect to the [filter] while the nav effect is in the composition, and passes on
- * each update of its [backStack].
- *
- * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
- * @param createCandidate Returns the candidate that describes the nav effect, given its owner,
- *   whether it's in a dialog window, and the `View` that hosts the composition. Called each time
- *   the nav effect connects.
+ * The implementation shared by all nav effects, both [manual][NavEffectCandidate.Manual]
+ * (`SentryNavEffect`) and [auto][NavEffectCandidate.Auto] (`AutoNavEffect`).
  */
 @Suppress("LongParameterList")
 @Composable
@@ -38,7 +30,17 @@ internal fun <T : Any> NavEffect(
   options: SentryNavOptions,
   scopes: IScopes,
   filter: NavEffectFilter,
+  /**
+   * The `LifecycleOwner` of this nav effect's owner. Usually this is the `LifecycleOwner` of the
+   * Activity or Fragment whose content calls the nav effect, but a manual nav effect may have
+   * another one, e.g., the `LifecycleOwner` of a Nav2 destination.
+   */
   lifecycleOwner: LifecycleOwner,
+  /**
+   * Creates the [NavEffectCandidate] that describes this nav effect.
+   *
+   * Called each time the nav effect [connects][NavEffectConnector.connect].
+   */
   createCandidate:
     (owner: NavEffectOwner, isInDialogWindow: Boolean, view: View) -> NavEffectCandidate,
 ) {
@@ -90,7 +92,8 @@ internal fun <T : Any> NavEffect(
 }
 
 /**
- * Shares the nav effect's connection between the `DisposableEffect`s that connect and update it.
+ * Shares a nav effect's [connection][NavEffectConnection] between the `DisposableEffect`s that
+ * connect and update it.
  */
 private class NavEffectConnector(private val filter: NavEffectFilter) {
 

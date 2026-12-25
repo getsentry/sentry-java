@@ -6,8 +6,9 @@ import io.sentry.IScope
 import io.sentry.IScopes
 
 /**
- * A pipeline that lets us ensure at most one `SentryNavEffect` (aka, "nav effect") can publish its
- * state to the Android SDK's globally shared [IScope] at a time.
+ * // TODO ADAM: Update language to indicate that these are the filtered set of effects. A pipeline
+ * that lets us ensure at most one `SentryNavEffect` (aka, "nav effect") can publish its state to
+ * the Android SDK's globally shared [IScope] at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
