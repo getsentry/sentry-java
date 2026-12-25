@@ -11,6 +11,11 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
  * Several candidates may have the same [owner]. [candidatesToRecord] chooses between them. A chosen
  * candidate is still a candidate, because the choice is made again whenever one connects or
  * disconnects.
+ *
+ * **Policy**
+ *
+ * [NavEffectOwner] should hold the info that's true for every nav effect it has; this class should
+ * contain the info that's true for one nav effect.
  */
 internal sealed interface NavEffectCandidate {
 
@@ -23,9 +28,6 @@ internal sealed interface NavEffectCandidate {
    * Whether the nav effect is in a window of its own, above the window of the owner's
    * [host Activity][NavEffectOwner.hostActivity], as the content of a Compose `Dialog` or a
    * `DialogFragment` is.
-   *
-   * Not part of the [owner], because the content of a Compose `Dialog` and the content beneath it
-   * have the same owner.
    */
   val isInDialogWindow: Boolean
 

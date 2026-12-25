@@ -19,7 +19,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * The implementation shared by all nav effects, both manual and auto (see [NavEffectRouter]).
+ * The implementation shared by all nav effects, both [manual][NavEffectCandidate.Manual] and
+ * [auto][NavEffectCandidate.Auto].
  *
  * Connects the nav effect to the [router] while the nav effect is in the composition, and passes on
  * each update of its [backStack].
