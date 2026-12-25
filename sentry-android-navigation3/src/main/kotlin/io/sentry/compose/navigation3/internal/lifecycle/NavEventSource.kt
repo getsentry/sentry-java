@@ -93,6 +93,9 @@ internal class NavEventSource(
    * [disposed][NavEffectRegistration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle]
    * is destroyed.
    *
+   * [isInDialogWindow] must be whether the nav effect is in a window of its own, above the window
+   * of the owner's [host Activity][NavEffectOwner.hostActivity].
+   *
    * If the owner's lifecycle has already been destroyed, registration emits a single
    * [NavEvent.EffectRefused] and returns `null`.
    */
@@ -100,6 +103,7 @@ internal class NavEventSource(
     scopes: IScopes,
     owner: NavEffectOwner,
     navState: IStagedNavState,
+    isInDialogWindow: Boolean = false,
   ): NavEffectRegistration? {
     val lifecycle = owner.lifecycle
     val activity = owner.hostActivity
@@ -120,7 +124,7 @@ internal class NavEventSource(
       TrackedNavEffect(
         ownerName = numberedOwner.name,
         activity = trackedActivity,
-        isInDialogWindow = owner.isInDialogWindow,
+        isInDialogWindow = isInDialogWindow,
         numberInOwner = numberedOwner.effectCount + 1,
       )
 

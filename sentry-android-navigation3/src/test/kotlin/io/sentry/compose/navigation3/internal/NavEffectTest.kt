@@ -936,7 +936,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
+    verify(pipeline).register(any(), owner.capture(), any(), any())
     assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
@@ -959,7 +959,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
+    verify(pipeline).register(any(), owner.capture(), any(), any())
     assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
@@ -982,7 +982,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
+    verify(pipeline).register(any(), owner.capture(), any(), any())
     assertThat(owner.firstValue.hostActivity).isNull()
   }
 
@@ -1002,9 +1002,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
-    assertThat(owner.firstValue.isInDialogWindow).isFalse()
+    val isInDialogWindow = argumentCaptor<Boolean>()
+    verify(pipeline).register(any(), any(), any(), isInDialogWindow.capture())
+    assertThat(isInDialogWindow.firstValue).isFalse()
   }
 
   @Test
@@ -1025,9 +1025,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
-    assertThat(owner.firstValue.isInDialogWindow).isTrue()
+    val isInDialogWindow = argumentCaptor<Boolean>()
+    verify(pipeline).register(any(), any(), any(), isInDialogWindow.capture())
+    assertThat(isInDialogWindow.firstValue).isTrue()
   }
 
   @Test
@@ -1050,7 +1050,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
+    verify(pipeline).register(any(), owner.capture(), any(), any())
     assertThat(owner.firstValue.lifecycle).isSameInstanceAs(fragmentViewLifecycleOwner.lifecycle)
   }
 
@@ -1079,7 +1079,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any())
+    verify(pipeline).register(any(), owner.capture(), any(), any())
     assertThat(owner.firstValue.name).isEqualTo("NavTestLifecycle")
   }
 

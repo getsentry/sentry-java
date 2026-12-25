@@ -84,10 +84,13 @@ internal class NavScopes(
    * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the nav
    * effect's [owner].
    *
+   * [isInDialogWindow] must be whether the nav effect is in a dialog window (see
+   * [NavStatePipeline.register]).
+   *
    * No-ops if the caller tries to attach more than once or if that lifecycle has already been
    * destroyed.
    */
-  fun attach(owner: NavEffectOwner) {
+  fun attach(owner: NavEffectOwner, isInDialogWindow: Boolean = false) {
     val currentLifecycle = attachedLifecycle
     val incomingLifecycle = owner.lifecycle
 
@@ -105,7 +108,7 @@ internal class NavScopes(
 
     // register() refuses a destroyed lifecycle and logs the refusal, so this instance stays
     // unattached then.
-    registration = pipeline.register(delegate, owner, stagedNavState) ?: return
+    registration = pipeline.register(delegate, owner, stagedNavState, isInDialogWindow) ?: return
     attachedLifecycle = incomingLifecycle
   }
 

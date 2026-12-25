@@ -681,8 +681,9 @@ class NavStatePipelineTest {
       val registration =
         fixture.pipeline.register(
           fixture.scopes,
-          NavEffectOwner(owner, activity, isInDialogWindow = random.nextInt(4) == 0),
+          NavEffectOwner(owner, activity),
           navState,
+          isInDialogWindow = random.nextInt(4) == 0,
         )
       effects += Effect(name, registration, navState, owner.lifecycle)
     }

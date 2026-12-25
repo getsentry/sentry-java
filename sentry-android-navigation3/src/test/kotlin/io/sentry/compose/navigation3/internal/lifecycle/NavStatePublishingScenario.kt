@@ -250,9 +250,11 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   /** Passes each registration to [pipeline], with a nav state that also updates [published]. */
   private val recordingPipeline =
     mock<NavStatePipeline>().also { recordingPipeline ->
-      doAnswer { register(it.getArgument(0), it.getArgument(1), it.getArgument(2)) }
+      doAnswer {
+          register(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument(3))
+        }
         .whenever(recordingPipeline)
-        .register(any(), any(), any())
+        .register(any(), any(), any(), any())
     }
 
   private val router = NavEffectRouter(recordingPipeline, decisionLog)
@@ -335,14 +337,15 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     scopes: IScopes,
     owner: NavEffectOwner,
     navState: IStagedNavState,
+    isInDialogWindow: Boolean,
   ): NavEffectRegistration? {
     val number = (registrationCounts[owner.lifecycle] ?: 0) + 1
     val ownerName = numberedName(owner.name, owner.lifecycle)
     val label = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
 
-    return pipeline.register(scopes, owner, RecordedNavState(label, navState))?.also {
-      registrationCounts[owner.lifecycle] = number
-    }
+    return pipeline
+      .register(scopes, owner, RecordedNavState(label, navState), isInDialogWindow)
+      ?.also { registrationCounts[owner.lifecycle] = number }
   }
 
   /** Who added a nav effect to a scenario's content. */
@@ -359,6 +362,9 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   abstract inner class LifecycleHandle(val name: String) {
 
     abstract val lifecycle: LifecycleRegistry
+
+    /** Whether this handle's content is in a dialog window above its Activity's own window. */
+    open val isInDialogWindow: Boolean = false
 
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
@@ -474,9 +480,10 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
             BackStackInput.Manual(
               scopes,
               navEffectOwner(),
+              isInDialogWindow,
               viewTreeLifecycle = viewTreeOwner.lifecycle,
             )
-          AUTO -> BackStackInput.Auto(scopes, viewTreeOwner)
+          AUTO -> BackStackInput.Auto(scopes, viewTreeOwner, viewTreeHandle.isInDialogWindow)
         }
       return ScenarioNavEffect(input, destination, label)
     }
@@ -574,8 +581,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val owner = NavEffectOwner(activity, activity, isInDialogWindow = true)
       val input =
         when (kind) {
-          MANUAL -> BackStackInput.Manual(scopes, owner, lifecycle)
-          AUTO -> BackStackInput.Auto(scopes, owner)
+          MANUAL -> BackStackInput.Manual(scopes, owner, isInDialogWindow = true, lifecycle)
+          AUTO -> BackStackInput.Auto(scopes, owner, isInDialogWindow = true)
         }
       val effect = ScenarioNavEffect(input, destination, "${kind.label} in Dialog")
       step("$name's content shows a Dialog with a nav effect, showing $destination") {
@@ -621,8 +628,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   inner class FragmentHandle(
     name: String,
     host: ActivityHandle,
-    /** Whether this Fragment's content is in a dialog window above [activity]'s own window. */
-    val isInDialogWindow: Boolean = false,
+    override val isInDialogWindow: Boolean = false,
   ) : LifecycleHandle(name) {
 
     /**
@@ -643,8 +649,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * scenario's Fragments apart. [NavEffectOwner]'s secondary constructor would name each Fragment
      * `Fragment` or `Dialog`.
      */
-    override fun navEffectOwner(): NavEffectOwner =
-      NavEffectOwner(name, lifecycle, activity, isInDialogWindow)
+    override fun navEffectOwner(): NavEffectOwner = NavEffectOwner(name, lifecycle, activity)
   }
 
   /** A nav effect, which records the navigation of the content that calls it. */

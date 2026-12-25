@@ -35,8 +35,8 @@ internal class CoordinatedBackStackObserver(scopes: IScopes, pipeline: NavStateP
   private val navScopes = NavScopes(scopes, pipeline)
   private val observer = BackStackObserver(navScopes)
 
-  fun attach(owner: NavEffectOwner) {
-    navScopes.attach(owner)
+  fun attach(owner: NavEffectOwner, isInDialogWindow: Boolean = false) {
+    navScopes.attach(owner, isInDialogWindow)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {

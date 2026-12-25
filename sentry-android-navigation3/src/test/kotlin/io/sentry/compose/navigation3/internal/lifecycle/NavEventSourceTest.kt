@@ -75,14 +75,15 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `register() - reports a nav effect whose owner is in a dialog window as in a dialog window`() {
+  fun `register() - reports a nav effect in a dialog window as in a dialog window`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity, isInDialogWindow = true),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity),
       fixture.navState,
+      isInDialogWindow = true,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
@@ -90,14 +91,15 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `register() - reports a nav effect whose owner isn't in a dialog window as not in a dialog window`() {
+  fun `register() - reports a nav effect that isn't in a dialog window as not in a dialog window`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity, isInDialogWindow = false),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity),
       fixture.navState,
+      isInDialogWindow = false,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered

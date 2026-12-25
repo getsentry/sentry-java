@@ -92,10 +92,11 @@ public fun <T : Any> SentryNavEffect(
     scopes = scopes,
     router = defaultNavEffectRouter,
     lifecycleOwner = LocalLifecycleOwner.current,
-  ) { owner, view ->
+  ) { owner, isInDialogWindow, view ->
     BackStackInput.Manual(
       scopes = scopes,
       owner = owner,
+      isInDialogWindow = isInDialogWindow,
       viewTreeLifecycle = view.findViewTreeLifecycleOwner()?.lifecycle,
     )
   }

@@ -29,10 +29,11 @@ internal fun <T : Any> TestNavEffect(
     scopes = scopes,
     router = router,
     lifecycleOwner = LocalLifecycleOwner.current,
-  ) { owner, view ->
+  ) { owner, isInDialogWindow, view ->
     BackStackInput.Manual(
       scopes = scopes,
       owner = owner,
+      isInDialogWindow = isInDialogWindow,
       viewTreeLifecycle = view.findViewTreeLifecycleOwner()?.lifecycle,
     )
   }

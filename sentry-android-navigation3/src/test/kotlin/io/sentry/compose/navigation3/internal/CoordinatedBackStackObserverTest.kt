@@ -37,7 +37,7 @@ class CoordinatedBackStackObserverTest {
   fun `onBackStackChanged() - reports the back stack update to the nav state pipeline before applying it`() {
     val registration = mock<NavEffectRegistration>()
     val pipeline = mock<NavStatePipeline>()
-    whenever(pipeline.register(any(), any(), any())).thenReturn(registration)
+    whenever(pipeline.register(any(), any(), any(), any())).thenReturn(registration)
     val fixture = Fixture(pipeline)
     val observer = fixture.getSut()
     val breadcrumbCountsWhenReported = mutableListOf<Int>()

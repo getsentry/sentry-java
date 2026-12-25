@@ -137,8 +137,8 @@ private fun <T : Any> AutoNavEffect(
     scopes = scopes,
     router = router,
     lifecycleOwner = lifecycleOwner,
-  ) { owner, _ ->
-    BackStackInput.Auto(scopes, owner)
+  ) { owner, isInDialogWindow, _ ->
+    BackStackInput.Auto(scopes, owner, isInDialogWindow)
   }
 }
 

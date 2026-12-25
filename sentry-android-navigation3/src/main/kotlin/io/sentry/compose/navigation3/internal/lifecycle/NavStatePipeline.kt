@@ -118,6 +118,10 @@ internal class NavStatePipeline(
    *
    * Returns `null` if the owner's lifecycle has already been destroyed.
    *
+   * [isInDialogWindow] must be whether the nav effect is in a window of its own, above the window
+   * of the owner's [host Activity][NavEffectOwner.hostActivity], as the content of a Compose
+   * `Dialog` or a `DialogFragment` is.
+   *
    * See the "Usage" section in the class KDoc for instructions about keeping `navState` up-to-date
    * during registration.
    *
@@ -135,7 +139,8 @@ internal class NavStatePipeline(
     scopes: IScopes,
     owner: NavEffectOwner,
     navState: IStagedNavState,
-  ): NavEffectRegistration? = eventSource.register(scopes, owner, navState)
+    isInDialogWindow: Boolean = false,
+  ): NavEffectRegistration? = eventSource.register(scopes, owner, navState, isInDialogWindow)
 
   /**
    * Passes [event] to the [selector], and then passes `event` to the [publisher] along with the
@@ -209,7 +214,7 @@ internal class TrackedNavEffect(
    * In the [NavDecisionLog], each stand-in's name begins with [UNKNOWN_ACTIVITY_PREFIX].
    */
   val activity: TrackedActivity,
-  /** Whether the nav effect is [in a dialog window][NavEffectOwner.isInDialogWindow]. */
+  /** Whether the nav effect is in a dialog window, above the [activity]'s own window. */
   val isInDialogWindow: Boolean = false,
   /**
    * The nav effect's number among all nav effects that its owner has had, in registration order,

@@ -25,8 +25,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
  * each update of its [backStack].
  *
  * @param lifecycleOwner The `LifecycleOwner` of the Activity or Fragment the nav effect belongs to.
- * @param createInput Returns the nav effect's input, given its owner and the `View` that hosts the
- *   composition. Called each time the nav effect connects.
+ * @param createInput Returns the nav effect's input, given its owner, whether it's in a dialog
+ *   window, and the `View` that hosts the composition. Called each time the nav effect connects.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -37,7 +37,7 @@ internal fun <T : Any> NavEffect(
   scopes: IScopes,
   router: NavEffectRouter,
   lifecycleOwner: LifecycleOwner,
-  createInput: (owner: NavEffectOwner, view: View) -> BackStackInput,
+  createInput: (owner: NavEffectOwner, isInDialogWindow: Boolean, view: View) -> BackStackInput,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val entryMapper = remember {
@@ -61,13 +61,14 @@ internal fun <T : Any> NavEffect(
     // returned by createConfigurationContext(). The view keeps the context it was created with,
     // which normally belongs to the Activity that displays the view.
     val activity = context.findActivity() ?: view.context.findActivity()
+    val isInDialogWindow = view.isInDialogWindowOf(activity)
     val owner =
       NavEffectOwner(
         lifecycleOwner = lifecycleOwner,
         hostActivity = activity,
-        isInDialogWindow = view.isInDialogWindowOf(activity),
+        isInDialogWindow = isInDialogWindow,
       )
-    connector.connect(createInput(owner, view))
+    connector.connect(createInput(owner, isInDialogWindow, view))
     onDispose { connector.disconnect() }
   }
 

@@ -90,7 +90,11 @@ class NavEffectRouterTest {
     val manual = fixture.router.connect(fixture.manualInput(lifecycle))
     val auto =
       fixture.router.connect(
-        BackStackInput.Auto(otherFixture.scopes, fixture.owner("HomeActivity", lifecycle)),
+        BackStackInput.Auto(
+          otherFixture.scopes,
+          fixture.owner("HomeActivity", lifecycle),
+          isInDialogWindow = false,
+        ),
       )
 
     manual.onBackStackChanged(snapshot(home))
@@ -569,7 +573,8 @@ class NavEffectRouterTest {
     ): BackStackInput =
       BackStackInput.Manual(
         scopes,
-        owner("HomeActivity", lifecycle, isInDialogWindow),
+        owner("HomeActivity", lifecycle),
+        isInDialogWindow,
         viewTreeLifecycle = lifecycle,
       )
 
@@ -578,14 +583,19 @@ class NavEffectRouterTest {
       BackStackInput.Manual(
         scopes,
         owner("Destination", destinationLifecycle),
+        isInDialogWindow = false,
         viewTreeLifecycle = activityLifecycle,
       )
 
     fun autoInput(): BackStackInput =
-      BackStackInput.Auto(scopes, owner("HomeActivity", activityLifecycle))
+      BackStackInput.Auto(
+        scopes,
+        owner("HomeActivity", activityLifecycle),
+        isInDialogWindow = false,
+      )
 
-    fun owner(name: String, lifecycle: Lifecycle, isInDialogWindow: Boolean = false) =
-      NavEffectOwner(name, lifecycle, hostActivity = null, isInDialogWindow)
+    fun owner(name: String, lifecycle: Lifecycle) =
+      NavEffectOwner(name, lifecycle, hostActivity = null)
 
     fun lifecycle(): LifecycleRegistry =
       object : LifecycleOwner {

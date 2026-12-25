@@ -18,6 +18,16 @@ internal sealed interface BackStackInput {
 
   val owner: NavEffectOwner
 
+  /**
+   * Whether the nav effect is in a window of its own, above the window of the owner's
+   * [host Activity][NavEffectOwner.hostActivity], as the content of a Compose `Dialog` or a
+   * `DialogFragment` is.
+   *
+   * Not part of the [owner], because the content of a Compose `Dialog` and the content beneath it
+   * have the same owner.
+   */
+  val isInDialogWindow: Boolean
+
   /** A short name for the kind of input. Used by the [NavDecisionLog]. */
   val kind: String
 
@@ -25,6 +35,7 @@ internal sealed interface BackStackInput {
   class Manual(
     override val scopes: IScopes,
     override val owner: NavEffectOwner,
+    override val isInDialogWindow: Boolean,
     /**
      * The lifecycle of the Activity or Fragment that hosts the composition, or `null` if it's
      * unknown.
@@ -43,7 +54,11 @@ internal sealed interface BackStackInput {
    *
    * The [owner]'s lifecycle must be that of the Activity or Fragment that hosts the composition.
    */
-  class Auto(override val scopes: IScopes, override val owner: NavEffectOwner) : BackStackInput {
+  class Auto(
+    override val scopes: IScopes,
+    override val owner: NavEffectOwner,
+    override val isInDialogWindow: Boolean,
+  ) : BackStackInput {
     override val kind: String
       get() = "auto"
   }
@@ -63,7 +78,7 @@ internal data class RecordingKey(
 )
 
 internal val BackStackInput.recordingKey: RecordingKey
-  get() = RecordingKey(scopes, owner.lifecycle, owner.isInDialogWindow)
+  get() = RecordingKey(scopes, owner.lifecycle, isInDialogWindow)
 
 /**
  * Chooses which of the [inputs] to record. The result has at most one input for each
@@ -96,5 +111,5 @@ internal fun inputsToRecord(inputs: List<BackStackInput>): List<BackStackInput> 
 
 private fun BackStackInput.Manual.suppresses(auto: BackStackInput.Auto): Boolean =
   scopes == auto.scopes &&
-    (!owner.isInDialogWindow || auto.owner.isInDialogWindow) &&
+    (!isInDialogWindow || auto.isInDialogWindow) &&
     (owner.lifecycle == auto.owner.lifecycle || viewTreeLifecycle == auto.owner.lifecycle)

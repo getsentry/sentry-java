@@ -9,8 +9,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Info about the owner of a `SentryNavEffect`, i.e., an Activity or Fragment whose content calls
+ * Info about the owner of a `SentryNavEffect`, i.e., the Activity or Fragment whose content calls
  * the effect.
+ *
+ * If the host app or a library provides another `LocalLifecycleOwner` to that content, as
+ * Navigation 2 does for each of its destinations, the owner is that `LifecycleOwner` instead.
+ *
+ * Several nav effects may have the same owner. Info that can differ between them must not be stored
+ * here.
  */
 internal class NavEffectOwner
 @VisibleForTesting
@@ -35,11 +41,6 @@ internal constructor(
    * Activity that hosts the Fragment.
    */
   val hostActivity: Activity?,
-  /**
-   * Whether the owner's content is in a window of its own, above the window of the [hostActivity],
-   * as a `DialogFragment`'s content is.
-   */
-  val isInDialogWindow: Boolean = false,
 ) {
 
   /**
@@ -56,6 +57,8 @@ internal constructor(
    *
    * @param lifecycleOwner The `LifecycleOwner` of the owner's content. For a Fragment, this is the
    *   `LifecycleOwner` of the Fragment's view.
+   * @param isInDialogWindow Whether the nav effect that the info is created for is in a dialog
+   *   window. Only used to derive the [name].
    */
   constructor(
     lifecycleOwner: LifecycleOwner,
@@ -65,7 +68,6 @@ internal constructor(
     name = ownerName(lifecycleOwner, hostActivity, isInDialogWindow),
     lifecycle = lifecycleOwner.lifecycle,
     hostActivity = hostActivity,
-    isInDialogWindow = isInDialogWindow,
   )
 }
 

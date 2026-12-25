@@ -159,14 +159,13 @@ class BackStackInputTest {
     viewTreeLifecycle: Lifecycle? = lifecycle,
     isInDialogWindow: Boolean = false,
     scopes: IScopes = this.scopes,
-  ) = BackStackInput.Manual(scopes, owner(lifecycle, isInDialogWindow), viewTreeLifecycle)
+  ) = BackStackInput.Manual(scopes, owner(lifecycle), isInDialogWindow, viewTreeLifecycle)
 
   private fun autoInput(
     lifecycle: Lifecycle = activityLifecycle,
     isInDialogWindow: Boolean = false,
     scopes: IScopes = this.scopes,
-  ) = BackStackInput.Auto(scopes, owner(lifecycle, isInDialogWindow))
+  ) = BackStackInput.Auto(scopes, owner(lifecycle), isInDialogWindow)
 
-  private fun owner(lifecycle: Lifecycle, isInDialogWindow: Boolean) =
-    NavEffectOwner("Owner", lifecycle, hostActivity = null, isInDialogWindow)
+  private fun owner(lifecycle: Lifecycle) = NavEffectOwner("Owner", lifecycle, hostActivity = null)
 }

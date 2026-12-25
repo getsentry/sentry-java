@@ -24,12 +24,11 @@ class NavEffectOwnerTest {
   private val viewLifecycleOwner = ViewLifecycleOwner()
 
   @Test
-  fun `an owner has the lifecycle of the LifecycleOwner it's created from, the host activity, and isInDialogWindow`() {
-    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInDialogWindow = true)
+  fun `an owner has the lifecycle of the LifecycleOwner it's created from, and the host activity`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity)
 
     assertThat(owner.lifecycle).isSameInstanceAs(viewLifecycleOwner.lifecycle)
     assertThat(owner.hostActivity).isSameInstanceAs(profileActivity)
-    assertThat(owner.isInDialogWindow).isTrue()
   }
 
   @Test

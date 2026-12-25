@@ -130,7 +130,7 @@ internal class NavEffectRouter(
     val input = connection.input
     val observer = CoordinatedBackStackObserver(input.scopes, pipeline)
     recordings[input.recordingKey] = Recording(observer, connection)
-    observer.attach(input.owner)
+    observer.attach(input.owner, input.isInDialogWindow)
     recordLatestSnapshot(connection, observer)
   }
 
