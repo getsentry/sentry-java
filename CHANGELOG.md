@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Timber: Skip redundant string formatting, stack trace printing, and allocations in `SentryTimberTree` for dropped and kept logs ([#6934](https://github.com/getsentry/sentry-java/pull/6934))
+
 ### Fixes
 
 - Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))

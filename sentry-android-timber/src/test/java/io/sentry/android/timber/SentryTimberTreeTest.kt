@@ -8,6 +8,7 @@ import io.sentry.SentryLogLevel
 import io.sentry.SentryOptions
 import io.sentry.logger.ILoggerApi
 import io.sentry.logger.SentryLogParameters
+import java.io.PrintWriter
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -425,5 +426,114 @@ class SentryTimberTreeTest {
         },
         eq("message"),
       )
+  }
+
+  @Test
+  fun `Tree does not leak tag from dropped log to subsequent call`() {
+    val sut = fixture.getSut(logsEnabled = false)
+    Timber.plant(sut)
+
+    Timber.tag("droppedTag").d("ignored debug message")
+    Timber.e("kept error message")
+
+    verify(fixture.scopes).captureEvent(check { assertNull(it.getTag("TimberTag")) })
+  }
+
+  @Test
+  fun `Tree does not leak tag from swallowed empty message to subsequent call`() {
+    val sut = fixture.getSut(logsEnabled = false)
+    Timber.plant(sut)
+
+    Timber.tag("emptyTag").e("")
+    Timber.e("kept error message")
+
+    verify(fixture.scopes).captureEvent(check { assertNull(it.getTag("TimberTag")) })
+  }
+
+  @Test
+  fun `Tree skips formatting and stack trace printing for dropped logs`() {
+    val sut = fixture.getSut(logsEnabled = false)
+    var toStringCalls = 0
+    val arg =
+      object {
+        override fun toString(): String {
+          toStringCalls++
+          return "arg"
+        }
+      }
+    var printStackTraceCalls = 0
+    val throwable =
+      object : RuntimeException("boom") {
+        override fun printStackTrace(s: PrintWriter) {
+          printStackTraceCalls++
+        }
+      }
+
+    sut.d(throwable, "ignored %s", arg)
+
+    assertEquals(0, toStringCalls)
+    assertEquals(0, printStackTraceCalls)
+    verify(fixture.scopes, never()).captureEvent(any())
+    verify(fixture.scopes, never()).addBreadcrumb(any<Breadcrumb>())
+  }
+
+  @Test
+  fun `Tree skips Timber printStackTrace on kept error logs`() {
+    val sut = fixture.getSut(logsEnabled = false)
+    var printStackTraceCalls = 0
+    val throwable =
+      object : RuntimeException("boom") {
+        override fun printStackTrace(s: PrintWriter) {
+          printStackTraceCalls++
+        }
+      }
+
+    sut.e(throwable, "failed %s", "req")
+
+    assertEquals(0, printStackTraceCalls)
+    verify(fixture.scopes).captureEvent(check { assertEquals("failed req", it.message?.formatted) })
+  }
+
+  @Test
+  fun `Tree formats arguments only once for breadcrumb-only logs`() {
+    val sut = fixture.getSut(logsEnabled = false)
+    var toStringCalls = 0
+    val arg =
+      object {
+        override fun toString(): String {
+          toStringCalls++
+          return "val"
+        }
+      }
+
+    sut.i("info %s", arg)
+
+    assertEquals(1, toStringCalls)
+    verify(fixture.scopes).addBreadcrumb(check<Breadcrumb> { assertEquals("info val", it.message) })
+  }
+
+  @Test
+  fun `Tree does not eagerly format arguments when only Sentry Logs are enabled for level`() {
+    val sut =
+      fixture.getSut(
+        minEventLevel = SentryLevel.FATAL,
+        minBreadcrumbLevel = SentryLevel.FATAL,
+        minLogsLevel = SentryLogLevel.INFO,
+        logsEnabled = true,
+      )
+    var toStringCalls = 0
+    val arg =
+      object {
+        override fun toString(): String {
+          toStringCalls++
+          return "val"
+        }
+      }
+
+    sut.i("info %s", arg)
+
+    assertEquals(0, toStringCalls)
+    verify(fixture.logs)
+      .log(eq(SentryLogLevel.INFO), any<SentryLogParameters>(), eq("info %s"), eq(arg))
   }
 }

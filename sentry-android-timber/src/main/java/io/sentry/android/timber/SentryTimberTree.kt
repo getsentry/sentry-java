@@ -22,6 +22,10 @@ public class SentryTimberTree(
 ) : Timber.Tree() {
   private val pendingTag = ThreadLocal<String?>()
 
+  private companion object {
+    private val EMPTY_ARGS = emptyArray<Any?>()
+  }
+
   private fun retrieveTag(): String? {
     val tag = pendingTag.get()
     if (tag != null) {
@@ -32,128 +36,118 @@ public class SentryTimberTree(
 
   /** Log a verbose message with optional format args. */
   override fun v(message: String?, vararg args: Any?) {
-    super.v(message, *args)
-    logWithSentry(Log.VERBOSE, null, message, *args)
+    logWithSentry(Log.VERBOSE, null, message, args)
   }
 
   /** Log a verbose exception and a message with optional format args. */
   override fun v(t: Throwable?, message: String?, vararg args: Any?) {
-    super.v(t, message, *args)
-    logWithSentry(Log.VERBOSE, t, message, *args)
+    logWithSentry(Log.VERBOSE, t, message, args)
   }
 
   /** Log a verbose exception. */
   override fun v(t: Throwable?) {
-    super.v(t)
-    logWithSentry(Log.VERBOSE, t, null)
+    logWithSentry(Log.VERBOSE, t, null, EMPTY_ARGS)
   }
 
   /** Log a debug message with optional format args. */
   override fun d(message: String?, vararg args: Any?) {
-    super.d(message, *args)
-    logWithSentry(Log.DEBUG, null, message, *args)
+    logWithSentry(Log.DEBUG, null, message, args)
   }
 
   /** Log a debug exception and a message with optional format args. */
   override fun d(t: Throwable?, message: String?, vararg args: Any?) {
-    super.d(t, message, *args)
-    logWithSentry(Log.DEBUG, t, message, *args)
+    logWithSentry(Log.DEBUG, t, message, args)
   }
 
   /** Log a debug exception. */
   override fun d(t: Throwable?) {
-    super.d(t)
-    logWithSentry(Log.DEBUG, t, null)
+    logWithSentry(Log.DEBUG, t, null, EMPTY_ARGS)
   }
 
   /** Log an info message with optional format args. */
   override fun i(message: String?, vararg args: Any?) {
-    super.i(message, *args)
-    logWithSentry(Log.INFO, null, message, *args)
+    logWithSentry(Log.INFO, null, message, args)
   }
 
   /** Log an info exception and a message with optional format args. */
   override fun i(t: Throwable?, message: String?, vararg args: Any?) {
-    super.i(t, message, *args)
-    logWithSentry(Log.INFO, t, message, *args)
+    logWithSentry(Log.INFO, t, message, args)
   }
 
   /** Log an info exception. */
   override fun i(t: Throwable?) {
-    super.i(t)
-    logWithSentry(Log.INFO, t, null)
+    logWithSentry(Log.INFO, t, null, EMPTY_ARGS)
   }
 
   /** Log a warning message with optional format args. */
   override fun w(message: String?, vararg args: Any?) {
-    super.w(message, *args)
-    logWithSentry(Log.WARN, null, message, *args)
+    logWithSentry(Log.WARN, null, message, args)
   }
 
   /** Log a warning exception and a message with optional format args. */
   override fun w(t: Throwable?, message: String?, vararg args: Any?) {
-    super.w(t, message, *args)
-    logWithSentry(Log.WARN, t, message, *args)
+    logWithSentry(Log.WARN, t, message, args)
   }
 
   /** Log a warning exception. */
   override fun w(t: Throwable?) {
-    super.w(t)
-    logWithSentry(Log.WARN, t, null)
+    logWithSentry(Log.WARN, t, null, EMPTY_ARGS)
   }
 
   /** Log an error message with optional format args. */
   override fun e(message: String?, vararg args: Any?) {
-    super.e(message, *args)
-    logWithSentry(Log.ERROR, null, message, *args)
+    logWithSentry(Log.ERROR, null, message, args)
   }
 
   /** Log an error exception and a message with optional format args. */
   override fun e(t: Throwable?, message: String?, vararg args: Any?) {
-    super.e(t, message, *args)
-    logWithSentry(Log.ERROR, t, message, *args)
+    logWithSentry(Log.ERROR, t, message, args)
   }
 
   /** Log an error exception. */
   override fun e(t: Throwable?) {
-    super.e(t)
-    logWithSentry(Log.ERROR, t, null)
+    logWithSentry(Log.ERROR, t, null, EMPTY_ARGS)
   }
 
   /** Log an assert message with optional format args. */
   override fun wtf(message: String?, vararg args: Any?) {
-    super.wtf(message, *args)
-    logWithSentry(Log.ASSERT, null, message, *args)
+    logWithSentry(Log.ASSERT, null, message, args)
   }
 
   /** Log an assert exception and a message with optional format args. */
   override fun wtf(t: Throwable?, message: String?, vararg args: Any?) {
-    super.wtf(t, message, *args)
-    logWithSentry(Log.ASSERT, t, message, *args)
+    logWithSentry(Log.ASSERT, t, message, args)
   }
 
   /** Log an assert exception. */
   override fun wtf(t: Throwable?) {
-    super.wtf(t)
-    logWithSentry(Log.ASSERT, t, null)
+    logWithSentry(Log.ASSERT, t, null, EMPTY_ARGS)
   }
 
   /** Log at `priority` a message with optional format args. */
   override fun log(priority: Int, message: String?, vararg args: Any?) {
-    super.log(priority, message, *args)
-    logWithSentry(priority, null, message, *args)
+    logWithSentry(priority, null, message, args)
   }
 
   /** Log at `priority` an exception and a message with optional format args. */
   override fun log(priority: Int, t: Throwable?, message: String?, vararg args: Any?) {
-    super.log(priority, t, message, *args)
-    logWithSentry(priority, t, message, *args)
+    logWithSentry(priority, t, message, args)
   }
 
   /** Log at `priority` an exception. */
   override fun log(priority: Int, t: Throwable?) {
-    super.log(priority, t)
-    logWithSentry(priority, t, null)
+    logWithSentry(priority, t, null, EMPTY_ARGS)
+  }
+
+  // Timber.Tree.prepareLog() always consumes its private ThreadLocal explicitTag and passes it
+  // here before doing String.format() or Throwable.printStackTrace(). Capturing the tag here and
+  // returning false lets us consume explicitTag without paying Timber's formatting/stack-trace
+  // cost.
+  override fun isLoggable(tag: String?, priority: Int): Boolean {
+    if (tag != null) {
+      pendingTag.set(tag)
+    }
+    return false
   }
 
   override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
@@ -164,29 +158,61 @@ public class SentryTimberTree(
     priority: Int,
     throwable: Throwable?,
     message: String?,
-    vararg args: Any?,
+    args: Array<out Any?>,
   ) {
+    // Always invoke super so Timber clears its ThreadLocal explicitTag even on dropped logs,
+    // preventing a tag from Timber.tag("x").d(...) from leaking to a subsequent logged call.
+    super.log(priority, null as Throwable?)
     val tag = retrieveTag()
+
+    val level = getSentryLevel(priority)
+    val logLevel = getSentryLogLevel(priority)
+    val shouldCaptureEvent = isLoggable(level, minEventLevel)
+    val shouldAddBreadcrumb = isLoggable(level, minBreadcrumbLevel)
+    val shouldAddLog = scopes.options.logs.isEnabled && isLoggable(logLevel, minLogLevel)
+
+    if (!shouldCaptureEvent && !shouldAddBreadcrumb && !shouldAddLog) {
+      return
+    }
 
     if (message.isNullOrEmpty() && throwable == null) {
       return // Swallow message if it's null and there's no throwable
     }
 
-    val level = getSentryLevel(priority)
-    val logLevel = getSentryLogLevel(priority)
-    val sentryMessage =
-      Message().apply {
-        this.message = message
-        if (!message.isNullOrEmpty() && args.isNotEmpty()) {
-          this.formatted = message.format(*args)
-        }
-        this.params = args.map { it.toString() }
-      }
+    val formatted =
+      if (shouldCaptureEvent || shouldAddBreadcrumb) formatSentryMessage(message, args) else null
 
-    captureEvent(level, tag, sentryMessage, throwable)
-    addBreadcrumb(level, sentryMessage, throwable)
-    addLog(logLevel, message, tag, throwable, *args)
+    if (shouldCaptureEvent) {
+      captureEvent(level, tag, buildSentryMessage(message, formatted, args), throwable)
+    }
+
+    if (shouldAddBreadcrumb) {
+      addBreadcrumb(level, message, formatted, throwable)
+    }
+
+    if (shouldAddLog) {
+      addLog(logLevel, message, tag, throwable, args)
+    }
   }
+
+  @Suppress("SpreadOperator")
+  private fun formatSentryMessage(message: String?, args: Array<out Any?>): String? =
+    if (!message.isNullOrEmpty() && args.isNotEmpty()) {
+      message.format(*args)
+    } else {
+      null
+    }
+
+  private fun buildSentryMessage(
+    message: String?,
+    formatted: String?,
+    args: Array<out Any?>,
+  ): Message =
+    Message().apply {
+      this.message = message
+      this.formatted = formatted
+      this.params = if (args.isNotEmpty()) args.map { it.toString() } else emptyList()
+    }
 
   /** do not log if it's lower than min. required level. */
   private fun isLoggable(level: SentryLevel, minLevel: SentryLevel): Boolean =
@@ -203,68 +229,62 @@ public class SentryTimberTree(
     msg: Message,
     throwable: Throwable?,
   ) {
-    if (isLoggable(sentryLevel, minEventLevel)) {
-      val sentryEvent =
-        SentryEvent().apply {
-          level = sentryLevel
-          throwable?.let { setThrowable(it) }
-          tag?.let { setTag("TimberTag", it) }
-          message = msg
-          logger = "Timber"
-        }
+    val sentryEvent =
+      SentryEvent().apply {
+        level = sentryLevel
+        throwable?.let { setThrowable(it) }
+        tag?.let { setTag("TimberTag", it) }
+        message = msg
+        logger = "Timber"
+      }
 
-      scopes.captureEvent(sentryEvent)
-    }
+    scopes.captureEvent(sentryEvent)
   }
 
   /** Adds a breadcrumb */
-  private fun addBreadcrumb(sentryLevel: SentryLevel, msg: Message, throwable: Throwable?) {
-    // checks the breadcrumb level
-    if (isLoggable(sentryLevel, minBreadcrumbLevel)) {
-      val throwableMsg = throwable?.message
-      val breadCrumb =
-        when {
-          msg.message != null ->
-            Breadcrumb().apply {
-              level = sentryLevel
-              category = "Timber"
-              message = msg.formatted ?: msg.message
-            }
-          throwableMsg != null -> Breadcrumb.error(throwableMsg).apply { category = "exception" }
-          else -> null
-        }
+  private fun addBreadcrumb(
+    sentryLevel: SentryLevel,
+    rawMessage: String?,
+    formattedMessage: String?,
+    throwable: Throwable?,
+  ) {
+    val throwableMsg = throwable?.message
+    val breadCrumb =
+      when {
+        rawMessage != null ->
+          Breadcrumb().apply {
+            level = sentryLevel
+            category = "Timber"
+            message = formattedMessage ?: rawMessage
+          }
+        throwableMsg != null -> Breadcrumb.error(throwableMsg).apply { category = "exception" }
+        else -> null
+      }
 
-      breadCrumb?.let { scopes.addBreadcrumb(it) }
-    }
+    breadCrumb?.let { scopes.addBreadcrumb(it) }
   }
 
   /** Send a Sentry Logs */
+  @Suppress("SpreadOperator")
   private fun addLog(
     sentryLogLevel: SentryLogLevel,
     msg: String?,
     tag: String?,
     throwable: Throwable?,
-    vararg args: Any?,
+    args: Array<out Any?>,
   ) {
-    if (!scopes.options.logs.isEnabled) {
-      return
+    val attributes = tag?.let {
+      SentryAttributes.of(SentryAttribute.stringAttribute("timber.tag", tag))
     }
+    val params = SentryLogParameters.create(attributes)
+    params.origin = "auto.log.timber"
 
-    // checks the log level
-    if (isLoggable(sentryLogLevel, minLogLevel)) {
-      val attributes = tag?.let {
-        SentryAttributes.of(SentryAttribute.stringAttribute("timber.tag", tag))
-      }
-      val params = SentryLogParameters.create(attributes)
-      params.origin = "auto.log.timber"
-
-      val throwableMsg = throwable?.message
-      when {
-        msg != null && throwableMsg != null ->
-          scopes.logger().log(sentryLogLevel, params, "$msg\n$throwableMsg", *args)
-        msg != null -> scopes.logger().log(sentryLogLevel, params, msg, *args)
-        throwableMsg != null -> scopes.logger().log(sentryLogLevel, params, throwableMsg, *args)
-      }
+    val throwableMsg = throwable?.message
+    when {
+      msg != null && throwableMsg != null ->
+        scopes.logger().log(sentryLogLevel, params, "$msg\n$throwableMsg", *args)
+      msg != null -> scopes.logger().log(sentryLogLevel, params, msg, *args)
+      throwableMsg != null -> scopes.logger().log(sentryLogLevel, params, throwableMsg, *args)
     }
   }
 
