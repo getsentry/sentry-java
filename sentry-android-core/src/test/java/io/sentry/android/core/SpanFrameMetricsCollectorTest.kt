@@ -466,4 +466,73 @@ class SpanFrameMetricsCollectorTest {
 
     assertEquals(567, a.diff(b))
   }
+
+  @Test
+  fun `frame buffer handles trim wrap-around and growth`() {
+    val sut = fixture.getSut()
+    val step = 30L
+    val dur = 25L
+
+    // Start span0 covering frames [0..49] and span1 covering frames [50..129]
+    val span0 = createFakeSpan(0, 50 * step)
+    val span1 = createFakeSpan(50 * step, 130 * step)
+    sut.onSpanStarted(span0)
+    sut.onSpanStarted(span1)
+
+    // Emit 50 slow frames (< initial capacity 64)
+    for (i in 0 until 50) {
+      val s = i * step
+      sut.onFrameMetricCollected(s, s + dur, dur, 9, true, false, 60.0f)
+    }
+
+    // Finish span0 -> trims frames before 50*step (head advances to 50)
+    sut.onSpanFinished(span0)
+    verify(span0).setData("frames.slow", 50)
+
+    // Emit 80 more slow frames -> wraps around capacity 64 and triggers grow() while wrapped
+    for (i in 50 until 130) {
+      val s = i * step
+      sut.onFrameMetricCollected(s, s + dur, dur, 9, true, false, 60.0f)
+    }
+
+    sut.onSpanFinished(span1)
+    verify(span1).setData("frames.slow", 80)
+  }
+
+  @Test
+  fun `frame buffer caps at 3600 slow frames and still accepts fast frames`() {
+    val sut = fixture.getSut()
+    val step = 30L
+    val dur = 25L
+
+    val span = createFakeSpan(0, 3620 * step)
+    sut.onSpanStarted(span)
+
+    for (i in 0 until 3610) {
+      val s = i * step
+      sut.onFrameMetricCollected(s, s + dur, dur, 9, true, false, 60.0f)
+    }
+    // Normal frames after cap should be ignored cleanly without error
+    sut.onFrameMetricCollected(3610 * step, 3610 * step + 8, 8, 0, false, false, 120.0f)
+
+    sut.onSpanFinished(span)
+    verify(span).setData("frames.slow", 3600)
+  }
+
+  @Test
+  fun `frame buffer handles out-of-order and duplicate frame end timestamps`() {
+    val sut = fixture.getSut()
+    val span = createFakeSpan(0, 500)
+    sut.onSpanStarted(span)
+
+    // Emit out-of-order slow frames plus a duplicate endNanos (225)
+    sut.onFrameMetricCollected(300, 325, 25, 9, true, false, 60.0f)
+    sut.onFrameMetricCollected(100, 125, 25, 9, true, false, 60.0f)
+    sut.onFrameMetricCollected(200, 225, 25, 9, true, false, 60.0f)
+    sut.onFrameMetricCollected(205, 225, 20, 4, true, false, 60.0f) // duplicate endNanos -> ignored
+    sut.onFrameMetricCollected(400, 425, 25, 9, true, false, 60.0f)
+
+    sut.onSpanFinished(span)
+    verify(span).setData("frames.slow", 4)
+  }
 }
