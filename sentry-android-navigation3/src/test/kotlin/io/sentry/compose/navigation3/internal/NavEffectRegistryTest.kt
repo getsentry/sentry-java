@@ -29,7 +29,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class NavEffectFilterTest {
+class NavEffectRegistryTest {
 
   private class Entry(val name: String)
 
@@ -37,15 +37,15 @@ class NavEffectFilterTest {
   private val detail = Entry("Detail")
   private val settings = Entry("Settings")
 
-  // region choosing a candidate
+  // region keeping one nav effect
 
   @Test
-  fun `records each snapshot of an owner's only candidate`() {
+  fun `records each snapshot of an owner's only nav effect`() {
     val fixture = Fixture.create()
-    val connection = fixture.filter.connect(fixture.manualCandidate())
+    val effect = fixture.registerManual()
 
-    connection.onBackStackChanged(snapshot(home))
-    connection.onBackStackChanged(snapshot(home, detail))
+    effect.onBackStackChanged(snapshot(home))
+    effect.onBackStackChanged(snapshot(home, detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
     assertThat(fixture.transactions.map { it.name }).containsExactly("/Home", "/Detail").inOrder()
@@ -53,10 +53,10 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `records nothing from a candidate that is passed over`() {
+  fun `records nothing from a nav effect that is ignored`() {
     val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.registerManual()
+    val auto = fixture.registerAuto()
     manual.onBackStackChanged(snapshot(home))
 
     auto.onBackStackChanged(snapshot(home))
@@ -68,10 +68,10 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `records nothing from a candidate once a newer one of the same kind records`() {
+  fun `records nothing from a nav effect once a newer one of the same kind records`() {
     val fixture = Fixture.create()
-    val older = fixture.filter.connect(fixture.manualCandidate())
-    val newer = fixture.filter.connect(fixture.manualCandidate())
+    val older = fixture.registerManual()
+    val newer = fixture.registerManual()
     newer.onBackStackChanged(snapshot(settings))
 
     older.onBackStackChanged(snapshot(home))
@@ -83,19 +83,12 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `records candidates with different scopes independently`() {
+  fun `records nav effects with different scopes independently`() {
     val fixture = Fixture.create()
     val otherFixture = Fixture.create()
     val lifecycle = fixture.lifecycle()
-    val manual = fixture.filter.connect(fixture.manualCandidate(lifecycle))
-    val auto =
-      fixture.filter.connect(
-        NavEffectCandidate.Auto(
-          otherFixture.scopes,
-          fixture.owner("HomeActivity", lifecycle),
-          isInDialogWindow = false,
-        ),
-      )
+    val manual = fixture.registerManual(lifecycle)
+    val auto = fixture.registerAuto(lifecycle, scopes = otherFixture.scopes)
 
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(detail))
@@ -105,12 +98,25 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `disposing an owner's only connection ends its record`() {
+  fun `records nav effects of different owners independently`() {
     val fixture = Fixture.create()
-    val connection = fixture.filter.connect(fixture.manualCandidate())
-    connection.onBackStackChanged(snapshot(home))
+    val manual = fixture.registerManual(fixture.lifecycle())
+    val auto = fixture.registerAuto(fixture.lifecycle())
 
-    connection.dispose()
+    manual.onBackStackChanged(snapshot(home))
+    auto.onBackStackChanged(snapshot(detail))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.registryLog).isEmpty()
+  }
+
+  @Test
+  fun `unregistering an owner's only nav effect ends its record`() {
+    val fixture = Fixture.create()
+    val effect = fixture.registerManual()
+    effect.onBackStackChanged(snapshot(home))
+
+    effect.unregister()
 
     assertThat(fixture.transactions.single().isFinished).isTrue()
     assertThat(fixture.scope.transaction).isNull()
@@ -119,14 +125,30 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `disposing the connection of a candidate that is passed over leaves the record alone`() {
+  fun `an owner whose nav effects were all unregistered starts a new record with its next one`() {
     val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val first = fixture.registerManual()
+    first.onBackStackChanged(snapshot(home))
+    first.unregister()
+
+    val next = fixture.registerManual()
+    next.onBackStackChanged(snapshot(home))
+
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Home")
+    assertThat(fixture.transactions.map { it.isFinished }).containsExactly(true, false).inOrder()
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+  }
+
+  @Test
+  fun `unregistering a nav effect that is ignored leaves the record alone`() {
+    val fixture = Fixture.create()
+    val manual = fixture.registerManual()
+    val auto = fixture.registerAuto()
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
 
-    auto.dispose()
+    auto.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.single())
@@ -134,14 +156,14 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `disposing the connection of a candidate that a newer one took over from leaves the record alone`() {
+  fun `unregistering a nav effect that a newer one took over from leaves the record alone`() {
     val fixture = Fixture.create()
-    val older = fixture.filter.connect(fixture.manualCandidate())
+    val older = fixture.registerManual()
     older.onBackStackChanged(snapshot(home))
-    val newer = fixture.filter.connect(fixture.manualCandidate())
+    val newer = fixture.registerManual()
     newer.onBackStackChanged(snapshot(detail))
 
-    older.dispose()
+    older.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.last())
@@ -150,28 +172,28 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `disposing a connection again leaves the record of the candidate that took over alone`() {
+  fun `unregistering a nav effect again leaves the record of the nav effect that took over alone`() {
     val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.registerManual()
+    val auto = fixture.registerAuto()
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
-    manual.dispose()
+    manual.unregister()
 
-    manual.dispose()
+    manual.unregister()
 
     assertThat(fixture.scope.screen).isEqualTo("/Home")
     assertThat(fixture.transactions.single().isFinished).isFalse()
   }
 
   @Test
-  fun `a snapshot from a disposed connection isn't recorded`() {
+  fun `a snapshot from an unregistered nav effect isn't recorded`() {
     val fixture = Fixture.create()
-    val connection = fixture.filter.connect(fixture.manualCandidate())
-    connection.onBackStackChanged(snapshot(home))
-    connection.dispose()
+    val effect = fixture.registerManual()
+    effect.onBackStackChanged(snapshot(home))
+    effect.unregister()
 
-    connection.onBackStackChanged(snapshot(home, detail))
+    effect.onBackStackChanged(snapshot(home, detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
     assertThat(fixture.scope.screen).isNull()
@@ -182,12 +204,12 @@ class NavEffectFilterTest {
   // region handovers
 
   @Test
-  fun `a newer candidate takes over from an older one of the same kind and records its screen`() {
+  fun `a newer nav effect takes over from an older one of the same kind and records its screen`() {
     val fixture = Fixture.create()
-    val older = fixture.filter.connect(fixture.manualCandidate())
+    val older = fixture.registerManual()
     older.onBackStackChanged(snapshot(home))
 
-    val newer = fixture.filter.connect(fixture.manualCandidate())
+    val newer = fixture.registerManual()
     newer.onBackStackChanged(snapshot(detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
@@ -198,12 +220,12 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a manual candidate that connects after an auto candidate takes over without recording the screen again`() {
+  fun `a manual nav effect that registers after an auto nav effect takes over without recording the screen again`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val manual = fixture.registerManual()
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -214,11 +236,11 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a manual candidate that took over names the next screen with its own mapper`() {
+  fun `a manual nav effect that took over names the next screen with its own mapper`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
-    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val manual = fixture.registerManual()
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
 
     auto.onBackStackChanged(snapshot(home, detail))
@@ -231,12 +253,12 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `the record stays as it was until a candidate that took over reports its first snapshot`() {
+  fun `the record stays as it was until a nav effect that took over reports its first snapshot`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
 
-    fixture.filter.connect(fixture.manualCandidate())
+    fixture.registerManual()
     auto.onBackStackChanged(snapshot(home, detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
@@ -245,14 +267,14 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `an auto candidate takes over from a disposed manual candidate without recording the same screen again`() {
+  fun `an auto nav effect takes over from an unregistered manual nav effect without recording the same screen again`() {
     val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.registerManual()
+    val auto = fixture.registerAuto()
     manual.onBackStackChanged(snapshot(home, namePrefix = "Custom"))
     auto.onBackStackChanged(snapshot(home))
 
-    manual.dispose()
+    manual.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/CustomHome")
     assertThat(fixture.scope.screen).isEqualTo("/CustomHome")
@@ -261,15 +283,15 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a candidate that takes over records its own latest screen if it shows another one`() {
+  fun `a nav effect that takes over records its own latest screen if it shows another one`() {
     val fixture = Fixture.create()
-    val waiting = fixture.filter.connect(fixture.autoCandidate())
-    val newest = fixture.filter.connect(fixture.autoCandidate())
+    val waiting = fixture.registerAuto()
+    val newest = fixture.registerAuto()
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(settings))
     waiting.onBackStackChanged(snapshot(settings, detail))
 
-    newest.dispose()
+    newest.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
     assertThat(fixture.breadcrumbs.last().data["from"]).isEqualTo("/Home")
@@ -279,14 +301,14 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a candidate with an empty back stack clears the record when it takes over`() {
+  fun `a nav effect with an empty back stack clears the record when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.filter.connect(fixture.autoCandidate())
-    val newest = fixture.filter.connect(fixture.autoCandidate())
+    val waiting = fixture.registerAuto()
+    val newest = fixture.registerAuto()
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot())
 
-    newest.dispose()
+    newest.unregister()
 
     assertThat(fixture.scope.screen).isNull()
     assertThat(fixture.scope.transaction).isNull()
@@ -294,16 +316,16 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `the options of a candidate that takes over apply to the current screen`() {
+  fun `the options of a nav effect that takes over apply to the current screen`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
     val options = SentryNavOptions {
       captureBackStack = false
       enableNavigationTransactions = false
     }
 
-    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val manual = fixture.registerManual()
     manual.onBackStackChanged(snapshot(home, options = options))
 
     assertThat(fixture.transactions.single().isFinished).isTrue()
@@ -312,16 +334,16 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a waiting manual candidate takes over before a waiting auto candidate that connected later`() {
+  fun `a waiting manual nav effect takes over before a waiting auto nav effect that registered later`() {
     val fixture = Fixture.create()
-    val waitingManual = fixture.filter.connect(fixture.manualCandidate())
-    val waitingAuto = fixture.filter.connect(fixture.autoCandidate())
-    val newestManual = fixture.filter.connect(fixture.manualCandidate())
+    val waitingManual = fixture.registerManual()
+    val waitingAuto = fixture.registerAuto()
+    val newestManual = fixture.registerManual()
     newestManual.onBackStackChanged(snapshot(home))
     waitingAuto.onBackStackChanged(snapshot(detail))
     waitingManual.onBackStackChanged(snapshot(settings))
 
-    newestManual.dispose()
+    newestManual.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Settings").inOrder()
   }
@@ -329,12 +351,12 @@ class NavEffectFilterTest {
   @Test
   fun `the nav state pipeline sees one nav effect for an owner throughout its handovers`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
 
-    val manual = fixture.filter.connect(fixture.manualCandidate())
+    val manual = fixture.registerManual()
     manual.onBackStackChanged(snapshot(home))
-    manual.dispose()
+    manual.unregister()
 
     val registrationLines = fixture.pipelineLog.filter { "registered" in it }
     assertThat(registrationLines).hasSize(1)
@@ -345,18 +367,18 @@ class NavEffectFilterTest {
 
   // endregion
 
-  // region candidates of one Activity that record separately
+  // region nav effects of one Activity that record separately
 
   @Test
-  fun `a manual candidate in a Dialog and the one beneath it each keep their own record`() {
+  fun `a manual nav effect in a Dialog and the one beneath it each keep their own record`() {
     val fixture = Fixture.create()
-    val beneath = fixture.filter.connect(fixture.manualCandidate())
+    val beneath = fixture.registerManual()
     beneath.onBackStackChanged(snapshot(home))
-    val inDialog = fixture.filter.connect(fixture.manualCandidate(isInDialogWindow = true))
+    val inDialog = fixture.registerManual(isInDialogWindow = true)
     inDialog.onBackStackChanged(snapshot(detail))
     val screenWhileDialogIsShown = fixture.scope.screen
 
-    inDialog.dispose()
+    inDialog.unregister()
 
     assertThat(screenWhileDialogIsShown).isEqualTo("/Detail")
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
@@ -365,33 +387,33 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `a manual candidate with an owner inside the Activity ends the record of the Activity's auto candidate`() {
+  fun `an auto nav effect in a Dialog and the manual one beneath it each keep their own record`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
-    auto.onBackStackChanged(snapshot(home))
+    val beneath = fixture.registerManual()
+    beneath.onBackStackChanged(snapshot(home))
+    val inDialog = fixture.registerAuto(isInDialogWindow = true)
+    inDialog.onBackStackChanged(snapshot(detail))
+    val screenWhileDialogIsShown = fixture.scope.screen
 
-    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
-    val screenBeforeFirstSnapshot = fixture.scope.screen
-    manual.onBackStackChanged(snapshot(detail))
+    inDialog.unregister()
 
-    assertThat(screenBeforeFirstSnapshot).isNull()
-    assertThat(fixture.transactions.first().isFinished).isTrue()
-    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+    assertThat(screenWhileDialogIsShown).isEqualTo("/Detail")
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.first())
   }
 
   @Test
-  fun `the Activity's auto candidate records its latest screen once a manual one inside the Activity is disposed`() {
+  fun `an auto nav effect is ignored beside a manual one in the same Dialog`() {
     val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.registerManual(isInDialogWindow = true)
+    val auto = fixture.registerAuto(isInDialogWindow = true)
+
     manual.onBackStackChanged(snapshot(home))
-    auto.onBackStackChanged(snapshot(home))
-    auto.onBackStackChanged(snapshot(home, detail))
+    auto.onBackStackChanged(snapshot(detail))
 
-    manual.dispose()
-
-    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
-    assertThat(fixture.scope.screen).isEqualTo("/Detail")
+    assertThat(fixture.recordedScreens()).containsExactly("/Home")
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
   }
 
   // endregion
@@ -399,49 +421,33 @@ class NavEffectFilterTest {
   // region destroyed owners
 
   @Test
-  fun `a candidate of a destroyed owner records nothing when it takes over`() {
+  fun `a nav effect of a destroyed owner records nothing when it takes over`() {
     val fixture = Fixture.create()
-    val waiting = fixture.filter.connect(fixture.autoCandidate())
-    val newest = fixture.filter.connect(fixture.autoCandidate())
+    val waiting = fixture.registerAuto()
+    val newest = fixture.registerAuto()
     newest.onBackStackChanged(snapshot(home))
     waiting.onBackStackChanged(snapshot(detail))
     fixture.activityLifecycle.currentState = DESTROYED
 
-    newest.dispose()
+    newest.unregister()
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home")
     assertThat(fixture.scope.screen).isNull()
   }
 
   @Test
-  fun `a destroyed Activity's auto candidate records nothing once a manual one inside the Activity is disposed`() {
+  fun `unregistering a destroyed owner's nav effects leaves the next owner's record alone`() {
     val fixture = Fixture.create()
-    val auto = fixture.filter.connect(fixture.autoCandidate())
-    val manual = fixture.filter.connect(fixture.nav2DestinationCandidate())
-    manual.onBackStackChanged(snapshot(home))
-    auto.onBackStackChanged(snapshot(home))
-    fixture.destinationLifecycle.currentState = DESTROYED
-    fixture.activityLifecycle.currentState = DESTROYED
-
-    manual.dispose()
-
-    assertThat(fixture.recordedScreens()).containsExactly("/Home")
-    assertThat(fixture.scope.screen).isNull()
-  }
-
-  @Test
-  fun `disposing a destroyed owner's connections leaves the next owner's record alone`() {
-    val fixture = Fixture.create()
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val manual = fixture.registerManual()
+    val auto = fixture.registerAuto()
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(home))
     fixture.activityLifecycle.currentState = DESTROYED
-    val recreated = fixture.filter.connect(fixture.manualCandidate(fixture.lifecycle()))
+    val recreated = fixture.registerManual(fixture.lifecycle())
     recreated.onBackStackChanged(snapshot(detail))
 
-    manual.dispose()
-    auto.dispose()
+    manual.unregister()
+    auto.unregister()
 
     assertThat(fixture.scope.screen).isEqualTo("/Detail")
     assertThat(fixture.scope.transaction?.name).isEqualTo("/Detail")
@@ -453,37 +459,37 @@ class NavEffectFilterTest {
   // region decision log
 
   @Test
-  fun `logs nothing about an owner's only candidate`() {
+  fun `logs nothing about an owner's only nav effect`() {
     val fixture = Fixture.create()
-    val connection = fixture.filter.connect(fixture.manualCandidate())
+    val effect = fixture.registerManual()
 
-    connection.onBackStackChanged(snapshot(home))
-    connection.dispose()
+    effect.onBackStackChanged(snapshot(home))
+    effect.unregister()
 
-    assertThat(fixture.filterLog).isEmpty()
+    assertThat(fixture.registryLog).isEmpty()
   }
 
   @Test
-  fun `logs a candidate that is passed over once, when it connects`() {
+  fun `logs a nav effect that is ignored once, when it registers`() {
     val fixture = Fixture.create()
-    fixture.filter.connect(fixture.manualCandidate())
+    fixture.registerManual()
 
-    val auto = fixture.filter.connect(fixture.autoCandidate())
+    val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
-    auto.dispose()
+    auto.unregister()
 
-    assertThat(fixture.filterLog).containsExactly("HomeActivity: ignoring auto nav effect")
+    assertThat(fixture.registryLog).containsExactly("HomeActivity: ignoring auto nav effect")
   }
 
   @Test
-  fun `logs each handover with the kinds of both candidates`() {
+  fun `logs each handover with the kinds of both nav effects`() {
     val fixture = Fixture.create()
-    fixture.filter.connect(fixture.autoCandidate())
+    fixture.registerAuto()
 
-    val manual = fixture.filter.connect(fixture.manualCandidate())
-    manual.dispose()
+    val manual = fixture.registerManual()
+    manual.unregister()
 
-    assertThat(fixture.filterLog)
+    assertThat(fixture.registryLog)
       .containsExactly(
         "HomeActivity: switching from auto nav effect to manual nav effect",
         "HomeActivity: switching from manual nav effect to auto nav effect",
@@ -524,19 +530,18 @@ class NavEffectFilterTest {
     val transactions = mutableListOf<SentryTracer>()
 
     val pipelineLog = mutableListOf<String>()
-    val filterLog = mutableListOf<String>()
+    val registryLog = mutableListOf<String>()
 
-    val filter =
-      NavEffectFilter(
+    val registry =
+      NavEffectRegistry(
         pipeline = NavStatePipeline(decisionLog = { pipelineLog += it() }),
-        decisionLog = { filterLog += it() },
+        decisionLog = { registryLog += it() },
       )
 
     /** Keeps the owners of the lifecycles alive, because `LifecycleRegistry` holds them weakly. */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
     val activityLifecycle = lifecycle()
-    val destinationLifecycle = lifecycle()
 
     init {
       whenever(scopes.options).thenReturn(options)
@@ -567,34 +572,35 @@ class NavEffectFilterTest {
     /** The screens for which a breadcrumb was recorded. */
     fun recordedScreens(): List<Any?> = breadcrumbs.map { it.data["to"] }
 
-    fun manualCandidate(
+    fun registerManual(
       lifecycle: Lifecycle = activityLifecycle,
       isInDialogWindow: Boolean = false,
-    ): NavEffectCandidate =
-      NavEffectCandidate.Manual(
-        scopes,
-        owner("HomeActivity", lifecycle),
-        isInDialogWindow,
-        viewTreeLifecycle = lifecycle,
-      )
+    ) = Registered(NavEffectKind.MANUAL, scopes, lifecycle, isInDialogWindow)
 
-    /**
-     * The candidate for a `SentryNavEffect` in a Navigation 2 destination hosted by the Activity.
-     */
-    fun nav2DestinationCandidate(): NavEffectCandidate =
-      NavEffectCandidate.Manual(
-        scopes,
-        owner("Destination", destinationLifecycle),
-        isInDialogWindow = false,
-        viewTreeLifecycle = activityLifecycle,
-      )
+    fun registerAuto(
+      lifecycle: Lifecycle = activityLifecycle,
+      scopes: IScopes = this.scopes,
+      isInDialogWindow: Boolean = false,
+    ) = Registered(NavEffectKind.AUTO, scopes, lifecycle, isInDialogWindow)
 
-    fun autoCandidate(): NavEffectCandidate =
-      NavEffectCandidate.Auto(
-        scopes,
-        owner("HomeActivity", activityLifecycle),
-        isInDialogWindow = false,
-      )
+    /** A nav effect registered with the [registry]. */
+    inner class Registered(
+      kind: NavEffectKind,
+      scopes: IScopes,
+      lifecycle: Lifecycle,
+      isInDialogWindow: Boolean,
+    ) {
+      private val id = NavEffectId(kind)
+
+      init {
+        registry.register(id, scopes, owner("HomeActivity", lifecycle), isInDialogWindow)
+      }
+
+      fun onBackStackChanged(snapshot: BackStackSnapshot<*>) =
+        registry.onBackStackChanged(id, snapshot)
+
+      fun unregister() = registry.unregister(id)
+    }
 
     fun owner(name: String, lifecycle: Lifecycle) =
       NavEffectOwner(name, lifecycle, hostActivity = null)

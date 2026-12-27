@@ -45,7 +45,7 @@ class SentryNavEffectTest {
   private val breadcrumbs = mutableListOf<Breadcrumb>()
 
   // The outermost rule, so that the SDK is closed after the composition is disposed, which removes
-  // this test's nav effects from the process-wide filter.
+  // this test's nav effects from the process-wide registry.
   @get:Rule(order = 0)
   val sdkRule =
     object : ExternalResource() {
@@ -121,7 +121,7 @@ class SentryNavEffectTest {
   }
 
   @Test
-  fun `SentryNavEffects with different LocalLifecycleOwners each record their navigation`() {
+  fun `only the newest of an Activity's SentryNavEffects records, even if their LocalLifecycleOwners differ`() {
     val destination = TestOwner()
     val olderBackStack = mutableStateListOf("Home")
     composeRule.setContent {
@@ -135,7 +135,7 @@ class SentryNavEffectTest {
     composeRule.runOnIdle { olderBackStack += "Profile" }
     composeRule.waitForIdle()
 
-    assertThat(navigationDestinations()).containsExactly("/Home", "/Picker", "/Profile").inOrder()
+    assertThat(navigationDestinations()).containsExactly("/Home", "/Picker").inOrder()
   }
 
   private val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }

@@ -251,8 +251,8 @@ internal class NavEventSource(
      *
      * - Otherwise, the value will be `true` if the host Activity's lifecycle state is no longer
      *   `RESUMED` when [effect] pauses. If [effect]'s lifecycle is nested in the Activity's, e.g.,
-     *   if [effect] is in a Nav2 destination, this is true before the Activity's pause callback has
-     *   been called.
+     *   because the host app has set a `LifecycleOwner` of its own on a View in the Activity, this
+     *   is true before the Activity's pause callback has been called.
      *
      * - If the host Activity isn't a `LifecycleOwner`, or is no longer referenced, the value will
      *   be `false`.

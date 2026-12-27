@@ -1,4 +1,4 @@
-# A Navigation 2 destination calls SentryNavEffect before its auto-instrumented NavDisplay, navigates, stops calling it, and navigates again. The manual nav effect belongs to the destination and the auto one to the Activity, so the Activity's nav effect is published in place of the destination's.
+# A Navigation 2 destination calls SentryNavEffect before its auto-instrumented NavDisplay, navigates, stops calling it, and navigates again. Both nav effects belong to the Activity that hosts the destination, so the auto one takes over from the manual one.
 # Device check: recorded in nav-state-publishing-device-checks.tsv.
 # Same below API 29 and on API 29+.
 
@@ -7,23 +7,20 @@
 ▶ Android resumes HomeActivity
 ▶ Android creates ShopDestination
 ▶ ShopDestination's content composes with nav effects (manual, auto), showing Shop
-    saw ShopDestination#1 effect registered (owner CREATED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
-    saw ShopDestination#1 effect updating its back stack; selected: none (no eligible nav effect in HomeActivity#1)
-    saw HomeActivity: ignoring auto nav effect
-▶ Android starts ShopDestination
-    saw ShopDestination#1 effect started; selected: none (no eligible nav effect in HomeActivity#1)
-▶ Android resumes ShopDestination
-    saw ShopDestination#1 effect resumed; selected: ShopDestination#1 effect in HomeActivity#1
-      publishing ShopDestination#1 effect
-  => new published state: ShopDestination#1 effect
-▶ The back stack of ShopDestination's nav effects (manual, auto) navigates to Cart
-    saw ShopDestination#1 effect updating its back stack; selected: ShopDestination#1 effect in HomeActivity#1
-▶ Nav effects (manual) leave ShopDestination's content
-    saw ShopDestination#1 effect unregistered; selected: none (no eligible nav effect in HomeActivity#1)
-      unpublishing ShopDestination#1 effect
     saw HomeActivity#1 effect registered (owner RESUMED, in HomeActivity#1); selected: none (no eligible nav effect in HomeActivity#1)
     saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
       publishing HomeActivity#1 effect
+    saw HomeActivity: ignoring auto nav effect
+    saw HomeActivity#1 effect created; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect started; selected: HomeActivity#1 effect
+    saw HomeActivity#1 effect resumed; selected: HomeActivity#1 effect
   => new published state: HomeActivity#1 effect
+▶ Android starts ShopDestination
+▶ Android resumes ShopDestination
+▶ The back stack of ShopDestination's nav effects (manual, auto) navigates to Cart
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
+▶ Nav effects (manual) leave ShopDestination's content
+    saw HomeActivity: switching from manual nav effect to auto nav effect
+    saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect
 ▶ The back stack of ShopDestination's nav effects (auto) navigates to Checkout
     saw HomeActivity#1 effect updating its back stack; selected: HomeActivity#1 effect

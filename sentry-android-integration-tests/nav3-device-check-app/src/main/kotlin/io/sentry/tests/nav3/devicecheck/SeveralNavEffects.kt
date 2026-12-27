@@ -22,10 +22,12 @@ import io.sentry.compose.navigation3.internal.sagp.SentryNavAutoInstrumentation
  * Up to two auto-instrumented `NavDisplay`s, each with its own back stack, and a `SentryNavEffect`
  * for the first one's back stack. Starts with [initial], and has a [ControlButton] for each way to
  * change that, and one that shows another auto-instrumented `NavDisplay` in a Compose `Dialog`.
+ *
+ * The entries of the first back stack are named after [firstName].
  */
 @Composable
-internal fun SeveralNavEffects(initial: NavEffects) {
-  val firstBackStack = remember { mutableStateListOf("First 1") }
+internal fun SeveralNavEffects(initial: NavEffects, firstName: String = "First") {
+  val firstBackStack = remember { mutableStateListOf("$firstName 1") }
   val secondBackStack = remember { mutableStateListOf("Second 1") }
   var callsSentryNavEffect by remember { mutableStateOf(initial.callsSentryNavEffect) }
   var showsFirst by remember { mutableStateOf(true) }
@@ -33,7 +35,7 @@ internal fun SeveralNavEffects(initial: NavEffects) {
   var showsDialog by remember { mutableStateOf(false) }
 
   Column {
-    ControlButton("Navigate first") { firstBackStack.add("First ${firstBackStack.size + 1}") }
+    ControlButton("Navigate first") { firstBackStack.add("$firstName ${firstBackStack.size + 1}") }
     ControlButton("Navigate second") { secondBackStack.add("Second ${secondBackStack.size + 1}") }
     ControlButton("Toggle SentryNavEffect") { callsSentryNavEffect = !callsSentryNavEffect }
     ControlButton("Show second") { showsSecond = true }

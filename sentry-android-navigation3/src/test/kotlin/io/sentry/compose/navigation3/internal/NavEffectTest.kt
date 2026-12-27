@@ -141,7 +141,7 @@ class NavEffectTest {
       }
     val scope = Scope(options)
     val scopes = mock<IScopes>()
-    val filter = NavEffectFilter(NavStatePipeline())
+    val registry = NavEffectRegistry(NavStatePipeline())
     val breadcrumbs = mutableListOf<Breadcrumb>()
     val transactions = mutableListOf<SentryTracer>()
 
@@ -181,7 +181,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
 
@@ -205,7 +205,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -233,7 +233,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -261,7 +261,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -295,7 +295,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -329,7 +329,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions { maxCapturedBackStackEntries = 0 },
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -353,7 +353,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -390,7 +390,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
 
       val currentTop = backStack.last()
@@ -419,7 +419,7 @@ class NavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialName,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -477,7 +477,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -513,7 +513,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -542,7 +542,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -569,7 +569,7 @@ class NavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -594,7 +594,7 @@ class NavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -623,7 +623,7 @@ class NavEffectTest {
         backStackEntryMapper = mapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -646,7 +646,7 @@ class NavEffectTest {
         backStackEntryMapper = BackStackEntryMapper.SerialNameAndProperties,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -682,7 +682,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -720,7 +720,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -753,7 +753,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -796,7 +796,7 @@ class NavEffectTest {
         backStackEntryMapper = entryMapper.value,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -834,7 +834,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = options.value,
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -865,7 +865,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = options.value,
         scopes = fixture.scopes,
-        filter = fixture.filter,
+        registry = fixture.registry,
       )
     }
     composeRule.waitForIdle()
@@ -897,7 +897,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = fixture.filter,
+          registry = fixture.registry,
         )
       }
     }
@@ -929,7 +929,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -952,7 +952,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -975,7 +975,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -997,7 +997,7 @@ class NavEffectTest {
         backStackEntryMapper = defaultEntryMapper,
         options = SentryNavOptions(),
         scopes = fixture.scopes,
-        filter = NavEffectFilter(pipeline),
+        registry = NavEffectRegistry(pipeline),
       )
     }
     composeRule.waitForIdle()
@@ -1019,7 +1019,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -1031,19 +1031,18 @@ class NavEffectTest {
   }
 
   @Test
-  fun `an effect registers with the lifecycle of its LocalLifecycleOwner`() {
+  fun `an effect registers with the lifecycle of its View tree's owner, not of its LocalLifecycleOwner`() {
     val fixture = Fixture()
     val pipeline = mock<NavStatePipeline>()
-    val fragmentViewLifecycleOwner = NavTestLifecycle()
 
     composeRule.setContent {
-      CompositionLocalProvider(LocalLifecycleOwner provides fragmentViewLifecycleOwner) {
+      CompositionLocalProvider(LocalLifecycleOwner provides NavTestLifecycle()) {
         TestNavEffect(
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -1051,7 +1050,7 @@ class NavEffectTest {
 
     val owner = argumentCaptor<NavEffectOwner>()
     verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.lifecycle).isSameInstanceAs(fragmentViewLifecycleOwner.lifecycle)
+    assertThat(owner.firstValue.lifecycle).isSameInstanceAs(composeRule.activity.lifecycle)
   }
 
   /**
@@ -1061,7 +1060,7 @@ class NavEffectTest {
    * same lifecycle.
    */
   @Test
-  fun `an effect in an unknown activity registers under the class name of its LocalLifecycleOwner`() {
+  fun `an effect without a View tree owner registers with its LocalLifecycleOwner`() {
     val fixture = Fixture()
     val pipeline = mock<NavStatePipeline>()
 
@@ -1072,7 +1071,7 @@ class NavEffectTest {
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
+          registry = NavEffectRegistry(pipeline),
         )
       }
     }
@@ -1095,7 +1094,7 @@ class NavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          filter = fixture.filter,
+          registry = fixture.registry,
         )
       }
     }
@@ -1124,7 +1123,7 @@ class NavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          filter = fixture.filter,
+          registry = fixture.registry,
         )
       }
     }
@@ -1152,7 +1151,7 @@ class NavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(ownerA) {
-        TestNavEffect(backStackA, mapper, options, fixture.scopes, fixture.filter)
+        TestNavEffect(backStackA, mapper, options, fixture.scopes, fixture.registry)
       }
       if (showB.value) {
         WithoutHostActivity(ownerB) {
@@ -1161,7 +1160,7 @@ class NavEffectTest {
             mapper,
             options,
             fixture.scopes,
-            fixture.filter,
+            fixture.registry,
           )
         }
       }
@@ -1217,7 +1216,7 @@ class NavEffectTest {
           mapper,
           options,
           fixture.scopes,
-          fixture.filter,
+          fixture.registry,
         )
       }
       if (showTranslucent.value) {
@@ -1227,7 +1226,7 @@ class NavEffectTest {
             mapper,
             options,
             fixture.scopes,
-            fixture.filter,
+            fixture.registry,
           )
         }
       }
@@ -1269,11 +1268,11 @@ class NavEffectTest {
     val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
     composeRule.setContent {
       WithoutHostActivity(owner) {
-        TestNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.filter)
+        TestNavEffect(listOf("Home"), mapper, options, fixture.scopes, fixture.registry)
       }
       if (showCovering.value) {
         WithoutHostActivity(coveringOwner) {
-          TestNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.filter)
+          TestNavEffect(listOf("Picker"), mapper, options, fixture.scopes, fixture.registry)
         }
       }
     }
@@ -1312,7 +1311,7 @@ class NavEffectTest {
           backStackEntryMapper = BackStackEntryMapper { SentryBackStackEntry(it) },
           options = options,
           scopes = fixture.scopes,
-          filter = fixture.filter,
+          registry = fixture.registry,
         )
       }
     }
@@ -1420,7 +1419,7 @@ private class NavTestFixture {
   val scope = Scope(options)
   val scopes = Scopes(scope, Scope(options), Scope(options), "navigation test")
 
-  val filter = NavEffectFilter(NavStatePipeline())
+  val registry = NavEffectRegistry(NavStatePipeline())
 
   init {
     val client = mock<ISentryClient>()

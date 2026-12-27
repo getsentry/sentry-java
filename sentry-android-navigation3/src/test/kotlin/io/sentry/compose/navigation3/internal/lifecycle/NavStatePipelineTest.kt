@@ -132,7 +132,7 @@ class NavStatePipelineTest {
 
   // region an activity whose callbacks are late or missing
 
-  /** As for a nav effect in a Nav2 destination, whose lifecycle follows its Activity's. */
+  /** As for a nav effect whose View tree has a LifecycleOwner that follows its Activity's. */
   @Test
   fun `a nav effect that pauses before its paused activity's pause callback stays published`() {
     val fixture = Fixture.create()

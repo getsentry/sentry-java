@@ -108,7 +108,9 @@ class HomeActivity : FragmentActivity() {
         ControlButton("Open cart") { navController.navigate("cart") }
         NavHost(navController, startDestination = "shop") {
           composable("shop") { SeveralNavEffects(navEffects) }
-          composable("cart") { SeveralNavEffects(navEffects) }
+          // A different entry than the shop's, because a nav effect that takes over doesn't record
+          // an entry that equals the last one recorded.
+          composable("cart") { SeveralNavEffects(navEffects, firstName = "Cart") }
         }
       }
     }

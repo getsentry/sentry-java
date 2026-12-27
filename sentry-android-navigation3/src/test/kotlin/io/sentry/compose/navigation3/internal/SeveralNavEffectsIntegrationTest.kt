@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Checks what's recorded for an Activity whose content has several nav effects, as Compose composes
- * and disposes them. `NavEffectCandidateTest` covers the rules that choose between the nav effects.
+ * and disposes them. `OwnerNavEffectsTest` covers the rules that choose between the nav effects.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
@@ -468,7 +468,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `a NavDisplay in a Dialog records until the Dialog closes, then the NavDisplay beneath records again`() {
+  fun `a NavDisplay in a Dialog records until the Dialog closes, then the NavDisplay beneath is restored`() {
     val isDialogShown = mutableStateOf(false)
     composeRule.setContent {
       recording.InstrumentedNavDisplay(listOf(Home))
@@ -477,6 +477,7 @@ class SeveralNavEffectsIntegrationTest {
       }
     }
     composeRule.waitForIdle()
+    val homeTransaction = recording.transactions.single()
 
     composeRule.runOnIdle { isDialogShown.value = true }
     composeRule.waitForIdle()
@@ -489,7 +490,8 @@ class SeveralNavEffectsIntegrationTest {
     assertThat(transactionInDialog?.name).isEqualTo("/picker")
     assertThat(transactionInDialog?.isFinished).isTrue()
     assertThat(recording.scope.screen).isEqualTo("/home")
-    assertThat(recording.scope.transaction?.name).isEqualTo("/home")
+    assertThat(recording.recordedScreens).containsExactly("/home", "/picker").inOrder()
+    assertThat(recording.scope.transaction).isSameInstanceAs(homeTransaction)
     assertThat(recording.scope.transaction?.isFinished).isFalse()
   }
 

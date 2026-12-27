@@ -18,9 +18,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.NavEffectCandidate
-import io.sentry.compose.navigation3.internal.NavEffectFilter
-import io.sentry.compose.navigation3.internal.defaultNavEffectFilter
+import io.sentry.compose.navigation3.internal.NavEffectKind
+import io.sentry.compose.navigation3.internal.NavEffectRegistry
+import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -63,7 +63,7 @@ public object SentryNavAutoInstrumentation {
       entryDecorators = entryDecorators,
       entryProvider = entryProvider,
       scopes = ScopesAdapter.getInstance(),
-      filter = defaultNavEffectFilter,
+      registry = defaultNavEffectRegistry,
     )
 
   @VisibleForTesting
@@ -73,12 +73,12 @@ public object SentryNavAutoInstrumentation {
     entryDecorators: List<NavEntryDecorator<T>>,
     entryProvider: (key: T) -> NavEntry<T>,
     scopes: IScopes,
-    filter: NavEffectFilter,
+    registry: NavEffectRegistry,
   ): List<NavEntry<T>> {
     // Must come before the entries are built, so that the spans of the initial destination are
     // captured in its nav transaction. SentryNavEffect's KDoc asks the same of manual callers.
     if (!LocalIsInInstrumentedNavDisplay.current) {
-      AutoNavEffect(backStack, scopes, filter)
+      AutoNavEffect(backStack, scopes, registry)
     }
 
     val nestingDecorator = remember {
@@ -104,10 +104,7 @@ public object SentryNavAutoInstrumentation {
  * **Owner**
  *
  * The effect belongs to the Activity or Fragment that hosts the composition, which it finds through
- * the View tree. It must not use `LocalLifecycleOwner` as [SentryNavEffect] does. The app decides
- * where to call a `SentryNavEffect`, but auto-instrumentation adds this effect wherever there's a
- * `NavDisplay`, e.g., in a Navigation 2 destination. There, `LocalLifecycleOwner` belongs to the
- * destination, and pauses whenever navigation animates or an overlay is shown.
+ * the View tree, as [SentryNavEffect] does.
  *
  * If the View tree has no `LifecycleOwner`, the effect records nothing.
  */
@@ -115,7 +112,7 @@ public object SentryNavAutoInstrumentation {
 private fun <T : Any> AutoNavEffect(
   backStack: List<T>,
   scopes: IScopes,
-  filter: NavEffectFilter,
+  registry: NavEffectRegistry,
 ) {
   val lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner()
   if (lifecycleOwner == null) {
@@ -135,11 +132,10 @@ private fun <T : Any> AutoNavEffect(
     backStackEntryMapper = autoBackStackEntryMapper,
     options = autoNavOptions,
     scopes = scopes,
-    filter = filter,
+    registry = registry,
     lifecycleOwner = lifecycleOwner,
-  ) { owner, isInDialogWindow, _ ->
-    NavEffectCandidate.Auto(scopes, owner, isInDialogWindow)
-  }
+    kind = NavEffectKind.AUTO,
+  )
 }
 
 /**

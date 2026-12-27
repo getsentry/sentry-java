@@ -4,8 +4,8 @@ This package contains the code that connects each nav effect to the back stack o
 parts that this code combines.
 
 An Activity or Fragment can have several nav effects, e.g., a `SentryNavEffect` that the host app calls and one that the Sentry Android
-Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectFilter` is the entry point for that, and
-its KDoc describes how it works. Choosing between the nav effects of *different* Activities and Fragments is the job of the
+Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectRegistry` is the entry point for that, and
+`OwnerNavEffects` decides which one records. Choosing between the nav effects of *different* Activities and Fragments is the job of the
 [`lifecycle` package](lifecycle/README.md).
 
 ## Limitations of several nav effects
@@ -15,8 +15,14 @@ e.g., those of two `NavDisplay`s side by side, this has the following consequenc
 
 - If they enter the composition in one frame, each may record its first screen, although only the newest one records from then on.
 - If they leave the composition in one frame, an older one may record its screen again just before it leaves.
+- If one takes over from another while the top entries of their back stacks are equal, its screen isn't recorded, because it looks like the
+  screen that was recorded last. This can happen, e.g., if a Navigation 2 destination opens over another, and both show a `NavDisplay` that
+  starts with the same entry.
 - If a `Crossfade` between two of them is reversed before it ends, the screen that the user returns to is recorded only once the animation
   ends.
 
-A `NavDisplay` in a Compose `Dialog` beside another `NavDisplay` ends the other one's record while the `Dialog` is shown. When the `Dialog`
-closes, the screen beneath is recorded again.
+The content of a Compose `Dialog` counts as a separate owner, so a nav effect there records alongside one in the content beneath.
+
+If two Navigation 2 destinations each have a nav effect, a predictive back gesture from one to the other composes the destination beneath,
+whose nav effect takes over while that destination is previewed. If the user cancels the gesture, the current destination's nav effect takes
+over again. The canceled gesture therefore records each of the two screens once more, and starts a nav transaction for each.

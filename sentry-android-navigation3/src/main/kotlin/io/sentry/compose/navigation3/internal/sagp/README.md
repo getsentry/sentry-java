@@ -9,11 +9,11 @@ stack of that `NavDisplay`, by adding a nav effect (an "auto nav effect") for it
 nav effects of the same Activity or Fragment:
 
 1. If the `NavDisplay` is in an entry of another instrumented `NavDisplay`, it gets no auto nav effect. The outermost one records.
-2. If the host app calls `SentryNavEffect` in the same Activity or Fragment, that nav effect records instead. A `SentryNavEffect` in a Compose
-   `Dialog` doesn't affect the auto nav effect of a `NavDisplay` beneath the `Dialog`.
+2. If the host app calls `SentryNavEffect` in the same Activity or Fragment, that nav effect records instead. The content of a Compose
+   `Dialog` counts as a separate owner: nav effects there and those in the content beneath don't affect each other.
 3. Otherwise, the auto nav effect that was added last records.
 
-The entry point applies rule 1. `NavEffectFilter` applies the other two.
+The entry point applies rule 1. `OwnerNavEffects` applies the other two.
 
 Don't document the entry point, here or elsewhere, as the call that records a `NavDisplay`. Later entry points may instrument other calls
 for the same `NavDisplay`, e.g., to support `NavDisplay(entries = ...)`, and take over that job.

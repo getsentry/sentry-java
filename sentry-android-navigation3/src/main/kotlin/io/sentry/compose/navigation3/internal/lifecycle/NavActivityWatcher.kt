@@ -41,7 +41,7 @@ import android.os.Bundle
  * **Lifetime**
  *
  * The callbacks are registered at most once per watcher and never unregistered. Like
- * `defaultNavEffectFilter`, whose [NavStatePipeline] owns the watcher used in practice, they're
+ * `defaultNavEffectRegistry`, whose [NavStatePipeline] owns the watcher used in practice, they're
  * meant to live as long as the process.
  */
 internal class NavActivityWatcher(

@@ -87,8 +87,7 @@ EVENT_LINE_PREFIX = "    saw "
 CHANGE_LINE_PREFIX = "      "
 API_HEADING = re.compile(r"^## (Below API 29|API 29\+)$")
 
-# The names that the scenarios give their Fragments and Navigation 2 destinations, each with the name that a
-# device gives the Fragment or destination.
+# The names that the scenarios give their Fragments, each with the name that a device gives the Fragment.
 # See "Decision log" in the lifecycle package's README for how a device names a nav effect's owner.
 FRAGMENT_NAMES = {
     "ListFragment": "Fragment",
@@ -100,8 +99,6 @@ FRAGMENT_NAMES = {
     "ThirdPage": "Fragment",
     "ListPane": "Fragment",
     "DetailPane": "Fragment",
-    "ShopDestination": "Fragment",
-    "CartDestination": "Fragment",
 }
 
 serial = None
@@ -579,6 +576,13 @@ def flow_nav2_destination_opens(nav_effects):
     return flow
 
 
+def flow_nav2_back_gesture():
+    """Opens a second Navigation 2 destination, cancels a back gesture from it, then goes back with another."""
+    flow_several_nav_effects("manual-then-auto", "Open cart", content="nav2-destinations")()
+    back_gesture(commit=False)
+    back_gesture(commit=True)
+
+
 # endregion
 
 # region checks
@@ -650,6 +654,8 @@ CHECKS = [
         "sagp-nav2-destination-with-manual-effect-opens",
         flow_nav2_destination_opens("manual-then-auto"),
     ),
+    # NavHost previews the destination beneath only on API 34+, which reports a back gesture's progress.
+    Check("sagp-nav2-back-gesture", flow_nav2_back_gesture, min_api=34),
     Check("sagp-sibling-nav-displays-leave-together", flow_several_nav_effects("two-auto", "Remove both")),
     Check(
         "sagp-manual-effect-in-pane-beside-published-pane",

@@ -11,10 +11,6 @@ import androidx.lifecycle.LifecycleOwner
 /**
  * An Activity or Fragment whose content calls one or more `SentryNavEffect`s.
  *
- * (Note: If the host app or a library provides another `LocalLifecycleOwner` for that content, as
- * Navigation 2 does for each of its destinations, the owner will be the provided `LifecycleOwner`
- * instead.)
- *
  * A host app may have multiple nav effect owners, each of which may have one or more
  * `SentryNavEffect`s.
  */
@@ -32,10 +28,6 @@ internal constructor(
    *
    * For a Fragment, this is the lifecycle of the Fragment's view. A Fragment can outlive its view,
    * e.g., while another Fragment replaces it, and this lifecycle is destroyed when the view is.
-   *
-   * If the host app or a library provides another `LocalLifecycleOwner` for the owner's content, as
-   * Navigation 2 does for each of its destinations, this is the lifecycle of the provided
-   * `LifecycleOwner`.
    */
   val lifecycle: Lifecycle,
   /**
@@ -87,8 +79,7 @@ private fun ownerName(
     // The LifecycleOwner of a Fragment's content is the Fragment's view LifecycleOwner, whose
     // class doesn't identify the Fragment.
     isInDialogWindow -> "Dialog"
-    // Assumed to be a Fragment because we have no better intel and usually it will be. But
-    // other non-Activity owners are possible, e.g., a Nav2 NavBackStackEntry. Loss of
+    // Assumed to be a Fragment, although a host app can also set another View tree owner. Loss of
     // fidelity is limited to the debug log and our golden tests.
     else -> "Fragment"
   }

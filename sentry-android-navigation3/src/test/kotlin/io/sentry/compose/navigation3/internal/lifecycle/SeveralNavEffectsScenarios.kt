@@ -1,7 +1,7 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
-import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.AUTO
-import io.sentry.compose.navigation3.internal.lifecycle.NavStatePublishingScenario.EffectKind.MANUAL
+import io.sentry.compose.navigation3.internal.NavEffectKind.AUTO
+import io.sentry.compose.navigation3.internal.NavEffectKind.MANUAL
 import kotlin.reflect.KClass
 
 // Scenarios in which an Activity or Fragment has several nav effects, or has one that the Sentry
@@ -208,9 +208,8 @@ private val manualInNav2Destination =
   GoldenScenario(
     "sagp-manual-effect-in-nav2-destination",
     "A Navigation 2 destination calls SentryNavEffect before its auto-instrumented NavDisplay, " +
-      "navigates, stops calling it, and navigates again. The manual nav effect belongs to the " +
-      "destination and the auto one to the Activity, so the Activity's nav effect is published " +
-      "in place of the destination's.",
+      "navigates, stops calling it, and navigates again. Both nav effects belong to the Activity " +
+      "that hosts the destination, so the auto one takes over from the manual one.",
     DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
@@ -228,9 +227,8 @@ private val manualNav2DestinationOpens =
   GoldenScenario(
     "sagp-nav2-destination-with-manual-effect-opens",
     "A Navigation 2 destination opens over another, then the user goes back. Each calls " +
-      "SentryNavEffect before its auto-instrumented NavDisplay. A destination pauses as soon as " +
-      "the user leaves it, and the next one resumes only when the transition ends, so no nav " +
-      "effect is published during the transition.",
+      "SentryNavEffect before its auto-instrumented NavDisplay. All of the nav effects belong to " +
+      "the Activity, so the newest manual one takes over as the transition starts.",
     DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
@@ -291,6 +289,47 @@ private val autoNav2DestinationOpens =
     cart.destroy()
   }
 
+private val nav2BackGesture =
+  GoldenScenario(
+    "sagp-nav2-back-gesture",
+    "The user starts a back gesture from a Navigation 2 destination to another, cancels it, then " +
+      "goes back with a second gesture. Each destination calls SentryNavEffect before its " +
+      "auto-instrumented NavDisplay. Each gesture composes the destination beneath, whose manual " +
+      "nav effect takes over. Cancelling the first gesture hands back to the current " +
+      "destination's.",
+    DeviceCheck.Recorded,
+  ) {
+    val home = launch(HomeActivity::class)
+    val shop = home.nav2Destination("ShopDestination")
+    shop.create()
+    val (shopManual, shopAuto) = shop.composeWith("Shop", MANUAL, AUTO)
+    shop.start()
+    shop.resume()
+
+    shop.pause()
+    shop.stop()
+    val cart = home.nav2Destination("CartDestination")
+    cart.create()
+    cart.start()
+    val (cartManual, cartAuto) = cart.composeWith("Cart", MANUAL, AUTO)
+    shop.leave(shopAuto, shopManual)
+    cart.resume()
+
+    cart.pause()
+    shop.start()
+    val (previewManual, previewAuto) = shop.composeWith("Shop", MANUAL, AUTO)
+    shop.leave(previewAuto, previewManual)
+    shop.stop()
+    cart.resume()
+
+    cart.pause()
+    shop.start()
+    shop.composeWith("Shop", MANUAL, AUTO)
+    cart.leave(cartAuto, cartManual)
+    shop.resume()
+    cart.destroy()
+  }
+
 private val crossfadeBetweenNavEffects =
   GoldenScenario(
     "crossfade-between-nav-effects",
@@ -345,9 +384,9 @@ private val navDisplayInComposeDialog =
   GoldenScenario(
     "sagp-nav-display-in-compose-dialog",
     "An Activity with an auto-instrumented NavDisplay shows a Compose Dialog with another one, " +
-      "which navigates. Then the Dialog closes, and the first navigates. Only one of the two auto " +
-      "nav effects records at a time, and each handover ends the previous one's record, because " +
-      "the Dialog's content is separate from the content beneath.",
+      "which navigates. Then the Dialog closes, and the first navigates. The Dialog's content " +
+      "counts as a separate owner, so the first nav effect's nav state is staged while the Dialog " +
+      "is shown, and published again once it closes.",
     DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)
@@ -374,6 +413,7 @@ internal val severalNavEffectsScenarios: List<GoldenScenario> =
     manualInNav2Destination,
     manualNav2DestinationOpens,
     autoNav2DestinationOpens,
+    nav2BackGesture,
     crossfadeBetweenNavEffects,
     composeDialogOverActivity,
     composeDialogRestoredAfterRecreation,

@@ -1,6 +1,7 @@
 package io.sentry.compose.navigation3.internal
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.IScopes
@@ -9,7 +10,7 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 
 /**
- * Does what [SentryNavEffect] does, but with the given [scopes] and [filter] instead of the ones
+ * Does what [SentryNavEffect] does, but with the given [scopes] and [registry] instead of the ones
  * that all nav effects share by default.
  *
  * Must match the implementation of [SentryNavEffect]. `SentryNavEffectTest` covers the original.
@@ -20,21 +21,17 @@ internal fun <T : Any> TestNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  filter: NavEffectFilter,
+  registry: NavEffectRegistry,
 ) {
   NavEffect(
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = scopes,
-    filter = filter,
-    lifecycleOwner = LocalLifecycleOwner.current,
-  ) { owner, isInDialogWindow, view ->
-    NavEffectCandidate.Manual(
-      scopes = scopes,
-      owner = owner,
-      isInDialogWindow = isInDialogWindow,
-      viewTreeLifecycle = view.findViewTreeLifecycleOwner()?.lifecycle,
-    )
-  }
+    registry = registry,
+    // Not the LocalLifecycleOwner, because each Navigation 2 destination provides its own, which
+    // pauses whenever navigation animates.
+    lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner() ?: LocalLifecycleOwner.current,
+    kind = NavEffectKind.MANUAL,
+  )
 }
