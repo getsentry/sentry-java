@@ -51,19 +51,32 @@ public final class SentryEnvelopeItem {
   private final @Nullable Callable<byte[]> dataFactory;
   // TODO: Can we have a slice or a reader here instead?
   private @Nullable byte[] data;
+  // Original in-memory transaction when created via fromEvent(), avoiding a full JSON
+  // serialize + deserialize round-trip when getTransaction() is called (e.g. on discard).
+  // CachedItem's lambda already retains the same event reference for this item's lifetime.
+  private final @Nullable SentryTransaction transaction;
 
   SentryEnvelopeItem(final @NotNull SentryEnvelopeItemHeader header, final byte[] data) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.data = data;
     this.dataFactory = null;
+    this.transaction = null;
   }
 
   SentryEnvelopeItem(
       final @NotNull SentryEnvelopeItemHeader header,
       final @Nullable Callable<byte[]> dataFactory) {
+    this(header, dataFactory, null);
+  }
+
+  private SentryEnvelopeItem(
+      final @NotNull SentryEnvelopeItemHeader header,
+      final @Nullable Callable<byte[]> dataFactory,
+      final @Nullable SentryTransaction transaction) {
     this.header = Objects.requireNonNull(header, "SentryEnvelopeItemHeader is required.");
     this.dataFactory = Objects.requireNonNull(dataFactory, "DataFactory is required.");
     this.data = null;
+    this.transaction = transaction;
   }
 
   // TODO: Should be a Stream
@@ -137,15 +150,21 @@ public final class SentryEnvelopeItem {
             "application/json",
             null);
 
+    final @Nullable SentryTransaction transaction =
+        event instanceof SentryTransaction ? (SentryTransaction) event : null;
+
     // avoid method refs on Android due to some issues with older AGP setups
     // noinspection Convert2MethodRef
-    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes());
+    return new SentryEnvelopeItem(itemHeader, () -> cachedItem.getBytes(), transaction);
   }
 
   public @Nullable SentryTransaction getTransaction(final @NotNull ISerializer serializer)
       throws Exception {
     if (header == null || header.getType() != SentryItemType.Transaction) {
       return null;
+    }
+    if (transaction != null) {
+      return transaction;
     }
     try (final Reader eventReader =
         new BufferedReader(new InputStreamReader(new ByteArrayInputStream(getData()), UTF_8))) {
