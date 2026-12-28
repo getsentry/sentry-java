@@ -150,6 +150,10 @@ public final class io/sentry/android/core/internal/debugmeta/AssetsDebugMetaLoad
 	public fun loadDebugMeta ()Ljava/util/List;
 }
 
+public final class io/sentry/android/core/internal/tombstone/NativeExceptionMechanism : java/lang/Enum {
+	public static final field TOMBSTONE Lio/sentry/android/core/internal/tombstone/NativeExceptionMechanism;
+}
+
 public final class io/sentry/android/core/internal/util/AndroidConnectionStatusProvider : io/sentry/IConnectionStatusProvider, io/sentry/android/core/AppState$AppStateListener {
 	public fun <init> (Landroid/content/Context;Lio/sentry/SentryOptions;Lio/sentry/android/core/BuildInfoProvider;Lio/sentry/time/MonotonicTicker;)V
 	public fun <init> (Landroid/content/Context;Lio/sentry/SentryOptions;Lio/sentry/android/core/BuildInfoProvider;Lio/sentry/time/MonotonicTicker;Landroid/os/Handler;)V
