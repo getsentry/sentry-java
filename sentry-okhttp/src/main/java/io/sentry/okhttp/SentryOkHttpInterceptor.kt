@@ -13,6 +13,7 @@ import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions.DEFAULT_PROPAGATION_TARGETS
 import io.sentry.SentryReplayOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SpanDataConvention
 import io.sentry.SpanOptions
 import io.sentry.SpanStatus
@@ -111,6 +112,7 @@ public open class SentryOkHttpInterceptor(
     val startTimestamp = scopes.options.epochClock.now().epochMillis()
 
     urlDetails.applyToSpan(span)
+    span?.setData(SpanDataConvention.SENTRY_KIND_KEY, SentrySpanKind.CLIENT)
 
     val isFromEventListener = okHttpEvent != null
     var response: Response? = null

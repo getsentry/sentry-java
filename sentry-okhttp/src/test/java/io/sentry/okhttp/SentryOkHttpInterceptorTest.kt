@@ -18,6 +18,7 @@ import io.sentry.ScopeType
 import io.sentry.Sentry
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SentryTraceHeader
 import io.sentry.SentryTracer
 import io.sentry.Span
@@ -306,6 +307,7 @@ class SentryOkHttpInterceptorTest {
     assertEquals("http.client", httpClientSpan.operation)
     assertEquals("GET ${request.url}", httpClientSpan.description)
     assertEquals(201, httpClientSpan.data[SpanDataConvention.HTTP_STATUS_CODE_KEY])
+    assertEquals(SentrySpanKind.CLIENT, httpClientSpan.data[SpanDataConvention.SENTRY_KIND_KEY])
     assertEquals("auto.http.okhttp", httpClientSpan.spanContext.origin)
     assertEquals(SpanStatus.OK, httpClientSpan.status)
     assertTrue(httpClientSpan.isFinished)

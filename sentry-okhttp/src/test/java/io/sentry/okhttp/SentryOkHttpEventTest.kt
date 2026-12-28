@@ -6,6 +6,7 @@ import io.sentry.IScopes
 import io.sentry.ISpan
 import io.sentry.SentryDate
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SentryTracer
 import io.sentry.Span
 import io.sentry.SpanDataConvention
@@ -106,6 +107,7 @@ class SentryOkHttpEventTest {
     assertEquals(fixture.mockRequest.url.host, callSpan.getData("host"))
     assertEquals(fixture.mockRequest.url.encodedPath, callSpan.getData("path"))
     assertEquals(fixture.mockRequest.method, callSpan.getData(SpanDataConvention.HTTP_METHOD_KEY))
+    assertEquals(SentrySpanKind.CLIENT, callSpan.getData(SpanDataConvention.SENTRY_KIND_KEY))
   }
 
   @Test
