@@ -9,6 +9,7 @@ import io.sentry.IScopes
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
+import io.sentry.android.core.cache.AndroidEnvelopeCache
 import io.sentry.cache.EnvelopeCache
 import io.sentry.hints.DiskFlushNotification
 import io.sentry.hints.SessionStartHint
@@ -115,6 +116,29 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
   @Test
   fun `when latest exit has already been reported, does not capture events`() {
     val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
+    fixture.addAppExitInfo(timestamp = oldTimestamp)
+
+    fixture.register(integration)
+
+    verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
+  }
+
+  @Test
+  fun `when the cache dir was cleared, does not report the latest exit again`() {
+    val integration = fixture.getSut(tmpDir, lastReportedTimestamp = oldTimestamp)
+    File(fixture.options.cacheDirPath!!).deleteRecursively()
+    fixture.addAppExitInfo(timestamp = oldTimestamp)
+
+    fixture.register(integration)
+
+    verify(fixture.scopes, never()).captureEvent(any(), anyOrNull<Hint>())
+  }
+
+  @Test
+  fun `when an older SDK marked the latest exit as reported in the cache dir, does not capture events`() {
+    val integration = fixture.getSut(tmpDir, lastReportedTimestamp = null)
+    File(fixture.options.cacheDirPath!!, config.lastReportedFileName)
+      .writeText(oldTimestamp.toString())
     fixture.addAppExitInfo(timestamp = oldTimestamp)
 
     fixture.register(integration)
@@ -457,9 +481,9 @@ abstract class ApplicationExitIntegrationTestBase<THint : Any> {
             if (useImmediateExecutorService) ImmediateExecutorService() else mock(),
           )
           .buildForTest()
-      options.cacheDirPath?.let { cacheDir ->
-        File(cacheDir).mkdirs()
-        lastReportedFile = File(cacheDir, config.lastReportedFileName)
+      if (options.cacheDirPath != null) {
+        val exitMarkersDir = AndroidEnvelopeCache.getExitMarkersDir(context).apply { mkdirs() }
+        lastReportedFile = File(exitMarkersDir, config.lastReportedFileName)
         lastReportedFile.writeText(lastReportedTimestamp.toString())
       }
       whenever(scopes.captureEvent(any(), anyOrNull<Hint>())).thenAnswer { invocation ->

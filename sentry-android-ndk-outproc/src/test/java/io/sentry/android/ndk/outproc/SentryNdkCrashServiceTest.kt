@@ -305,7 +305,7 @@ class SentryNdkCrashServiceTest {
 
   @Test
   @Config(instrumentedPackages = ["io.sentry.ndk"], shadows = [CrashDaemonShadow::class])
-  fun `sends the merged envelope and writes the marker`() {
+  fun `sends the merged envelope and writes the markers`() {
     val service = Robolectric.setupService(SentryNdkCrashService::class.java)
     val envelope = writeNativeEnvelope(timestamp = 1000)
     addExitInfo(service, pid = 1, timestamp = 2000, trace = tombstone())
@@ -316,6 +316,7 @@ class SentryNdkCrashServiceTest {
 
     assertThat(CrashDaemonShadow.sends).containsExactly(listOf("${envelope.path}.merged", 2000L))
     assertThat(marker().readText()).isEqualTo("2000")
+    assertThat(legacyMarker().readText()).isEqualTo("2000")
   }
 
   @Test
@@ -512,7 +513,11 @@ class SentryNdkCrashServiceTest {
       .forEach { it.join(5000) }
   }
 
-  private fun marker(): File = File(app.cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT)
+  private fun marker(): File =
+    File(AndroidEnvelopeCache.getExitMarkersDir(app), AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT)
+      .apply { parentFile!!.mkdirs() }
+
+  private fun legacyMarker(): File = File(app.cacheDir, AndroidEnvelopeCache.LAST_TOMBSTONE_REPORT)
 
   private fun descriptor(fd: Int): ParcelFileDescriptor = mock { on { detachFd() } doReturn fd }
 

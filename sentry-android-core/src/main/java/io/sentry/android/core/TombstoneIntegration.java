@@ -150,12 +150,12 @@ public final class TombstoneIntegration implements InternalIntegration, Closeabl
 
     @Override
     public @Nullable Long getLastReportedTimestamp() {
-      return AndroidEnvelopeCache.lastReportedTombstone(options);
+      return AndroidEnvelopeCache.lastReportedTombstone(context, options);
     }
 
     @Override
     public void markReported(final long timestamp) {
-      AndroidEnvelopeCache.markTombstoneReported(options, timestamp);
+      AndroidEnvelopeCache.markTombstoneReported(context, options, timestamp);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.R)

@@ -148,7 +148,7 @@ public final class MemoryLimiterIntegration implements InternalIntegration, Clos
                   scopes,
                   androidOptions,
                   options.getEnvelopeDiskCache(),
-                  new MemoryLimiterPolicy(androidOptions)));
+                  new MemoryLimiterPolicy(androidOptions, context)));
     } catch (Throwable e) {
       ExceptionUtils.rethrowIfFatal(e);
       options.getLogger().log(DEBUG, "Failed to start MemoryLimiter processor.", e);
@@ -176,9 +176,12 @@ public final class MemoryLimiterIntegration implements InternalIntegration, Clos
   private static final class MemoryLimiterPolicy implements ApplicationExitInfoPolicy {
 
     private final @NotNull SentryAndroidOptions options;
+    private final @NotNull Context context;
 
-    private MemoryLimiterPolicy(final @NotNull SentryAndroidOptions options) {
+    private MemoryLimiterPolicy(
+        final @NotNull SentryAndroidOptions options, final @NotNull Context context) {
       this.options = options;
+      this.context = context;
     }
 
     @Override
@@ -222,12 +225,12 @@ public final class MemoryLimiterIntegration implements InternalIntegration, Clos
 
     @Override
     public @Nullable Long getLastReportedTimestamp() {
-      return AndroidEnvelopeCache.lastReportedMemoryLimiter(options);
+      return AndroidEnvelopeCache.lastReportedMemoryLimiter(context, options);
     }
 
     @Override
     public void markReported(final long timestamp) {
-      AndroidEnvelopeCache.markMemoryLimiterReported(options, timestamp);
+      AndroidEnvelopeCache.markMemoryLimiterReported(context, options, timestamp);
     }
 
     @Override

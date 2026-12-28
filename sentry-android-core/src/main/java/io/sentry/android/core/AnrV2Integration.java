@@ -97,7 +97,7 @@ public final class AnrV2Integration implements InternalIntegration, Closeable {
                     scopes,
                     this.options,
                     options.getEnvelopeDiskCache(),
-                    new AnrV2Policy(this.options)));
+                    new AnrV2Policy(this.options, context)));
       } catch (Throwable e) {
         options.getLogger().log(SentryLevel.DEBUG, "Failed to start ANR processor.", e);
       }
@@ -117,9 +117,11 @@ public final class AnrV2Integration implements InternalIntegration, Closeable {
       implements ApplicationExitInfoHistoryDispatcher.ApplicationExitInfoPolicy {
 
     private final @NotNull SentryAndroidOptions options;
+    private final @NotNull Context context;
 
-    AnrV2Policy(final @NotNull SentryAndroidOptions options) {
+    AnrV2Policy(final @NotNull SentryAndroidOptions options, final @NotNull Context context) {
       this.options = options;
+      this.context = context;
     }
 
     @Override
@@ -139,12 +141,12 @@ public final class AnrV2Integration implements InternalIntegration, Closeable {
 
     @Override
     public @Nullable Long getLastReportedTimestamp() {
-      return AndroidEnvelopeCache.lastReportedAnr(options);
+      return AndroidEnvelopeCache.lastReportedAnr(context, options);
     }
 
     @Override
     public void markReported(final long timestamp) {
-      AndroidEnvelopeCache.markAnrReported(options, timestamp);
+      AndroidEnvelopeCache.markAnrReported(context, options, timestamp);
     }
 
     @Override

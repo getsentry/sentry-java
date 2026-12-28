@@ -8,6 +8,12 @@
 > - Apps that compile Kotlin will need Kotlin 2.0+. See [#6473](https://github.com/getsentry/sentry-java/issues/6473).
 <!-- prettier-ignore-end -->
 
+## Unreleased
+
+### Fixes
+
+- Android: Don't report the latest ANR, native crash or MemoryLimiter exit again after the app's cache is cleared ([#6975](https://github.com/getsentry/sentry-java/pull/6975))
+
 ## 9.0.0-alpha.2
 
 ### Breaking Changes
