@@ -72,7 +72,7 @@
     <ID>LongParameterList:ViewHierarchyNode.kt$ViewHierarchyNode.GenericViewHierarchyNode$( x: Float, y: Float, width: Int, height: Int, elevation: Float, distance: Int, parent: ViewHierarchyNode? = null, shouldMask: Boolean = false, isImportantForContentCapture: Boolean = false, isVisible: Boolean = false, visibleRect: Rect? = null, )</ID>
     <ID>LongParameterList:ViewHierarchyNode.kt$ViewHierarchyNode.ImageViewHierarchyNode$( x: Float, y: Float, width: Int, height: Int, elevation: Float, distance: Int, parent: ViewHierarchyNode? = null, shouldMask: Boolean = false, isImportantForContentCapture: Boolean = false, isVisible: Boolean = false, visibleRect: Rect? = null, )</ID>
     <ID>LongParameterList:ViewHierarchyNode.kt$ViewHierarchyNode.SurfaceViewHierarchyNode$( val surfaceViewRef: WeakReference&lt;SurfaceView>, x: Float, y: Float, width: Int, height: Int, elevation: Float, distance: Int, parent: ViewHierarchyNode? = null, shouldMask: Boolean = false, isImportantForContentCapture: Boolean = false, isVisible: Boolean = false, visibleRect: Rect? = null, )</ID>
-    <ID>LongParameterList:ViewHierarchyNode.kt$ViewHierarchyNode.TextViewHierarchyNode$( val layout: TextLayout? = null, val dominantColor: Int? = null, val paddingLeft: Int = 0, val paddingTop: Int = 0, x: Float, y: Float, width: Int, height: Int, elevation: Float, distance: Int, parent: ViewHierarchyNode? = null, shouldMask: Boolean = false, isImportantForContentCapture: Boolean = false, isVisible: Boolean = false, visibleRect: Rect? = null, )</ID>
+    <ID>LongParameterList:ViewHierarchyNode.kt$ViewHierarchyNode.TextViewHierarchyNode$( val layout: TextLayout? = null, val dominantColor: Int? = null, val layoutLeft: Float = 0f, val layoutTop: Float = 0f, val layoutScaleX: Float = 1f, val layoutScaleY: Float = 1f, x: Float, y: Float, width: Int, height: Int, elevation: Float, distance: Int, parent: ViewHierarchyNode? = null, shouldMask: Boolean = false, isImportantForContentCapture: Boolean = false, isVisible: Boolean = false, visibleRect: Rect? = null, )</ID>
     <ID>LoopWithTooManyJumpStatements:PixelCopyStrategy.kt$PixelCopyStrategy$for</ID>
     <ID>LoopWithTooManyJumpStatements:ReplayCache.kt$ReplayCache$while</ID>
     <ID>LoopWithTooManyJumpStatements:SimpleVideoEncoder.kt$SimpleVideoEncoder$while</ID>
@@ -120,7 +120,7 @@
     <ID>ReturnCount:SentryLayoutNodeHelper.kt$SentryLayoutNodeHelper$fun isTransparent(node: LayoutNode): Boolean</ID>
     <ID>ReturnCount:ViewHierarchyNode.kt$ViewHierarchyNode.Companion$@JvmStatic fun fromView( view: View, parent: ViewHierarchyNode?, distance: Int, options: SentryMaskingOptions, ): ViewHierarchyNode</ID>
     <ID>ReturnCount:ViewHierarchyNode.kt$ViewHierarchyNode.Companion$private fun View.shouldMask(options: SentryMaskingOptions): Boolean</ID>
-    <ID>ReturnCount:Views.kt$internal fun View.isVisibleToUser(): Pair&lt;Boolean, Rect?></ID>
+    <ID>ReturnCount:Views.kt$internal fun View.isVisibleToUser(contentOrigin: Point? = null): Pair&lt;Boolean, Rect?></ID>
     <ID>SwallowedException:Nodes.kt$e: Throwable</ID>
     <ID>SwallowedException:ReplayCache.kt$ReplayCache.Companion$e: Throwable</ID>
     <ID>SwallowedException:ReplaySmokeTest.kt$ReplaySmokeTest$e: ConditionTimeoutException</ID>
