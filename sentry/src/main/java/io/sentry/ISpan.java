@@ -87,7 +87,7 @@ public interface ISpan {
    * @return a trace context or {@code null} if there is no baggage.
    */
   @Nullable
-  @ApiStatus.Experimental
+  @ApiStatus.Internal
   TraceContext traceContext();
 
   /**
@@ -96,7 +96,6 @@ public interface ISpan {
    * @return BaggageHeader or {@code null} if there is no baggage.
    */
   @Nullable
-  @ApiStatus.Experimental
   BaggageHeader toBaggageHeader(@Nullable List<String> thirdPartyBaggageHeaders);
 
   /** Sets span timestamp marking this span as finished. */
