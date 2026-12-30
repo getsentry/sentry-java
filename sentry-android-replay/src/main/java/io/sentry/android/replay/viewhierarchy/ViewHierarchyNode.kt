@@ -3,6 +3,7 @@ package io.sentry.android.replay.viewhierarchy
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.graphics.Point
+import android.graphics.PointF
 import android.graphics.Rect
 import android.view.SurfaceView
 import android.view.View
@@ -311,6 +312,8 @@ internal sealed class ViewHierarchyNode(
   )
 
   companion object {
+    private val UNMASKED_SCALE = PointF(1f, 1f)
+
     private const val SENTRY_UNMASK_TAG = "sentry-unmask"
     private const val SENTRY_MASK_TAG = "sentry-mask"
 
@@ -368,6 +371,10 @@ internal sealed class ViewHierarchyNode(
       return this.javaClass.name == maskContainer
     }
 
+    // the scale is only needed to draw masks, and is expensive to compute
+    private fun View.scaleForMasking(shouldMask: Boolean): PointF? =
+      if (shouldMask) scaleInWindow() else UNMASKED_SCALE
+
     /**
      * Creates a ViewHierarchyNode from a View using SentryMaskingOptions directly. This allows for
      * reuse with both session replay and screenshot masking.
@@ -386,7 +393,7 @@ internal sealed class ViewHierarchyNode(
         is TextView -> {
           parent?.setImportantForCaptureToAncestors(true)
           // a rotated text has no per-line rects in the window, so it's masked as a whole
-          val scale = view.scaleInWindow()
+          val scale = view.scaleForMasking(shouldMask)
           val layout = if (scale != null) view.layout else null
           val scaleX = scale?.x ?: 1f
           val scaleY = scale?.y ?: 1f

@@ -112,12 +112,15 @@ internal object ComposeViewHierarchyNode {
   // rects outward already absorbs this much.
   private const val MAX_SKEW_PX = 0.5f
 
+  private val UNMASKED_ORIGIN_AND_SCALE = Offset.Zero to Offset(1f, 1f)
+
   @Suppress("ktlint:standard:backing-property-naming")
   private var _rootCoordinates: WeakReference<LayoutCoordinates>? = null
 
   /**
    * Returns the unclipped window position of this layout's origin and the scale from its pixels to
    * window pixels, or null if it is rotated, as its content is then not axis-aligned in the window.
+   * The layout must not be empty.
    */
   private fun LayoutCoordinates.originAndScaleInWindow(): Pair<Offset, Offset>? {
     val root = _rootCoordinates?.get() ?: findRootCoordinates()
@@ -132,10 +135,7 @@ internal object ComposeViewHierarchyNode {
     if (abs(topRight.y - origin.y) > MAX_SKEW_PX || abs(bottomLeft.x - origin.x) > MAX_SKEW_PX) {
       return null
     }
-    // an empty layout has no measurable scale
-    val scaleX = if (width > 0f) (topRight.x - origin.x) / width else 1f
-    val scaleY = if (height > 0f) (bottomLeft.y - origin.y) / height else 1f
-    return origin to Offset(scaleX, scaleY)
+    return origin to Offset((topRight.x - origin.x) / width, (bottomLeft.y - origin.y) / height)
   }
 
   private fun fromComposeNode(
@@ -234,12 +234,13 @@ internal object ComposeViewHierarchyNode {
         // TODO: support editable text (currently there's a way to get @Composable's padding only
         // via reflection, and we can't reliably mask input fields based on TextLayout, so we mask
         // the whole view instead)
-        // a rotated text has no per-line rects in the window, so it's masked as a whole
         val originAndScale =
-          if (textLayoutResult != null && !isEditable && isLaidOut) {
-            node.coordinates.originAndScaleInWindow()
-          } else {
-            null
+          when {
+            textLayoutResult == null || isEditable || !isLaidOut -> null
+            // the position is only needed to draw masks, and is expensive to compute
+            !shouldMask -> UNMASKED_ORIGIN_AND_SCALE
+            // a rotated text has no per-line rects in the window, so it's masked as a whole
+            else -> node.coordinates.originAndScaleInWindow()
           }
         TextViewHierarchyNode(
           layout =
