@@ -2,6 +2,9 @@ package io.sentry.android.replay.viewhierarchy
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Looper
@@ -32,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -236,6 +240,41 @@ class TextMaskGeometryTest {
       RectF(clip.left, clip.top, clip.right, clip.bottom),
       textNode.renderMasks(),
     )
+  }
+
+  @Test
+  fun `masks cover the drawn pixels of a centred Compose Text`() {
+    assertDrawnTextCovered(TextAlign.Center)
+  }
+
+  @Test
+  fun `masks cover the drawn pixels of an end-aligned Compose Text`() {
+    assertDrawnTextCovered(TextAlign.End)
+  }
+
+  private fun assertDrawnTextCovered(textAlign: TextAlign) {
+    val activity = buildActivity(ComponentActivity::class.java).setup().get()
+    activity.setContent {
+      BasicText(sensitiveText, style = TextStyle(fontSize = 20.sp, textAlign = textAlign))
+    }
+    shadowOf(Looper.getMainLooper()).idle()
+    val decorView = activity.window.decorView
+    val screen = Bitmap.createBitmap(decorView.width, decorView.height, Bitmap.Config.ARGB_8888)
+    screen.eraseColor(Color.WHITE)
+    decorView.draw(Canvas(screen))
+
+    val textNode = activity.textNodes().single { it.layout is ComposeTextLayout }
+    val masks = textNode.renderMasks()
+    val bounds = textNode.visibleRect!!
+    val drawn =
+      (bounds.top until bounds.bottom).flatMap { y ->
+        (bounds.left until bounds.right)
+          .filter { x -> Color.luminance(screen.getPixel(x, y)) < 0.2f }
+          .map { x -> Point(x, y) }
+      }
+
+    assertThat(drawn).isNotEmpty()
+    assertThat(drawn.filter { point -> masks.none { it.contains(point.x, point.y) } }).isEmpty()
   }
 
   private fun setUpEditText(text: String, hint: String): TextViewHierarchyNode {

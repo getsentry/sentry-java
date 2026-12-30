@@ -49,6 +49,7 @@
 - Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
 - Session Replay: Mask text at its real position when it is scrolled, partly clipped or scaled, in both Views and Compose ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
 - Session Replay: Mask the hint of an empty `EditText` ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
+- Session Replay: Mask centered and end-aligned multi-line Compose text at its real position ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
 
 ### Internal
 
