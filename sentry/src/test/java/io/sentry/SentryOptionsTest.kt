@@ -1,6 +1,7 @@
 package io.sentry
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.sentry.SentryOptions.RequestSize
 import io.sentry.logger.ILoggerBatchProcessorFactory
 import io.sentry.test.getProperty
@@ -1358,5 +1359,54 @@ class SentryOptionsTest {
     assertThat(options.peekHostnameCache()).isSameInstanceAs(cache)
     assertThat(options.hostnameCache).isSameInstanceAs(cache)
     assertThat(cache.getProperty<MonotonicTicker>("ticker")).isSameInstanceAs(ticker)
+  }
+
+  @Test
+  fun `spotlight environment variable turns spotlight on`() {
+    for (value in listOf("true", "t", "y", "yes", "on", "1", " TRUE ")) {
+      val options = SentryOptions().apply { applySpotlightEnvironmentVariable(value) }
+      assertWithMessage(value).that(options.isEnableSpotlight).isTrue()
+      assertWithMessage(value).that(options.spotlightConnectionUrl).isNull()
+    }
+    for (value in listOf("http://localhost:1234/stream/a/b", "https://example.com/stream")) {
+      val options = SentryOptions().apply { applySpotlightEnvironmentVariable(" $value ") }
+      assertWithMessage(value).that(options.isEnableSpotlight).isTrue()
+      assertWithMessage(value).that(options.spotlightConnectionUrl).isEqualTo(value)
+    }
+  }
+
+  @Test
+  fun `false and invalid spotlight environment variables keep spotlight off`() {
+    for (value in
+      listOf(null, "", "false", "0", "maybe", "/stream", "ftp://localhost", "http://a b")) {
+      val options = SentryOptions().apply { applySpotlightEnvironmentVariable(value) }
+      assertWithMessage("$value").that(options.isEnableSpotlight).isFalse()
+      assertWithMessage("$value").that(options.spotlightConnectionUrl).isNull()
+    }
+  }
+
+  @Test
+  fun `spotlight options win over the environment variable`() {
+    val disabled =
+      SentryOptions().apply {
+        isEnableSpotlight = false
+        applySpotlightEnvironmentVariable("http://localhost:1234/stream")
+      }
+    assertThat(disabled.isEnableSpotlight).isFalse()
+
+    val enabledWithUrl =
+      SentryOptions().apply {
+        isEnableSpotlight = true
+        spotlightConnectionUrl = "http://localhost:5678/stream"
+        applySpotlightEnvironmentVariable("http://localhost:1234/stream")
+      }
+    assertThat(enabledWithUrl.spotlightConnectionUrl).isEqualTo("http://localhost:5678/stream")
+
+    val enabledWithoutUrl =
+      SentryOptions().apply {
+        isEnableSpotlight = true
+        applySpotlightEnvironmentVariable("http://localhost:1234/stream")
+      }
+    assertThat(enabledWithoutUrl.spotlightConnectionUrl).isEqualTo("http://localhost:1234/stream")
   }
 }

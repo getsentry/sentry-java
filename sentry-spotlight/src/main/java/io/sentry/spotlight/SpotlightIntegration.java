@@ -40,6 +40,7 @@ public final class SpotlightIntegration
   private @Nullable SentryOptions options;
   private @NotNull ILogger logger = NoOpLogger.getInstance();
   private @NotNull ISentryExecutorService executorService = NoOpSentryExecutorService.getInstance();
+  private volatile boolean lastSendFailed = false;
 
   @Override
   public void register(@NotNull IScopes scopes, @NotNull SentryOptions options) {
@@ -70,26 +71,33 @@ public final class SpotlightIntegration
   }
 
   private void sendEnvelope(final @NotNull SentryEnvelope envelope) {
+    final @Nullable SentryOptions options = this.options;
+    if (options == null) {
+      return;
+    }
+    final @NotNull String url = getSpotlightConnectionUrl();
     try {
-      if (options == null) {
-        throw new IllegalArgumentException("SentryOptions are required to send envelopes.");
-      }
-      final String spotlightConnectionUrl = getSpotlightConnectionUrl();
-
-      final HttpURLConnection connection = createConnection(spotlightConnectionUrl);
-      try (final OutputStream outputStream = connection.getOutputStream();
-          final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
-        options.getSerializer().serialize(envelope, gzip);
-      } catch (Throwable e) {
-        logger.log(
-            ERROR, "An exception occurred while submitting the envelope to the Sentry server.", e);
+      final @NotNull HttpURLConnection connection = createConnection(url);
+      try {
+        try (final OutputStream outputStream = connection.getOutputStream();
+            final GZIPOutputStream gzip = new GZIPOutputStream(outputStream)) {
+          options.getSerializer().serialize(envelope, gzip);
+        }
+        logger.log(DEBUG, "Envelope sent to spotlight: %d", connection.getResponseCode());
+        lastSendFailed = false;
       } finally {
-        final int responseCode = connection.getResponseCode();
-        logger.log(DEBUG, "Envelope sent to spotlight: %d", responseCode);
         closeAndDisconnect(connection);
       }
     } catch (final Exception e) {
-      logger.log(ERROR, "An exception occurred while creating the connection to spotlight.", e);
+      if (!lastSendFailed) {
+        lastSendFailed = true;
+        logger.log(ERROR, "Failed to send an envelope to Spotlight.", e);
+        if (!options.isDebug()) {
+          // The logger is silent without debug, and then nothing shows why Spotlight stays empty
+          System.err.println(
+              "[Sentry] Failed to send an envelope to Spotlight at " + url + ": " + e);
+        }
+      }
     }
   }
 
@@ -144,7 +152,7 @@ public final class SpotlightIntegration
 
   @Override
   public void close() throws IOException {
-    executorService.close(0);
+    executorService.close(options != null ? options.getShutdownTimeoutMillis() : 0);
     if (options != null && options.getBeforeEnvelopeCallback() == this) {
       options.setBeforeEnvelopeCallback(null);
     }

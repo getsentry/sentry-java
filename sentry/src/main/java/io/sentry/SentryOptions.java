@@ -39,11 +39,15 @@ import io.sentry.util.StringUtils;
 import io.sentry.util.thread.IThreadChecker;
 import io.sentry.util.thread.NoOpThreadChecker;
 import java.io.File;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -76,6 +80,9 @@ public class SentryOptions implements RateLimiterConfig {
    * have the environment field set.
    */
   private static final String DEFAULT_ENVIRONMENT = "production";
+
+  private static final @NotNull List<String> SPOTLIGHT_TRUE_VALUES =
+      Arrays.asList("true", "t", "y", "yes", "on", "1");
 
   /**
    * Are callbacks that run for every event. They can either return a new event which in most cases
@@ -582,7 +589,7 @@ public class SentryOptions implements RateLimiterConfig {
 
   private @Nullable BeforeEnvelopeCallback beforeEnvelopeCallback;
 
-  private boolean enableSpotlight = false;
+  private @Nullable Boolean enableSpotlight;
 
   private @Nullable String spotlightConnectionUrl;
 
@@ -3305,12 +3312,39 @@ public class SentryOptions implements RateLimiterConfig {
 
   @ApiStatus.Experimental
   public boolean isEnableSpotlight() {
-    return enableSpotlight;
+    return Boolean.TRUE.equals(enableSpotlight);
   }
 
   @ApiStatus.Experimental
   public void setEnableSpotlight(final boolean enableSpotlight) {
     this.enableSpotlight = enableSpotlight;
+  }
+
+  /** Turns Spotlight on for a URL or a true value. Options that are already set win. */
+  void applySpotlightEnvironmentVariable(final @Nullable String environmentValue) {
+    if (environmentValue == null) {
+      return;
+    }
+    final @NotNull String value = environmentValue.trim();
+    final boolean isUrl = isHttpUrl(value);
+    if (!isUrl && !SPOTLIGHT_TRUE_VALUES.contains(value.toLowerCase(Locale.ROOT))) {
+      return;
+    }
+    if (enableSpotlight == null) {
+      enableSpotlight = true;
+    }
+    if (isUrl && spotlightConnectionUrl == null) {
+      spotlightConnectionUrl = value;
+    }
+  }
+
+  private static boolean isHttpUrl(final @NotNull String value) {
+    try {
+      final @Nullable String scheme = new URI(value).getScheme();
+      return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    } catch (URISyntaxException ignored) {
+      return false;
+    }
   }
 
   public boolean isEnableScopePersistence() {

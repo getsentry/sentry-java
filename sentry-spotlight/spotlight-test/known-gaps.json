@@ -1,0 +1,5 @@
+{
+  "no-dsn": "The SDK doesn't start without a DSN, and baggage and requests to Sentry need one",
+  "sampling": "Unsampled errors and transactions don't reach Spotlight yet",
+  "no-sample-rate": "Transactions aren't recorded without a traces sample rate"
+}
