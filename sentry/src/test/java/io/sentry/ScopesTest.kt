@@ -2472,10 +2472,13 @@ class ScopesTest {
 
     val transaction = scopes.startTransaction("test", "test")
 
-    val profilerId = transaction.getData("profiler_id") as? String
+    val profilerId = transaction.getData(SpanDataConvention.PROFILER_ID) as? String
     val profilingContext = transaction.contexts.get("profile") as? ProfileContext
     assertNotNull(profilerId)
-    assertTrue(SentryId(transaction.getData("profiler_id")!! as String) != SentryId.EMPTY_ID)
+    assertTrue(
+      SentryId(transaction.getData(SpanDataConvention.PROFILER_ID)!! as String) !=
+        SentryId.EMPTY_ID,
+    )
     assertEquals(expectedSentryId, SentryId(profilerId))
     assertEquals(ProfileContext(SentryId(profilerId)), profilingContext)
     verify(profiler).startProfiler(eq(ProfileLifecycle.TRACE), any())
