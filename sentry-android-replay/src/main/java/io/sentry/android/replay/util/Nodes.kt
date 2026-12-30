@@ -48,24 +48,27 @@ internal class ComposeTextLayout(internal val layout: TextLayoutResult) : TextLa
     get() = null
 
   /**
-   * The paragraph may be laid out with a wider width (constraint maxWidth) than the actual node
-   * (layout result size). When that happens, getLineLeft/getLineRight return positions in the
-   * paragraph coordinate system, which don't match the node's bounds. In that case, text alignment
-   * has no visible effect, so we fall back to using line width starting from x=0.
+   * For plain strings, Compose draws a paragraph as wide as the node, but reports a new one that is
+   * as wide as the constraints allow, so its line positions don't match the screen.
    */
   private val paragraphWidthExceedsNode: Boolean
     get() = layout.multiParagraph.width > layout.size.width
 
   override fun getLineLeft(line: Int): Float {
-    if (paragraphWidthExceedsNode) {
-      return 0f
+    val left = layout.getLineLeft(line)
+    if (!paragraphWidthExceedsNode) {
+      return left
     }
-    return layout.getLineLeft(line)
+    // the alignment puts the same share of the free space to the left of the line in both
+    // paragraphs
+    val lineWidth = layout.multiParagraph.getLineWidth(line)
+    val leftShare = left / (layout.multiParagraph.width - lineWidth)
+    return leftShare * (layout.size.width - lineWidth)
   }
 
   override fun getLineRight(line: Int): Float {
     if (paragraphWidthExceedsNode) {
-      return layout.multiParagraph.getLineWidth(line)
+      return getLineLeft(line) + layout.multiParagraph.getLineWidth(line)
     }
     return layout.getLineRight(line)
   }

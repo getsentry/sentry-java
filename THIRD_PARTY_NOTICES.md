@@ -361,6 +361,34 @@ limitations under the License.
 
 ---
 
+## Android Open Source Project — View Visibility (Apache 2.0)
+
+**Source:** https://cs.android.com/android/platform/superproject/+/master:frameworks/base/core/java/android/view/View.java;l=10718<br>
+**License:** Apache License 2.0<br>
+**Copyright:** Copyright (C) 2006 The Android Open Source Project
+
+### Scope
+
+The Sentry Android Replay SDK includes an adapted copy of `View.isVisibleToUser`, used to find the visible bounds of a view while traversing the view hierarchy for masking. The code resides in `io.sentry.android.replay.util.Views`: the `isVisibleToUser` extension function.
+
+```
+Copyright (C) 2006 The Android Open Source Project
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+---
+
 ## Android Open Source Project — Jetpack Compose UI (Apache 2.0)
 
 **Source:** https://github.com/androidx/androidx/blob/fc7df0dd68466ac3bb16b1c79b7a73dd0bfdd4c1/compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/layout/LayoutCoordinates.kt#L187<br>

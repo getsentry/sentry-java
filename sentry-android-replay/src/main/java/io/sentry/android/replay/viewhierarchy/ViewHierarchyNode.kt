@@ -2,6 +2,8 @@ package io.sentry.android.replay.viewhierarchy
 
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
+import android.graphics.Point
+import android.graphics.PointF
 import android.graphics.Rect
 import android.view.SurfaceView
 import android.view.View
@@ -14,6 +16,7 @@ import io.sentry.android.replay.util.AndroidTextLayout
 import io.sentry.android.replay.util.TextLayout
 import io.sentry.android.replay.util.isMaskable
 import io.sentry.android.replay.util.isVisibleToUser
+import io.sentry.android.replay.util.scaleInWindow
 import io.sentry.android.replay.util.toOpaque
 import io.sentry.android.replay.util.totalPaddingTopSafe
 import java.lang.ref.WeakReference
@@ -65,11 +68,19 @@ internal sealed class ViewHierarchyNode(
       visibleRect,
     )
 
+  /**
+   * @property layoutLeft the unclipped window x of [layout]'s origin
+   * @property layoutTop the unclipped window y of [layout]'s origin
+   * @property layoutScaleX the horizontal scale from [layout] to window pixels
+   * @property layoutScaleY the vertical scale from [layout] to window pixels
+   */
   class TextViewHierarchyNode(
     val layout: TextLayout? = null,
     val dominantColor: Int? = null,
-    val paddingLeft: Int = 0,
-    val paddingTop: Int = 0,
+    val layoutLeft: Float = 0f,
+    val layoutTop: Float = 0f,
+    val layoutScaleX: Float = 1f,
+    val layoutScaleY: Float = 1f,
     x: Float,
     y: Float,
     width: Int,
@@ -301,6 +312,8 @@ internal sealed class ViewHierarchyNode(
   )
 
   companion object {
+    private val UNMASKED_SCALE = PointF(1f, 1f)
+
     private const val SENTRY_UNMASK_TAG = "sentry-unmask"
     private const val SENTRY_MASK_TAG = "sentry-mask"
 
@@ -358,6 +371,17 @@ internal sealed class ViewHierarchyNode(
       return this.javaClass.name == maskContainer
     }
 
+    // the scale is only needed to draw masks, and is expensive to compute
+    private fun View.scaleForMasking(shouldMask: Boolean): PointF? =
+      if (shouldMask) scaleInWindow() else UNMASKED_SCALE
+
+    // null masks the whole view: a rotated text has no per-line rects in the window, and the layout
+    // of a hint is not public
+    private fun TextView.layoutForMasking(scale: PointF?): TextLayout? {
+      val showsHint = text.isNullOrEmpty() && !hint.isNullOrEmpty()
+      return if (scale == null || showsHint) null else layout?.let { AndroidTextLayout(it) }
+    }
+
     /**
      * Creates a ViewHierarchyNode from a View using SentryMaskingOptions directly. This allows for
      * reuse with both session replay and screenshot masking.
@@ -369,16 +393,22 @@ internal sealed class ViewHierarchyNode(
       distance: Int,
       options: SentryMaskingOptions,
     ): ViewHierarchyNode {
-      val (isVisible, visibleRect) = view.isVisibleToUser()
+      val contentOrigin = Point()
+      val (isVisible, visibleRect) = view.isVisibleToUser(contentOrigin)
       val shouldMask = isVisible && view.shouldMask(options)
       when (view) {
         is TextView -> {
           parent?.setImportantForCaptureToAncestors(true)
+          val scale = view.scaleForMasking(shouldMask)
+          val scaleX = scale?.x ?: 1f
+          val scaleY = scale?.y ?: 1f
           return TextViewHierarchyNode(
-            layout = view.layout?.let { AndroidTextLayout(it) },
+            layout = view.layoutForMasking(scale),
             dominantColor = view.currentTextColor.toOpaque(),
-            paddingLeft = view.totalPaddingLeft,
-            paddingTop = view.totalPaddingTopSafe,
+            layoutLeft = contentOrigin.x + scaleX * view.totalPaddingLeft,
+            layoutTop = contentOrigin.y + scaleY * view.totalPaddingTopSafe,
+            layoutScaleX = scaleX,
+            layoutScaleY = scaleY,
             x = view.x,
             y = view.y,
             width = view.width,

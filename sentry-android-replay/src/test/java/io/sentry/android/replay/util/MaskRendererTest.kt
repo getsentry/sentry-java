@@ -103,8 +103,6 @@ class MaskRendererTest {
       TextViewHierarchyNode(
         layout = null,
         dominantColor = Color.BLUE,
-        paddingLeft = 0,
-        paddingTop = 0,
         x = 0f,
         y = 0f,
         width = 100,

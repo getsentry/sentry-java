@@ -65,6 +65,9 @@
 - Android WebView: Replace earlier Sentry WebView trace meta tags instead of keeping stale traces across reattached views ([#6896](https://github.com/getsentry/sentry-java/pull/6896))
 - Profiling: Keep JVM continuous profiling working after `Sentry.close()` and a re-init that reuses the same `SentryOptions` ([#6881](https://github.com/getsentry/sentry-java/pull/6881))
 - Session Replay: Release the previous screenshot recorder when the recording size changes, instead of leaving it attached to the window ([#6829](https://github.com/getsentry/sentry-java/pull/6829))
+- Session Replay: Mask text at its real position when it is scrolled, partly clipped or scaled, in both Views and Compose ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
+- Session Replay: Mask the hint of an empty `EditText` ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
+- Session Replay: Mask centered and end-aligned multi-line Compose text at its real position ([#7009](https://github.com/getsentry/sentry-java/pull/7009))
 
 ### Internal
 

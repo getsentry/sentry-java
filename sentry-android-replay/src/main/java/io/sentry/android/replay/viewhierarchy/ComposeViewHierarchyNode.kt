@@ -5,6 +5,7 @@ package io.sentry.android.replay.viewhierarchy
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.view.View
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -33,6 +34,7 @@ import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.ImageViewHierarc
 import io.sentry.android.replay.viewhierarchy.ViewHierarchyNode.TextViewHierarchyNode
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
+import kotlin.math.abs
 
 @SuppressLint("UseRequiresApi")
 @TargetApi(26)
@@ -106,8 +108,35 @@ internal object ComposeViewHierarchyNode {
     return options.maskViewClasses.contains(className)
   }
 
+  // Float errors (e.g. sin(180°) != 0) would otherwise mask the whole text, and rounding the line
+  // rects outward already absorbs this much.
+  private const val MAX_SKEW_PX = 0.5f
+
+  private val UNMASKED_ORIGIN_AND_SCALE = Offset.Zero to Offset(1f, 1f)
+
   @Suppress("ktlint:standard:backing-property-naming")
   private var _rootCoordinates: WeakReference<LayoutCoordinates>? = null
+
+  /**
+   * Returns the unclipped window position of this layout's origin and the scale from its pixels to
+   * window pixels, or null if it is rotated, as its content is then not axis-aligned in the window.
+   * The layout must not be empty.
+   */
+  private fun LayoutCoordinates.originAndScaleInWindow(): Pair<Offset, Offset>? {
+    val root = _rootCoordinates?.get() ?: findRootCoordinates()
+    val width = size.width.toFloat()
+    val height = size.height.toFloat()
+
+    val origin = root.localToWindow(root.localPositionOf(this, Offset.Zero))
+    val topRight = root.localToWindow(root.localPositionOf(this, Offset(width, 0f)))
+    val bottomLeft = root.localToWindow(root.localPositionOf(this, Offset(0f, height)))
+    // Compose has no public API for the accumulated rotation, so detect it from where the corners
+    // land: an axis-aligned layout keeps its top edge horizontal and its left edge vertical.
+    if (abs(topRight.y - origin.y) > MAX_SKEW_PX || abs(bottomLeft.x - origin.x) > MAX_SKEW_PX) {
+      return null
+    }
+    return origin to Offset((topRight.x - origin.x) / width, (bottomLeft.y - origin.y) / height)
+  }
 
   private fun fromComposeNode(
     node: LayoutNode,
@@ -205,14 +234,26 @@ internal object ComposeViewHierarchyNode {
         // TODO: support editable text (currently there's a way to get @Composable's padding only
         // via reflection, and we can't reliably mask input fields based on TextLayout, so we mask
         // the whole view instead)
+        val originAndScale =
+          when {
+            textLayoutResult == null || isEditable || !isLaidOut -> null
+            // the position is only needed to draw masks, and is expensive to compute
+            !shouldMask -> UNMASKED_ORIGIN_AND_SCALE
+            // a rotated text has no per-line rects in the window, so it's masked as a whole
+            else -> node.coordinates.originAndScaleInWindow()
+          }
         TextViewHierarchyNode(
           layout =
-            if (textLayoutResult != null && !isEditable && isLaidOut) {
+            if (textLayoutResult != null && originAndScale != null) {
               ComposeTextLayout(textLayoutResult)
             } else {
               null
             },
           dominantColor = textColor?.toArgb()?.toOpaque(),
+          layoutLeft = originAndScale?.first?.x ?: 0f,
+          layoutTop = originAndScale?.first?.y ?: 0f,
+          layoutScaleX = originAndScale?.second?.x ?: 1f,
+          layoutScaleY = originAndScale?.second?.y ?: 1f,
           x = visibleRect.left,
           y = visibleRect.top,
           width = node.width,

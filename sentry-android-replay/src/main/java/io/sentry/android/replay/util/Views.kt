@@ -1,8 +1,28 @@
+/*
+ * Portions of this file are adapted from the Android Open Source Project:
+ *  - the `isVisibleToUser` extension is adapted from `View.isVisibleToUser`
+ *
+ * Adapted from:
+ * https://cs.android.com/android/platform/superproject/+/master:frameworks/base/core/java/android/view/View.java;l=10718
+ *
+ * Copyright (C) 2006 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
 package io.sentry.android.replay.util
 
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.graphics.Point
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
@@ -74,10 +94,12 @@ internal fun View.traverse(
 }
 
 /**
- * Adapted copy of AccessibilityNodeInfo from
- * https://cs.android.com/android/platform/superproject/+/master:frameworks/base/core/java/android/view/View.java;l=10718
+ * Adapted copy of `View.isVisibleToUser`, see the attribution at the top of this file.
+ *
+ * @param contentOrigin if given, receives the unclipped window position of this view's content
+ *   origin, which includes the view's own scroll offset
  */
-internal fun View.isVisibleToUser(): Pair<Boolean, Rect?> {
+internal fun View.isVisibleToUser(contentOrigin: Point? = null): Pair<Boolean, Rect?> {
   if (isAttachedToWindow) {
     // Attached to invisible window means this view is not visible.
     if (windowVisibility != View.VISIBLE) {
@@ -98,8 +120,7 @@ internal fun View.isVisibleToUser(): Pair<Boolean, Rect?> {
     }
     // Check if the view is entirely covered by its predecessors.
     val rect = Rect()
-    val offset = Point()
-    val isVisible = getGlobalVisibleRect(rect, offset)
+    val isVisible = getGlobalVisibleRect(rect, contentOrigin ?: Point())
     return isVisible to rect
   }
   return false to null
@@ -125,31 +146,23 @@ internal fun Drawable?.isMaskable(): Boolean {
   }
 }
 
-internal fun TextLayout?.getVisibleRects(
-  globalRect: Rect,
-  paddingLeft: Int,
-  paddingTop: Int,
-): List<Rect> {
-  if (this == null) {
-    return listOf(globalRect)
+/**
+ * Returns the scale from this view's pixels to window pixels, or null if this view or one of its
+ * ancestors is rotated, as its content is then not axis-aligned in the window.
+ */
+internal fun View.scaleInWindow(): PointF? {
+  var scaleX = 1f
+  var scaleY = 1f
+  var current: Any? = this
+  while (current is View) {
+    if (current.rotation != 0f || current.rotationX != 0f || current.rotationY != 0f) {
+      return null
+    }
+    scaleX *= current.scaleX
+    scaleY *= current.scaleY
+    current = current.parent
   }
-
-  val rects = mutableListOf<Rect>()
-  for (i in 0 until lineCount) {
-    val lineLeft = getLineLeft(i).toInt()
-    val lineRight = getLineRight(i).toInt()
-    val lineTop = getLineTop(i)
-    val lineBottom = getLineBottom(i)
-    val rect = Rect()
-
-    rect.left = globalRect.left + paddingLeft + lineLeft
-    rect.right = globalRect.left + paddingLeft + lineRight
-    rect.top = globalRect.top + paddingTop + lineTop
-    rect.bottom = rect.top + (lineBottom - lineTop)
-
-    rects += rect
-  }
-  return rects
+  return PointF(scaleX, scaleY)
 }
 
 /**
@@ -198,26 +211,11 @@ internal class AndroidTextLayout(private val layout: Layout) : TextLayout {
       return dominantColor?.toOpaque()
     }
 
-  /**
-   * If text gets ellipsized, we return the left and right bounds of the ellipsized text instead of
-   * the width, as it's set to some obscure VERY_WIDE value. E.g. see
-   * https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/core/java/android/widget/TextView.java;l=468?q=VERY_WIDE
-   */
-  override fun getLineLeft(line: Int): Float {
-    return if (layout.ellipsizedWidth > 0 && layout.ellipsizedWidth < layout.width) {
-      0f
-    } else {
-      layout.getLineLeft(line)
-    }
-  }
+  // A horizontally scrolling layout is VERY_WIDE, so its lines start far right; the view's scrollX,
+  // applied to the layout origin, brings them back on screen.
+  override fun getLineLeft(line: Int): Float = layout.getLineLeft(line)
 
-  override fun getLineRight(line: Int): Float {
-    return if (layout.ellipsizedWidth > 0 && layout.ellipsizedWidth < layout.width) {
-      layout.ellipsizedWidth.toFloat()
-    } else {
-      layout.getLineRight(line)
-    }
-  }
+  override fun getLineRight(line: Int): Float = layout.getLineRight(line)
 
   override fun getLineTop(line: Int): Int = layout.getLineTop(line)
 
