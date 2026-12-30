@@ -43,9 +43,10 @@ public final class SentryAppStartProfilingOptions implements JsonUnknown, JsonSe
     profilingTracesHz = 0;
     isEnableAppStartProfiling = true;
     isStartProfilerOnAppStart = false;
-    enableLegacyProfiling = true;
+    enableLegacyProfiling = false;
   }
 
+  @SuppressWarnings("deprecation")
   SentryAppStartProfilingOptions(
       final @NotNull SentryOptions options,
       final @NotNull TracesSamplingDecision samplingDecision) {

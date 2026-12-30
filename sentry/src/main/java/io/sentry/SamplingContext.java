@@ -1,7 +1,6 @@
 package io.sentry;
 
 import io.sentry.util.Objects;
-import io.sentry.util.SentryRandom;
 import java.util.Collections;
 import java.util.Map;
 import org.jetbrains.annotations.ApiStatus;
@@ -17,17 +16,6 @@ public final class SamplingContext {
   private final @Nullable CustomSamplingContext customSamplingContext;
   private final @NotNull Double sampleRand;
   private final @NotNull Map<String, Object> attributes;
-
-  @Deprecated
-  @SuppressWarnings("InlineMeSuggester")
-  /*
-   * @deprecated creating a SamplingContext is something only the SDK should do
-   */
-  public SamplingContext(
-      final @NotNull TransactionContext transactionContext,
-      final @Nullable CustomSamplingContext customSamplingContext) {
-    this(transactionContext, customSamplingContext, SentryRandom.current().nextDouble(), null);
-  }
 
   @ApiStatus.Internal
   public SamplingContext(

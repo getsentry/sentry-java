@@ -83,12 +83,6 @@ public final class ScopesAdapter implements IScopes {
     return Sentry.captureException(throwable, hint, callback);
   }
 
-  @Deprecated
-  @Override
-  public void captureUserFeedback(@NotNull UserFeedback userFeedback) {
-    Sentry.captureUserFeedback(userFeedback);
-  }
-
   @Override
   public void startSession() {
     Sentry.startSession();
@@ -179,16 +173,6 @@ public final class ScopesAdapter implements IScopes {
     return Sentry.pushIsolationScope();
   }
 
-  /**
-   * @deprecated please call {@link ISentryLifecycleToken#close()} on the token returned by {@link
-   *     IScopes#pushScope()} or {@link IScopes#pushIsolationScope()} instead.
-   */
-  @Override
-  @Deprecated
-  public void popScope() {
-    Sentry.popScope();
-  }
-
   @Override
   public void withScope(@NotNull ScopeCallback callback) {
     Sentry.withScope(callback);
@@ -217,17 +201,6 @@ public final class ScopesAdapter implements IScopes {
   @Override
   public void flush(long timeoutMillis) {
     Sentry.flush(timeoutMillis);
-  }
-
-  /**
-   * @deprecated please use {@link IScopes#forkedScopes(String)} or {@link
-   *     IScopes#forkedCurrentScope(String)} instead.
-   */
-  @Deprecated
-  @Override
-  @SuppressWarnings("deprecation")
-  public @NotNull IHub clone() {
-    return Sentry.getCurrentScopes().clone();
   }
 
   @Override
@@ -371,7 +344,6 @@ public final class ScopesAdapter implements IScopes {
   }
 
   @Override
-  @ApiStatus.Experimental
   public @NotNull SentryId captureCheckIn(final @NotNull CheckIn checkIn) {
     return Sentry.captureCheckIn(checkIn);
   }

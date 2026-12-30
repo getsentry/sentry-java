@@ -51,9 +51,7 @@ public class SentrySpanClientWebRequestFilter implements ExchangeFilterFunction 
     final @NotNull String method = request.method().name();
     span.setDescription(method + " " + urlDetails.getUrlOrFallback());
     span.setData(SpanDataConvention.HTTP_METHOD_KEY, method.toUpperCase(Locale.ROOT));
-    if (scopes.getOptions().getDataCollectionResolver().isDataCollectionConfigured()) {
-      urlDetails.applyToSpan(span);
-    }
+    urlDetails.applyToSpan(span);
 
     final @NotNull ClientRequest modifiedRequest = maybeAddTracingHeaders(request, span);
 
@@ -107,7 +105,7 @@ public class SentrySpanClientWebRequestFilter implements ExchangeFilterFunction 
   }
 
   private boolean isIgnored() {
-    return SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOrigins(), TRACE_ORIGIN);
+    return SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOriginFilters(), TRACE_ORIGIN);
   }
 
   private void addBreadcrumb(

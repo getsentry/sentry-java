@@ -1,14 +1,15 @@
 package io.sentry.jdbc;
 
+import static io.sentry.SpanDataConvention.DB_NAMESPACE_KEY;
 import static io.sentry.SpanDataConvention.DB_NAME_KEY;
 import static io.sentry.SpanDataConvention.DB_SYSTEM_KEY;
+import static io.sentry.SpanDataConvention.DB_SYSTEM_NAME_KEY;
 
 import com.jakewharton.nopen.annotation.Open;
 import com.p6spy.engine.common.ConnectionInformation;
 import com.p6spy.engine.common.StatementInformation;
 import com.p6spy.engine.event.SimpleJdbcEventListener;
 import io.sentry.IScopes;
-import io.sentry.ISentryLifecycleToken;
 import io.sentry.ISpan;
 import io.sentry.ScopesAdapter;
 import io.sentry.SentryIntegrationPackageStorage;
@@ -16,6 +17,8 @@ import io.sentry.SpanOptions;
 import io.sentry.SpanStatus;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.Objects;
+import io.sentry.util.SpanUtils;
+import io.sentry.util.sql.SqlSpanData;
 import java.sql.SQLException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,11 +26,19 @@ import org.jetbrains.annotations.Nullable;
 @Open
 public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   private static final String TRACE_ORIGIN = "auto.db.jdbc";
+
+  /** Maximum length of the sanitized query text, OpenTelemetry Java's value. */
+  private static final int MAX_QUERY_TEXT_LENGTH = 32 * 1024;
+
   private final @NotNull IScopes scopes;
   private static final @NotNull ThreadLocal<ISpan> CURRENT_QUERY_SPAN = new ThreadLocal<>();
   private static final @NotNull ThreadLocal<ISpan> CURRENT_TRANSACTION_SPAN = new ThreadLocal<>();
 
-  private volatile @Nullable DatabaseUtils.DatabaseDetails cachedDatabaseDetails = null;
+  /**
+   * No longer used: database details are parsed from the connection URL once per span, not cached,
+   * so no connection URL (which may contain credentials) is retained. Kept for binary compatibility
+   * with subclasses.
+   */
   protected final @NotNull AutoClosableReentrantLock databaseDetailsLock =
       new AutoClosableReentrantLock();
 
@@ -47,7 +58,22 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
 
   @Override
   public void onBeforeAnyExecute(final @NotNull StatementInformation statementInformation) {
-    startSpan(CURRENT_QUERY_SPAN, "db.query", statementInformation.getSql());
+    final @Nullable ISpan parent = getActiveParent();
+    if (parent == null) {
+      return;
+    }
+    final @NotNull DatabaseUtils.DatabaseDetails databaseDetails =
+        DatabaseUtils.readFrom(statementInformation.getConnectionInformation());
+    final @NotNull SqlSpanData queryData =
+        SqlSpanData.analyze(
+            statementInformation.getSql(),
+            databaseDetails.getDbSystem(),
+            MAX_QUERY_TEXT_LENGTH,
+            scopes.getOptions().getLogger());
+    final @NotNull ISpan span =
+        startChild(parent, CURRENT_QUERY_SPAN, "db.query", queryData.getDescription());
+    applyDatabaseDetailsToSpan(databaseDetails, span);
+    queryData.applyTo(span);
   }
 
   @Override
@@ -55,7 +81,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
       final @NotNull StatementInformation statementInformation,
       long timeElapsedNanos,
       final @Nullable SQLException e) {
-    finishSpan(CURRENT_QUERY_SPAN, statementInformation.getConnectionInformation(), e);
+    finishSpan(CURRENT_QUERY_SPAN, e);
   }
 
   @Override
@@ -68,7 +94,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     }
     final boolean isSwitchingToManualCommit = !newAutoCommit && currentAutoCommit;
     if (isSwitchingToManualCommit) {
-      startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.begin", "BEGIN");
+      startSpan(
+          CURRENT_TRANSACTION_SPAN, "db.sql.transaction.begin", "BEGIN", connectionInformation);
     }
   }
 
@@ -83,7 +110,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     }
     final boolean isSwitchingToManualCommit = !newAutoCommit && oldAutoCommit;
     if (isSwitchingToManualCommit) {
-      finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+      finishSpan(CURRENT_TRANSACTION_SPAN, e);
     }
   }
 
@@ -92,7 +119,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.commit", "COMMIT");
+    startSpan(
+        CURRENT_TRANSACTION_SPAN, "db.sql.transaction.commit", "COMMIT", connectionInformation);
   }
 
   @Override
@@ -103,7 +131,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+    finishSpan(CURRENT_TRANSACTION_SPAN, e);
   }
 
   @Override
@@ -111,7 +139,8 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    startSpan(CURRENT_TRANSACTION_SPAN, "db.sql.transaction.rollback", "ROLLBACK");
+    startSpan(
+        CURRENT_TRANSACTION_SPAN, "db.sql.transaction.rollback", "ROLLBACK", connectionInformation);
   }
 
   @Override
@@ -122,7 +151,7 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
     if (!isDatabaseTransactionTracingEnabled()) {
       return;
     }
-    finishSpan(CURRENT_TRANSACTION_SPAN, connectionInformation, e);
+    finishSpan(CURRENT_TRANSACTION_SPAN, e);
   }
 
   private boolean isDatabaseTransactionTracingEnabled() {
@@ -132,25 +161,45 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   private void startSpan(
       final @NotNull ThreadLocal<ISpan> spanHolder,
       final @NotNull String operation,
-      final @Nullable String description) {
-    final @Nullable ISpan parent = scopes.getSpan();
-    if (parent != null && !parent.isNoOp()) {
-      final @NotNull SpanOptions spanOptions = new SpanOptions();
-      spanOptions.setOrigin(TRACE_ORIGIN);
-      final @NotNull ISpan span = parent.startChild(operation, description, spanOptions);
-      spanHolder.set(span);
+      final @Nullable String description,
+      final @Nullable ConnectionInformation connectionInformation) {
+    final @Nullable ISpan parent = getActiveParent();
+    if (parent != null) {
+      final @NotNull ISpan span = startChild(parent, spanHolder, operation, description);
+      applyDatabaseDetailsToSpan(DatabaseUtils.readFrom(connectionInformation), span);
     }
   }
 
-  private void finishSpan(
+  /**
+   * Returns the parent for a JDBC span, or {@code null} if no span would be recorded: no active
+   * span, or our origin is ignored (the default under OpenTelemetry), which would only yield a
+   * no-op child after the statement was analyzed.
+   */
+  private @Nullable ISpan getActiveParent() {
+    if (SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOriginFilters(), TRACE_ORIGIN)) {
+      return null;
+    }
+    final @Nullable ISpan parent = scopes.getSpan();
+    return parent != null && !parent.isNoOp() ? parent : null;
+  }
+
+  private @NotNull ISpan startChild(
+      final @NotNull ISpan parent,
       final @NotNull ThreadLocal<ISpan> spanHolder,
-      final @Nullable ConnectionInformation connectionInformation,
-      final @Nullable SQLException e) {
+      final @NotNull String operation,
+      final @Nullable String description) {
+    final @NotNull SpanOptions spanOptions = new SpanOptions();
+    spanOptions.setOrigin(TRACE_ORIGIN);
+    final @NotNull ISpan span = parent.startChild(operation, description, spanOptions);
+    spanHolder.set(span);
+    return span;
+  }
+
+  private void finishSpan(
+      final @NotNull ThreadLocal<ISpan> spanHolder, final @Nullable SQLException e) {
     final @Nullable ISpan span = spanHolder.get();
 
     if (span != null) {
-      applyDatabaseDetailsToSpan(connectionInformation, span);
-
       if (e != null) {
         span.setThrowable(e);
         span.setStatus(SpanStatus.INTERNAL_ERROR);
@@ -167,29 +216,20 @@ public class SentryJdbcEventListener extends SimpleJdbcEventListener {
   }
 
   private void applyDatabaseDetailsToSpan(
-      final @Nullable ConnectionInformation connectionInformation, final @NotNull ISpan span) {
-    final @NotNull DatabaseUtils.DatabaseDetails databaseDetails =
-        getOrComputeDatabaseDetails(connectionInformation);
-
-    if (databaseDetails.getDbSystem() != null) {
-      span.setData(DB_SYSTEM_KEY, databaseDetails.getDbSystem());
-    }
-
-    if (databaseDetails.getDbName() != null) {
-      span.setData(DB_NAME_KEY, databaseDetails.getDbName());
-    }
-  }
-
-  private @NotNull DatabaseUtils.DatabaseDetails getOrComputeDatabaseDetails(
-      final @Nullable ConnectionInformation connectionInformation) {
-    if (cachedDatabaseDetails == null) {
-      try (final @NotNull ISentryLifecycleToken ignored = databaseDetailsLock.acquire()) {
-        if (cachedDatabaseDetails == null) {
-          cachedDatabaseDetails = DatabaseUtils.readFrom(connectionInformation);
-        }
+      final @NotNull DatabaseUtils.DatabaseDetails databaseDetails, final @NotNull ISpan span) {
+    final @Nullable String dbSystem = databaseDetails.getDbSystem();
+    if (dbSystem != null) {
+      span.setData(DB_SYSTEM_KEY, dbSystem);
+      final @Nullable String dbSystemName = SqlSpanData.toDbSystemName(dbSystem);
+      if (dbSystemName != null) {
+        span.setData(DB_SYSTEM_NAME_KEY, dbSystemName);
       }
     }
 
-    return cachedDatabaseDetails;
+    final @Nullable String dbName = databaseDetails.getDbName();
+    if (dbName != null) {
+      span.setData(DB_NAME_KEY, dbName);
+      span.setData(DB_NAMESPACE_KEY, dbName);
+    }
   }
 }

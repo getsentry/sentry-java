@@ -180,8 +180,8 @@ class SentryJobListenerTest {
   }
 
   @Test
-  fun `sends no monitor config by default`() {
-    assertThat(inProgressMonitorConfig(cronTrigger("0 0 2 * * ?"), JobDataMap())).isNull()
+  fun `sends monitor config by default`() {
+    assertThat(inProgressMonitorConfig(cronTrigger("0 0 2 * * ?"), JobDataMap())).isNotNull()
   }
 
   @Test

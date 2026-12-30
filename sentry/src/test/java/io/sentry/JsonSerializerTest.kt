@@ -1346,7 +1346,7 @@ class JsonSerializerTest {
         "\"trace_sampled\":false,\"trace_sample_rate\":0.1,\"profiling_traces_dir_path\":null,\"is_profiling_enabled\":false," +
         "\"is_continuous_profiling_enabled\":false,\"profile_lifecycle\":\"TRACE\",\"profiling_traces_hz\":65," +
         "\"is_enable_app_start_profiling\":false,\"is_start_profiler_on_app_start\":true," +
-        "\"enable_legacy_profiling\":true}"
+        "\"enable_legacy_profiling\":false}"
     assertEquals(expected, actual)
   }
 
@@ -1402,31 +1402,6 @@ class JsonSerializerTest {
     assertNotNull(deserialized?.data) { assertNotNull(it["data1"]) { assertEquals("value1", it) } }
     assertEquals(1, deserialized?.measurements?.get("test_measurement")?.value)
     assertEquals("test", deserialized?.measurements?.get("test_measurement")?.unit)
-  }
-
-  @Test
-  fun `serializing user feedback`() {
-    val actual = serializeToString(userFeedback)
-
-    val expected =
-      "{\"event_id\":\"${userFeedback.eventId}\",\"name\":\"${userFeedback.name}\"," +
-        "\"email\":\"${userFeedback.email}\",\"comments\":\"${userFeedback.comments}\"}"
-
-    assertEquals(expected, actual)
-  }
-
-  @Test
-  fun `deserializing user feedback`() {
-    val jsonUserFeedback =
-      "{\"event_id\":\"c2fb8fee2e2b49758bcb67cda0f713c7\"," +
-        "\"name\":\"John\",\"email\":\"john@me.com\",\"comments\":\"comment\"}"
-    val actual =
-      fixture.serializer.deserialize(StringReader(jsonUserFeedback), UserFeedback::class.java)
-    assertNotNull(actual)
-    assertEquals(userFeedback.eventId, actual.eventId)
-    assertEquals(userFeedback.name, actual.name)
-    assertEquals(userFeedback.email, actual.email)
-    assertEquals(userFeedback.comments, actual.comments)
   }
 
   @Test
@@ -1547,6 +1522,20 @@ class JsonSerializerTest {
 
     (options.serializer as JsonSerializer).serialize(mapOf("key" to "val"), mock())
     verify(logger)
+      .log(any(), check { assertTrue(it.startsWith("Serializing object:")) }, any<Any>())
+  }
+
+  @Test
+  fun `json serializer can disable serialization logging`() {
+    val logger = mock<ILogger>()
+    val options = SentryOptions()
+    options.setLogger(logger)
+    options.setDebug(true)
+    whenever(logger.isEnabled(any())).thenReturn(true)
+
+    (options.serializer as JsonSerializer).serialize(mapOf("key" to "val"), StringWriter(), false)
+
+    verify(logger, never())
       .log(any(), check { assertTrue(it.startsWith("Serializing object:")) }, any<Any>())
   }
 
@@ -1743,16 +1732,6 @@ class JsonSerializerTest {
       "io.sentry@1.0+123",
       "anr_foreground",
     )
-
-  private val userFeedback: UserFeedback
-    get() {
-      val eventId = SentryId("c2fb8fee2e2b49758bcb67cda0f713c7")
-      return UserFeedback(eventId).apply {
-        name = "John"
-        email = "john@me.com"
-        comments = "comment"
-      }
-    }
 
   private val appStartProfilingOptions =
     SentryAppStartProfilingOptions().apply {

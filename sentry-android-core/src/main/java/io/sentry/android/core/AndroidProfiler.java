@@ -1,6 +1,5 @@
 package io.sentry.android.core;
 
-import android.annotation.SuppressLint;
 import android.os.Debug;
 import android.os.Process;
 import io.sentry.DateUtils;
@@ -152,7 +151,6 @@ public final class AndroidProfiler {
     this.ticker = ticker;
   }
 
-  @SuppressLint("NewApi")
   public @Nullable ProfileStartData start() {
     try (final @NotNull ISentryLifecycleToken ignored = lock.acquire()) {
       // intervalUs is 0 only if there was a problem in the init
@@ -263,7 +261,6 @@ public final class AndroidProfiler {
     }
   }
 
-  @SuppressLint("NewApi")
   public @Nullable ProfileEndData endAndCollect(
       final boolean isTimeout,
       final @Nullable List<PerformanceCollectionData> performanceCollectionData) {
@@ -337,7 +334,6 @@ public final class AndroidProfiler {
     }
   }
 
-  @SuppressLint("NewApi")
   private void putPerformanceCollectionDataInMeasurements(
       final @Nullable List<PerformanceCollectionData> performanceCollectionData) {
 

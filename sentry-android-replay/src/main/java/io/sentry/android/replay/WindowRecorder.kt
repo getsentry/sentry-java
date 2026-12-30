@@ -11,6 +11,7 @@ import io.sentry.SentryLevel.WARNING
 import io.sentry.SentryOptions
 import io.sentry.android.replay.util.MainLooperHandler
 import io.sentry.util.AutoClosableReentrantLock
+import io.sentry.vendor.curtains.OnRootViewsChangedListener
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 

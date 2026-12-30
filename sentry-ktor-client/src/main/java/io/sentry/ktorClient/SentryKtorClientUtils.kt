@@ -2,7 +2,6 @@ package io.sentry.ktorClient
 
 import io.ktor.client.request.HttpRequest
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.Headers
 import io.ktor.http.contentLength
 import io.ktor.util.toMap
@@ -22,7 +21,7 @@ import io.sentry.util.UrlUtils
 import java.util.concurrent.TimeUnit
 
 internal object SentryKtorClientUtils {
-  internal suspend fun captureClientError(
+  internal fun captureClientError(
     scopes: IScopes,
     request: HttpRequest,
     response: HttpResponse,
@@ -50,9 +49,8 @@ internal object SentryKtorClientUtils {
         cookies = CookieUtils.filterSetCookie(response.headers["Set-Cookie"], scopes.options)
         headers = getResponseHeaders(scopes, response.headers)
         statusCode = response.status.value
-        try {
-          bodySize = response.bodyAsBytes().size.toLong()
-        } catch (_: Throwable) {}
+        // Content-Length rather than reading the body, which would copy all of it into memory
+        bodySize = response.contentLength()
       }
 
     event.request = sentryRequest
@@ -67,46 +65,24 @@ internal object SentryKtorClientUtils {
     scopes.captureEvent(event, hint)
   }
 
-  private fun getRequestHeaders(scopes: IScopes, headers: Headers): MutableMap<String, String>? {
-    if (scopes.options.dataCollectionResolver.isDataCollectionConfigured) {
-      val requestHeaders =
-        headers.toMap().mapValues { (_, values) -> values.joinToString(",") }.toMutableMap()
-      return HttpUtils.filterHeaders(
-          requestHeaders,
-          scopes.options.dataCollectionResolver.httpRequestHeaders,
-        )
-        .toMutableMap()
-    }
-    return getHeaders(scopes, headers)
+  private fun getRequestHeaders(scopes: IScopes, headers: Headers): MutableMap<String, String> {
+    val requestHeaders =
+      headers.toMap().mapValues { (_, values) -> values.joinToString(",") }.toMutableMap()
+    return HttpUtils.filterHeaders(
+        requestHeaders,
+        scopes.options.dataCollectionResolver.httpRequestHeaders,
+      )
+      .toMutableMap()
   }
 
-  private fun getResponseHeaders(scopes: IScopes, headers: Headers): MutableMap<String, String>? {
-    if (scopes.options.dataCollectionResolver.isDataCollectionConfigured) {
-      val responseHeaders =
-        headers.toMap().mapValues { (_, values) -> values.joinToString(",") }.toMutableMap()
-      return HttpUtils.filterHeaders(
-          responseHeaders,
-          scopes.options.dataCollectionResolver.httpResponseHeaders,
-        )
-        .toMutableMap()
-    }
-    return getHeaders(scopes, headers)
-  }
-
-  @Suppress("DEPRECATION")
-  private fun getHeaders(scopes: IScopes, headers: Headers): MutableMap<String, String>? {
-    // Headers are only sent if isSendDefaultPii is enabled due to PII
-    if (!scopes.options.isSendDefaultPii) {
-      return null
-    }
-
-    val res = mutableMapOf<String, String>()
-    headers.toMap().forEach { (key, values) ->
-      if (!HttpUtils.containsSensitiveHeader(key)) {
-        res[key] = values.joinToString(",")
-      }
-    }
-    return res
+  private fun getResponseHeaders(scopes: IScopes, headers: Headers): MutableMap<String, String> {
+    val responseHeaders =
+      headers.toMap().mapValues { (_, values) -> values.joinToString(",") }.toMutableMap()
+    return HttpUtils.filterHeaders(
+        responseHeaders,
+        scopes.options.dataCollectionResolver.httpResponseHeaders,
+      )
+      .toMutableMap()
   }
 
   internal fun addBreadcrumb(

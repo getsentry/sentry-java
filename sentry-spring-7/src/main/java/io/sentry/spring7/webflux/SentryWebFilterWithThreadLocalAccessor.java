@@ -5,7 +5,6 @@ import io.sentry.IScopes;
 import io.sentry.ITransaction;
 import io.sentry.Sentry;
 import io.sentry.reactor.SentryReactorUtils;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.web.server.ServerWebExchange;
@@ -13,7 +12,6 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /** Manages {@link IScope} in Webflux request processing. */
-@ApiStatus.Experimental
 public final class SentryWebFilterWithThreadLocalAccessor extends AbstractSentryWebFilter {
 
   public static final String TRACE_ORIGIN = "auto.spring7.webflux";

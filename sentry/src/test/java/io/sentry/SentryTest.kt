@@ -326,14 +326,12 @@ class SentryTest {
   }
 
   @Test
-  fun `manual Logs and Metrics reach transport when automatic collection is disabled`() {
+  fun `manual Logs and Metrics reach transport`() {
     val transport = mock<ITransport>()
     val transportFactory = mock<ITransportFactory>()
     whenever(transportFactory.create(any(), any())).thenReturn(transport)
     initForTest {
       it.dsn = dsn
-      it.logs.isEnabled = false
-      it.metrics.isEnabled = false
       it.setTransportFactory(transportFactory)
       it.shutdownTimeoutMillis = 5_000
     }
@@ -513,19 +511,6 @@ class SentryTest {
       "DSN is required. Use empty string or set enabled to false in SentryOptions to disable SDK.",
       exception.message,
     )
-  }
-
-  @Test
-  fun `captureUserFeedback gets forwarded to client`() {
-    initForTest { it.dsn = dsn }
-
-    val client = createSentryClientMock()
-    Sentry.getCurrentScopes().bindClient(client)
-
-    val userFeedback = UserFeedback(SentryId.EMPTY_ID)
-    Sentry.captureUserFeedback(userFeedback)
-
-    verify(client).captureUserFeedback(argThat { eventId == userFeedback.eventId })
   }
 
   @Test
@@ -1182,9 +1167,9 @@ class SentryTest {
     val feedback = Feedback("message")
     val hint = Hint()
 
-    Sentry.captureFeedback(feedback)
-    Sentry.captureFeedback(feedback, hint)
-    Sentry.captureFeedback(feedback, hint) { it.setTag("testKey", "testValue") }
+    Sentry.feedback().capture(feedback)
+    Sentry.feedback().capture(feedback, hint)
+    Sentry.feedback().capture(feedback, hint) { it.setTag("testKey", "testValue") }
 
     verify(client).captureFeedback(eq(feedback), eq(null), anyOrNull())
     verify(client)
@@ -1512,6 +1497,21 @@ class SentryTest {
   fun `init deletes app start profiling config`() {
     val path = getTempPath()
     File(path).mkdirs()
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
+    appStartProfilingConfigFile.createNewFile()
+    assertTrue(appStartProfilingConfigFile.exists())
+    initForTest {
+      it.dsn = dsn
+      it.executorService = ImmediateExecutorService()
+      it.cacheDirPath = path
+    }
+    assertFalse(appStartProfilingConfigFile.exists())
+  }
+
+  @Test
+  fun `init deletes pre-v9 app start profiling config`() {
+    val path = getTempPath()
+    File(path).mkdirs()
     val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
@@ -1527,7 +1527,7 @@ class SentryTest {
   fun `init creates app start profiling config if isEnableAppStartProfiling and performance is enabled`() {
     val path = getTempPath()
     File(path).mkdirs()
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
     initForTest {
@@ -1545,7 +1545,7 @@ class SentryTest {
   fun `init creates app start profiling config if isStartProfilerOnAppStart, even with performance disabled`() {
     val path = getTempPath()
     File(path).mkdirs()
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     appStartProfilingConfigFile.createNewFile()
     assertTrue(appStartProfilingConfigFile.exists())
     initForTest {
@@ -1573,7 +1573,7 @@ class SentryTest {
       it.profilesSampleRate = null
       it.executorService = ImmediateExecutorService()
     }
-    assertTrue(File(path, "app_start_profiling_config").exists())
+    assertTrue(File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME).exists())
   }
 
   @Test
@@ -1590,7 +1590,7 @@ class SentryTest {
       it.executorService = ImmediateExecutorService()
       options = it
     }
-    val appStartProfilingConfigFile = File(path, "app_start_profiling_config")
+    val appStartProfilingConfigFile = File(path, Sentry.APP_START_PROFILING_CONFIG_FILE_NAME)
     assertTrue(appStartProfilingConfigFile.exists())
     val appStartOption =
       JsonSerializer(options)
@@ -1604,6 +1604,7 @@ class SentryTest {
     assertTrue(appStartOption.isProfilingEnabled)
     assertTrue(appStartOption.isEnableAppStartProfiling)
     assertTrue(appStartOption.isStartProfilerOnAppStart)
+    assertFalse(appStartOption.isEnableLegacyProfiling)
   }
 
   @Test
@@ -2081,7 +2082,7 @@ class SentryTest {
   private class CustomEnvelopCache : IEnvelopeCache {
     override fun iterator(): MutableIterator<SentryEnvelope> = TODO()
 
-    override fun store(envelope: SentryEnvelope, hint: Hint) = Unit
+    override fun storeEnvelope(envelope: SentryEnvelope, hint: Hint) = true
 
     override fun discard(envelope: SentryEnvelope) = Unit
   }

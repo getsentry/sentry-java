@@ -48,6 +48,7 @@ class EnvelopeTests : BaseUiTest() {
     initSentry(true) { options: SentryAndroidOptions ->
       options.tracesSampleRate = 1.0
       options.profilesSampleRate = 1.0
+      options.isEnableLegacyProfiling = true
     }
 
     relayIdlingResource.increment()
@@ -61,6 +62,7 @@ class EnvelopeTests : BaseUiTest() {
 
     transaction.finish()
     relay.assert {
+      assertAppStartTransaction()
       findEnvelope {
         assertEnvelopeTransaction(it.items.toList(), AndroidLogger()).transaction ==
           "ProfilingSampleActivity"

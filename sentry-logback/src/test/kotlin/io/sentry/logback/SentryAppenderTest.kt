@@ -39,6 +39,7 @@ import kotlin.test.assertTrue
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.slf4j.Logger
@@ -55,8 +56,7 @@ class SentryAppenderTest {
     contextTags: List<String>? = null,
     encoder: Encoder<ILoggingEvent>? = null,
     includeUnencodedMessage: Boolean = false,
-    sendDefaultPii: Boolean = false,
-    enableLogs: Boolean = false,
+    logsEnabled: Boolean = false,
     options: SentryOptions = SentryOptions(),
     startLater: Boolean = false,
   ) {
@@ -72,8 +72,6 @@ class SentryAppenderTest {
       whenever(this.transportFactory.create(any(), any())).thenReturn(transport)
       this.encoder = encoder
       options.dsn = dsn
-      options.isSendDefaultPii = sendDefaultPii
-      options.logs.isEnabled = enableLogs
       options.logs.loggerBatchProcessorFactory = ILoggerBatchProcessorFactory { options, client ->
         LoggerBatchProcessor(options, client, ImmediateExecutorService())
       }
@@ -83,6 +81,7 @@ class SentryAppenderTest {
       appender.setMinimumBreadcrumbLevel(minimumBreadcrumbLevel)
       appender.setMinimumEventLevel(minimumEventLevel)
       appender.setMinimumLevel(minimumLevel)
+      appender.setLogsEnabled(logsEnabled)
       appender.context = loggerContext
       appender.setTransportFactory(transportFactory)
       encoder?.context = loggerContext
@@ -170,7 +169,12 @@ class SentryAppenderTest {
   fun `encodes message`() {
     var encoder = PatternLayoutEncoder()
     encoder.pattern = "encoderadded %msg"
-    fixture = Fixture(minimumEventLevel = Level.DEBUG, encoder = encoder, sendDefaultPii = true)
+    fixture =
+      Fixture(
+        minimumEventLevel = Level.DEBUG,
+        encoder = encoder,
+        includeUnencodedMessage = true,
+      )
     fixture.logger.info("testing encoding {}", "param1")
 
     verify(fixture.transport)
@@ -188,10 +192,10 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `if encoder is set treats raw message and params as PII`() {
+  fun `if encoder is set omits raw message and params by default`() {
     var encoder = PatternLayoutEncoder()
     encoder.pattern = "encoderadded %msg"
-    fixture = Fixture(minimumEventLevel = Level.DEBUG, encoder = encoder, sendDefaultPii = false)
+    fixture = Fixture(minimumEventLevel = Level.DEBUG, encoder = encoder)
     fixture.logger.info("testing encoding {}", "param1")
 
     verify(fixture.transport)
@@ -251,31 +255,6 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `sendDefaultPii includes unencoded message when data collection is configured`() {
-    val encoder = PatternLayoutEncoder()
-    encoder.pattern = "encoded %msg"
-    val options = SentryOptions().apply { dataCollection.setFilePaths(false) }
-    fixture =
-      Fixture(
-        minimumEventLevel = Level.DEBUG,
-        encoder = encoder,
-        sendDefaultPii = true,
-        options = options,
-      )
-    fixture.logger.info("testing encoding {}", "param1")
-
-    verify(fixture.transport)
-      .send(
-        checkEvent { event ->
-          assertThat(event.message?.formatted).isEqualTo("encoded testing encoding param1")
-          assertThat(event.message?.message).isEqualTo("testing encoding {}")
-          assertThat(event.message?.params).containsExactly("param1")
-        },
-        anyOrNull(),
-      )
-  }
-
-  @Test
   fun `include unencoded message defaults to false and has no effect without encoder`() {
     fixture = Fixture(minimumEventLevel = Level.DEBUG, includeUnencodedMessage = true)
     fixture.logger.info("testing encoding {}", "param1")
@@ -312,7 +291,12 @@ class SentryAppenderTest {
   @Test
   fun `fallsback when encoder throws`() {
     var encoder = ThrowingEncoder()
-    fixture = Fixture(minimumEventLevel = Level.DEBUG, encoder = encoder, sendDefaultPii = true)
+    fixture =
+      Fixture(
+        minimumEventLevel = Level.DEBUG,
+        encoder = encoder,
+        includeUnencodedMessage = true,
+      )
     fixture.logger.info("testing when encoder throws")
 
     verify(fixture.transport)
@@ -411,8 +395,59 @@ class SentryAppenderTest {
   }
 
   @Test
+  fun `does not capture logs by default`() {
+    fixture = Fixture(logsEnabled = false)
+
+    assertFalse(fixture.appender.logsEnabled)
+    fixture.logger.info("this should not be captured as a log")
+    Sentry.flush(10)
+
+    verify(fixture.transport, never()).send(checkLogs {})
+  }
+
+  @Test
+  fun `captures logs when local logs are enabled`() {
+    fixture = Fixture(logsEnabled = true)
+
+    assertTrue(fixture.appender.logsEnabled)
+    fixture.logger.info("this should be captured as a log")
+    Sentry.flush(10)
+
+    verify(fixture.transport)
+      .send(
+        checkLogs { logs ->
+          assertEquals("this should be captured as a log", logs.items.first().body)
+        },
+      )
+  }
+
+  @Test
+  fun `captures events and breadcrumbs when local logs are disabled`() {
+    fixture =
+      Fixture(
+        minimumBreadcrumbLevel = Level.INFO,
+        minimumEventLevel = Level.ERROR,
+        logsEnabled = false,
+      )
+
+    fixture.logger.info("this should be a breadcrumb")
+    fixture.logger.error("this should be an event")
+    Sentry.flush(10)
+
+    verify(fixture.transport)
+      .send(
+        checkEvent { event ->
+          assertEquals("this should be an event", event.message?.formatted)
+          assertEquals("this should be a breadcrumb", event.breadcrumbs?.single()?.message)
+        },
+        anyOrNull(),
+      )
+    verify(fixture.transport, never()).send(checkLogs {})
+  }
+
+  @Test
   fun `converts trace log level to Sentry log level`() {
-    fixture = Fixture(minimumLevel = Level.TRACE, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.TRACE, logsEnabled = true)
     fixture.logger.trace("testing trace level")
 
     Sentry.flush(10)
@@ -423,7 +458,7 @@ class SentryAppenderTest {
 
   @Test
   fun `converts debug log level to Sentry log level`() {
-    fixture = Fixture(minimumLevel = Level.DEBUG, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.DEBUG, logsEnabled = true)
     fixture.logger.debug("testing debug level")
 
     Sentry.flush(10)
@@ -434,7 +469,7 @@ class SentryAppenderTest {
 
   @Test
   fun `converts info log level to Sentry log level`() {
-    fixture = Fixture(minimumLevel = Level.INFO, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.INFO, logsEnabled = true)
     fixture.logger.info("testing info level")
 
     Sentry.flush(10)
@@ -445,7 +480,7 @@ class SentryAppenderTest {
 
   @Test
   fun `converts warn log level to Sentry log level`() {
-    fixture = Fixture(minimumLevel = Level.WARN, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.WARN, logsEnabled = true)
     fixture.logger.warn("testing warn level")
 
     Sentry.flush(10)
@@ -456,7 +491,7 @@ class SentryAppenderTest {
 
   @Test
   fun `converts error log level to Sentry log level`() {
-    fixture = Fixture(minimumLevel = Level.ERROR, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.ERROR, logsEnabled = true)
     fixture.logger.error("testing error level")
 
     Sentry.flush(10)
@@ -467,7 +502,7 @@ class SentryAppenderTest {
 
   @Test
   fun `sends formatted log message if no encoder`() {
-    fixture = Fixture(minimumLevel = Level.TRACE, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.TRACE, logsEnabled = true)
     fixture.logger.trace("Testing {} level", "TRACE")
 
     Sentry.flush(10)
@@ -486,10 +521,10 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `does not send formatted log message if encoder is available but sendDefaultPii is off`() {
+  fun `does not send template attributes if encoder is available by default`() {
     var encoder = PatternLayoutEncoder()
     encoder.pattern = "encoderadded %msg"
-    fixture = Fixture(minimumLevel = Level.TRACE, enableLogs = true, encoder = encoder)
+    fixture = Fixture(minimumLevel = Level.TRACE, logsEnabled = true, encoder = encoder)
     fixture.logger.trace("Testing {} level", "TRACE")
 
     Sentry.flush(10)
@@ -507,14 +542,14 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `sends formatted log message if encoder is available and sendDefaultPii is on but encoder throws`() {
+  fun `sends template attributes if encoder throws`() {
     var encoder = ThrowingEncoder()
     fixture =
       Fixture(
         minimumLevel = Level.TRACE,
-        enableLogs = true,
-        sendDefaultPii = true,
+        logsEnabled = true,
         encoder = encoder,
+        includeUnencodedMessage = true,
       )
     fixture.logger.trace("Testing {} level", "TRACE")
 
@@ -533,14 +568,14 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `sends formatted log message if encoder is available and sendDefaultPii is on`() {
+  fun `sends template attributes if unencoded message is included`() {
     var encoder = PatternLayoutEncoder()
     encoder.pattern = "encoderadded %msg"
     fixture =
       Fixture(
         minimumLevel = Level.TRACE,
-        enableLogs = true,
-        sendDefaultPii = true,
+        logsEnabled = true,
+        includeUnencodedMessage = true,
         encoder = encoder,
       )
     fixture.logger.trace("Testing {} level", "TRACE")
@@ -812,7 +847,7 @@ class SentryAppenderTest {
 
   @Test
   fun `does not set template on log when logging message without parameters`() {
-    fixture = Fixture(minimumLevel = Level.ERROR, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.ERROR, logsEnabled = true)
     fixture.logger.error("testing message without parameters")
 
     Sentry.flush(1000)
@@ -829,7 +864,7 @@ class SentryAppenderTest {
 
   @Test
   fun `sets template on log when logging message with parameters`() {
-    fixture = Fixture(minimumLevel = Level.ERROR, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.ERROR, logsEnabled = true)
     fixture.logger.error("testing message {}", "param")
 
     Sentry.flush(1000)
@@ -847,7 +882,7 @@ class SentryAppenderTest {
 
   @Test
   fun `does not format an already formatted log message again`() {
-    fixture = Fixture(minimumLevel = Level.ERROR, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.ERROR, logsEnabled = true)
     fixture.logger.error("q={}", "PO%2010B")
 
     Sentry.flush(1000)
@@ -865,7 +900,7 @@ class SentryAppenderTest {
 
   @Test
   fun `sets template on log when logging message with parameters and number of parameters is wrong`() {
-    fixture = Fixture(minimumLevel = Level.ERROR, enableLogs = true)
+    fixture = Fixture(minimumLevel = Level.ERROR, logsEnabled = true)
     fixture.logger.error("testing message {} {} {}", "param1", "param2")
 
     Sentry.flush(1000)
@@ -887,15 +922,14 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `does not set template or attributes on log with encoder when sendDefaultPii is false`() {
+  fun `does not set template or attributes on log with encoder by default`() {
     var encoder = PatternLayoutEncoder()
     encoder.pattern = "encoded %msg"
     fixture =
       Fixture(
         minimumLevel = Level.ERROR,
-        enableLogs = true,
+        logsEnabled = true,
         encoder = encoder,
-        sendDefaultPii = false,
       )
     fixture.logger.error("testing message {}", "param")
 
@@ -919,7 +953,7 @@ class SentryAppenderTest {
     fixture =
       Fixture(
         minimumLevel = Level.ERROR,
-        enableLogs = true,
+        logsEnabled = true,
         encoder = encoder,
         includeUnencodedMessage = true,
       )
@@ -940,34 +974,9 @@ class SentryAppenderTest {
   }
 
   @Test
-  fun `sets template and attributes on log with encoder when sendDefaultPii is true`() {
-    var encoder = PatternLayoutEncoder()
-    encoder.pattern = "encoded %msg"
-    fixture =
-      Fixture(
-        minimumLevel = Level.ERROR,
-        enableLogs = true,
-        encoder = encoder,
-        sendDefaultPii = true,
-      )
-    fixture.logger.error("testing message {}", "param")
-
-    Sentry.flush(1000)
-
-    verify(fixture.transport)
-      .send(
-        checkLogs { logs ->
-          val log = logs.items.first()
-          assertEquals("encoded testing message param", log.body)
-          assertEquals("testing message {}", log.attributes?.get("sentry.message.template")?.value)
-          assertEquals("param", log.attributes?.get("sentry.message.parameter.0")?.value)
-        },
-      )
-  }
-
-  @Test
   fun `sets properties from MDC as attributes on logs`() {
-    fixture = Fixture(minimumLevel = Level.INFO, enableLogs = true, contextTags = listOf("someTag"))
+    fixture =
+      Fixture(minimumLevel = Level.INFO, logsEnabled = true, contextTags = listOf("someTag"))
     MDC.put("someTag", "someValue")
     MDC.put("otherTag", "otherValue")
     fixture.logger.info("testing MDC properties in logs")

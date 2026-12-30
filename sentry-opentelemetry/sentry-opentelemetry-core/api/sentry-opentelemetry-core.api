@@ -1,9 +1,3 @@
-public final class io/sentry/opentelemetry/OpenTelemetryLinkErrorEventProcessor : io/sentry/internal/eventprocessor/SentryEventProcessor {
-	public fun <init> ()V
-	public fun getOrder ()Ljava/lang/Long;
-	public fun process (Lio/sentry/SentryEvent;Lio/sentry/Hint;)Lio/sentry/SentryEvent;
-}
-
 public final class io/sentry/opentelemetry/OtelSentryPropagator : io/opentelemetry/context/propagation/TextMapPropagator {
 	public fun <init> ()V
 	public fun extract (Lio/opentelemetry/context/Context;Ljava/lang/Object;Lio/opentelemetry/context/propagation/TextMapGetter;)Lio/opentelemetry/context/Context;
@@ -17,13 +11,6 @@ public final class io/sentry/opentelemetry/OtelSentrySpanProcessor : io/opentele
 	public fun isStartRequired ()Z
 	public fun onEnd (Lio/opentelemetry/sdk/trace/ReadableSpan;)V
 	public fun onStart (Lio/opentelemetry/context/Context;Lio/opentelemetry/sdk/trace/ReadWriteSpan;)V
-}
-
-public final class io/sentry/opentelemetry/SentryPropagator : io/opentelemetry/context/propagation/TextMapPropagator {
-	public fun <init> ()V
-	public fun extract (Lio/opentelemetry/context/Context;Ljava/lang/Object;Lio/opentelemetry/context/propagation/TextMapGetter;)Lio/opentelemetry/context/Context;
-	public fun fields ()Ljava/util/Collection;
-	public fun inject (Lio/opentelemetry/context/Context;Ljava/lang/Object;Lio/opentelemetry/context/propagation/TextMapSetter;)V
 }
 
 public final class io/sentry/opentelemetry/SentrySampler : io/opentelemetry/sdk/trace/samplers/Sampler {
@@ -40,13 +27,5 @@ public final class io/sentry/opentelemetry/SentrySpanExporter : io/opentelemetry
 	public fun export (Ljava/util/Collection;)Lio/opentelemetry/sdk/common/CompletableResultCode;
 	public fun flush ()Lio/opentelemetry/sdk/common/CompletableResultCode;
 	public fun shutdown ()Lio/opentelemetry/sdk/common/CompletableResultCode;
-}
-
-public final class io/sentry/opentelemetry/SentrySpanProcessor : io/opentelemetry/sdk/trace/SpanProcessor {
-	public fun <init> ()V
-	public fun isEndRequired ()Z
-	public fun isStartRequired ()Z
-	public fun onEnd (Lio/opentelemetry/sdk/trace/ReadableSpan;)V
-	public fun onStart (Lio/opentelemetry/context/Context;Lio/opentelemetry/sdk/trace/ReadWriteSpan;)V
 }
 

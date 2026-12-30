@@ -1,5 +1,7 @@
 package io.sentry.jdbc
 
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -109,7 +111,14 @@ class DatabaseUtilsTest {
   fun `detects db system for mongo no db`() {
     val details = DatabaseUtils.parse("jdbc:mongo://some-server.com:1234")
     assertEquals("mongo", details.dbSystem)
-    assertEquals("", details.dbName)
+    assertNull(details.dbName)
+  }
+
+  @Test
+  fun `detects db system for postgres without database`() {
+    val details = DatabaseUtils.parse("jdbc:postgresql://localhost:5432/")
+    assertEquals("postgresql", details.dbSystem)
+    assertNull(details.dbName)
   }
 
   @Test
@@ -263,5 +272,104 @@ class DatabaseUtilsTest {
       )
     assertEquals("sqlserver", details.dbSystem)
     assertEquals("my_database", details.dbName)
+  }
+
+  @Test
+  fun `keeps connection properties out of file-based database names`() {
+    // url to expected db.name; the properties may hold the database key or password
+    val cases =
+      listOf(
+        "jdbc:sqlite:sample.db?journal_mode=WAL&password=secret" to "sample.db",
+        "jdbc:sqlite:/data/app.db?key=secret" to "/data/app.db",
+        "jdbc:sqlite:file:/data/app.db?key=secret#frag" to "/data/app.db",
+        "jdbc:sqlite:file:/data/app.db#secret" to "/data/app.db",
+        "jdbc:sqlite:file::memory:?cache=shared" to null,
+        "jdbc:p6spy:sqlite:sample.db?password=secret" to "sample.db",
+        "jdbc:hsqldb:file:db?password=secret" to "db",
+        "jdbc:h2:file:/data/app?key=secret" to "/data/app",
+        // a colon in the properties is not the separator of a third part
+        "jdbc:sqlite:app.db?key=foo:secret" to "app.db",
+        "jdbc:sqlite:app.db#foo:secret" to "app.db",
+        "jdbc:h2:~/test;PASSWORD=my:secret" to "~/test",
+        "jdbc:h2:mem:test;PASSWORD=my:secret" to "test",
+      )
+
+    cases.forEach { (url, dbName) ->
+      assertWithMessage(url).that(DatabaseUtils.parse(url).dbName).isEqualTo(dbName)
+    }
+  }
+
+  @Test
+  fun `keeps credentials and query parameters out of URI-style database names`() {
+    // url to expected db.name
+    val cases =
+      listOf(
+        "jdbc:postgresql://app:secret@db.example.com:5432/orders" to "orders",
+        "jdbc:mysql://db.example.com?user=app&password=se/cret" to null,
+        "jdbc:mysql://db.example.com/orders?password=se/cret" to "orders",
+        "jdbc:oracle:thin:@//db.example.com:1521/svc?password=se/cret" to "svc",
+        "jdbc:postgresql://db.example.com/orders#secret" to "orders",
+        "jdbc:postgresql://db.example.com#secret/notadb" to null,
+      )
+
+    cases.forEach { (url, dbName) ->
+      assertWithMessage(url).that(DatabaseUtils.parse(url).dbName).isEqualTo(dbName)
+    }
+  }
+
+  @Test
+  fun `matches prefixes and systems ignoring case and lowercases the result`() {
+    // url to expected (db.system, db.name)
+    val cases =
+      listOf(
+        "JDBC:P6SPY:PostgreSQL://Host/Orders" to ("postgresql" to "orders"),
+        "JDBC:Oracle:THIN:@//Host:1521/ORCLPDB1" to ("oracle" to "orclpdb1"),
+        "JDBC:SQLServer://host;DATABASENAME=Orders" to ("sqlserver" to "orders"),
+        "jdbc:Redis:Server=127.0.0.1" to ("redis" to null),
+      )
+
+    cases.forEach { (url, expected) ->
+      val details = DatabaseUtils.parse(url)
+      assertWithMessage(url).that(details.dbSystem to details.dbName).isEqualTo(expected)
+    }
+  }
+
+  @Test
+  fun `decodes percent-encoded database names`() {
+    // url to expected db.name
+    val cases =
+      listOf(
+        "jdbc:postgresql://db.example.com/my%5Fdatabase" to "my_database",
+        "jdbc:oracle:thin:@//db.example.com:1521/my%5Fservice" to "my_service",
+      )
+
+    cases.forEach { (url, dbName) ->
+      assertWithMessage(url).that(DatabaseUtils.parse(url).dbName).isEqualTo(dbName)
+    }
+  }
+
+  @Test
+  fun `parses a URL with deeply nested driver prefixes`() {
+    // Errors are not caught: deep recursion would throw StackOverflowError into the caller
+    val url = "jdbc:" + "jtds:".repeat(100_000) + "postgresql://db.example.com/orders"
+
+    val details = DatabaseUtils.parse(url)
+
+    assertThat(details.dbSystem to details.dbName).isEqualTo("postgresql" to "orders")
+  }
+
+  @Test
+  fun `reads the database name from common URL forms`() {
+    // url to expected (db.system, db.name)
+    val cases =
+      listOf(
+        "jdbc:postgresql://host1:5432,host2:5432/orders" to ("postgresql" to "orders"),
+        "jdbc:sqlserver://host:1433;encrypt=true;databaseName=orders" to ("sqlserver" to "orders"),
+      )
+
+    cases.forEach { (url, expected) ->
+      val details = DatabaseUtils.parse(url)
+      assertWithMessage(url).that(details.dbSystem to details.dbName).isEqualTo(expected)
+    }
   }
 }

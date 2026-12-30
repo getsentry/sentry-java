@@ -23,6 +23,7 @@ import io.sentry.time.MonotonicTicker;
 import io.sentry.util.AutoClosableReentrantLock;
 import io.sentry.util.HintUtils;
 import io.sentry.util.Objects;
+import io.sentry.vendor.anrwatchdog.ANRWatchDog;
 import java.io.Closeable;
 import java.io.IOException;
 import org.jetbrains.annotations.NotNull;
@@ -119,7 +120,11 @@ public final class AnrIntegration implements InternalIntegration, Closeable {
 
         anrWatchDog =
             ANRWatchDog.create(
-                options, monotonicTicker, error -> reportANR(scopes, options, error), context);
+                options,
+                monotonicTicker,
+                (message, thread) ->
+                    reportANR(scopes, options, new ApplicationNotResponding(message, thread)),
+                context);
         anrWatchDog.start();
 
         options.getLogger().log(SentryLevel.DEBUG, "AnrIntegration installed.");

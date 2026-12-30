@@ -2,6 +2,7 @@ package io.sentry.util;
 
 import io.sentry.DataCollectionResolver;
 import io.sentry.ISpan;
+import io.sentry.KeyValueCollectionBehavior;
 import io.sentry.SpanDataConvention;
 import io.sentry.protocol.Request;
 import java.net.URI;
@@ -35,9 +36,17 @@ public final class UrlUtils {
       final @NotNull String authority = uri.getRawAuthority() == null ? "" : uri.getRawAuthority();
       final @NotNull String path = uri.getRawPath() == null ? "" : uri.getRawPath();
       final @Nullable String rawQuery = uri.getRawQuery();
-      final @Nullable String query =
-          resolver == null ? rawQuery : filterQueryParams(rawQuery, resolver);
-      final @Nullable String fragment = uri.getRawFragment();
+      final @Nullable String rawFragment = uri.getRawFragment();
+      final @Nullable String query;
+      final @Nullable String fragment;
+      if (resolver == null) {
+        query = rawQuery;
+        fragment = rawFragment;
+      } else {
+        final @NotNull KeyValueCollectionBehavior behavior = resolver.getUrlQueryParams();
+        query = HttpUtils.filterQueryParams(rawQuery, behavior);
+        fragment = HttpUtils.filterFragment(rawFragment, behavior);
+      }
 
       final @NotNull String filteredUrl = schemeAndSeparator + filterUserInfo(authority) + path;
 
@@ -49,9 +58,7 @@ public final class UrlUtils {
 
   public static @Nullable String filterQueryParams(
       final @Nullable String query, final @NotNull DataCollectionResolver resolver) {
-    return resolver.isDataCollectionConfigured()
-        ? HttpUtils.filterQueryParams(query, resolver.getUrlQueryParams())
-        : query;
+    return HttpUtils.filterQueryParams(query, resolver.getUrlQueryParams());
   }
 
   private static boolean isValidAbsoluteUrl(final @NotNull URI uri) {

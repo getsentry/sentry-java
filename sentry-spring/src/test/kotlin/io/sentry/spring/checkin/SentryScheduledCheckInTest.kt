@@ -115,7 +115,7 @@ class SentryScheduledCheckInTest {
   fun `@SentryCheckIn keeps its slug and is only checked in once`() {
     val checkIns = capture { jobs.explicit() }
     assertEquals(listOf("explicit", "explicit"), checkIns.map { it.monitorSlug })
-    assertNull(checkIns[0].monitorConfig)
+    assertNotNull(checkIns[0].monitorConfig)
   }
 
   @Test

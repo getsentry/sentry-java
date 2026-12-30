@@ -116,19 +116,6 @@ public final class io/sentry/android/core/SentryInitProvider {
 	public fun shutdown ()V
 }
 
-public final class io/sentry/android/core/SentryShakeDetector : android/hardware/SensorEventListener {
-	public fun <init> (Lio/sentry/ILogger;)V
-	public fun close ()V
-	public fun onAccuracyChanged (Landroid/hardware/Sensor;I)V
-	public fun onSensorChanged (Landroid/hardware/SensorEvent;)V
-	public fun start (Landroid/content/Context;Lio/sentry/android/core/SentryShakeDetector$Listener;)V
-	public fun stop ()V
-}
-
-public abstract interface class io/sentry/android/core/SentryShakeDetector$Listener {
-	public abstract fun onShake ()V
-}
-
 public final class io/sentry/android/core/SystemEventsBreadcrumbsIntegration : io/sentry/android/core/AppState$AppStateListener, io/sentry/internal/InternalIntegration, java/io/Closeable {
 	public fun <init> (Landroid/content/Context;Landroid/os/Handler;)V
 }
@@ -170,12 +157,6 @@ public final class io/sentry/android/core/internal/util/AndroidConnectionStatusP
 	public fun onForeground ()V
 	public fun removeConnectionStatusObserver (Lio/sentry/IConnectionStatusProvider$IConnectionStatusObserver;)V
 	public static fun removeNetworkCallback (Landroid/net/ConnectivityManager$NetworkCallback;)V
-}
-
-public final class io/sentry/android/core/internal/util/FirstDrawDoneListener : android/view/ViewTreeObserver$OnDrawListener {
-	public fun onDraw ()V
-	public static fun registerForNextDraw (Landroid/app/Activity;Ljava/lang/Runnable;Lio/sentry/android/core/BuildInfoProvider;)V
-	public static fun registerForNextDraw (Landroid/view/View;Ljava/lang/Runnable;Lio/sentry/android/core/BuildInfoProvider;)V
 }
 
 public final class io/sentry/android/core/internal/util/NetworkConnection {
@@ -250,7 +231,7 @@ public final class io/sentry/android/core/performance/AppStartMetrics : io/sentr
 	public fun getAppStartSentryTraceHeader ()Ljava/lang/String;
 	public fun getAppStartTimeSpan ()Lio/sentry/android/core/performance/TimeSpan;
 	public fun getAppStartTimeSpanForHeadless ()Lio/sentry/android/core/performance/TimeSpan;
-	public fun getAppStartTimeSpanWithFallback (Lio/sentry/android/core/SentryAndroidOptions;)Lio/sentry/android/core/performance/TimeSpan;
+	public fun getAppStartTimeSpanWithFallback ()Lio/sentry/android/core/performance/TimeSpan;
 	public fun getAppStartTraceId ()Lio/sentry/protocol/SentryId;
 	public fun getAppStartType ()Lio/sentry/android/core/performance/AppStartMetrics$AppStartType;
 	public fun getApplicationOnCreateTimeSpan ()Lio/sentry/android/core/performance/TimeSpan;
@@ -322,5 +303,26 @@ public final class io/sentry/android/core/performance/TimeSpan : java/lang/Compa
 	public fun setStoppedAt (J)V
 	public fun setup (Ljava/lang/String;JJJ)V
 	public fun stop ()V
+}
+
+public final class io/sentry/vendor/firebase/FirstDrawDoneListener : android/view/ViewTreeObserver$OnDrawListener {
+	public fun onDraw ()V
+	public static fun registerForNextDraw (Landroid/app/Activity;Ljava/lang/Runnable;Lio/sentry/android/core/BuildInfoProvider;)V
+	public static fun registerForNextDraw (Landroid/view/View;Ljava/lang/Runnable;Lio/sentry/android/core/BuildInfoProvider;)V
+}
+
+public final class io/sentry/vendor/seismic/ShakeDetector : android/hardware/SensorEventListener {
+	public fun <init> (Lio/sentry/ILogger;)V
+	public fun close ()V
+	public fun init (Landroid/content/Context;Lio/sentry/ILogger;)V
+	public fun onAccuracyChanged (Landroid/hardware/Sensor;I)V
+	public fun onSensorChanged (Landroid/hardware/SensorEvent;)V
+	public fun reopen ()V
+	public fun start (Landroid/content/Context;Lio/sentry/vendor/seismic/ShakeDetector$Listener;)V
+	public fun stop ()V
+}
+
+public abstract interface class io/sentry/vendor/seismic/ShakeDetector$Listener {
+	public abstract fun onShake ()V
 }
 

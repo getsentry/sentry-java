@@ -5,6 +5,7 @@ import io.sentry.Hint
 import io.sentry.IScopes
 import io.sentry.ISpan
 import io.sentry.SentryDate
+import io.sentry.SentrySpanKind
 import io.sentry.SpanDataConvention
 import io.sentry.SpanOptions
 import io.sentry.TypeCheckHint
@@ -90,6 +91,7 @@ internal class SentryOkHttpEvent(private val scopes: IScopes, private val reques
     callSpan?.setData("host", host)
     callSpan?.setData("path", encodedPath)
     callSpan?.setData(SpanDataConvention.HTTP_METHOD_KEY, method.uppercase())
+    callSpan?.setData(SpanDataConvention.SENTRY_KIND_KEY, SentrySpanKind.CLIENT)
   }
 
   /**

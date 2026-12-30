@@ -2,14 +2,21 @@ package io.sentry.android.sqlite
 
 import android.database.CrossProcessCursor
 import android.database.SQLException
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.sentry.IScopes
+import io.sentry.NoOpSpan
+import io.sentry.SentryDateProvider
 import io.sentry.SentryIntegrationPackageStorage
+import io.sentry.SentryLongDate
 import io.sentry.SentryOptions
 import io.sentry.SentryTracer
 import io.sentry.SpanDataConvention
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.util.thread.IThreadChecker
+import io.sentry.vendor.otel.sql.OtelSqlSanitizer
+import io.sentry.vendor.otel.sql.SqlQuery
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,12 +25,14 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Before
+import org.mockito.Mockito
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 class OpenHelperSpansTest {
   private class Fixture {
-    private val scopes = mock<IScopes>()
+    val scopes = mock<IScopes>()
     lateinit var sentryTracer: SentryTracer
     lateinit var options: SentryOptions
 
@@ -64,6 +73,127 @@ class OpenHelperSpansTest {
     assertEquals("sql", span.description)
     assertEquals(SpanStatus.OK, span.status)
     assertTrue(span.isFinished)
+  }
+
+  @Test
+  fun `performSql describes the span with the sanitized query`() {
+    // The analyzer reads double quotes in SQLite as strings, so the value is replaced.
+    val sql = "SELECT a FROM t WHERE p = \"secret\""
+
+    listOf<() -> Unit>({}, { throw SQLException() }).forEach { operation ->
+      val sut = fixture.getSut(databaseName = "tracks.db")
+
+      runCatching { sut.performSql(sql, operation) }
+
+      val span = fixture.sentryTracer.children.single()
+      assertWithMessage("${span.status}")
+        .that(span.description)
+        .isEqualTo("SELECT a FROM t WHERE p = ?")
+      assertWithMessage("${span.status}")
+        .that(span.data)
+        .containsAtLeast(
+          SpanDataConvention.DB_QUERY_TEXT_KEY,
+          "SELECT a FROM t WHERE p = ?",
+          SpanDataConvention.DB_QUERY_SUMMARY_KEY,
+          "SELECT t",
+        )
+    }
+  }
+
+  @Test
+  fun `performSql ends the span when the database call returns or throws, before the analysis`() {
+    var nowNanos = 0L
+    listOf<() -> Unit>(
+        { nowNanos += QUERY_NANOS },
+        {
+          nowNanos += QUERY_NANOS
+          throw SQLException()
+        },
+      )
+      .forEach { operation ->
+        val sut = fixture.getSut(databaseName = "tracks.db")
+        nowNanos = 1_000_000_000L
+        fixture.options.dateProvider = SentryDateProvider { SentryLongDate(nowNanos) }
+
+        Mockito.mockStatic(OtelSqlSanitizer::class.java, Mockito.CALLS_REAL_METHODS).use { sanitizer
+          ->
+          sanitizer
+            .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
+            .thenAnswer {
+              nowNanos += 3_000_000L
+              it.callRealMethod()
+            }
+
+          runCatching { sut.performSql("SELECT a FROM t", operation) }
+        }
+
+        val span = fixture.sentryTracer.children.single()
+        assertWithMessage("${span.status}")
+          .that(span.startDate.nanoTimestamp())
+          .isEqualTo(1_000_000_000L)
+        assertWithMessage("${span.status}")
+          .that(span.finishDate?.nanoTimestamp())
+          .isEqualTo(1_000_000_000L + QUERY_NANOS)
+      }
+  }
+
+  @Test
+  fun `performSql limits the sanitized query to 8 KiB`() {
+    // 15908 characters without literals: the sanitized text is the query, cut to 8 KiB
+    val sql = "SELECT a FROM t WHERE " + (0 until 1000).joinToString(" OR ") { "c$it IS NULL" }
+    val sut = fixture.getSut(databaseName = "tracks.db")
+
+    sut.performSql(sql) {}
+
+    val span = fixture.sentryTracer.children.single()
+    val description = span.description!!
+    // Cut at the last space within 8192 characters
+    assertThat(description).hasLength(8191)
+    assertThat(sql).startsWith(description)
+    assertThat(span.data).containsEntry(SpanDataConvention.DB_QUERY_TEXT_KEY, description)
+  }
+
+  @Test
+  fun `performSql keeps the raw query off the span when the analysis fails`() {
+    val sql = "SELECT * FROM users WHERE email = 'Zq9xK7@x.io'"
+    val sut = fixture.getSut(databaseName = "tracks.db")
+
+    Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
+      sanitizer
+        .`when`<Any> { OtelSqlSanitizer.sanitize(any(), any()) }
+        .thenReturn(SqlQuery.create(null, null, null))
+
+      sut.performSql(sql) {}
+    }
+
+    val span = fixture.sentryTracer.children.single()
+    assertThat(span.description).isNull()
+    assertThat(span.data.keys)
+      .containsNoneOf(
+        SpanDataConvention.DB_QUERY_TEXT_KEY,
+        SpanDataConvention.DB_QUERY_SUMMARY_KEY,
+        SpanDataConvention.DB_STORED_PROCEDURE_NAME_KEY,
+      )
+    span.data.forEach { (key, value) ->
+      assertWithMessage(key).that(value.toString()).doesNotContain("Zq9xK7")
+    }
+    assertThat(span.data).containsEntry(SpanDataConvention.DB_SYSTEM_KEY, "sqlite")
+  }
+
+  @Test
+  fun `performSql does not analyze the query without an active parent span`() {
+    listOf(null, NoOpSpan.getInstance()).forEach { parent ->
+      listOf<() -> Unit>({}, { throw SQLException() }).forEach { operation ->
+        val sut = fixture.getSut()
+        whenever(fixture.scopes.span).thenReturn(parent)
+
+        Mockito.mockStatic(OtelSqlSanitizer::class.java).use { sanitizer ->
+          runCatching { sut.performSql("SELECT a FROM t", operation) }
+
+          sanitizer.verifyNoInteractions()
+        }
+      }
+    }
   }
 
   @Test
@@ -128,6 +258,8 @@ class OpenHelperSpansTest {
 
     assertEquals(span.data[SpanDataConvention.DB_SYSTEM_KEY], "sqlite")
     assertEquals(span.data[SpanDataConvention.DB_NAME_KEY], "tracks.db")
+    assertEquals("sqlite", span.data[SpanDataConvention.DB_SYSTEM_NAME_KEY])
+    assertEquals("tracks.db", span.data[SpanDataConvention.DB_NAMESPACE_KEY])
   }
 
   @Test
@@ -138,6 +270,47 @@ class OpenHelperSpansTest {
     val span = fixture.sentryTracer.children.first()
 
     assertEquals(span.data[SpanDataConvention.DB_SYSTEM_KEY], "in-memory")
+    assertEquals("sqlite", span.data[SpanDataConvention.DB_SYSTEM_NAME_KEY])
+    assertNull(span.data[SpanDataConvention.DB_NAMESPACE_KEY])
+  }
+
+  @Test
+  fun `reports only the file name, without path or URI parameters, as db name`() {
+    listOf(
+        "/data/user/0/com.example/databases/tracks.db" to "tracks.db",
+        "backups/tracks.db" to "tracks.db",
+        "tracks.db?key=Zq9xK7" to "tracks.db",
+        "/data/user/0/com.example/databases/tracks.db#Zq9xK7" to "tracks.db",
+      )
+      .forEach { (databaseName, expectedName) ->
+        val fixture = Fixture()
+        fixture.getSut(databaseName = databaseName).performSql("sql") {}
+        val span = fixture.sentryTracer.children.first()
+
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_NAME_KEY])
+          .isEqualTo(expectedName)
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_NAMESPACE_KEY])
+          .isEqualTo(expectedName)
+        assertWithMessage(databaseName)
+          .that(span.data[SpanDataConvention.DB_SYSTEM_KEY])
+          .isEqualTo("sqlite")
+      }
+  }
+
+  @Test
+  fun `treats a database named memory sentinel as a file database`() {
+    // SupportSQLiteOpenHelper marks in-memory databases with a null name; the framework helper
+    // opens ":memory:" as a file in the databases directory.
+    val sut = fixture.getSut(databaseName = ":memory:")
+
+    sut.performSql("sql") {}
+    val span = fixture.sentryTracer.children.first()
+
+    assertThat(span.data[SpanDataConvention.DB_SYSTEM_KEY]).isEqualTo("sqlite")
+    assertThat(span.data[SpanDataConvention.DB_NAME_KEY]).isEqualTo(":memory:")
+    assertThat(span.data[SpanDataConvention.DB_NAMESPACE_KEY]).isEqualTo(":memory:")
   }
 
   @Test
@@ -151,5 +324,9 @@ class OpenHelperSpansTest {
     assertIs<SentryCrossProcessCursor>(result)
     // And no span is started
     assertNull(fixture.sentryTracer.children.firstOrNull())
+  }
+
+  private companion object {
+    const val QUERY_NANOS = 5_000_000L
   }
 }

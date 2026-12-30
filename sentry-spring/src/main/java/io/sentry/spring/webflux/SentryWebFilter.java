@@ -12,7 +12,9 @@ import io.sentry.IScopes;
 import io.sentry.ITransaction;
 import io.sentry.NoOpScopes;
 import io.sentry.Sentry;
+import io.sentry.SentrySpanKind;
 import io.sentry.SentryTraceHeader;
+import io.sentry.SpanDataConvention;
 import io.sentry.SpanStatus;
 import io.sentry.TransactionContext;
 import io.sentry.TransactionOptions;
@@ -20,7 +22,6 @@ import io.sentry.protocol.TransactionNameSource;
 import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
 import java.util.List;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -33,14 +34,8 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /** Manages {@link IScope} in Webflux request processing. */
-@ApiStatus.Experimental
 public final class SentryWebFilter implements WebFilter {
   public static final String SENTRY_SCOPES_KEY = "sentry-scopes";
-
-  /**
-   * @deprecated please use {@link SentryWebFilter#SENTRY_SCOPES_KEY} instead.
-   */
-  @Deprecated public static final String SENTRY_HUB_KEY = SENTRY_SCOPES_KEY;
 
   private static final String TRANSACTION_OP = "http.server";
   private static final String TRACE_ORIGIN = "auto.spring.webflux";
@@ -112,7 +107,7 @@ public final class SentryWebFilter implements WebFilter {
   }
 
   private boolean isIgnored(final @NotNull IScopes scopes) {
-    return SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOrigins(), TRACE_ORIGIN);
+    return SpanUtils.isIgnored(scopes.getOptions().getIgnoredSpanOriginFilters(), TRACE_ORIGIN);
   }
 
   private boolean shouldTraceRequest(
@@ -134,17 +129,21 @@ public final class SentryWebFilter implements WebFilter {
     transactionOptions.setBindToScope(true);
     transactionOptions.setOrigin(TRACE_ORIGIN);
 
+    final @NotNull ITransaction transaction;
     if (transactionContext != null) {
       transactionContext.setName(name);
       transactionContext.setTransactionNameSource(TransactionNameSource.URL);
       transactionContext.setOperation(TRANSACTION_OP);
 
-      return scopes.startTransaction(transactionContext, transactionOptions);
+      transaction = scopes.startTransaction(transactionContext, transactionOptions);
+    } else {
+      transaction =
+          scopes.startTransaction(
+              new TransactionContext(name, TransactionNameSource.URL, TRANSACTION_OP),
+              transactionOptions);
     }
-
-    return scopes.startTransaction(
-        new TransactionContext(name, TransactionNameSource.URL, TRANSACTION_OP),
-        transactionOptions);
+    transaction.setData(SpanDataConvention.SENTRY_KIND_KEY, SentrySpanKind.SERVER);
+    return transaction;
   }
 
   private void finishTransaction(ServerWebExchange exchange, ITransaction transaction) {
@@ -157,6 +156,7 @@ public final class SentryWebFilter implements WebFilter {
     if (response != null) {
       final @Nullable Integer rawStatusCode = response.getRawStatusCode();
       if (rawStatusCode != null) {
+        transaction.setData(SpanDataConvention.HTTP_STATUS_CODE_KEY, rawStatusCode);
         transaction
             .getContexts()
             .withResponse(sentryResponse -> {

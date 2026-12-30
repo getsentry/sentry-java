@@ -69,9 +69,9 @@ both on each version.
 
 - The `dependencyMatrix { jvmTestSuites(...) }` block in each Spring module's build file runs its
   suites on every version of its Spring Boot line in `gradle/spring-boot-{2,3,4}-versions.json`,
-  with a task per suite and version, e.g. `integrationTestWebfluxSpringBoot3_2_12`. The suites and
+  with a task per suite and version, e.g. `integrationTestWebfluxSpringBoot3_4_13`. The suites and
   the SDK compile once, against the catalog's version; only the runtime classpath changes.
-  `springBootTest3_2_12` runs one version's suites, `springBootTest` every version's, one version
+  `springBootTest3_4_13` runs one version's suites, `springBootTest` every version's, one version
   at a time.
 - The `spring-boot-{2,3,4}-matrix.yml` workflows run every version in one job, e.g. `./gradlew
   :sentry-spring-jakarta:springBootTest :sentry-spring-boot-jakarta:springBootTest --continue`. The

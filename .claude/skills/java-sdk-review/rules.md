@@ -41,8 +41,8 @@ to test code everywhere, including samples and test helpers.
 ## Data collection
 
 - New code that collects user-identifiable data (headers, cookies, request or response bodies, URL
-  query strings, IPs, usernames, file paths, device identifiers) is gated behind
-  `options.isSendDefaultPii()` and is not on by default otherwise.
+  query strings, IPs, usernames, file paths, device identifiers) uses the corresponding
+  `DataCollectionResolver` policy and follows the documented defaults.
 - Check sibling integration modules for PII and data-collection parity, and keep masking fail-closed
   when reflective inspection fails. When catching `Throwable` or `LinkageError` around customer
   code, log only the error class, not the raw `Throwable` or message if it can carry user data.
@@ -173,7 +173,7 @@ For each test file the PR adds or changes:
 
 ## Android, ProGuard, and module boundaries
 
-- The core `sentry` module is Java 8 and must not reference Android or JVM-only APIs. Reach platform
+- The core `sentry` module is Java 11 and must not reference Android or JVM-only APIs. Reach platform
   code through `Platform`, `LoadClass`, or a separate module.
 - Obtain the application context via `ContextUtils.getApplicationContext(context)`, not raw
   `context.getApplicationContext()`. Never resolve long-lived system services from an `Activity`

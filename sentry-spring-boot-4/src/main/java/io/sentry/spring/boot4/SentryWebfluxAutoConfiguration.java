@@ -7,7 +7,6 @@ import io.sentry.spring7.webflux.SentryScheduleHook;
 import io.sentry.spring7.webflux.SentryWebExceptionHandler;
 import io.sentry.spring7.webflux.SentryWebFilter;
 import io.sentry.spring7.webflux.SentryWebFilterWithThreadLocalAccessor;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.AllNestedConditions;
@@ -31,7 +30,6 @@ import reactor.core.scheduler.Schedulers;
 @ConditionalOnBean(IScopes.class)
 @ConditionalOnClass(Schedulers.class)
 @Open
-@ApiStatus.Experimental
 public class SentryWebfluxAutoConfiguration {
   private static final int SENTRY_SPRING_FILTER_PRECEDENCE = Ordered.HIGHEST_PRECEDENCE;
 

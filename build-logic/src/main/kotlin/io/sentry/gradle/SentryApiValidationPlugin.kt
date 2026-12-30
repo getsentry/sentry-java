@@ -1,13 +1,10 @@
 package io.sentry.gradle
 
-import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.kotlin.dsl.create
 import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
-import org.jetbrains.kotlin.gradle.dsl.abi.AbiValidationExtension
-import org.jetbrains.kotlin.gradle.dsl.abi.AbiValidationMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinTopLevelExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 private val KOTLIN_PLUGIN_IDS =
@@ -36,17 +33,16 @@ class SentryApiValidationPlugin : Plugin<Project> {
   }
 
   private fun enable(project: Project, extension: ApiValidationExtension) {
-    val kotlin = project.extensions.getByName("kotlin") as ExtensionAware
-    when (val abi = kotlin.extensions.getByName("abiValidation")) {
-      is AbiValidationMultiplatformExtension -> abi.also { it.enabled.set(true) }
-      is AbiValidationExtension -> abi.also { it.enabled.set(true) }
-      else -> throw GradleException("Unexpected abiValidation extension: ${abi.javaClass.name}")
-    }.filters {
-      exclude {
-        // Lazy, because the module configures the extension after this plugin has been applied.
-        byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } })
-        // Internal API has no compatibility guarantee, so changing it isn't an API change.
-        annotatedWith.add("org.jetbrains.annotations.ApiStatus.Internal")
+    val kotlin = project.extensions.getByName("kotlin") as KotlinTopLevelExtension
+    kotlin.abiValidation {
+      filters {
+        exclude {
+          byNames.add("io.sentry.vendor.**")
+          // Lazy, because the module configures the extension after this plugin has been applied.
+          byNames.addAll(extension.ignoredPackages.map { it.map { pkg -> "$pkg.**" } })
+          // Internal API has no compatibility guarantee, so changing it isn't an API change.
+          annotatedWith.add("org.jetbrains.annotations.ApiStatus.Internal")
+        }
       }
     }
     // KGP's check reads the api directory that its update writes but doesn't order the two, so

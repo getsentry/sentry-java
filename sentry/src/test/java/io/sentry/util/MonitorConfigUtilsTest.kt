@@ -32,25 +32,17 @@ class MonitorConfigUtilsTest {
   }
 
   @Test
-  fun `cron with non-zero seconds gets a 2 minute check-in margin`() {
+  fun `cron with non-zero seconds sets no check-in margin`() {
     for (cron in listOf("1 * * * * *", "59 * * * * *", "30 15 10 * * *")) {
-      assertThat(MonitorConfigUtils.fromSchedule(cron, null, null)!!.checkinMargin).isEqualTo(2L)
+      assertThat(MonitorConfigUtils.fromSchedule(cron, null, null)!!.checkinMargin).isNull()
     }
   }
 
   @Test
-  fun `cron with non-zero seconds raises a smaller default check-in margin`() {
+  fun `cron with non-zero seconds keeps the default check-in margin`() {
     withDefaultCheckinMargin(1L) {
       assertThat(MonitorConfigUtils.fromSchedule("59 * * * * *", null, null)!!.checkinMargin)
-        .isEqualTo(2L)
-    }
-  }
-
-  @Test
-  fun `cron with non-zero seconds keeps a larger default check-in margin`() {
-    withDefaultCheckinMargin(5L) {
-      assertThat(MonitorConfigUtils.fromSchedule("59 * * * * *", null, null)!!.checkinMargin)
-        .isEqualTo(5L)
+        .isEqualTo(1L)
     }
   }
 

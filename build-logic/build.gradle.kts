@@ -9,7 +9,8 @@ dependencies {
   implementation(libs.vanniktechMavenPublishLib)
   implementation(libs.asm)
   compileOnly(libs.kotlin.gradle.plugin)
-  compileOnly(libs.kotlin.abi.tools.api)
+  // KGP stopped bringing the ABI tools API onto the build classpath in 2.4.
+  implementation(libs.kotlin.abi.tools.api)
   compileOnly(libs.android.gradle.plugin)
 }
 
@@ -34,10 +35,6 @@ gradlePlugin {
     register("sentryApiValidation") {
       id = "io.sentry.api-validation"
       implementationClass = "io.sentry.gradle.SentryApiValidationPlugin"
-    }
-    register("sentryAnimalSniffer") {
-      id = "io.sentry.animalsniffer"
-      implementationClass = "io.sentry.gradle.SentryAnimalSnifferPlugin"
     }
     register("sentryAnimalSnifferAndroid") {
       id = "io.sentry.animalsniffer.android"

@@ -12,7 +12,6 @@ import io.sentry.exception.ExceptionMechanismException;
 import io.sentry.protocol.Mechanism;
 import io.sentry.reactor.SentryReactorUtils;
 import io.sentry.util.Objects;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.core.annotation.Order;
@@ -25,7 +24,6 @@ import reactor.core.publisher.Mono;
 @Order(
     -2) // the DefaultErrorWebExceptionHandler provided by Spring Boot for error handling is ordered
 // at -1
-@ApiStatus.Experimental
 public final class SentryWebExceptionHandler implements WebExceptionHandler {
   public static final String MECHANISM_TYPE = "Spring6WebFluxExceptionResolver";
   private final @NotNull IScopes scopes;

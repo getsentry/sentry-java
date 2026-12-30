@@ -31,9 +31,9 @@ import org.jetbrains.annotations.ApiStatus
  * mappers, including removing any sensitive or personal information. Only return names and
  * arguments that are known to be safe or have been pre-scrubbed.
  *
- * In particular, the `dataCollection` options and `sendDefaultPii` are ***not*** applicable to the
- * values returned by any `BackStackEntryMapper`, and the built-in mappers filter only a limited set
- * of secrets (see the `SerialNameAndProperties` documentation for more details).
+ * In particular, the `dataCollection` options are ***not*** applicable to the values returned by
+ * any `BackStackEntryMapper`, and the built-in mappers filter only a limited set of secrets (see
+ * the `SerialNameAndProperties` documentation for more details).
  *
  * **Performance**
  *
