@@ -589,6 +589,8 @@ public class SentryOptions implements RateLimiterConfig {
 
   private @Nullable BeforeEnvelopeCallback beforeEnvelopeCallback;
 
+  private @Nullable BeforeEnvelopeCallback unsampledEnvelopeCallback;
+
   private @Nullable Boolean enableSpotlight;
 
   private @Nullable String spotlightConnectionUrl;
@@ -2021,6 +2023,17 @@ public class SentryOptions implements RateLimiterConfig {
   }
 
   /**
+   * Whether to record transactions, which is also the case without tracing if Spotlight gets them.
+   * They then have no sampling decision, and Sentry doesn't get them. OpenTelemetry has its own
+   * recording.
+   */
+  @ApiStatus.Internal
+  public boolean isTransactionRecordingEnabled() {
+    return isTracingEnabled()
+        || (unsampledEnvelopeCallback != null && spanFactory instanceof DefaultSpanFactory);
+  }
+
+  /**
    * Returns the list of exception classes that once captured will not be sent to Sentry as {@link
    * SentryEvent}.
    *
@@ -3297,6 +3310,22 @@ public class SentryOptions implements RateLimiterConfig {
   public void setBeforeEnvelopeCallback(
       @Nullable final BeforeEnvelopeCallback beforeEnvelopeCallback) {
     this.beforeEnvelopeCallback = beforeEnvelopeCallback;
+  }
+
+  /**
+   * Gets the callback that receives errors and transactions that sampling dropped, for Spotlight.
+   * They aren't sent to Sentry. Without a callback, the SDK does no work for them.
+   */
+  @ApiStatus.Internal
+  @Nullable
+  public BeforeEnvelopeCallback getUnsampledEnvelopeCallback() {
+    return unsampledEnvelopeCallback;
+  }
+
+  @ApiStatus.Internal
+  public void setUnsampledEnvelopeCallback(
+      @Nullable final BeforeEnvelopeCallback unsampledEnvelopeCallback) {
+    this.unsampledEnvelopeCallback = unsampledEnvelopeCallback;
   }
 
   @ApiStatus.Experimental

@@ -61,7 +61,7 @@ public final class SentryWebFilter implements WebFilter {
       return webFilterChain.filter(serverWebExchange);
     }
 
-    final boolean isTracingEnabled = requestScopes.getOptions().isTracingEnabled();
+    final boolean isTracingEnabled = requestScopes.getOptions().isTransactionRecordingEnabled();
     final @NotNull ServerHttpRequest request = serverWebExchange.getRequest();
     final @NotNull HttpHeaders headers = request.getHeaders();
     final @Nullable String sentryTraceHeader =

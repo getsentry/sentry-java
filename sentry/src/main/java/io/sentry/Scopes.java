@@ -823,6 +823,10 @@ public final class Scopes implements IScopes {
                 "Transaction: %s is not finished and this 'captureTransaction' call is a no-op.",
                 transaction.getEventId());
       } else {
+        if (transaction.getSamplingDecision() == null && !getOptions().isTracingEnabled()) {
+          // It's only recorded for Spotlight, so it doesn't count as lost
+          return sentryId;
+        }
         if (!Boolean.TRUE.equals(transaction.isSampled())) {
           getOptions()
               .getLogger()
@@ -944,19 +948,15 @@ public final class Scopes implements IScopes {
               transactionContext.getInstrumenter(),
               getOptions().getInstrumenter());
       transaction = NoOpTransaction.getInstance();
-    } else if (!getOptions().isTracingEnabled()) {
+    } else if (!getOptions().isTransactionRecordingEnabled()) {
       getOptions()
           .getLogger()
           .log(
               SentryLevel.INFO, "Tracing is disabled and this 'startTransaction' returns a no-op.");
       transaction = NoOpTransaction.getInstance();
     } else {
-      final Double sampleRand = getSampleRand(transactionContext);
-      final SamplingContext samplingContext =
-          new SamplingContext(
-              transactionContext, transactionOptions.getCustomSamplingContext(), sampleRand, null);
-      final @NotNull TracesSampler tracesSampler = getOptions().getInternalTracesSampler();
-      @NotNull TracesSamplingDecision samplingDecision = tracesSampler.sample(samplingContext);
+      final @Nullable TracesSamplingDecision samplingDecision =
+          getOptions().isTracingEnabled() ? sample(transactionContext, transactionOptions) : null;
       transactionContext.setSamplingDecision(samplingDecision);
 
       final @Nullable ISpanFactory maybeSpanFactory = transactionOptions.getSpanFactory();
@@ -968,7 +968,8 @@ public final class Scopes implements IScopes {
       // Profiler will sample on its own.
       // Profiler is started before the transaction is created, so that the profiler id is available
       // when the transaction starts
-      if (samplingDecision.getSampled()
+      if (samplingDecision != null
+          && samplingDecision.getSampled()
           && getOptions().isContinuousProfilingEnabled()
           && getOptions().getProfileLifecycle() == ProfileLifecycle.TRACE
           && transactionContext.getProfilerId().equals(SentryId.EMPTY_ID)) {
@@ -986,7 +987,7 @@ public final class Scopes implements IScopes {
 
       // The listener is called only if the transaction exists, as the transaction is needed to
       // stop it
-      if (samplingDecision.getSampled()) {
+      if (samplingDecision != null && samplingDecision.getSampled()) {
         // If transaction profiler is sampled, let's start it
         if (samplingDecision.getProfileSampled()) {
           final ITransactionProfiler transactionProfiler = getOptions().getTransactionProfiler();
@@ -1005,6 +1006,18 @@ public final class Scopes implements IScopes {
       transaction.makeCurrent();
     }
     return transaction;
+  }
+
+  private @NotNull TracesSamplingDecision sample(
+      final @NotNull TransactionContext transactionContext,
+      final @NotNull TransactionOptions transactionOptions) {
+    final @NotNull SamplingContext samplingContext =
+        new SamplingContext(
+            transactionContext,
+            transactionOptions.getCustomSamplingContext(),
+            getSampleRand(transactionContext),
+            null);
+    return getOptions().getInternalTracesSampler().sample(samplingContext);
   }
 
   private @NotNull Double getSampleRand(final @NotNull TransactionContext transactionContext) {
@@ -1139,7 +1152,7 @@ public final class Scopes implements IScopes {
         scope.setPropagationContext(propagationContext);
       });
     });
-    if (getOptions().isTracingEnabled()) {
+    if (getOptions().isTransactionRecordingEnabled()) {
       return TransactionContext.fromPropagationContext(propagationContext);
     } else {
       return null;

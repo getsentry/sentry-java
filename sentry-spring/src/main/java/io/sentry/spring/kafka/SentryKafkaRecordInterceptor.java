@@ -158,7 +158,7 @@ public final class SentryKafkaRecordInterceptor<K, V> implements RecordIntercept
       final @NotNull IScopes forkedScopes,
       final @NotNull ConsumerRecord<K, V> record,
       final @Nullable TransactionContext transactionContext) {
-    if (!forkedScopes.getOptions().isTracingEnabled()) {
+    if (!forkedScopes.getOptions().isTransactionRecordingEnabled()) {
       return null;
     }
 

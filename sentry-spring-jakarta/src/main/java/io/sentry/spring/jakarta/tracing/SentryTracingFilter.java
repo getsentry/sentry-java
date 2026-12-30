@@ -116,7 +116,7 @@ public class SentryTracingFilter extends OncePerRequestFilter {
             Collections.list(httpRequest.getHeaders(BaggageHeader.BAGGAGE_HEADER));
         transactionContext = scopes.continueTrace(sentryTraceHeader, baggageHeader);
       }
-      if (scopes.getOptions().isTracingEnabled() && shouldTraceRequest(httpRequest)) {
+      if (scopes.getOptions().isTransactionRecordingEnabled() && shouldTraceRequest(httpRequest)) {
         doFilterWithTransaction(httpRequest, httpResponse, filterChain, transactionContext);
       } else {
         filterChain.doFilter(httpRequest, httpResponse);

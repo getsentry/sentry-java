@@ -163,7 +163,7 @@ public final class SentryFileInputStream extends FileInputStream {
 
     private static boolean isTracingEnabled(final @NotNull IScopes scopes) {
       final @NotNull SentryOptions options = scopes.getOptions();
-      return options.isTracingEnabled();
+      return options.isTransactionRecordingEnabled();
     }
   }
 }

@@ -1,6 +1,8 @@
 package io.sentry;
 
 import io.sentry.clientreport.DiscardReason;
+import io.sentry.clientreport.IClientReportRecorder;
+import io.sentry.clientreport.NoOpClientReportRecorder;
 import io.sentry.exception.SentryEnvelopeException;
 import io.sentry.hints.AbnormalExit;
 import io.sentry.hints.ApplyScopeData;
@@ -194,6 +196,7 @@ public final class SentryClient implements ISentryClient {
         options
             .getClientReportRecorder()
             .recordLostEvent(DiscardReason.SAMPLE_RATE, DataCategory.Error);
+        captureUnsampledEvent(event, hint, scope);
         // setting event as null to not be sent as its been discarded by sample rate
         event = null;
       }
@@ -634,7 +637,8 @@ public final class SentryClient implements ISentryClient {
       @NotNull SentryTransaction transaction,
       final @NotNull Hint hint,
       final @NotNull List<EventProcessor> eventProcessors,
-      final boolean hasProfile) {
+      final boolean hasProfile,
+      final @NotNull IClientReportRecorder clientReportRecorder) {
     for (final EventProcessor processor : eventProcessors) {
       final int spanCountBeforeProcessor = transaction.getSpans().size();
       try {
@@ -648,17 +652,13 @@ public final class SentryClient implements ISentryClient {
                 "An exception occurred while processing transaction by processor: %s",
                 processor.getClass().getName());
         if (!(processor instanceof SentryEventProcessor)) {
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(DiscardReason.CALLBACK_ERROR, DataCategory.Transaction);
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(
-                  DiscardReason.CALLBACK_ERROR, DataCategory.Span, spanCountBeforeProcessor + 1);
+          clientReportRecorder.recordLostEvent(
+              DiscardReason.CALLBACK_ERROR, DataCategory.Transaction);
+          clientReportRecorder.recordLostEvent(
+              DiscardReason.CALLBACK_ERROR, DataCategory.Span, spanCountBeforeProcessor + 1);
           if (hasProfile) {
-            options
-                .getClientReportRecorder()
-                .recordLostEvent(DiscardReason.CALLBACK_ERROR, DataCategory.Profile);
+            clientReportRecorder.recordLostEvent(
+                DiscardReason.CALLBACK_ERROR, DataCategory.Profile);
           }
           return null;
         }
@@ -672,18 +672,13 @@ public final class SentryClient implements ISentryClient {
                 SentryLevel.DEBUG,
                 "Transaction was dropped by a processor: %s",
                 processor.getClass().getName());
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Transaction);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.EVENT_PROCESSOR, DataCategory.Transaction);
         // If we drop a transaction, we are also dropping all its spans (+1 for the root span)
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(
-                DiscardReason.EVENT_PROCESSOR, DataCategory.Span, spanCountBeforeProcessor + 1);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.EVENT_PROCESSOR, DataCategory.Span, spanCountBeforeProcessor + 1);
         if (hasProfile) {
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Profile);
+          clientReportRecorder.recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Profile);
         }
         break;
       } else if (spanCountAfterProcessor < spanCountBeforeProcessor) {
@@ -696,9 +691,8 @@ public final class SentryClient implements ISentryClient {
                 "%d spans were dropped by a processor: %s",
                 droppedSpanCount,
                 processor.getClass().getName());
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Span, droppedSpanCount);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.EVENT_PROCESSOR, DataCategory.Span, droppedSpanCount);
       }
     }
     return transaction;
@@ -996,6 +990,45 @@ public final class SentryClient implements ISentryClient {
     return SentryId.EMPTY_ID;
   }
 
+  private void captureUnsampledEvent(
+      final @NotNull SentryEvent event, final @NotNull Hint hint, final @Nullable IScope scope) {
+    final @Nullable SentryOptions.BeforeEnvelopeCallback callback =
+        options.getUnsampledEnvelopeCallback();
+    if (callback == null) {
+      return;
+    }
+    try {
+      executeEnvelopeCallback(
+          callback,
+          buildEnvelope(
+              event,
+              getAttachments(hint),
+              null,
+              getTraceContext(scope, hint, event),
+              null,
+              hint.getEnvelopeItems()),
+          hint);
+    } catch (IOException | SentryEnvelopeException e) {
+      options.getLogger().log(SentryLevel.WARNING, "Capturing an unsampled event failed.", e);
+    }
+  }
+
+  private void executeEnvelopeCallback(
+      final @Nullable SentryOptions.BeforeEnvelopeCallback callback,
+      final @Nullable SentryEnvelope envelope,
+      final @Nullable Hint hint) {
+    if (callback == null || envelope == null) {
+      return;
+    }
+    try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
+      callback.execute(envelope, hint);
+    } catch (Throwable e) {
+      options
+          .getLogger()
+          .log(SentryLevel.ERROR, "The BeforeEnvelope callback threw an exception.", e);
+    }
+  }
+
   private @NotNull SentryId sendEnvelope(
       @NotNull final SentryEnvelope envelope, @Nullable final Hint hint) throws IOException {
     // captureEnvelope and captureCheckIn have no entry-level guard, so a callback that captures
@@ -1007,17 +1040,7 @@ public final class SentryClient implements ISentryClient {
       return SentryId.EMPTY_ID;
     }
 
-    final @Nullable SentryOptions.BeforeEnvelopeCallback beforeEnvelopeCallback =
-        options.getBeforeEnvelopeCallback();
-    if (beforeEnvelopeCallback != null) {
-      try (final @NotNull ISentryLifecycleToken ignored = SentryCallbackReentrancyGuard.enter()) {
-        beforeEnvelopeCallback.execute(envelope, hint);
-      } catch (Throwable e) {
-        options
-            .getLogger()
-            .log(SentryLevel.ERROR, "The BeforeEnvelope callback threw an exception.", e);
-      }
-    }
+    executeEnvelopeCallback(options.getBeforeEnvelopeCallback(), envelope, hint);
 
     SentryIntegrationPackageStorage.getInstance().checkForMixedVersions(options.getLogger());
 
@@ -1048,6 +1071,14 @@ public final class SentryClient implements ISentryClient {
       hint = new Hint();
     }
 
+    final @Nullable SentryOptions.BeforeEnvelopeCallback unsampledCallback =
+        transaction.isSampled() ? null : options.getUnsampledEnvelopeCallback();
+    // An unsampled transaction already counts as lost
+    final @NotNull IClientReportRecorder clientReportRecorder =
+        unsampledCallback == null
+            ? options.getClientReportRecorder()
+            : new NoOpClientReportRecorder();
+
     if (shouldApplyScopeData(transaction, hint)) {
       addScopeAttachmentsToHint(scope, hint);
 
@@ -1070,13 +1101,9 @@ public final class SentryClient implements ISentryClient {
               SentryLevel.DEBUG,
               "Transaction was dropped as transaction name %s is ignored",
               transaction.getTransaction());
-      options
-          .getClientReportRecorder()
-          .recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Transaction);
-      options
-          .getClientReportRecorder()
-          .recordLostEvent(
-              DiscardReason.EVENT_PROCESSOR, DataCategory.Span, transaction.getSpans().size() + 1);
+      clientReportRecorder.recordLostEvent(DiscardReason.EVENT_PROCESSOR, DataCategory.Transaction);
+      clientReportRecorder.recordLostEvent(
+          DiscardReason.EVENT_PROCESSOR, DataCategory.Span, transaction.getSpans().size() + 1);
       return SentryId.EMPTY_ID;
     }
 
@@ -1091,7 +1118,11 @@ public final class SentryClient implements ISentryClient {
       if (transaction != null && scope != null) {
         transaction =
             processTransaction(
-                transaction, hint, scope.getEventProcessors(), profilingTraceData != null);
+                transaction,
+                hint,
+                scope.getEventProcessors(),
+                profilingTraceData != null,
+                clientReportRecorder);
       }
 
       if (transaction == null) {
@@ -1102,7 +1133,11 @@ public final class SentryClient implements ISentryClient {
     if (transaction != null) {
       transaction =
           processTransaction(
-              transaction, hint, options.getEventProcessors(), profilingTraceData != null);
+              transaction,
+              hint,
+              options.getEventProcessors(),
+              profilingTraceData != null,
+              clientReportRecorder);
     }
 
     if (transaction == null) {
@@ -1110,7 +1145,9 @@ public final class SentryClient implements ISentryClient {
       return SentryId.EMPTY_ID;
     }
 
-    transaction = executeBeforeSendTransaction(transaction, hint, profilingTraceData != null);
+    transaction =
+        executeBeforeSendTransaction(
+            transaction, hint, profilingTraceData != null, clientReportRecorder);
 
     if (transaction == null) {
       options
@@ -1128,6 +1165,11 @@ public final class SentryClient implements ISentryClient {
               traceContext,
               profilingTraceData,
               hint.getEnvelopeItems());
+
+      if (unsampledCallback != null) {
+        executeEnvelopeCallback(unsampledCallback, envelope, hint);
+        return SentryId.EMPTY_ID;
+      }
 
       hint.clear();
       if (envelope != null) {
@@ -1724,7 +1766,10 @@ public final class SentryClient implements ISentryClient {
   }
 
   private @Nullable SentryTransaction executeBeforeSendTransaction(
-      @NotNull SentryTransaction transaction, final @NotNull Hint hint, final boolean hasProfile) {
+      @NotNull SentryTransaction transaction,
+      final @NotNull Hint hint,
+      final boolean hasProfile,
+      final @NotNull IClientReportRecorder clientReportRecorder) {
     final SentryOptions.BeforeSendTransactionCallback beforeSendTransaction =
         options.getBeforeSendTransaction();
     if (beforeSendTransaction != null) {
@@ -1738,33 +1783,22 @@ public final class SentryClient implements ISentryClient {
                 SentryLevel.ERROR,
                 "The beforeSendTransaction callback threw an exception. Dropping transaction.",
                 e);
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(DiscardReason.CALLBACK_ERROR, DataCategory.Transaction);
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(
-                DiscardReason.CALLBACK_ERROR, DataCategory.Span, spanCountBeforeCallback + 1);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.CALLBACK_ERROR, DataCategory.Transaction);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.CALLBACK_ERROR, DataCategory.Span, spanCountBeforeCallback + 1);
         if (hasProfile) {
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(DiscardReason.CALLBACK_ERROR, DataCategory.Profile);
+          clientReportRecorder.recordLostEvent(DiscardReason.CALLBACK_ERROR, DataCategory.Profile);
         }
         return null;
       }
 
       if (transaction == null) {
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(DiscardReason.BEFORE_SEND, DataCategory.Transaction);
-        options
-            .getClientReportRecorder()
-            .recordLostEvent(
-                DiscardReason.BEFORE_SEND, DataCategory.Span, spanCountBeforeCallback + 1);
+        clientReportRecorder.recordLostEvent(DiscardReason.BEFORE_SEND, DataCategory.Transaction);
+        clientReportRecorder.recordLostEvent(
+            DiscardReason.BEFORE_SEND, DataCategory.Span, spanCountBeforeCallback + 1);
         if (hasProfile) {
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(DiscardReason.BEFORE_SEND, DataCategory.Profile);
+          clientReportRecorder.recordLostEvent(DiscardReason.BEFORE_SEND, DataCategory.Profile);
         }
       } else {
         final int spanCountAfterCallback = transaction.getSpans().size();
@@ -1776,9 +1810,8 @@ public final class SentryClient implements ISentryClient {
                   SentryLevel.DEBUG,
                   "%d spans were dropped by beforeSendTransaction.",
                   droppedSpanCount);
-          options
-              .getClientReportRecorder()
-              .recordLostEvent(DiscardReason.BEFORE_SEND, DataCategory.Span, droppedSpanCount);
+          clientReportRecorder.recordLostEvent(
+              DiscardReason.BEFORE_SEND, DataCategory.Span, droppedSpanCount);
         }
       }
     }
