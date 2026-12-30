@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- Non-fatal ANRs: Do not capture a screenshot or view hierarchy for non-fatal ANR events, as the capture on the main thread can cause the next hang ([#7004](https://github.com/getsentry/sentry-java/pull/7004))
 - Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))
 
 ## 8.69.1

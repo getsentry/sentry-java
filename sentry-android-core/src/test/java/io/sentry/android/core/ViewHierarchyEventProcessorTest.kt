@@ -13,7 +13,9 @@ import io.sentry.SentryEvent
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel
 import io.sentry.TypeCheckHint
+import io.sentry.internal.hints.NonErrored
 import io.sentry.protocol.SentryException
+import io.sentry.util.HintUtils
 import io.sentry.util.thread.IThreadChecker
 import java.io.Writer
 import kotlin.test.BeforeTest
@@ -127,6 +129,19 @@ class ViewHierarchyEventProcessorTest {
         true,
         SentryEvent().apply { exceptions = listOf(SentryException()) },
         hintFromHybridSdk,
+      )
+
+    assertNotNull(event)
+    assertNull(hint.viewHierarchy)
+  }
+
+  @Test
+  fun `when an event errored, the view hierarchy should not attached if the event is non errored`() {
+    val (event, hint) =
+      fixture.process(
+        true,
+        SentryEvent().apply { exceptions = listOf(SentryException()) },
+        HintUtils.createWithTypeCheckHint(object : NonErrored {}),
       )
 
     assertNotNull(event)
