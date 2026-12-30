@@ -1,10 +1,12 @@
 package io.sentry.log4j2
 
+import com.google.common.truth.Truth.assertThat
 import io.sentry.IScopes
 import io.sentry.ITransportFactory
 import io.sentry.InitPriority
 import io.sentry.ScopesAdapter
 import io.sentry.Sentry
+import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.SentryLogLevel
 import io.sentry.checkEvent
@@ -34,7 +36,21 @@ import org.apache.logging.log4j.core.LoggerContext
 import org.apache.logging.log4j.core.config.AppenderRef
 import org.apache.logging.log4j.core.config.Configuration
 import org.apache.logging.log4j.core.config.LoggerConfig
+import org.apache.logging.log4j.message.FormattedMessage
+import org.apache.logging.log4j.message.Message as Log4jMessage
+import org.apache.logging.log4j.message.MessageFactory
+import org.apache.logging.log4j.message.MessageFormatMessage
+import org.apache.logging.log4j.message.ObjectMessage
+import org.apache.logging.log4j.message.ParameterizedMessage
+import org.apache.logging.log4j.message.ReusableMessageFactory
+import org.apache.logging.log4j.message.ReusableParameterizedMessage
+import org.apache.logging.log4j.message.ReusableSimpleMessage
+import org.apache.logging.log4j.message.SimpleMessage
+import org.apache.logging.log4j.message.StringFormattedMessage
+import org.apache.logging.log4j.message.StringMapMessage
+import org.apache.logging.log4j.message.StructuredDataMessage
 import org.apache.logging.log4j.spi.ExtendedLogger
+import org.apache.logging.log4j.util.SortedArrayStringMap
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doNothing
@@ -63,6 +79,7 @@ class SentryAppenderTest {
       debug: Boolean? = null,
       contextTags: List<String>? = null,
       logsEnabled: Boolean = true,
+      messageFactory: MessageFactory? = null,
     ): ExtendedLogger {
       if (transportFactory != null) {
         this.transportFactory = transportFactory
@@ -113,7 +130,11 @@ class SentryAppenderTest {
       )
       loggerContext.start()
 
-      return LogManager.getContext().getLogger(SentryAppenderTest::class.java.name)
+      return if (messageFactory == null) {
+        loggerContext.getLogger(SentryAppenderTest::class.java.name)
+      } else {
+        loggerContext.getLogger(SentryAppenderTest::class.java.name, messageFactory)
+      }
     }
   }
 
@@ -166,6 +187,87 @@ class SentryAppenderTest {
           assertEquals("io.sentry.log4j2.SentryAppenderTest", event.logger)
         },
         anyOrNull(),
+      )
+  }
+
+  @Test
+  fun `uses templates from known formatting message types`() {
+    val messages =
+      listOf(
+        Triple(
+          ParameterizedMessage("parameterized {}", "value"),
+          "parameterized {}",
+          "parameterized value",
+        ),
+        Triple(StringFormattedMessage("string %s", "value"), "string %s", "string value"),
+        Triple(MessageFormatMessage("message {0}", "value"), "message {0}", "message value"),
+        Triple(FormattedMessage("formatted {}", "value"), "formatted {}", "formatted value"),
+        Triple(SimpleMessage("simple"), "simple", "simple"),
+        Triple(
+          ReusableParameterizedMessage().set("reusable {}", "value"),
+          "reusable {}",
+          "reusable value",
+        ),
+        Triple(
+          ReusableSimpleMessage().apply { set("reusable simple") },
+          "reusable simple",
+          "reusable simple",
+        ),
+      )
+
+    messages.forEach { (log4jMessage, expectedTemplate, expectedFormattedMessage) ->
+      val event = createEvent(log4jMessage)
+
+      assertThat(event.message?.message).isEqualTo(expectedTemplate)
+      assertThat(event.message?.formatted).isEqualTo(expectedFormattedMessage)
+    }
+  }
+
+  @Test
+  fun `does not use StringMapMessage format as a template`() {
+    assertMessageWithoutTemplate(StringMapMessage().with("k", "v"))
+  }
+
+  @Test
+  fun `does not use StructuredDataMessage format as a template`() {
+    assertMessageWithoutTemplate(StructuredDataMessage("id1", "sd text", "audit"))
+  }
+
+  @Test
+  fun `does not use ObjectMessage format as a template`() {
+    assertMessageWithoutTemplate(ObjectMessage(42))
+  }
+
+  @Test
+  fun `does not use object overload as a template on reusable logger path`() {
+    val message = "object message"
+    val logger =
+      fixture.getSut(
+        minimumEventLevel = Level.INFO,
+        minimumLevel = Level.INFO,
+        messageFactory = ReusableMessageFactory.INSTANCE,
+      )
+
+    logger.info(message as Any)
+    Sentry.flush(1000)
+
+    verify(fixture.transport)
+      .send(
+        checkEvent { event ->
+          assertThat(event.message?.message).isNull()
+          assertThat(event.message?.formatted).isEqualTo(message)
+          assertThat(event.message?.params).isNull()
+        },
+        anyOrNull(),
+      )
+    verify(fixture.transport)
+      .send(
+        checkLogs { logs ->
+          val log = logs.items.first()
+          assertThat(log.body).isEqualTo(message)
+          assertThat(log.attributes?.get("sentry.message.template")).isNull()
+          assertThat(log.attributes?.get("sentry.message.parameter.0")).isNull()
+        },
       )
   }
 
@@ -754,6 +856,58 @@ class SentryAppenderTest {
           assertEquals("param1", log.attributes?.get("sentry.message.parameter.0")?.value)
           assertEquals("param2", log.attributes?.get("sentry.message.parameter.1")?.value)
           assertNull(log.attributes?.get("sentry.message.parameter.2"))
+        },
+      )
+  }
+
+  private fun createEvent(log4jMessage: Log4jMessage): SentryEvent {
+    val loggingEvent = mock<LogEvent>()
+    whenever(loggingEvent.message).thenReturn(log4jMessage)
+    whenever(loggingEvent.timeMillis).thenReturn(0)
+    whenever(loggingEvent.level).thenReturn(Level.INFO)
+    whenever(loggingEvent.contextData).thenReturn(SortedArrayStringMap())
+
+    val appender =
+      SentryAppender(
+        "sentry",
+        null,
+        null,
+        Level.OFF,
+        Level.INFO,
+        Level.OFF,
+        false,
+        null,
+        null,
+        mock(),
+        null,
+      )
+
+    return appender.createEvent(loggingEvent)
+  }
+
+  private fun assertMessageWithoutTemplate(log4jMessage: Log4jMessage) {
+    val formattedMessage = log4jMessage.formattedMessage
+    val logger = fixture.getSut(minimumEventLevel = Level.INFO, minimumLevel = Level.INFO)
+
+    logger.info(log4jMessage)
+    Sentry.flush(1000)
+
+    verify(fixture.transport)
+      .send(
+        checkEvent { event ->
+          assertThat(event.message?.message).isNull()
+          assertThat(event.message?.formatted).isEqualTo(formattedMessage)
+          assertThat(event.message?.params).isNull()
+        },
+        anyOrNull(),
+      )
+    verify(fixture.transport)
+      .send(
+        checkLogs { logs ->
+          val log = logs.items.first()
+          assertThat(log.body).isEqualTo(formattedMessage)
+          assertThat(log.attributes?.get("sentry.message.template")).isNull()
+          assertThat(log.attributes?.get("sentry.message.parameter.0")).isNull()
         },
       )
   }

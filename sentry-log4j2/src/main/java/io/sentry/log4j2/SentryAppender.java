@@ -41,6 +41,14 @@ import org.apache.logging.log4j.core.config.plugins.Plugin;
 import org.apache.logging.log4j.core.config.plugins.PluginAttribute;
 import org.apache.logging.log4j.core.config.plugins.PluginElement;
 import org.apache.logging.log4j.core.config.plugins.PluginFactory;
+import org.apache.logging.log4j.message.FormattedMessage;
+import org.apache.logging.log4j.message.MessageFormatMessage;
+import org.apache.logging.log4j.message.ParameterizedMessage;
+import org.apache.logging.log4j.message.ReusableMessage;
+import org.apache.logging.log4j.message.ReusableParameterizedMessage;
+import org.apache.logging.log4j.message.ReusableSimpleMessage;
+import org.apache.logging.log4j.message.SimpleMessage;
+import org.apache.logging.log4j.message.StringFormattedMessage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,6 +57,8 @@ import org.jetbrains.annotations.Nullable;
 @Open
 public class SentryAppender extends AbstractAppender {
   public static final String MECHANISM_TYPE = "Log4j2SentryAppender";
+
+  private static final @NotNull Object[] EMPTY_ARGUMENTS = new Object[0];
 
   private final @Nullable String dsn;
   private final @Nullable ITransportFactory transportFactory;
@@ -217,22 +227,20 @@ public class SentryAppender extends AbstractAppender {
    *
    * @param loggingEvent the log4j2 event
    */
-  // for the Android compatibility we must use old Java Date class
-  // Message.getFormat() is deprecated since log4j 2.24.0 without a replacement for reading the
-  // message template
-  @SuppressWarnings({"JdkObsolete", "deprecation"})
   protected void captureLog(@NotNull LogEvent loggingEvent) {
     final @NotNull SentryLogLevel sentryLevel = toSentryLogLevel(loggingEvent.getLevel());
-
-    final @Nullable Object[] arguments = loggingEvent.getMessage().getParameters();
+    final @NotNull org.apache.logging.log4j.message.Message log4jMessage =
+        loggingEvent.getMessage();
+    final @NotNull String formattedMessage = log4jMessage.getFormattedMessage();
+    final @Nullable Object[] messageParameters = log4jMessage.getParameters();
+    final @Nullable String messageTemplate =
+        getMessageTemplate(log4jMessage, formattedMessage, messageParameters);
+    final @NotNull Object[] arguments =
+        messageTemplate != null && messageParameters != null ? messageParameters : EMPTY_ARGUMENTS;
     final @NotNull SentryAttributes attributes = SentryAttributes.of();
 
-    final @Nullable String nonFormattedMessage = loggingEvent.getMessage().getFormat();
-    final @NotNull String formattedMessage = loggingEvent.getMessage().getFormattedMessage();
-
-    if (nonFormattedMessage != null && !formattedMessage.equals(nonFormattedMessage)) {
-      attributes.add(
-          SentryAttribute.stringAttribute("sentry.message.template", nonFormattedMessage));
+    if (messageTemplate != null && !formattedMessage.equals(messageTemplate)) {
+      attributes.add(SentryAttribute.stringAttribute("sentry.message.template", messageTemplate));
     }
 
     final @NotNull Map<String, String> contextData = loggingEvent.getContextData().toMap();
@@ -253,15 +261,21 @@ public class SentryAppender extends AbstractAppender {
    * @return the sentry event
    */
   // for the Android compatibility we must use old Java Date class
-  // Message.getFormat() is deprecated since log4j 2.24.0 without a replacement for reading the
-  // message template
-  @SuppressWarnings({"JdkObsolete", "deprecation"})
+  @SuppressWarnings("JdkObsolete")
   protected @NotNull SentryEvent createEvent(final @NotNull LogEvent loggingEvent) {
     final SentryEvent event = new SentryEvent(DateUtils.getDateTime(loggingEvent.getTimeMillis()));
+    final @NotNull org.apache.logging.log4j.message.Message log4jMessage =
+        loggingEvent.getMessage();
+    final @NotNull String formattedMessage = log4jMessage.getFormattedMessage();
+    final @Nullable Object[] messageParameters = log4jMessage.getParameters();
+    final @Nullable String messageTemplate =
+        getMessageTemplate(log4jMessage, formattedMessage, messageParameters);
     final Message message = new Message();
-    message.setMessage(loggingEvent.getMessage().getFormat());
-    message.setFormatted(loggingEvent.getMessage().getFormattedMessage());
-    message.setParams(toParams(loggingEvent.getMessage().getParameters()));
+    if (messageTemplate != null) {
+      message.setMessage(messageTemplate);
+      message.setParams(toParams(messageParameters));
+    }
+    message.setFormatted(formattedMessage);
     event.setMessage(message);
     event.setLogger(loggingEvent.getLoggerName());
     event.setLevel(formatLevel(loggingEvent.getLevel()));
@@ -294,6 +308,34 @@ public class SentryAppender extends AbstractAppender {
     }
 
     return event;
+  }
+
+  @SuppressWarnings("deprecation")
+  private static @Nullable String getMessageTemplate(
+      final @NotNull org.apache.logging.log4j.message.Message message,
+      final @NotNull String formattedMessage,
+      final @Nullable Object[] messageParameters) {
+    if (message instanceof ParameterizedMessage
+        || message instanceof StringFormattedMessage
+        || message instanceof MessageFormatMessage
+        || message instanceof FormattedMessage
+        || message instanceof SimpleMessage
+        || message instanceof ReusableParameterizedMessage
+        || message instanceof ReusableSimpleMessage) {
+      return message.getFormat();
+    }
+    if (message instanceof ReusableMessage) {
+      final @Nullable String messageFormat = message.getFormat();
+      // Log4j Core erases reusable message subtypes, so equal format and body with parameters is
+      // ambiguous.
+      if (messageFormat != null
+          && (messageParameters == null
+              || messageParameters.length == 0
+              || !messageFormat.equals(formattedMessage))) {
+        return messageFormat;
+      }
+    }
+    return null;
   }
 
   private @NotNull List<String> toParams(final @Nullable Object[] arguments) {

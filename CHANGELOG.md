@@ -51,6 +51,10 @@
 
 - Core: Promote experimental APIs to stable: Spring WebFlux integration, App Distribution (`Sentry.distribution()`, `DistributionIntegration`, `DistributionOptions`), `SentryCoroutineExceptionHandler`, and the `ignoredTransactions`, `maxSpans`, `enableScreenTracking` and `fatalLogger` options ([#6958](https://github.com/getsentry/sentry-java/pull/6958))
 
+### Fixes
+
+- Log4j2: Capture message templates and parameters only for messages with formatting semantics ([#6973](https://github.com/getsentry/sentry-java/pull/6973))
+
 ## 9.0.0-alpha.1
 
 ### Breaking Changes
