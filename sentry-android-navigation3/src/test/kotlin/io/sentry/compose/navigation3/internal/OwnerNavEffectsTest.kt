@@ -35,7 +35,7 @@ class OwnerNavEffectsTest {
   private val detail = snapshot("Detail")
   private val settings = snapshot("Settings")
 
-  // region the kept nav effect
+  // region the observed nav effect
 
   @Test
   fun `passes each back stack change of an owner's only nav effect to the observer`() {
@@ -52,7 +52,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `keeps the newer of two manual nav effects`() {
+  fun `observes the newer of two manual nav effects`() {
     val fixture = Fixture.create(manual, newerManual)
 
     fixture.ownerNavEffects.onBackStackChanged(manual, home)
@@ -63,7 +63,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `keeps the newer of two auto nav effects`() {
+  fun `observes the newer of two auto nav effects`() {
     val fixture = Fixture.create(auto, newerAuto)
 
     fixture.ownerNavEffects.onBackStackChanged(auto, home)
@@ -74,7 +74,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `keeps a manual nav effect that is newer than an auto one`() {
+  fun `observes a manual nav effect that is newer than an auto one`() {
     val fixture = Fixture.create(auto, manual)
 
     fixture.ownerNavEffects.onBackStackChanged(auto, home)
@@ -85,7 +85,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `keeps a manual nav effect that is older than an auto one`() {
+  fun `observes a manual nav effect that is older than an auto one`() {
     val fixture = Fixture.create(manual, auto)
 
     fixture.ownerNavEffects.onBackStackChanged(auto, home)
@@ -100,7 +100,7 @@ class OwnerNavEffectsTest {
   // region adding a nav effect
 
   @Test
-  fun `adding a nav effect that is kept passes nothing to the observer until its back stack is reported`() {
+  fun `adding a nav effect that is observed passes nothing to the observer until its back stack is reported`() {
     val fixture = Fixture.create(manual)
     fixture.ownerNavEffects.onBackStackChanged(manual, home)
 
@@ -116,7 +116,7 @@ class OwnerNavEffectsTest {
   // region removing a nav effect
 
   @Test
-  fun `removing the kept nav effect passes the latest back stack of the next one to the observer`() {
+  fun `removing the observed nav effect passes the latest back stack of the next one to the observer`() {
     val fixture = Fixture.create(auto, manual)
     fixture.ownerNavEffects.onBackStackChanged(manual, home)
     fixture.ownerNavEffects.onBackStackChanged(auto, settings)
@@ -132,7 +132,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `passes later back stack changes of the next nav effect to the observer once the kept one is removed`() {
+  fun `passes later back stack changes of the next nav effect to the observer once the observed one is removed`() {
     val fixture = Fixture.create(auto, manual)
 
     fixture.ownerNavEffects.remove(manual)
@@ -143,7 +143,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `removing the kept nav effect passes nothing to the observer if the next one has reported no back stack`() {
+  fun `removing the observed nav effect passes nothing to the observer if the next one has reported no back stack`() {
     val fixture = Fixture.create(auto, manual)
     fixture.ownerNavEffects.onBackStackChanged(manual, home)
 
@@ -154,7 +154,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `removing the kept nav effect keeps an older manual one rather than a newer auto one`() {
+  fun `removing the observed nav effect switches to an older manual one rather than a newer auto one`() {
     val fixture = Fixture.create(manual, auto, newerManual)
     fixture.ownerNavEffects.onBackStackChanged(manual, home)
     fixture.ownerNavEffects.onBackStackChanged(auto, detail)
@@ -193,7 +193,7 @@ class OwnerNavEffectsTest {
   // region destroyed owners
 
   @Test
-  fun `removing the kept nav effect of a destroyed owner passes nothing to the observer`() {
+  fun `removing the observed nav effect of a destroyed owner passes nothing to the observer`() {
     val fixture = Fixture.create(auto, manual)
     fixture.ownerNavEffects.onBackStackChanged(auto, home)
     fixture.lifecycle.currentState = DESTROYED
@@ -267,7 +267,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `logs the switch to an added nav effect that is kept`() {
+  fun `logs the switch to an added nav effect that is observed`() {
     val fixture = Fixture.create(auto)
 
     fixture.ownerNavEffects.add(manual)
@@ -287,7 +287,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `logs the switch to the next nav effect when the kept one is removed`() {
+  fun `logs the switch to the next nav effect when the observed one is removed`() {
     val fixture = Fixture.create(auto, manual)
     fixture.log.clear()
 

@@ -9,55 +9,67 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * Every nav effect in the composition, grouped by [NavEffectOwner].
+ * A registry for every [NavEffect] in the composition, grouped by [NavEffectOwner].
  *
  * **The big picture: Managing access to the globally shared `IScope`**
  *
- * The Android SDK writes nav data to a globally shared `IScope` instance. To avoid overwriting or
- * misattributing nav state, only one nav effect may write to that `IScope` at a time. We use a
+ * The Android SDK writes nav state to a globally shared `IScope` instance. To avoid clobbering or
+ * misattributing that state, only one nav effect may write to the `IScope` at a time. We use a
  * two-tiered system to ensure as much:
  *
- * - *Tier 1*: Keep one nav effect per owner, and ignore the owner's others. [OwnerNavEffects]
- *   handles this tier, with one instance per owner. This class creates the instances, and passes
- *   each nav effect's calls to the instance of its owner.
+ * - *Tier 1 filters out all but a single nav effect per owner*: `NavEffectRegistry` creates an
+ *   [OwnerNavEffects] instance for each `NavEffectOwner`. `OwnerNavEffects` chooses one of the
+ *   owner's effects to observe and ignores the others.
  *
- * - *Tier 2*: Select one of the kept nav effects, based (roughly) on which owner is currently in a
- *   resumed state, and publish its nav state to the shared `IScope`. The [NavStatePipeline] handles
- *   this tier.
+ * - *Tier 2 selects the resumed tier 1 owner and publishes the state of its effect*: Each of the
+ *   observed effects from tier 1 is registered with the [NavStatePipeline]. The pipeline selects
+ *   one of those effects based (roughly) on which owner is currently in a resumed state. The
+ *   pipeline publishes the selected effect's nav state to the shared `IScope`. (The selected effect
+ *   changes as owners enter and leave resumed state.)
  *
+ * Here's an overview:
  * ```text
- *    nav effect    nav effect          nav effect
- *         │             │                   │
- *         └──────┬──────┘                   │
- *                │ register(), onBackStackChanged(), unregister()
- *                ▼                          ▼
- * ┌───────────────────────────────────────────────────┐
- * │                 NavEffectRegistry                 │
- * │                                                   │
- * │  ┌─────────────────────┐ ┌─────────────────────┐  │
- * │  │   OwnerNavEffects   │ │   OwnerNavEffects   │  │  Tier 1: Which of the owner's
- * │  │                     │ │                     │  │  nav effects is kept?
- * │  │ keeps one nav effect│ │ keeps one nav effect│  │
- * │  └──────────┬──────────┘ └──────────┬──────────┘  │
- * └─────────────┼───────────────────────┼─────────────┘
- *               │ nav state of the owner│
+ * ┌────────────────────────────┐ ┌─────────────────────────┐
+ * │    Nav effect owner #1     │ │   Nav effect owner #2   │
+ * │    (e.g., HomeActivity)    │ │ (e.g., ProductActivity) │
+ * │                            │ │                         │
+ * │ Nav effect A  Nav effect B │ │      Nav effect C       │
+ * │       │             │      │ │           │             │
+ * │       └──────┬──────┘      │ │           │             │
+ * └──────────────┼─────────────┘ └───────────┼─────────────┘
+ *     register(), onBackStackChanged(), unregister()
+ *                │                           │
+ *                │                           │
+ * -------------------------------------------------------------------------------
+ *                │                           │
+ *                ▼                           ▼              Tier 1:
+ * ┌─────────────────────────────────────────────────────┐
+ * │                 NavEffectRegistry                   │   Observes one nav
+ * │                                                     │   effect per owner and
+ * │  ┌─────────────────────┐ ┌───────────────────────┐  │   ignores the rest
+ * │  │   OwnerNavEffects   │ │   OwnerNavEffects     │  │
+ * │  │  (for HomeActivity) │ │ (for ProductActivity) │  │
+ * │  │                     │ │                       │  │
+ * │  │ observes nav effect │ │  observes nav effect  │  │
+ * │  │ B and ignores A     │ │  C (its sole effect)  │  │
+ * │  └──────────┬──────────┘ └──────────┬────────────┘  │
+ * └─────────────┼───────────────────────┼───────────────┘
+ *               │                       │
  *               └───────────┬───────────┘
- *                           ▼
+ *         Each observed nav effect is registered
+ *               with the NavStatePipeline
+ *                           │
+ * -------------------------------------------------------------------------------
+ *                           │
+ *                           ▼               Tier 2:
  *                 ┌──────────────────┐
- *                 │ NavStatePipeline │                   Tier 2: Which owner is
- *                 └─────────┬────────┘                   the user on?
- *                           ▼
- *                     shared IScope
+ *                 │ NavStatePipeline │      Selects (roughly) the resumed owner
+ *                 └─────────┬────────┘      from tier 1; publishes the nav state
+ *                           │               from that owner's observed effect to
+ *                           ▼               the shared IScope; updates published
+ *                      shared IScope        state as owners resume and un-resume
+ *
  * ```
- *
- * **Owners**
- *
- * An owner is an Activity or Fragment. The content of a Compose `Dialog` counts as a separate owner
- * from the content beneath it, because the two show different screens. A nav effect in the `Dialog`
- * is therefore kept alongside one beneath it, and tier 2 chooses between them.
- *
- * Tier 1 treats owners independently: a nav effect never affects which nav effect is kept for
- * another owner. The same applies to nav effects of one owner that have different [IScopes].
  *
  * **Usage**
  *
@@ -128,6 +140,12 @@ internal class NavEffectRegistry(
     return OwnerNavEffects(owner, observer, decisionLog)
   }
 
+  /**
+   * Identifies the nav effects of which only one is observed.
+   *
+   * Nav effects of one owner that have different [scopes] have different keys, so one is observed
+   * for each [IScopes]. The same applies to nav effects inside and outside a dialog window.
+   */
   private data class OwnerKey(
     private val scopes: IScopes,
     private val lifecycle: Lifecycle,

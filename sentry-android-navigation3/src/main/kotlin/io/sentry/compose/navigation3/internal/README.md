@@ -20,6 +20,11 @@ e.g., those of two `NavDisplay`s side by side, this has the following consequenc
   starts with the same entry.
 - If a `Crossfade` between two of them is reversed before it ends, the screen that the user returns to is recorded only once the animation
   ends.
+- If each page of a `HorizontalPager` has a nav effect, the recorded screen may be that of a neighboring page, which the pager has composed
+  but isn't showing.
+
+If a nav effect takes over from one that has a different mapper, and the top entry is unchanged, the screen name and nav transaction keep
+the old mapper's name until the next navigation. The back stack context uses the new mapper's names immediately.
 
 The content of a Compose `Dialog` counts as a separate owner, so a nav effect there records alongside one in the content beneath.
 

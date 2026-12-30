@@ -137,6 +137,7 @@ internal class NavStatePipeline(
    * When the nav effect is unregistered, the pipeline unpublishes [navState], and then calls
    * [IStagedNavState.onUnregistered] on it, even if unpublishing throws.
    */
+  // TODO ADAM: Use a better type rather than these params? We're registering a NavEffect, after all.
   fun register(
     scopes: IScopes,
     owner: NavEffectOwner,

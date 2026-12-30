@@ -9,6 +9,25 @@ import androidx.lifecycle.Lifecycle
  *
  * The choice is made based on the [NavEvent]s this class receives via [handle]. Info about the
  * eligible `SentryNavEffect` is exposed via [selectedEffect].
+ *
+ * **Selection policy**
+ *
+ * The goal is to select the `SentryNavEffect` that has access to the back stack entry matching the
+ * user's current destination. The selector can't observe that directly, so it has to infer the
+ * proper effect based on lifecycle events. It does so in two steps:
+ *
+ * 1. *Choose the most recently resumed Activity.* If no Activity is resumed, choose the more recent
+ *    of i) the last created Activity or ii) the Activity the user last visited.
+ *
+ * 2. *Select one nav effect for the chosen Activity.* An Activity can contain several
+ *    [NavEffectOwner]s. Select the nav effect whose owner resumed last (subject to certain edge
+ *    cases).
+ *
+ * The idea behind (1) is that the most recently resumed Activity will usually be the one the user
+ * is on or, during a transition, the one they're moving to.
+ *
+ * For (2), we assume that each `NavEffectOwner` has at most one nav effect. That's a safe
+ * assumption thanks to the tier 1 filtering described in the `NavEffectRegistry` KDoc.
  */
 @Suppress("TooManyFunctions")
 internal class NavEffectSelector(

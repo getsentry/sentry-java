@@ -9,10 +9,48 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * An Activity or Fragment whose content calls one or more `SentryNavEffect`s.
+ * A component whose content calls one or more `SentryNavEffect`s.
  *
- * A host app may have multiple nav effect owners, each of which may have one or more
- * `SentryNavEffect`s.
+ * **Owner types**
+ *
+ * A nav effect owner is normally one of the following:
+ *
+ * 1. An Activity.
+ * 2. A Fragment, including a DialogFragment, a Fragment in a ViewPager2, etc.
+ * 3. A View-based dialog with its own lifecycle, i.e., a `ComponentDialog` or a subclass
+ *    (`AppCompatDialog` or `BottomSheetDialog`).
+ *
+ * Note: Compose `Dialog`s aren't nav effect owners; instead, their nav effects belong to the
+ * components that display the dialogs.
+ *
+ * In rare cases, a nav effect owner can be a `LifecycleOwner` other than those above, namely:
+ *
+ * - one that the host app has set on a View with `setViewTreeLifecycleOwner`; or
+ * - the value of `LocalLifecycleOwner.current` at the `SentryNavEffect` call site, if the View tree
+ *   that hosts the composition has no `LifecycleOwner`.
+ *
+ * **Nesting**
+ *
+ * A nav effect owner may contain other owners, and so may a component that isn't itself a nav
+ * effect owner. The owner of a `SentryNavEffect` is normally the innermost Activity, Fragment, or
+ * View-based dialog whose content calls it.
+ *
+ * For example:
+ * ```text
+ * HomeActivity                     not an owner: calls no SentryNavEffect itself
+ * ├── ListFragment                 owner: calls SentryNavEffect 1
+ * ├── DetailFragment               owner: calls SentryNavEffect 2
+ * │   └── PickerDialogFragment     owner: calls SentryNavEffect 3
+ * └── SettingsFragment             not an owner
+ *
+ * ProductActivity                  owner: calls SentryNavEffect 4
+ * └── ViewPager2                   not an owner
+ *     ├── Page1Fragment            owner: calls SentryNavEffect 5
+ *     └── Page2Fragment            not an owner
+ * ```
+ *
+ * Note that ListFragment, DetailFragment, and PickerDialogFragment have the same [hostActivity],
+ * viz., HomeActivity.
  */
 internal class NavEffectOwner
 @VisibleForTesting

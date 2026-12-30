@@ -12,7 +12,7 @@ import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * A composable effect for generating Sentry data from your Nav3 backstack. Configure it via
+ * A composable effect for generating Sentry data from your Nav3 back stack. Configure it via
  * [options] and call it before you invoke your `NavDisplay`:
  * ```kotlin
  *  @Composable

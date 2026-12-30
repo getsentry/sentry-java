@@ -19,7 +19,10 @@ import java.util.WeakHashMap
  * Converts signals into [NavEvent]s that can be processed by the [NavStatePipeline].
  *
  * Signals come from host app Activity callbacks, `SentryNavEffect` updates, and the lifecycles of
- * [nav effect owners][NavEffectOwner].
+ * [nav effect owners][NavEffectOwner]. The set of signals we listen to depends on the requirements
+ * of the pipeline – specifically, the inputs it needs in order to decide which `SentryNavEffect`
+ * should be allowed to publish its state to the shared `IScope`. See the [NavEffectSelector] for
+ * the exact policy.
  *
  * **Thread safety**
  *

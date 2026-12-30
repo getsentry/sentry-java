@@ -37,7 +37,7 @@ class NavEffectRegistryTest {
   private val detail = Entry("Detail")
   private val settings = Entry("Settings")
 
-  // region keeping one nav effect
+  // region observing one nav effect
 
   @Test
   fun `records each snapshot of an owner's only nav effect`() {

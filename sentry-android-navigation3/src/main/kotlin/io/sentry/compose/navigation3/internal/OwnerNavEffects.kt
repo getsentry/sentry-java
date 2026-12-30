@@ -6,21 +6,21 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 
 /**
- * The nav effects of one [NavEffectOwner], of which one is kept and the others are ignored. Only
- * the back stack of the kept nav effect is recorded.
+ * The nav effects of one [NavEffectOwner], of which one is observed and the others are ignored.
+ * Only the back stack of the observed nav effect is recorded.
  *
- * **Which nav effect is kept**
+ * **Which nav effect is observed**
  *
- * The kept nav effect is the newest [manual][NavEffectKind.MANUAL] one or, if the owner has no
+ * The observed nav effect is the newest [manual][NavEffectKind.MANUAL] one or, if the owner has no
  * manual ones, the newest [auto][NavEffectKind.AUTO] one. The choice is made again whenever a nav
- * effect is added or removed, so an ignored nav effect may be kept later.
+ * effect is added or removed, so an ignored nav effect may be observed later.
  *
  * Most owners have a single nav effect. Those that have several usually do so for one of these
  * reasons:
  *
  * 1. The host app calls `SentryNavEffect` and also uses the auto-instrumentation of the Sentry
- *    Android Gradle Plugin. Both nav effects observe the same back stack, so ignoring the auto one
- *    loses nothing, and keeping the manual one respects the mapper and options that the host app
+ *    Android Gradle Plugin. Both nav effects have the same back stack, so ignoring the auto one
+ *    loses nothing, and observing the manual one respects the mapper and options that the host app
  *    chose.
  *
  * 2. The host app replaces one `NavDisplay` and its nav effect with another (e.g., a login flow
@@ -39,8 +39,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 internal class OwnerNavEffects(
   private val owner: NavEffectOwner,
   /**
-   * Records the back stack of the kept nav effect. All nav effects of the owner share it, because
-   * it remembers the entry that was recorded last.
+   * Records the back stack of the observed nav effect. All nav effects of the owner share it,
+   * because it remembers the entry that was recorded last.
    */
   private val observer: CoordinatedBackStackObserver,
   /**
@@ -57,7 +57,7 @@ internal class OwnerNavEffects(
   /** Each nav effect's latest back stack, if it has reported one, from oldest to newest. */
   private val latestSnapshots = linkedMapOf<NavEffectId, BackStackSnapshot<*>?>()
 
-  private val kept: NavEffectId?
+  private val observed: NavEffectId?
     get() =
       latestSnapshots.keys.lastOrNull { it.kind == NavEffectKind.MANUAL }
         ?: latestSnapshots.keys.lastOrNull()
@@ -68,23 +68,23 @@ internal class OwnerNavEffects(
 
   /** Adds [effect] as the owner's newest nav effect. */
   fun add(effect: NavEffectId) {
-    val previouslyKept = kept
+    val previouslyObserved = observed
     latestSnapshots[effect] = null
 
     when {
-      previouslyKept == null -> Unit
-      kept == effect -> logSwitch(from = previouslyKept, to = effect)
+      previouslyObserved == null -> Unit
+      observed == effect -> logSwitch(from = previouslyObserved, to = effect)
       else -> decisionLog.log { "${owner.name}: ignoring ${effect.kind.logLabel} nav effect" }
     }
   }
 
   /**
    * Reports the latest back stack of [effect], which must have been added. Records [snapshot] if
-   * [effect] is kept.
+   * [effect] is observed.
    */
   fun onBackStackChanged(effect: NavEffectId, snapshot: BackStackSnapshot<*>) {
     latestSnapshots[effect] = snapshot
-    if (effect == kept) {
+    if (effect == observed) {
       observer.onBackStackChanged(snapshot)
     }
   }
@@ -94,15 +94,15 @@ internal class OwnerNavEffects(
    * removed, and this instance must not be used afterwards.
    */
   fun remove(effect: NavEffectId) {
-    val wasKept = effect == kept
+    val wasObserved = effect == observed
     latestSnapshots.remove(effect)
 
-    val newlyKept = kept
+    val newlyObserved = observed
     when {
-      newlyKept == null -> observer.dispose()
-      wasKept -> {
-        logSwitch(from = effect, to = newlyKept)
-        recordLatestSnapshot(newlyKept)
+      newlyObserved == null -> observer.dispose()
+      wasObserved -> {
+        logSwitch(from = effect, to = newlyObserved)
+        recordLatestSnapshot(newlyObserved)
       }
     }
   }
@@ -126,9 +126,12 @@ internal class OwnerNavEffects(
 /** Identifies one nav effect for as long as it's in the composition. */
 internal class NavEffectId(val kind: NavEffectKind)
 
+/** Whether a nav effect was added by the host app or by the Sentry Android Gradle Plugin. */
 internal enum class NavEffectKind(val logLabel: String) {
-  /** A `SentryNavEffect` called by the host app. */
-  MANUAL("manual"),
+
   /** A nav effect added by the Sentry Android Gradle Plugin. */
   AUTO("auto"),
+
+  /** A `SentryNavEffect` called by the host app. */
+  MANUAL("manual"),
 }

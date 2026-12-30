@@ -18,8 +18,11 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * The implementation shared by all nav effects, both [manual][NavEffectKind.MANUAL]
- * (`SentryNavEffect`) and [auto][NavEffectKind.AUTO] (`AutoNavEffect`).
+ * The implementation shared by all composable effects that generate Sentry data from a Nav3 back
+ * stack.
+ *
+ * Nav effects may be [manual][NavEffectKind.MANUAL] (i.e., `SentryNavEffect`) or
+ * [auto][NavEffectKind.AUTO] (i.e., `AutoNavEffect`).
  */
 @Suppress("LongParameterList")
 @Composable

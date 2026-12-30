@@ -38,7 +38,7 @@ a `SentryNavEffect`. On API 29+, Android keeps Activities resumed at once in
 [multi-window mode](https://developer.android.com/guide/topics/large-screens/multi-window-support), e.g., two Activities side by side in
 split screen. In this package's docs, "split screen" refers only to that window layout, and "multi-resume" refers to the unsupported setup.
 
-> † An effect inside a `NavDisplay` has the same owner as the effect beside that `NavDisplay`. The inner effect is newer, so it would be kept,
+> † An effect inside a `NavDisplay` has the same owner as the effect beside that `NavDisplay`. The inner effect is newer, so it would be observed,
 and the navigation of the outer one would be lost.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
