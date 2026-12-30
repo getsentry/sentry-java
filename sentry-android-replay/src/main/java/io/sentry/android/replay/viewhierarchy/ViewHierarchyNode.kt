@@ -375,6 +375,13 @@ internal sealed class ViewHierarchyNode(
     private fun View.scaleForMasking(shouldMask: Boolean): PointF? =
       if (shouldMask) scaleInWindow() else UNMASKED_SCALE
 
+    // null masks the whole view: a rotated text has no per-line rects in the window, and the layout
+    // of a hint is not public
+    private fun TextView.layoutForMasking(scale: PointF?): TextLayout? {
+      val showsHint = text.isNullOrEmpty() && !hint.isNullOrEmpty()
+      return if (scale == null || showsHint) null else layout?.let { AndroidTextLayout(it) }
+    }
+
     /**
      * Creates a ViewHierarchyNode from a View using SentryMaskingOptions directly. This allows for
      * reuse with both session replay and screenshot masking.
@@ -392,13 +399,11 @@ internal sealed class ViewHierarchyNode(
       when (view) {
         is TextView -> {
           parent?.setImportantForCaptureToAncestors(true)
-          // a rotated text has no per-line rects in the window, so it's masked as a whole
           val scale = view.scaleForMasking(shouldMask)
-          val layout = if (scale != null) view.layout else null
           val scaleX = scale?.x ?: 1f
           val scaleY = scale?.y ?: 1f
           return TextViewHierarchyNode(
-            layout = layout?.let { AndroidTextLayout(it) },
+            layout = view.layoutForMasking(scale),
             dominantColor = view.currentTextColor.toOpaque(),
             layoutLeft = contentOrigin.x + scaleX * view.totalPaddingLeft,
             layoutTop = contentOrigin.y + scaleY * view.totalPaddingTopSafe,

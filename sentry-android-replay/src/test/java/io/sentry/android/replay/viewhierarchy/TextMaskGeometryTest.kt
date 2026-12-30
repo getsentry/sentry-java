@@ -103,6 +103,22 @@ class TextMaskGeometryTest {
   }
 
   @Test
+  fun `masks the whole EditText when it shows a hint`() {
+    val node = setUpEditText(text = "", hint = "your.email@example.org")
+
+    assertThat(node.renderMasks()).containsExactly(node.visibleRect)
+  }
+
+  @Test
+  fun `masks only the text of an EditText with a hint once text is entered`() {
+    val node = setUpEditText(text = "Jane", hint = "your.email@example.org")
+
+    val mask = node.renderMasks().single()
+    assertThat(mask.width()).isGreaterThan(0)
+    assertThat(mask.width()).isLessThan(node.visibleRect!!.width())
+  }
+
+  @Test
   fun `masks cover a centred single-line EditText`() {
     lateinit var textView: TextView
     setUpActivity { activity ->
@@ -220,6 +236,21 @@ class TextMaskGeometryTest {
       RectF(clip.left, clip.top, clip.right, clip.bottom),
       textNode.renderMasks(),
     )
+  }
+
+  private fun setUpEditText(text: String, hint: String): TextViewHierarchyNode {
+    lateinit var editText: EditText
+    setUpActivity { activity ->
+      editText =
+        EditText(activity).apply {
+          setText(text)
+          setHint(hint)
+          layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        }
+      editText
+    }
+    return ViewHierarchyNode.fromView(editText, null, 0, SentryOptions().sessionReplay)
+      as TextViewHierarchyNode
   }
 
   private fun setUpScrollView(scrollBy: Int): TextView {
