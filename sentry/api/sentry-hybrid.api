@@ -495,6 +495,12 @@ public final class io/sentry/exception/ExceptionMechanismException : java/lang/R
 	public fun isSnapshot ()Z
 }
 
+public abstract class io/sentry/hints/BlockingFlushHint : io/sentry/hints/DiskFlushNotification, io/sentry/hints/Flushable {
+	public fun <init> (JLio/sentry/ILogger;)V
+	public fun markFlushed ()V
+	public fun waitFlush ()Z
+}
+
 public final class io/sentry/profilemeasurements/ProfileMeasurement : io/sentry/JsonSerializable, io/sentry/JsonUnknown {
 	public static final field ID_CPU_USAGE Ljava/lang/String;
 	public static final field ID_FROZEN_FRAME_RENDERS Ljava/lang/String;
@@ -617,6 +623,10 @@ public final class io/sentry/util/JsonSerializationUtils {
 	public static fun byteSizeOf (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/JsonSerializable;)J
 	public static fun bytesFrom (Lio/sentry/ISerializer;Lio/sentry/ILogger;Lio/sentry/JsonSerializable;)[B
 	public static fun calendarToMap (Ljava/util/Calendar;)Ljava/util/Map;
+}
+
+public abstract interface class io/sentry/util/LazyEvaluator$Evaluator {
+	public abstract fun evaluate ()Ljava/lang/Object;
 }
 
 public class io/sentry/util/LoadClass {

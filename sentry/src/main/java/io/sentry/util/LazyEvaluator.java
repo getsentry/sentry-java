@@ -1,5 +1,6 @@
 package io.sentry.util;
 
+import io.sentry.HybridSdkApi;
 import io.sentry.ISentryLifecycleToken;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -61,6 +62,7 @@ public final class LazyEvaluator<T> {
     }
   }
 
+  @HybridSdkApi
   public interface Evaluator<T> {
     @NotNull
     T evaluate();
