@@ -11,7 +11,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A fast API 37 run that doesn't boot an emulator, so a broken change fails before the matrix starts.
+  ui-tests-droidsim:
+    uses: ./.github/workflows/ui-tests-droidsim.yml
+    permissions:
+      contents: read
+
   agp-matrix-compatibility:
+    needs: ui-tests-droidsim
     timeout-minutes: 30
     runs-on: ubuntu-latest
     strategy:

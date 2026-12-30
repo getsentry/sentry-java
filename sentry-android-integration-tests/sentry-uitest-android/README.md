@@ -10,6 +10,7 @@ Simply run `./gradlew -p sentry-android-integration-tests :sentry-uitest-android
 # CI
 CI runs these tests on a GitHub Actions emulator in the AGP matrix workflow (`.github/workflows/agp-matrix.yml`).
 The emulator must not be an ATD image: PixelCopy returns no data there, and the replay tests need it.
+Before the emulator runs, `.github/workflows/ui-tests-droidsim.yml` runs the tests on droidsim (API 37), which needs no emulator. `scripts/droidsim.sh` installs it and runs commands against it.
 
 # Troubleshooting
 

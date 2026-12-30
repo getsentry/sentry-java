@@ -1,0 +1,71 @@
+name: UI Tests droidsim
+
+# Runs the sentry-uitest-android instrumentation tests on droidsim, the Android CLI's device that
+# runs the app as a host process (API 37) and starts in about a second, without an emulator or KVM.
+# The AGP matrix calls it as a fast gate before its emulator runs.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests-droidsim:
+    name: UI Tests droidsim (API 37)
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    env:
+      # droidsim's adb shell runs one command at a time, but the test orchestrator needs a real shell.
+      USE_TEST_ORCHESTRATOR: false
+      # sentry-native's init never returns on droidsim, so test without the NDK and the integrations.
+      APPLY_SENTRY_INTEGRATIONS: false
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java Version
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Make assembleUiTests
+        run: make assembleUiTests
+
+      - name: Install droidsim
+        run: ./scripts/droidsim.sh install
+
+      # droidsim has no WebView provider under `am instrument`.
+      - name: Run instrumentation tests
+        run: >-
+          ./scripts/droidsim.sh run ./scripts/test-ui-android.sh replay-snapshots
+          -Pandroid.testInstrumentationRunnerArguments.notClass=io.sentry.uitest.android.WebViewTracePropagationTest
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-droidsim
+          path: |
+            **/build/reports/*
+            **/build/outputs/*/connected/*
+            build/droidsim-adbd.log
+
+      # AGP can pass the build when the test run never starts. The report still lists that run as a
+      # failed test, so this step fails on it.
+      - name: Test Report
+        uses: phoenix-actions/test-reporting@7317eea6e13c47348dd0bb318669485157c518d6 # pin@v16
+        if: always()
+        with:
+          name: JUnit droidsim
+          path: |
+            **/build/outputs/androidTest-results/**/*.xml
+          reporter: java-junit
+          output-to: step-summary
+          fail-on-error: true
