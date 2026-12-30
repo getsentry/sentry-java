@@ -122,3 +122,12 @@ tasks.withType<Detekt>().configureEach {
   // Target version of the generated JVM bytecode. It is used for type resolution.
   jvmTarget = JavaVersion.VERSION_1_8.toString()
 }
+
+tasks.withType<Test>().configureEach {
+  // With -Pnav3.updateGoldens, NavLeaseGoldenTest writes its transcripts to the golden files
+  // instead of checking them.
+  systemProperty(
+    "nav3.updateGoldens",
+    providers.gradleProperty("nav3.updateGoldens").isPresent.toString(),
+  )
+}
