@@ -5575,7 +5575,7 @@ public final class io/sentry/transport/AsyncHttpTransport : io/sentry/transport/
 public abstract interface class io/sentry/transport/ITransport : java/io/Closeable {
 	public abstract fun close (Z)V
 	public abstract fun flush (J)V
-	public abstract fun getRateLimiter ()Lio/sentry/transport/RateLimiter;
+	public fun getRateLimiter ()Lio/sentry/transport/RateLimiter;
 	public fun isHealthy ()Z
 	public fun send (Lio/sentry/SentryEnvelope;)V
 	public abstract fun send (Lio/sentry/SentryEnvelope;Lio/sentry/Hint;)V

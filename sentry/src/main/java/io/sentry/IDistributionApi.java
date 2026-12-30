@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * artifacts system.
  */
 @ApiStatus.Experimental
+@ApiStatus.NonExtendable
 public interface IDistributionApi {
 
   /**

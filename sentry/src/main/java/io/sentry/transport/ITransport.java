@@ -26,8 +26,9 @@ public interface ITransport extends Closeable {
    */
   void flush(long timeoutMillis);
 
-  @Nullable
-  RateLimiter getRateLimiter();
+  default @Nullable RateLimiter getRateLimiter() {
+    return null;
+  }
 
   /**
    * Closes the transport.
