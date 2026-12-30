@@ -32,6 +32,10 @@ directly and fetch related rules such as `options`, `offline`, or `api` as neede
 When reviewing a pull request, use the `java-sdk-review` skill. Its rules live in
 [`.agents/skills/java-sdk-review/rules.md`](.agents/skills/java-sdk-review/rules.md).
 
+Before resolving a review thread from an AI reviewer (Warden, Junior, etc.), reply in it with whether
+the finding is real, a false positive, or partially correct, and a short reason. Never resolve one
+without that reply. See [CONTRIBUTING.md](CONTRIBUTING.md#ai-review-findings).
+
 ## Project Overview
 
 This is the Sentry Java/Android SDK - a comprehensive error monitoring and performance tracking SDK for Java and Android applications. The repository contains multiple modules for different integrations and platforms.
@@ -265,8 +269,8 @@ call sites against it. Don't inline raw tick arithmetic as a stopgap.
 - Write comprehensive unit tests for new features
 - Android modules require both unit tests and instrumented tests where applicable
 - End-to-end tests run in the module they test, against `MockSentryServer`. Samples have no tests
-- **Assertions**: For new unit tests, prefer [Google Truth](https://truth.dev/) (`com.google.common.truth.Truth.assertThat`) over `kotlin.test`/JUnit assertions for its readable, fluent API. Keep using `kotlin.test` for test structure (`@Test`, `assertFailsWith`). See `sentry/src/test/java/io/sentry/DsnTest.kt` for the style. Don't rewrite existing `kotlin.test` assertions solely to switch libraries.
-- Truth is wired into the `sentry` module. When adding Truth-based tests to another module, add `testImplementation(libs.google.truth)` to that module's `build.gradle.kts`.
+- **Assertions**: New tests use [Google Truth](https://truth.dev/) (`com.google.common.truth.Truth.assertThat`) for assertions, even when the rest of the file uses `kotlin.test`. Keep `kotlin.test` for test structure (`@Test`, `assertFailsWith`). See `sentry/src/test/java/io/sentry/DsnTest.kt` for the style. Don't rewrite existing `kotlin.test` assertions solely to switch libraries.
+- If the module or test suite doesn't have Truth yet, add `libs.google.truth` to its test dependencies in `build.gradle.kts`.
 
 ### Contributing Guidelines
 1. Follow existing code style and language

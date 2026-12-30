@@ -20,8 +20,7 @@ public final class SentryDgsSubscriptionHandler implements SentrySubscriptionHan
       final @NotNull IScopes scopes,
       final @NotNull ExceptionReporter exceptionReporter,
       final @NotNull InstrumentationFieldFetchParameters parameters) {
-    if (result instanceof Flux) {
-      final @NotNull Flux<?> flux = (Flux<?>) result;
+    if (result instanceof Flux<?> flux) {
       return flux.doOnError(throwable -> {
         final @NotNull ExceptionReporter.ExceptionDetails exceptionDetails =
             new ExceptionReporter.ExceptionDetails(scopes, parameters.getEnvironment(), true);

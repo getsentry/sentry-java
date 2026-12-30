@@ -1042,6 +1042,23 @@ class SentryTracerTest {
   }
 
   @Test
+  fun `trace state follows the scope replay id after the baggage is frozen`() {
+    val transaction = fixture.getSut()
+    fixture.scopes.configureScope {
+      it.transaction = transaction
+      it.replayId = SentryId()
+    }
+    assertThat(transaction.traceContext()!!.replayId).isNotNull()
+
+    fixture.scopes.configureScope { it.replayId = SentryId.EMPTY_ID }
+    assertThat(transaction.traceContext()!!.replayId).isNull()
+
+    val newReplayId = SentryId()
+    fixture.scopes.configureScope { it.replayId = newReplayId }
+    assertThat(transaction.traceContext()!!.replayId).isEqualTo(newReplayId)
+  }
+
+  @Test
   fun `trace state uses the scope environment when set`() {
     val transaction = fixture.getSut()
     fixture.scopes.configureScope { it.environment = "scope-environment" }
