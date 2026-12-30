@@ -221,6 +221,7 @@ class NonFatalAnrIntegrationTest {
     val exception = event.exceptions!!.single()
     assertThat(exception.mechanism!!.type).isEqualTo("NonFatalAnr")
     assertThat(exception.mechanism!!.isHandled).isTrue()
+    assertThat(exception.mechanism!!.synthetic).isTrue()
     assertThat(exception.mechanism!!.data.orEmpty()).doesNotContainKey("abnormal_mechanism")
     assertThat(event.level).isEqualTo(SentryLevel.WARNING)
     assertThat(event.timestamp.time).isEqualTo(2_000)
@@ -243,6 +244,35 @@ class NonFatalAnrIntegrationTest {
 
     assertThat(capturedEvent().exceptions!!.single().value)
       .isEqualTo("Non-fatal ANR in java.lang.Object")
+  }
+
+  @Test
+  fun `culprit keeps the frames of the SDK that the message names`() {
+    val stack =
+      arrayOf(
+        frame("io.sentry.android.replay.viewhierarchy.ComposeViewHierarchyNode", "fromView"),
+        frame("io.sentry.android.replay.WindowRecorder\$Capturer", "run"),
+        frame("android.os.Handler", "handleCallback"),
+        frame("android.os.Looper", "loop"),
+      )
+    val listener = subscribed()
+
+    listener.onHangRecorded(record(samples = listOf(AnrStackTrace(1_100, stack))))
+
+    val event = capturedEvent()
+    val exception = event.exceptions!!.single()
+    assertThat(exception.value)
+      .isEqualTo("Non-fatal ANR in io.sentry.android.replay.viewhierarchy.ComposeViewHierarchyNode")
+    assertThat(exception.stacktrace!!.frames!!.map { it.module })
+      .containsExactly(
+        "android.os.Looper",
+        "android.os.Handler",
+        "io.sentry.android.replay.WindowRecorder\$Capturer",
+        "io.sentry.android.replay.viewhierarchy.ComposeViewHierarchyNode",
+      )
+      .inOrder()
+    assertThat(event.threads!!.single().stacktrace!!.frames).hasSize(4)
+    assertThat(event.fingerprints).containsExactly("{{ default }}", "non-fatal-anr").inOrder()
   }
 
   @Test

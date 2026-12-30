@@ -51,6 +51,20 @@ class AnrCulpritEventHelperTest {
   }
 
   @Test
+  fun `hasOnlySystemFrames is true for a hardware renderer draw stack`() {
+    val exceptions =
+      exceptionsWithFrames(
+        frame("android.os.Looper"),
+        frame("android.view.Choreographer"),
+        frame("android.view.ViewRootImpl"),
+        frame("android.view.ThreadedRenderer"),
+        frame("android.graphics.HardwareRenderer"),
+      )
+
+    assertThat(AnrCulpritEventHelper.hasOnlySystemFrames(exceptions)).isTrue()
+  }
+
+  @Test
   fun `hasOnlySystemFrames is false if one frame is in app`() {
     val exceptions =
       exceptionsWithFrames(frame("android.os.Looper"), frame("android.os.Handler", inApp = true))

@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- Non-fatal ANRs: Ignore more framework and runtime frames when finding the culprit, keep SDK frames in its stack trace, and group by the stack trace only ([#7003](https://github.com/getsentry/sentry-java/pull/7003))
 - Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))
 
 ## 8.69.1
