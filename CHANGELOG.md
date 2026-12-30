@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+### Features
+
+- Metrics: Add opt-in `session.started`, `session.ended` and `session.duration` metrics for Android app sessions, with OS, release, environment and country attributes. Enable them with `options.getMetrics().setEnableSessionTracking(true)` or `io.sentry.metrics.session-tracking.enabled` in the manifest ([#7008](https://github.com/getsentry/sentry-java/pull/7008))
+
 ### Fixes
 
 - Session Replay: Stop linking errors to a replay that has already stopped, which made the replay look hours longer than it was ([#6991](https://github.com/getsentry/sentry-java/pull/6991))

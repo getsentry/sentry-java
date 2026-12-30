@@ -4227,8 +4227,11 @@ public class SentryOptions implements RateLimiterConfig {
 
   public static final class Metrics {
 
-    /** The configured state for automatic Metrics integrations, which currently do not exist. */
+    /** The configured state for automatic Metrics integrations. */
     private boolean enable = true;
+
+    /** Whether sessions are also sent as metrics. */
+    private boolean enableSessionTracking = false;
 
     /**
      * This function is called with a metric key and tags and can return false to skip sending the
@@ -4242,7 +4245,7 @@ public class SentryOptions implements RateLimiterConfig {
     /**
      * Returns the configured state for automatic Metrics integrations.
      *
-     * <p>This option currently has no effect because there are no automatic Metrics integrations.
+     * <p>If disabled, integrations such as {@link #isEnableSessionTracking()} send no metrics.
      * Direct {@code Sentry.metrics()} calls are always captured when the SDK is enabled.
      *
      * @return the configured value for automatic Metrics integrations
@@ -4254,13 +4257,37 @@ public class SentryOptions implements RateLimiterConfig {
     /**
      * Configures whether automatic Metrics integrations send Metrics to Sentry.
      *
-     * <p>This option currently has no effect because there are no automatic Metrics integrations.
+     * <p>If disabled, integrations such as {@link #isEnableSessionTracking()} send no metrics.
      * Direct {@code Sentry.metrics()} calls are always captured when the SDK is enabled.
      *
      * @param enableMetrics whether automatic Metrics integrations should be enabled
      */
     public void setEnabled(final boolean enableMetrics) {
       this.enable = enableMetrics;
+    }
+
+    /**
+     * Returns whether sessions are also sent as metrics.
+     *
+     * @return true if session metrics are enabled
+     */
+    @ApiStatus.Experimental
+    public boolean isEnableSessionTracking() {
+      return enableSessionTracking;
+    }
+
+    /**
+     * Configures whether sessions are also sent as the metrics {@code session.started}, {@code
+     * session.ended} and {@code session.duration}. Release Health sessions are not affected.
+     *
+     * <p>Meant for apps with one session per app run, such as Android apps, where {@link
+     * SentryOptions#isEnableAutoSessionTracking()} starts and ends the sessions. Defaults to false.
+     *
+     * @param enableSessionTracking whether session metrics should be enabled
+     */
+    @ApiStatus.Experimental
+    public void setEnableSessionTracking(final boolean enableSessionTracking) {
+      this.enableSessionTracking = enableSessionTracking;
     }
 
     /**

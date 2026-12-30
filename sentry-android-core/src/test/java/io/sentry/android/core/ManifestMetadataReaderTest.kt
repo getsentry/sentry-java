@@ -2291,6 +2291,25 @@ class ManifestMetadataReaderTest {
   }
 
   @Test
+  fun `applyMetadata keeps metrics session tracking disabled if not found`() {
+    val context = fixture.getContext()
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertThat(fixture.options.metrics.isEnableSessionTracking).isFalse()
+  }
+
+  @Test
+  fun `applyMetadata reads metrics session tracking to options`() {
+    val bundle = bundleOf(ManifestMetadataReader.ENABLE_METRICS_SESSION_TRACKING to true)
+    val context = fixture.getContext(metaData = bundle)
+
+    ManifestMetadataReader.applyMetadata(context, fixture.options, fixture.buildInfoProvider)
+
+    assertThat(fixture.options.metrics.isEnableSessionTracking).isTrue()
+  }
+
+  @Test
   fun `applyMetadata reads feedback name required and keep default value if not found`() {
     // Arrange
     val context = fixture.getContext()

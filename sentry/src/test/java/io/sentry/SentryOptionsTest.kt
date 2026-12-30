@@ -902,6 +902,11 @@ class SentryOptionsTest {
   }
 
   @Test
+  fun `when options are initialized, metrics session tracking is disabled by default`() {
+    assertThat(SentryOptions().metrics.isEnableSessionTracking).isFalse()
+  }
+
+  @Test
   fun `when options are initialized, metrics is enabled by default`() {
     assertTrue(SentryOptions().metrics.isEnabled)
   }

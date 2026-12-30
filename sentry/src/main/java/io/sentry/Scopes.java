@@ -15,6 +15,7 @@ import io.sentry.util.Objects;
 import io.sentry.util.SpanUtils;
 import io.sentry.util.TracingUtils;
 import java.io.Closeable;
+import java.util.Collections;
 import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -390,12 +391,12 @@ public final class Scopes implements IScopes {
         if (pair.getPrevious() != null) {
           final Hint hint = HintUtils.createWithTypeCheckHint(new SessionEndHint());
 
-          getClient().captureSession(pair.getPrevious(), hint);
+          captureSession(pair.getPrevious(), hint);
         }
 
         final Hint hint = HintUtils.createWithTypeCheckHint(new SessionStartHint());
 
-        getClient().captureSession(pair.getCurrent(), hint);
+        captureSession(pair.getCurrent(), hint);
       } else {
         getOptions().getLogger().log(SentryLevel.WARNING, "Session could not be started.");
       }
@@ -413,9 +414,18 @@ public final class Scopes implements IScopes {
       if (previousSession != null) {
         final Hint hint = HintUtils.createWithTypeCheckHint(new SessionEndHint());
 
-        getClient().captureSession(previousSession, hint);
+        captureSession(previousSession, hint);
       }
     }
+  }
+
+  private void captureSession(final @NotNull Session session, final @NotNull Hint hint) {
+    final @Nullable SentryEnvelopeItem metricsItem =
+        getClient().createSessionMetricsItem(session, getCombinedScopeView());
+    if (metricsItem != null) {
+      hint.setEnvelopeItems(Collections.singletonList(metricsItem));
+    }
+    getClient().captureSession(session, hint);
   }
 
   @ApiStatus.Internal

@@ -199,6 +199,9 @@ final class ManifestMetadataReader {
 
   static final String ENABLE_METRICS = "io.sentry.metrics.enabled";
 
+  static final String ENABLE_METRICS_SESSION_TRACKING =
+      "io.sentry.metrics.session-tracking.enabled";
+
   static final String ENABLE_AUTO_TRACE_ID_GENERATION =
       "io.sentry.traces.enable-auto-id-generation";
 
@@ -776,6 +779,15 @@ final class ManifestMetadataReader {
             .getMetrics()
             .setEnabled(
                 readBool(metadata, logger, ENABLE_METRICS, options.getMetrics().isEnabled()));
+
+        options
+            .getMetrics()
+            .setEnableSessionTracking(
+                readBool(
+                    metadata,
+                    logger,
+                    ENABLE_METRICS_SESSION_TRACKING,
+                    options.getMetrics().isEnableSessionTracking()));
 
         final @NotNull SentryFeedbackOptions feedbackOptions = options.getFeedbackOptions();
         feedbackOptions.setNameRequired(

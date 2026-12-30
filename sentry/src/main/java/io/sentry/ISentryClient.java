@@ -317,6 +317,17 @@ public interface ISentryClient {
   @ApiStatus.Internal
   void captureBatchedMetricsEvents(@NotNull SentryMetricsEvents metricsEvents);
 
+  /**
+   * Creates the envelope item with the metrics of a session update, to send next to that update.
+   *
+   * @return the item, or null if session metrics are disabled or the update has no metrics
+   */
+  @ApiStatus.Internal
+  default @Nullable SentryEnvelopeItem createSessionMetricsItem(
+      final @NotNull Session session, final @NotNull IScope scope) {
+    return null;
+  }
+
   @ApiStatus.Internal
   @Nullable
   RateLimiter getRateLimiter();

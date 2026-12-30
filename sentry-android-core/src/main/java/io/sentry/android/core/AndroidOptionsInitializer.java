@@ -201,6 +201,7 @@ final class AndroidOptionsInitializer {
     options.addEventProcessor(new DeduplicateMultithreadedEventProcessor(options));
     options.addEventProcessor(
         new DefaultAndroidEventProcessor(context, buildInfoProvider, options));
+    options.addEventProcessor(new SessionMetricsEventProcessor(context, options));
     options.addEventProcessor(new PerformanceAndroidEventProcessor(options, activityFramesTracker));
     options.addEventProcessor(
         new ScreenshotEventProcessor(options, buildInfoProvider, isReplayAvailable));
