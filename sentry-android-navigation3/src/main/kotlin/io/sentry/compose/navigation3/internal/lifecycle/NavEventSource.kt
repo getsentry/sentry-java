@@ -18,11 +18,11 @@ import java.util.WeakHashMap
 /**
  * Converts signals into [NavEvent]s that can be processed by the [NavStatePipeline].
  *
- * Signals come from host app Activity callbacks, `SentryNavEffect` updates, and the lifecycles of
+ * Signals come from host app Activity callbacks, `NavEffect` updates, and the lifecycles of
  * [nav effect owners][NavEffectOwner]. The set of signals we listen to depends on the requirements
- * of the pipeline – specifically, the inputs it needs in order to decide which `SentryNavEffect`
- * should be allowed to publish its state to the shared `IScope`. See the [NavEffectSelector] for
- * the exact policy.
+ * of the pipeline – specifically, the inputs it needs in order to decide which `NavEffect` should
+ * be allowed to publish its state to the shared `IScope`. See the [NavEffectSelector] for the exact
+ * policy.
  *
  * **Thread safety**
  *
@@ -89,7 +89,7 @@ internal class NavEventSource(
   private val instanceCountByName = mutableMapOf<String, Int>()
 
   /**
-   * Registers the [owner]'s `SentryNavEffect` so that it can be tracked by the [NavStatePipeline].
+   * Registers the [owner]'s `NavEffect` so that it can be tracked by the [NavStatePipeline].
    *
    * Registration emits an initial [NavEvent.EffectRegistered] with the provided [navState] and
    * [scopes]. Subsequent events for the effect are emitted until the returned registration is
@@ -184,7 +184,7 @@ internal class NavEventSource(
     return "$name#$number"
   }
 
-  /** A [NavEffectOwner] whose `SentryNavEffect` has been passed to [register]. */
+  /** A [NavEffectOwner] whose `NavEffect` has been passed to [register]. */
   private class NumberedOwner(
     /**
      * The owner's name in the [NavDecisionLog].
@@ -293,9 +293,9 @@ internal class NavEventSource(
 }
 
 /**
- * A `SentryNavEffect`'s registration, from the call that registered the nav effect until the
- * registration is [disposed][dispose] or the [lifecycle][NavEffectOwner.lifecycle] of the nav
- * effect's owner is destroyed.
+ * A `NavEffect`'s registration, from the call that registered the nav effect until the registration
+ * is [disposed][dispose] or the [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is
+ * destroyed.
  */
 internal interface NavEffectRegistration {
 

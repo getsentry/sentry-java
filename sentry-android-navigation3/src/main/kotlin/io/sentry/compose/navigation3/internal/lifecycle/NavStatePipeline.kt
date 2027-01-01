@@ -7,8 +7,8 @@ import io.sentry.IScopes
 
 /**
  * // TODO ADAM: Update language to indicate that these are the filtered set of effects. A pipeline
- * that lets us ensure at most one `SentryNavEffect` (aka, "nav effect") can publish its state to
- * the Android SDK's globally shared [IScope] at a time.
+ * that lets us ensure at most one `NavEffect` can publish its state to the Android SDK's globally
+ * shared [IScope] at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
@@ -18,20 +18,19 @@ import io.sentry.IScopes
  *
  * **The pipeline in detail**
  *
- * Each `SentryNavEffect` writes to its own [NavScopes] instance as if it were the only
- * `SentryNavEffect` in the host app's process. In reality, a host app might have multiple
- * `SentryNavEffect`s active at the same time, e.g., one in each of two Activities during a
- * transition.
+ * Each `NavEffect` writes to its own [NavScopes] instance as if it were the only `NavEffect` in the
+ * host app's process. In reality, a host app might have multiple `NavEffect`s active at the same
+ * time, e.g., one in each of two Activities during a transition.
  *
- * `NavScopes` is responsible for ensuring that simultaneously active `SentryNavEffect`s don't
- * interfere with one another. The nav state pipeline implements the actual coordinating logic,
- * including the rules for deciding which nav effect can publish and when.
+ * `NavScopes` is responsible for ensuring that simultaneously active `NavEffect`s don't interfere
+ * with one another. The nav state pipeline implements the actual coordinating logic, including the
+ * rules for deciding which nav effect can publish and when.
  *
  * **Stages**
  *
  * This class creates the pipeline and connects its three stages:
  * ```text
- *  Activity callbacks      Nav effect's          SentryNavEffect
+ *  Activity callbacks      Nav effect's             NavEffect
  *   (every Activity)        lifecycle            (via NavScopes)
  *           │                   │                       │
  *           ▼                   │ ON_RESUME,            │ register(),
@@ -88,16 +87,16 @@ import io.sentry.IScopes
  *
  * - the lifecycle callbacks of every Activity in the host app.
  *
- * Each `SentryNavEffect` is the only entity that knows when it starts, when its back stack changes,
- * and when it stops, so those signals must be wired up manually:
+ * Each `NavEffect` is the only entity that knows when it starts, when its back stack changes, and
+ * when it stops, so those signals must be wired up manually:
  *
- * 1. When a `SentryNavEffect` enters the composition, call [register] with the nav effect's owner
- *    and its [nav state][StagedNavState]. Keep the returned [NavEffectRegistration].
+ * 1. When a `NavEffect` enters the composition, call [register] with the nav effect's owner and its
+ *    [nav state][StagedNavState]. Keep the returned [NavEffectRegistration].
  *
  * 2. Before each back stack update, call [NavEffectRegistration.onBackStackUpdate]. Then write the
  *    update's nav data to the nav state.
  *
- * 3. When the `SentryNavEffect` leaves the composition, call [NavEffectRegistration.dispose].
+ * 3. When the `NavEffect` leaves the composition, call [NavEffectRegistration.dispose].
  *
  * **Thread safety**
  *
@@ -114,7 +113,7 @@ internal class NavStatePipeline(
   private val publisher = NavStatePublisher(decisionLog)
 
   /**
-   * Registers [owner]'s `SentryNavEffect` with the pipeline until the returned registration is
+   * Registers [owner]'s `NavEffect` with the pipeline until the returned registration is
    * [disposed][NavEffectRegistration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle]
    * is destroyed.
    *
@@ -137,7 +136,8 @@ internal class NavStatePipeline(
    * When the nav effect is unregistered, the pipeline unpublishes [navState], and then calls
    * [IStagedNavState.onUnregistered] on it, even if unpublishing throws.
    */
-  // TODO ADAM: Use a better type rather than these params? We're registering a NavEffect, after all.
+  // TODO ADAM: Use a better type rather than these params? We're registering a NavEffect, after
+  // all.
   fun register(
     scopes: IScopes,
     owner: NavEffectOwner,
@@ -154,8 +154,8 @@ internal class NavStatePipeline(
 }
 
 /**
- * A `SentryNavEffect`'s staged state, which can be published to the [IScope] it shares with other
- * nav effects.
+ * A `NavEffect`'s staged state, which can be published to the [IScope] it shares with other nav
+ * effects.
  *
  * At most one nav state may be published to a scope at a time. Before calling [publishTo] on a nav
  * state, the caller must call [unpublishFrom] or [onUnregistered] on the nav state that is
@@ -195,7 +195,7 @@ internal class TrackedActivity(
 }
 
 /**
- * Info about a `SentryNavEffect` and its [owner][NavEffectOwner], as tracked inside the
+ * Info about a `NavEffect` and its [owner][NavEffectOwner], as tracked inside the
  * [NavStatePipeline].
  */
 internal class TrackedNavEffect(

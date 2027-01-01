@@ -1,7 +1,7 @@
 # Verifying changes to the nav state pipeline
 
-Our nav state pipeline is responsible for deciding which single `SentryNavEffect` may write to the globally shared `IScope` at any given
-time. This document describes how to verify that a change to the pipeline works as intended. It covers the regression tests that guard the
+Our nav state pipeline is responsible for deciding which single `NavEffect` may write to the globally shared `IScope` at any given time.
+This document describes how to verify that a change to the pipeline works as intended. It covers the regression tests that guard the
 pipeline's current behavior (the "golden tests"), how to check those tests' transcripts against actual device behavior ("device checks"),
 best practices, and more.
 
@@ -54,8 +54,8 @@ In a transcript:
 ```
 
 A `▶` line names an Activity or Fragment without a number, because it says what the scenario does. The event lines and change lines below
-it number every Activity and Fragment, because they say what the pipeline saw. [Decision log](README.md#decision-log) in the README describes
-the names and numbers.
+it number every Activity and Fragment, because they say what the pipeline saw. [Decision log](README.md#decision-log) in the README
+describes the names and numbers.
 
 When content composes, `HomeActivity#1 effect created` follows `HomeActivity#1 effect registered`. The nav effect isn't created twice: the
 owner's `Lifecycle` replays its earlier events to the newly registered nav effect (see [Composition timing](#composition-timing)).
@@ -120,7 +120,8 @@ The two show the same lines in different forms:
 - A change line is nested under its event line in a transcript. In logcat, it follows `Nav3 effect: `, indented by `CHANGE_LINE_PREFIX`.
 - Scenarios name their Activities and Fragments, e.g., `HomeActivity`, which needn't match the app's class names. Map each name in the
   transcript to the app's class that plays its part. A device names each Fragment `Dialog` or `Fragment` rather than after its class
-  (see [Decision log](README.md#decision-log) in the README), so map a Fragment by its kind and number, e.g., `PickerDialog#1` to `Dialog#1`.
+  (see [Decision log](README.md#decision-log) in the README), so map a Fragment by its kind and number, e.g., `PickerDialog#1` to
+  `Dialog#1`.
 
 For instance, logcat shows the transcript in [Interpreting golden transcripts](#interpreting-golden-transcripts) as:
 
@@ -147,8 +148,8 @@ again. If the device check found a new kind of error, add it under
 ### The device check record
 
 `src/test/resources/nav-state-publishing-device-checks.tsv` records the device checks that have passed. Each line names a golden file and
-the API level of a device, and holds the date of the pass and a hash of the event lines, registry lines, and change lines of the transcript that
-the device's decision log matched. Only the script writes the record:
+the API level of a device, and holds the date of the pass and a hash of the event lines, registry lines, and change lines of the transcript
+that the device's decision log matched. Only the script writes the record:
 
 - When a check passes, the script adds or replaces the line for the golden file and the device's API level.
 - When the device's decision log differs from the golden transcript, the script removes that line.
@@ -163,7 +164,8 @@ Each `GoldenScenario` has a `DeviceCheck`, which is written to the `# Device che
 `NavStatePublishingDeviceChecksTest` fails in each of these cases:
 
 - A golden file's event lines, registry lines, or change lines have changed since a recorded device check of its transcript passed. Run the
-  script for that golden file again, on a device with the recorded API level. If no such device is available, delete the line from the record.
+  script for that golden file again, on a device with the recorded API level. If no such device is available, delete the line from the
+  record.
 - A scenario with `DeviceCheck.Recorded` has a transcript without a recorded device check. A golden file with a transcript for each API
   level needs one recorded on a device below API 29 and one on a device with API 29+.
 - A scenario with `DeviceCheck.NotChecked` has a recorded device check.
@@ -273,7 +275,8 @@ that each class writes. To change the lines:
 1. Regenerate the golden files with the command in [Golden tests](#golden-tests).
 
 2. Review the diff of the golden files as part of the change. Only the lines you meant to change may differ. If a `publishing`,
-   `unpublishing`, or `retrying` line was added, removed, or moved, the policy changed too, and the change must be reviewed as a change to the policy.
+   `unpublishing`, or `retrying` line was added, removed, or moved, the policy changed too, and the change must be reviewed as a change to
+   the policy.
 
 3. Run a [device check](#device-checks) of each affected scenario, and check that each new or changed line appears in logcat as it does in
    the golden file. A line that appears only on the JVM, or that differs between the JVM and a device, makes the device check fail.

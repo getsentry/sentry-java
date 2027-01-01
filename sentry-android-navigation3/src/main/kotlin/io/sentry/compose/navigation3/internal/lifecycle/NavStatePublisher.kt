@@ -5,8 +5,8 @@ import io.sentry.IScopes
 
 /**
  * Publishes the [nav state][IStagedNavState] of the
- * [selected `SentryNavEffect`][NavEffectSelector.selectedEffect] to the Android SDK's globally
- * shared [IScope], and unpublishes any now stale nav state.
+ * [selected `NavEffect`][NavEffectSelector.selectedEffect] to the Android SDK's globally shared
+ * [IScope], and unpublishes any now stale nav state.
  *
  * **Thread safety**
  *

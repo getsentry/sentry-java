@@ -13,12 +13,11 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.TimeUnit
 
 /**
- * A `SentryNavEffect`'s nav state. It's staged until the effect is selected to write its data to
- * the Android SDK's globally shared [IScope].
+ * The nav state of a `NavEffect`. It's staged until the effect is selected to write its data to the
+ * Android SDK's globally shared [IScope].
  *
- * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged data.
- * `SentryNavEffect` calls the other methods via [NavScopes] to read and write the effect's nav
- * data.
+ * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged
+ * state. The other methods are called via [NavScopes] to read and write the nav effect's nav data.
  *
  * **Thread safety**
  *

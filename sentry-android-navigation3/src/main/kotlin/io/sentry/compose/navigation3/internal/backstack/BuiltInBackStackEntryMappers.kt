@@ -29,7 +29,7 @@ internal object BuiltInBackStackEntryMappers {
    */
   val serialName: DeferredBackStackEntryMapper =
     // Uses a deferred map because apps may read this while composing, which Compose can discard.
-    // SentryNavEffect is careful to call serialName.map() only from an effect.
+    // NavEffect is careful to call serialName.map() only from an effect.
     DeferredBackStackEntryMapper {
       create(logger) { KotlinxBackStackEntryMapper(logger = logger) }
     }

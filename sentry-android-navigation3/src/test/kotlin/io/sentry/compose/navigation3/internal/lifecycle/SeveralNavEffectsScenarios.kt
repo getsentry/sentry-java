@@ -384,9 +384,9 @@ private val navDisplayInComposeDialog =
   GoldenScenario(
     "sagp-nav-display-in-compose-dialog",
     "An Activity with an auto-instrumented NavDisplay shows a Compose Dialog with another one, " +
-      "which navigates. Then the Dialog closes, and the first navigates. The Dialog's content " +
-      "counts as a separate owner, so the first nav effect's nav state is staged while the Dialog " +
-      "is shown, and published again once it closes.",
+      "which navigates. Then the Dialog closes, and the first navigates. Both nav " +
+      "effects have the Activity as their owner, but each records. The first one's nav state is " +
+      "staged while the Dialog is shown, and published again once it closes.",
     DeviceCheck.Recorded,
   ) {
     val home = launch(HomeActivity::class)

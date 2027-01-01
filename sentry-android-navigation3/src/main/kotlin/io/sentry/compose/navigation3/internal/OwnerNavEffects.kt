@@ -129,9 +129,9 @@ internal class NavEffectId(val kind: NavEffectKind)
 /** Whether a nav effect was added by the host app or by the Sentry Android Gradle Plugin. */
 internal enum class NavEffectKind(val logLabel: String) {
 
-  /** A nav effect added by the Sentry Android Gradle Plugin. */
+  /** A nav effect automatically added by the Sentry Android Gradle Plugin. */
   AUTO("auto"),
 
-  /** A `SentryNavEffect` called by the host app. */
+  /** A nav effect manually added by the host app. */
   MANUAL("manual"),
 }

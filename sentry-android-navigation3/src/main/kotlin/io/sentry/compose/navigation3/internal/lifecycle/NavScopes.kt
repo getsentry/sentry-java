@@ -11,15 +11,15 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 
 /**
  * An [INavScopes] implementation that lets us coordinate updates to navigation state across
- * multiple `SentryNavEffect`s. (Also supports the trivial scenario where only a single
- * `SentryNavEffect` exists.)
+ * multiple `NavEffect`s. (Also supports the trivial scenario where only a single `NavEffect`
+ * exists.)
  *
- * Needed because all `SentryNavEffect`s mutate a single [IScope] instance by default and will
- * clobber or interleave one another's updates unless properly managed:
+ * Needed because all `NavEffect`s mutate a single [IScope] instance by default and will clobber or
+ * interleave one another's updates unless properly managed:
  * ```text
  * Activity or Fragment
  *       ↓ calls
- *  SentryNavEffect (a nav effect)
+ *   NavEffect
  *       ↓
  *   NavEffectRegistry (chooses between nav effects with the same owner)
  *       ↓
@@ -33,8 +33,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * **Publishing nav data**
  *
- * Each `NavScopes` instance does one of two things with the nav state its `SentryNavEffect`
- * generates:
+ * Each `NavScopes` instance does one of two things with the nav state its `NavEffect` generates:
  *
  * 1. publishes the nav state directly to the shared `IScope`, or
  *
@@ -47,8 +46,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *
  * **Usage**
  *
- * 1. Create one `NavScopes` instance per `SentryNavEffect`. `SentryNavEffect`s that take over from
- *    one another, and of which only one records at a time, must share an instance.
+ * 1. Create one `NavScopes` instance per `NavEffect`. `NavEffect`s that take over from one another,
+ *    and of which only one records at a time, must share an instance.
  *
  * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).

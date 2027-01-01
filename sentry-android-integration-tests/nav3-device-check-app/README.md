@@ -27,16 +27,16 @@ Fragment for each of the scenario's Activities and Fragments:
 | `PlainPage`                                      | No nav effect, as a page of `PagerActivity`.                                          |
 
 An Activity or Fragment gets a nav effect by calling the test app's `ObservedNavDisplay` composable, which holds a back stack, the
-`SentryNavEffect` that observes it, and the `NavDisplay` that shows it. See `NavEffectOwner` in `sentry-android-navigation3` for the
-definition of a nav effect.
+`SentryNavEffect` that observes it, and the `NavDisplay` that shows it. See `NavEffect` in `sentry-android-navigation3` for the definition
+of a nav effect.
 
-For the scenarios in which one Activity or Fragment has several nav effects, the `SeveralNavEffects` composable shows the nav effects that the
-`nav-effects` intent extra names (see `NavEffects`), and a button for each way to add, remove, or navigate them. Some of them are auto nav
-effects, i.e., those that the Sentry Android Gradle Plugin adds to a `NavDisplay`. The app isn't built with the plugin, so its
+For the scenarios in which one Activity or Fragment has several nav effects, the `SeveralNavEffects` composable shows the nav effects that
+the `nav-effects` intent extra names (see `NavEffects`), and a button for each way to add, remove, or navigate them. Some of them are auto
+nav effects, i.e., those that the Sentry Android Gradle Plugin adds to a `NavDisplay`. The app isn't built with the plugin, so its
 `InstrumentedNavDisplay` composable calls the plugin's entry point in `sentry-android-navigation3` itself.
 
-The decision log names an Activity after its class and numbers it, so a device logs the Activities' names as listed in the transcripts. A device names a
-Fragment `Fragment` or `Dialog`, so the script renames the Fragments in a transcript before comparing them.
+The decision log names an Activity after its class and numbers it, so a device logs the Activities' names as listed in the transcripts. A
+device names a Fragment `Fragment` or `Dialog`, so the script renames the Fragments in a transcript before comparing them.
 
 ## Run
 

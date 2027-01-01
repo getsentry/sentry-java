@@ -1,7 +1,7 @@
 # `io.sentry.compose.navigation3.internal.lifecycle`
 
-Package contains code for coordinating multiple `SentryNavEffect`s (aka, "nav effects" or "effects") and their access to a shared `IScope`,
-so that overlapping effects (e.g., during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav
+Package contains code for coordinating multiple `NavEffect`s (aka, "nav effects" or "effects") and their access to a shared `IScope`, so
+that overlapping effects (e.g., during Activity or Fragment transitions) don't clobber one another's screen names, nav context, or nav
 transactions.
 
 In particular, this package:
@@ -10,8 +10,8 @@ In particular, this package:
  - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
  - stages the nav state of every other nav effect until it's selected.
 
-This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectRegistry` guarantees
-that assumption holds.
+This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectRegistry`
+guarantees that assumption holds.
 
 ## Dependencies
 
@@ -20,7 +20,7 @@ Android framework and AndroidX Lifecycle APIs directly.
 
 ## Limitations
 
-Support for multiple `SentryNavEffect`s is restricted to the scenarios documented in the
+Support for multiple `NavEffect`s is restricted to the scenarios documented in the
 [Navigation for Android docs](https://docs.sentry.io/platforms/android/integrations/navigation/#supported-setups).
 
 Concretely, a host app can safely use more than one `SentryNavEffect` only if:
@@ -38,18 +38,20 @@ a `SentryNavEffect`. On API 29+, Android keeps Activities resumed at once in
 [multi-window mode](https://developer.android.com/guide/topics/large-screens/multi-window-support), e.g., two Activities side by side in
 split screen. In this package's docs, "split screen" refers only to that window layout, and "multi-resume" refers to the unsupported setup.
 
-> † An effect inside a `NavDisplay` has the same owner as the effect beside that `NavDisplay`. The inner effect is newer, so it would be observed,
-and the navigation of the outer one would be lost.
+> † An effect inside a `NavDisplay` has the same owner as the effect beside that `NavDisplay`. The inner effect is newer, so it would be
+observed, and the navigation of the outer one would be lost.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
 `NavEffectRegistry`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
 In this package's docs, "nav effect" therefore means the nav effect that records for its Activity or Fragment. If another one takes over,
 this package sees no change, because the two share one registration, `NavScopes`, and nav state.
 
-Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `OwnerNavEffects` ignores them if they're redundant.
+Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `OwnerNavEffects` ignores them if they're
+redundant.
 
-The content of a Compose `Dialog` counts as a separate owner. A nav effect there records alongside one in the content beneath, and
-`NavEffectSelector` prefers the one in the `Dialog` while it's shown.
+Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectRegistry` handles them separately. A nav effect
+in the `Dialog` therefore records alongside one in the content beneath, and `NavEffectSelector` prefers the one in the `Dialog` while it's
+shown.
 
 ## Publishing
 
@@ -57,9 +59,10 @@ The content of a Compose `Dialog` counts as a separate owner. A nav effect there
 implements in detail. Humans will likely be better served by looking at the source code and its (mostly hand-written) KDocs. `NavScopes` and
 `NavStatePipeline` are the natural entry points. ⚠️***
 
-Each `SentryNavEffect` belongs to the Activity or Fragment whose content calls it (the effect's "owner"). The SDK watches the owner's
-lifecycle to determine when the user is on the nav effect's owner. These docs call that lifecycle the nav effect's lifecycle. They say that
-a nav effect resumes, pauses, etc., when that lifecycle does, and that the user is on a nav effect when the user is on its owner.
+Each `NavEffect` belongs to the component whose content calls it (the effect's "owner"), which is normally an Activity, a Fragment, or a
+View-based dialog. The `NavEffectOwner` KDoc describes the possible owners. The SDK watches the owner's lifecycle to determine when the user
+is on the nav effect's owner. These docs call that lifecycle the nav effect's lifecycle. They say that a nav effect resumes, pauses, etc.,
+when that lifecycle does, and that the user is on a nav effect when the user is on its owner.
 
 A nav effect's "nav state" is its nav data (screen name and nav context) and its nav transaction. At most one nav effect can have its nav
 state published to the globally shared `IScope` ("the scope"). These docs say that a nav effect is published when its nav state is. All
@@ -71,9 +74,9 @@ while the app is in the background, until another Activity is created or resumed
 Android to the scope.
 
 Within an Activity, the selector selects the nav effect that resumed last, preferring one in a dialog window. Several nav effects may get
-their first back stack update before their Activity resumes, e.g., those of a visible and a hidden Fragment in an Activity recreated in split
-screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming. Until one of them resumes, the one updated last is selected,
-which may be the hidden one. The golden transcript `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
+their first back stack update before their Activity resumes, e.g., those of a visible and a hidden Fragment in an Activity recreated in
+split screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming. Until one of them resumes, the one updated last is
+selected, which may be the hidden one. The golden transcript `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
 
 Publishing a nav effect sets its nav data in the scope. If the scope's "transaction slot", which holds its one bound transaction, is free,
 publishing also binds the nav effect's nav transaction, or starts one for the nav effect's current destination. Unpublishing clears the nav
@@ -91,19 +94,19 @@ but not both. We choose (2), so that errors and spans carry the incoming destina
 or produce interesting spans than the outgoing destination's steady state. As a result, spans produced by the outgoing nav effect may be
 attributed to the incoming one (or vice versa, were the policy reversed).
 
-When the incoming nav effect is owned by an Activity, the scope reflects neither nav effect from the Activity's creation until its first back
-stack update. The incoming Activity is selected as soon as it's created, but its `SentryNavEffect` attaches only once the Activity's window
+When the incoming nav effect is owned by an Activity, the scope reflects neither nav effect from the Activity's creation until its first
+back stack update. The incoming Activity is selected as soon as it's created, but its `NavEffect` attaches only once the Activity's window
 does, after the Activity resumes. Until then, errors carry no nav data, and spans attach to the incoming Activity's `ui.load` transaction if
 it's bound, or else to no transaction. The incoming Activity is what's running in this gap, so the gap is consistent with (2). The empty
 transaction slot is also what lets the Activity's `ui.load` transaction bind on API 29+.
 
-The golden transcript `activity-over-activity.txt` shows this sequence event by event (see
-[Golden tests](TESTING.md#golden-tests) in TESTING.md).
+The golden transcript `activity-over-activity.txt` shows this sequence event by event (see [Golden tests](TESTING.md#golden-tests) in
+TESTING.md).
 
 ### When the incoming nav effect leaves early
 
 Suppose that nav effect B, in an Activity of its own, opens over nav effect A. Only a nav effect of the selected Activity, or of another
-resumed Activity, can be published. So if B's `SentryNavEffect` leaves the composition while B's Activity is still selected, nothing will be
+resumed Activity, can be published. So if B's `NavEffect` leaves the composition while B's Activity is still selected, nothing will be
 published until A's Activity resumes, even though A may still be visible.
 
 We accept this gap for the same reason as the gap before B's first back stack update: B's Activity is what's running then. Errors in the gap
@@ -148,10 +151,10 @@ is unpublished only in `onActivityCreated`. By the time it's unpublished, `Activ
 `ui.load` transaction and found the nav effect's nav transaction in the slot, and the integration won't try again.
 
 Unpublishing the nav effect still keeps the Activity's errors and spans from being attributed to the nav effect. The Activity's spans attach
-to no transaction until one is bound, e.g., the nav transaction for the first destination of the Activity's own `SentryNavEffect`, if it has
-one. Closing this gap would take a change to `ActivityLifecycleIntegration` that affects every app, so we leave it open.
+to no transaction until one is bound, e.g., the nav transaction for the first destination of the Activity's own `NavEffect`, if it has one.
+Closing this gap would take a change to `ActivityLifecycleIntegration` that affects every app, so we leave it open.
 
-As a result, for an Activity with its own `SentryNavEffect`, the transaction its spans attach to depends on the API level:
+As a result, for an Activity with its own `NavEffect`, the transaction its spans attach to depends on the API level:
 
 - On API 29+, the Activity's `ui.load` transaction is bound and holds the slot, so the nav transaction for the Activity's first destination
   isn't started.
@@ -261,8 +264,8 @@ effect is registered, so it doesn't number an Activity without a nav effect that
 the kind of instance:
 
 - An Activity is named after its class.
-- A Fragment is named `Dialog` if its content is in a dialog window, as a `DialogFragment`'s is, or `Fragment` otherwise, e.g., `Dialog#1`. A
-  Fragment's content gets the Fragment's view `LifecycleOwner`, whose class, `FragmentViewLifecycleOwner`, doesn't identify the Fragment.
+- A Fragment is named `Dialog` if its content is in a dialog window, as a `DialogFragment`'s is, or `Fragment` otherwise, e.g., `Dialog#1`.
+  A Fragment's content gets the Fragment's view `LifecycleOwner`, whose class, `FragmentViewLifecycleOwner`, doesn't identify the Fragment.
 - An owner whose Activity is unknown is named after its `LifecycleOwner`'s class. R8 may rename that class in a minified build, so the owner
   may show up as, e.g., `a#1`. Activity names survive R8, because the build keeps every Activity declared in the manifest.
   If such an owner is itself an Activity, and the pipeline later finds that Activity, the Activity gets a second number.

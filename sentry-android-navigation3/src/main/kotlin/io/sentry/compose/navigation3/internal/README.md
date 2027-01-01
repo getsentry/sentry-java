@@ -26,7 +26,8 @@ e.g., those of two `NavDisplay`s side by side, this has the following consequenc
 If a nav effect takes over from one that has a different mapper, and the top entry is unchanged, the screen name and nav transaction keep
 the old mapper's name until the next navigation. The back stack context uses the new mapper's names immediately.
 
-The content of a Compose `Dialog` counts as a separate owner, so a nav effect there records alongside one in the content beneath.
+Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectRegistry` handles them separately, so a nav
+effect in the `Dialog` records alongside one in the content beneath.
 
 If two Navigation 2 destinations each have a nav effect, a predictive back gesture from one to the other composes the destination beneath,
 whose nav effect takes over while that destination is previewed. If the user cancels the gesture, the current destination's nav effect takes

@@ -4,17 +4,17 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
 
 /**
- * Responsible for choosing the `SentryNavEffect` (aka, "nav effect") eligible to publish its state
- * to the Android SDK's globally shared `IScope`.
+ * Responsible for choosing the `NavEffect` eligible to publish its state to the Android SDK's
+ * globally shared `IScope`.
  *
  * The choice is made based on the [NavEvent]s this class receives via [handle]. Info about the
- * eligible `SentryNavEffect` is exposed via [selectedEffect].
+ * eligible `NavEffect` is exposed via [selectedEffect].
  *
  * **Selection policy**
  *
- * The goal is to select the `SentryNavEffect` that has access to the back stack entry matching the
- * user's current destination. The selector can't observe that directly, so it has to infer the
- * proper effect based on lifecycle events. It does so in two steps:
+ * The goal is to select the `NavEffect` that has access to the back stack entry matching the user's
+ * current destination. The selector can't observe that directly, so it has to infer the proper
+ * effect based on lifecycle events. It does so in two steps:
  *
  * 1. *Choose the most recently resumed Activity.* If no Activity is resumed, choose the more recent
  *    of i) the last created Activity or ii) the Activity the user last visited.
@@ -62,8 +62,8 @@ internal class NavEffectSelector(
    * Activity opens over another.
    *
    * `null` while the user is on an owner without a ready nav effect, e.g., in an Activity with no
-   * `SentryNavEffect`, on a screen whose `SentryNavEffect` hasn't sent its first back stack update,
-   * or before any Activity has been [selected][selectedActivity].
+   * `NavEffect`, on a screen whose `NavEffect` hasn't sent its first back stack update, or before
+   * any Activity has been [selected][selectedActivity].
    */
   val selectedEffect: TrackedNavEffect?
     get() = activitiesTheUserMayBeIn().firstNotNullOfOrNull { selectedEffectIn(it) }

@@ -32,8 +32,8 @@ Keep the device awake and unlocked. The tests read the report from the screen, s
 CI runs both the floor and latestStable in R8 full mode – and also the floor in compat mode – in order to cover older named-companion rules.
 Each test launches the app with one mapper and fails unless the report it shows ends in `RESULT=PASS`.
 
-CI also runs `sentry-android-navigation3`'s unit tests against every version in that file, including the latest release candidate. This check
-doesn't run against the release candidate.
+CI also runs `sentry-android-navigation3`'s unit tests against every version in that file, including the latest release candidate. This
+check doesn't run against the release candidate.
 
 ## Handle a failing update
 

@@ -18,12 +18,11 @@ import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
 /**
- * The implementation shared by all composable effects that generate Sentry data from a Nav3 back
- * stack.
+ * A composable effect that generates Sentry data from a Nav3 back stack.
  *
- * Nav effects may be [manual][NavEffectKind.MANUAL] (i.e., `SentryNavEffect`) or
- * [auto][NavEffectKind.AUTO] (i.e., `AutoNavEffect`).
+ * Shared by `SentryNavEffect` and `AutoNavEffect` (see [kind]).
  */
+// TODO ADAM: Reorder params.
 @Suppress("LongParameterList")
 @Composable
 internal fun <T : Any> NavEffect(
@@ -32,7 +31,7 @@ internal fun <T : Any> NavEffect(
   options: SentryNavOptions,
   scopes: IScopes,
   registry: NavEffectRegistry,
-  /** The `LifecycleOwner` of the Activity or Fragment that hosts the composition. */
+  /** The `LifecycleOwner` of the nav effect's [owner][NavEffectOwner]. */
   lifecycleOwner: LifecycleOwner,
   kind: NavEffectKind,
 ) {

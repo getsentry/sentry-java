@@ -358,7 +358,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
 
-    /** This handle, as the owner of the `SentryNavEffect`s that its content calls. */
+    /** This handle, as the owner of the `NavEffect`s that its content calls. */
     abstract fun navEffectOwner(): NavEffectOwner
 
     /**
@@ -381,8 +381,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     open fun destroy() = move("destroys", DESTROYED)
 
     /**
-     * Composes this handle's content, whose `SentryNavEffect` first shows [destination], and
-     * returns its nav effect.
+     * Composes this handle's content, which has one manual nav effect that first shows
+     * [destination], and returns that nav effect.
      *
      * Models how Compose composes content into a window: the composition observes the lifecycle of
      * the View tree and composes on ON_CREATE, which [LifecycleRegistry] replays to it as it's
@@ -494,7 +494,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     /**
      * An owner named by [NavEffectOwner]'s secondary constructor, as the owner of an Activity's
-     * `SentryNavEffect` is.
+     * `NavEffect` is.
      */
     override fun navEffectOwner(): NavEffectOwner =
       NavEffectOwner(lifecycleOwner = activity, hostActivity = activity)

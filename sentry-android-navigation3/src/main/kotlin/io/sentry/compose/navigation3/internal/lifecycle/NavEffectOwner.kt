@@ -9,7 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * A component whose content calls one or more `SentryNavEffect`s.
+ * A component whose content calls one or more `NavEffect`s.
  *
  * **Owner types**
  *
@@ -26,26 +26,27 @@ import androidx.lifecycle.LifecycleOwner
  * In rare cases, a nav effect owner can be a `LifecycleOwner` other than those above, namely:
  *
  * - one that the host app has set on a View with `setViewTreeLifecycleOwner`; or
- * - the value of `LocalLifecycleOwner.current` at the `SentryNavEffect` call site, if the View tree
- *   that hosts the composition has no `LifecycleOwner`.
+ * - the value of `LocalLifecycleOwner.current` at a `SentryNavEffect` call site, if the View tree
+ *   that hosts the composition has no `LifecycleOwner`. (Nav effects added by the Sentry Android
+ *   Gradle Plugin have no such fallback. They record nothing in this case.)
  *
  * **Nesting**
  *
  * A nav effect owner may contain other owners, and so may a component that isn't itself a nav
- * effect owner. The owner of a `SentryNavEffect` is normally the innermost Activity, Fragment, or
+ * effect owner. The owner of a `NavEffect` is normally the innermost Activity, Fragment, or
  * View-based dialog whose content calls it.
  *
  * For example:
  * ```text
- * HomeActivity                     not an owner: calls no SentryNavEffect itself
- * ├── ListFragment                 owner: calls SentryNavEffect 1
- * ├── DetailFragment               owner: calls SentryNavEffect 2
- * │   └── PickerDialogFragment     owner: calls SentryNavEffect 3
+ * HomeActivity                     not an owner: calls no NavEffect itself
+ * ├── ListFragment                 owner: calls NavEffect 1
+ * ├── DetailFragment               owner: calls NavEffect 2
+ * │   └── PickerDialogFragment     owner: calls NavEffect 3
  * └── SettingsFragment             not an owner
  *
- * ProductActivity                  owner: calls SentryNavEffect 4
+ * ProductActivity                  owner: calls NavEffect 4
  * └── ViewPager2                   not an owner
- *     ├── Page1Fragment            owner: calls SentryNavEffect 5
+ *     ├── Page1Fragment            owner: calls NavEffect 5
  *     └── Page2Fragment            not an owner
  * ```
  *
