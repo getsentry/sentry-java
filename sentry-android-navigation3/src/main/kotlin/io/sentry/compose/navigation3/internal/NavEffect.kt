@@ -41,7 +41,7 @@ internal fun <T : Any> NavEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val effect = remember(scopes, lifecycleOwner.lifecycle, registry) { NavEffectId(type) }
+  val effectId = remember(scopes, lifecycleOwner.lifecycle, registry) { NavEffectId(type) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
@@ -51,7 +51,7 @@ internal fun <T : Any> NavEffect(
   //
   // Don't key on options either. Registering again for new options would let an older nav effect of
   // the same owner take over for a moment, and would make this one the newest.
-  DisposableEffect(effect) {
+  DisposableEffect(effectId) {
     // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
     // returned by createConfigurationContext(). The view keeps the context it was created with,
     // which normally belongs to the Activity that displays the view.
@@ -63,8 +63,8 @@ internal fun <T : Any> NavEffect(
         hostActivity = activity,
         isInDialogWindow = isInDialogWindow,
       )
-    registry.register(effect, scopes, owner, isInDialogWindow)
-    onDispose { registry.unregister(effect) }
+    registry.register(effectId, scopes, owner, isInDialogWindow)
+    onDispose { registry.unregister(effectId) }
   }
 
   // Intentionally don't remember this copy. Snapshot-backed lists mutate in place, so
@@ -75,8 +75,8 @@ internal fun <T : Any> NavEffect(
   // it with the previous one.
   val copy = backStack.toList()
 
-  DisposableEffect(effect, options, BackStackKey(copy)) {
-    registry.onBackStackChanged(effect, BackStackSnapshot(copy, entryMapper, options))
+  DisposableEffect(effectId, options, BackStackKey(copy)) {
+    registry.onBackStackChanged(effectId, BackStackSnapshot(copy, entryMapper, options))
     onDispose {}
   }
 }

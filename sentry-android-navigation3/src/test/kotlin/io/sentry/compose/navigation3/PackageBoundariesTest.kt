@@ -15,6 +15,18 @@ class PackageBoundariesTest {
       .toList()
 
   @Test
+  fun `only NavEffect may import Compose in the internal package, excluding its subpackages`() {
+    val otherSources = sources.filter { it.packageName == INTERNAL && it.path != NAV_EFFECT_PATH }
+
+    val violations = otherSources.importsMatching {
+      it.isIn("androidx") && "compose" in it.split('.')
+    }
+
+    assertThat(otherSources).isNotEmpty()
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
   fun `only the kotlinx package may import kotlinx serialization`() {
     val otherSources = sources.filterNot { it.packageName.isIn(KOTLINX) }
 
@@ -208,12 +220,14 @@ class PackageBoundariesTest {
   private companion object {
     const val SOURCE_ROOT = "src/main/kotlin"
     const val ROOT = "io.sentry.compose.navigation3"
+    const val INTERNAL = "$ROOT.internal"
     const val BACKSTACK = "$ROOT.internal.backstack"
     const val KOTLINX = "$BACKSTACK.kotlinx"
     const val LIFECYCLE = "$ROOT.internal.lifecycle"
     const val CONTRACT = "$ROOT.internal.contract"
     const val COMMON = "$ROOT.internal.common"
     const val SAGP = "$ROOT.internal.sagp"
+    const val NAV_EFFECT_PATH = "$SOURCE_ROOT/io/sentry/compose/navigation3/internal/NavEffect.kt"
     const val MAPPER_FACTORY_PATH =
       "$SOURCE_ROOT/io/sentry/compose/navigation3/internal/backstack/BuiltInBackStackEntryMappers.kt"
 
