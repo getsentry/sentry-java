@@ -33,8 +33,6 @@ import org.jetbrains.annotations.Nullable;
 @ApiStatus.Internal
 public final class MapObjectWriter implements ObjectWriter {
 
-  final @NotNull Map<String, Object> root;
-
   /**
    * The stack for maintaining the hierarchy of a json-like data structure. Possible elements:
    *
@@ -61,7 +59,6 @@ public final class MapObjectWriter implements ObjectWriter {
   final @NotNull ArrayDeque<Object> stack;
 
   public MapObjectWriter(final @NotNull Map<String, Object> root) {
-    this.root = root;
     stack = new ArrayDeque<>();
     stack.addLast(root);
   }

@@ -76,7 +76,7 @@ public final class SentryFileOutputStream extends FileOutputStream {
     if (delegate == null) {
       delegate = new FileOutputStream(file, append);
     }
-    return new FileOutputStreamInitData(file, append, span, delegate, scopes.getOptions());
+    return new FileOutputStreamInitData(file, span, delegate, scopes.getOptions());
   }
 
   private static FileOutputStreamInitData init(
@@ -87,7 +87,7 @@ public final class SentryFileOutputStream extends FileOutputStream {
     if (delegate == null) {
       delegate = new FileOutputStream(fd);
     }
-    return new FileOutputStreamInitData(null, false, span, delegate, scopes.getOptions());
+    return new FileOutputStreamInitData(null, span, delegate, scopes.getOptions());
   }
 
   @Override

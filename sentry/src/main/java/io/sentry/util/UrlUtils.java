@@ -14,10 +14,6 @@ public final class UrlUtils {
 
   public static final @NotNull String SENSITIVE_DATA_SUBSTITUTE = "[Filtered]";
 
-  public static @Nullable UrlDetails parseNullable(final @Nullable String url) {
-    return url == null ? null : parse(url);
-  }
-
   public static @NotNull UrlDetails parse(final @NotNull String url) {
     return parse(url, null);
   }

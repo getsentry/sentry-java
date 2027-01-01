@@ -169,20 +169,4 @@ class ViewUtilsTest {
 
     assertNull(ViewUtils.getResourceIdOrNull(view))
   }
-
-  @Test
-  fun `getResourceIdWithFallback falls back to hexadecimal id when resource not found`() {
-    val view =
-      mock<View> {
-        whenever(it.id).doReturn(1234)
-
-        val context = mock<Context>()
-        val resources = mock<Resources>()
-        whenever(resources.getResourceEntryName(it.id)).thenThrow(Resources.NotFoundException())
-        whenever(context.resources).thenReturn(resources)
-        whenever(it.context).thenReturn(context)
-      }
-
-    assertEquals(ViewUtils.getResourceIdWithFallback(view), "0x4d2")
-  }
 }

@@ -143,22 +143,6 @@ public final class ViewUtils {
   }
 
   /**
-   * Retrieves the human-readable view id based on {@code view.getContext().getResources()}, falls
-   * back to a hexadecimal id representation in case the view id is not available in the resources.
-   *
-   * @param view - the view that the id is being retrieved for.
-   * @return human-readable view id
-   */
-  static String getResourceIdWithFallback(final @NotNull View view) {
-    final @Nullable String resourceId = getResourceIdOrNull(view);
-    if (resourceId == null) {
-      // fall back to hex representation of the id
-      return "0x" + Integer.toString(view.getId(), 16);
-    }
-    return resourceId;
-  }
-
-  /**
    * Retrieves the human-readable view id based on {@code view.getContext().getResources()}, or
    * {@code null} when the view has no resource-backed id. Returning {@code null} rather than
    * throwing avoids exception-driven control flow on hot, main-thread paths such as view-hierarchy
