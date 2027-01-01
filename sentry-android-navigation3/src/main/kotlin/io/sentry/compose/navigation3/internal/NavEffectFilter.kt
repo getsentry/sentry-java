@@ -97,7 +97,8 @@ internal class NavEffectFilter(
   private val ownerKeys = mutableMapOf<NavEffectId, OwnerKey>()
 
   /**
-   * Registers [effectId] as the newest nav effect of [owner]. Must be called once per [effectId].
+   * Registers [effectId] as the newest nav effect of [owner]. Must not be called again for
+   * [effectId] until it's been unregistered.
    */
   fun register(
     effectId: NavEffectId,

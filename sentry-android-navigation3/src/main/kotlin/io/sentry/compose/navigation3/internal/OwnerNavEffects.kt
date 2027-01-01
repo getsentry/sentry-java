@@ -66,52 +66,52 @@ internal class OwnerNavEffects(
   val isEmpty: Boolean
     get() = latestSnapshots.isEmpty()
 
-  /** Adds [effect] as the owner's newest nav effect. */
-  fun add(effect: NavEffectId) {
+  /** Adds [effectId] as the owner's newest nav effect. */
+  fun add(effectId: NavEffectId) {
     val previouslyObserved = observed
-    latestSnapshots[effect] = null
+    latestSnapshots[effectId] = null
 
     when {
       previouslyObserved == null -> Unit
-      observed == effect -> logSwitch(from = previouslyObserved, to = effect)
-      else -> decisionLog.log { "${owner.name}: ignoring ${effect.type.logLabel} nav effect" }
+      observed == effectId -> logSwitch(from = previouslyObserved, to = effectId)
+      else -> decisionLog.log { "${owner.name}: ignoring ${effectId.type.logLabel} nav effect" }
     }
   }
 
   /**
-   * Reports the latest back stack of [effect], which must have been added. Records [snapshot] if
-   * [effect] is observed.
+   * Reports the latest back stack of [effectId], which must have been added. Records [snapshot] if
+   * [effectId] is observed.
    */
-  fun onBackStackChanged(effect: NavEffectId, snapshot: BackStackSnapshot<*>) {
-    latestSnapshots[effect] = snapshot
-    if (effect == observed) {
+  fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
+    latestSnapshots[effectId] = snapshot
+    if (effectId == observed) {
       observer.onBackStackChanged(snapshot)
     }
   }
 
   /**
-   * Removes [effect], which must have been added. Recording ends when the last nav effect is
+   * Removes [effectId], which must have been added. Recording ends when the last nav effect is
    * removed, and this instance must not be used afterwards.
    */
-  fun remove(effect: NavEffectId) {
-    val wasObserved = effect == observed
-    latestSnapshots.remove(effect)
+  fun remove(effectId: NavEffectId) {
+    val wasObserved = effectId == observed
+    latestSnapshots.remove(effectId)
 
     val newlyObserved = observed
     when {
       newlyObserved == null -> observer.dispose()
       wasObserved -> {
-        logSwitch(from = effect, to = newlyObserved)
+        logSwitch(from = effectId, to = newlyObserved)
         recordLatestSnapshot(newlyObserved)
       }
     }
   }
 
-  private fun recordLatestSnapshot(effect: NavEffectId) {
+  private fun recordLatestSnapshot(effectId: NavEffectId) {
     // While an owner is being destroyed, its nav effects are removed one by one. Those that remain
     // are about to be removed too, so the user isn't on their screens.
     if (owner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
-      latestSnapshots[effect]?.let(observer::onBackStackChanged)
+      latestSnapshots[effectId]?.let(observer::onBackStackChanged)
     }
   }
 
