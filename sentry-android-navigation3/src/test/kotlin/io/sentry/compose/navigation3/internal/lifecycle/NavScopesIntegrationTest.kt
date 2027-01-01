@@ -23,11 +23,11 @@ class NavScopesIntegrationTest {
     val fixture = Fixture.create()
     val incumbentOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
     val incumbent = fixture.navScopes()
-    incumbent.attach(NavEffectOwner(incumbentOwner, hostActivity = null))
+    incumbent.attach(NavEffectOwner(incumbentOwner, hostActivity = null).toPlacement())
     incumbent.onBackStackUpdate()
     val incomingOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
     val incoming = fixture.navScopes()
-    incoming.attach(NavEffectOwner(incomingOwner, hostActivity = null))
+    incoming.attach(NavEffectOwner(incomingOwner, hostActivity = null).toPlacement())
     incoming.onBackStackUpdate()
     val contextBeforeResume = fixture.scope.propagationContext
     val contextsAtSampling = mutableListOf<PropagationContext>()

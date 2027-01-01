@@ -90,8 +90,9 @@ import io.sentry.IScopes
  * Each `NavEffect` is the only entity that knows when it starts, when its back stack changes, and
  * when it stops, so those signals must be wired up manually:
  *
- * 1. When a `NavEffect` enters the composition, call [register] with the nav effect's owner and its
- *    [nav state][StagedNavState]. Keep the returned [NavEffectRegistration].
+ * 1. When a `NavEffect` enters the composition, call [register] with the nav effect's
+ *    [placement][NavEffectPlacement] and its [nav state][StagedNavState]. Keep the returned
+ *    [NavEffectRegistration].
  *
  * 2. Before each back stack update, call [NavEffectRegistration.onBackStackUpdate]. Then write the
  *    update's nav data to the nav state.
@@ -113,15 +114,11 @@ internal class NavStatePipeline(
   private val publisher = NavStatePublisher(decisionLog)
 
   /**
-   * Registers [owner]'s `NavEffect` with the pipeline until the returned registration is
-   * [disposed][NavEffectRegistration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle]
-   * is destroyed.
+   * Registers the `NavEffect` displayed at [placement] with the pipeline until the returned
+   * registration is [disposed][NavEffectRegistration.dispose] or the
+   * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is destroyed.
    *
    * Returns `null` if the owner's lifecycle has already been destroyed.
-   *
-   * [isInDialogWindow] must be whether the nav effect is in a window of its own, above the window
-   * of the owner's [host Activity][NavEffectOwner.hostActivity], as the content of a Compose
-   * `Dialog` or a `DialogFragment` is.
    *
    * See the "Usage" section in the class KDoc for instructions about keeping `navState` up-to-date
    * during registration.
@@ -136,14 +133,11 @@ internal class NavStatePipeline(
    * When the nav effect is unregistered, the pipeline unpublishes [navState], and then calls
    * [IStagedNavState.onUnregistered] on it, even if unpublishing throws.
    */
-  // TODO ADAM: Use a better type rather than these params? We're registering a NavEffect, after
-  // all.
   fun register(
     scopes: IScopes,
-    owner: NavEffectOwner,
+    placement: NavEffectPlacement,
     navState: IStagedNavState,
-    isInDialogWindow: Boolean = false,
-  ): NavEffectRegistration? = eventSource.register(scopes, owner, navState, isInDialogWindow)
+  ): NavEffectRegistration? = eventSource.register(scopes, placement, navState)
 
   /**
    * Passes [event] to the [selector], and then passes `event` to the [publisher] along with the

@@ -5,6 +5,7 @@ import io.sentry.IScopes
 import io.sentry.compose.navigation3.internal.backstack.BackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
@@ -35,8 +36,8 @@ internal class CoordinatedBackStackObserver(scopes: IScopes, pipeline: NavStateP
   private val navScopes = NavScopes(scopes, pipeline)
   private val observer = BackStackObserver(navScopes)
 
-  fun attach(owner: NavEffectOwner, isInDialogWindow: Boolean = false) {
-    navScopes.attach(owner, isInDialogWindow)
+  fun attach(placement: NavEffectPlacement) {
+    navScopes.attach(placement)
   }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {

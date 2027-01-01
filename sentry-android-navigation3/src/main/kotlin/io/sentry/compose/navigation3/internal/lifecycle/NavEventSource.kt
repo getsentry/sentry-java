@@ -88,25 +88,23 @@ internal class NavEventSource(
   private val instanceCountByName = mutableMapOf<String, Int>()
 
   /**
-   * Registers the [owner]'s `NavEffect` so that it can be tracked by the [NavStatePipeline].
+   * Registers the `NavEffect` displayed at [placement] so that it can be tracked by the
+   * [NavStatePipeline].
    *
    * Registration emits an initial [NavEvent.EffectRegistered] with the provided [navState] and
    * [scopes]. Subsequent events for the effect are emitted until the returned registration is
    * [disposed][NavEffectRegistration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle]
    * is destroyed.
    *
-   * [isInDialogWindow] must be whether the nav effect is in a window of its own, above the window
-   * of the owner's [host Activity][NavEffectOwner.hostActivity].
-   *
    * If the owner's lifecycle has already been destroyed, registration emits a single
    * [NavEvent.EffectRefused] and returns `null`.
    */
   fun register(
     scopes: IScopes,
-    owner: NavEffectOwner,
+    placement: NavEffectPlacement,
     navState: IStagedNavState,
-    isInDialogWindow: Boolean = false,
   ): NavEffectRegistration? {
+    val owner = placement.owner
     val lifecycle = owner.lifecycle
     val activity = owner.hostActivity
     val numberedOwner = owners.getOrPut(lifecycle) { owner.toNumberedOwner() }
@@ -126,7 +124,7 @@ internal class NavEventSource(
       TrackedNavEffect(
         ownerName = numberedOwner.name,
         activity = trackedActivity,
-        isInDialogWindow = isInDialogWindow,
+        isInDialogWindow = placement.isInDialogWindow,
         numberInOwner = numberedOwner.effectCount + 1,
       )
 

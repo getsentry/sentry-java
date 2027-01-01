@@ -93,7 +93,7 @@ class NavStatePipelineTest {
     val registration =
       fixture.pipeline.register(
         fixture.scopes,
-        NavEffectOwner("ListFragment", owner.lifecycle, hostActivity = null),
+        NavEffectOwner("ListFragment", owner.lifecycle, hostActivity = null).toPlacement(),
         fixture.navState("effect"),
       )
 
@@ -681,9 +681,8 @@ class NavStatePipelineTest {
       val registration =
         fixture.pipeline.register(
           fixture.scopes,
-          NavEffectOwner(owner, activity),
+          NavEffectOwner(owner, activity).toPlacement(isInDialogWindow = random.nextInt(4) == 0),
           navState,
-          isInDialogWindow = random.nextInt(4) == 0,
         )
       effects += Effect(name, registration, navState, owner.lifecycle)
     }
@@ -894,7 +893,9 @@ class NavStatePipelineTest {
       navState: TestNavState,
     ): TestRegistration =
       TestRegistration(
-        checkNotNull(pipeline.register(scopes, NavEffectOwner(owner, activity), navState)),
+        checkNotNull(
+          pipeline.register(scopes, NavEffectOwner(owner, activity).toPlacement(), navState),
+        ),
         navState,
       )
 

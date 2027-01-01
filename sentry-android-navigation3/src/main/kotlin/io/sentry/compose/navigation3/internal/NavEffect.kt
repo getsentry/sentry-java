@@ -14,6 +14,7 @@ import io.sentry.compose.navigation3.internal.backstack.BackStackKey
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
 import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 
@@ -63,7 +64,7 @@ internal fun <T : Any> NavEffect(
         hostActivity = activity,
         isInDialogWindow = isInDialogWindow,
       )
-    filter.register(effectId, owner, scopes, isInDialogWindow)
+    filter.register(effectId, NavEffectPlacement(owner, isInDialogWindow), scopes)
     onDispose { filter.unregister(effectId) }
   }
 

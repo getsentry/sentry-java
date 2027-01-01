@@ -50,7 +50,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(owner, hostActivity = null),
+      NavEffectOwner(owner, hostActivity = null).toPlacement(),
       fixture.navState,
     )
 
@@ -67,7 +67,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(owner, hostActivity = null),
+      NavEffectOwner(owner, hostActivity = null).toPlacement(),
       fixture.navState,
     )
 
@@ -81,9 +81,8 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInDialogWindow = true),
       fixture.navState,
-      isInDialogWindow = true,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
@@ -97,9 +96,8 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInDialogWindow = false),
       fixture.navState,
-      isInDialogWindow = false,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
@@ -117,7 +115,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(STARTED), home.activity),
+      NavEffectOwner(fixture.owner(STARTED), home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -133,7 +131,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(detail, detail.activity),
+      NavEffectOwner(detail, detail.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -149,7 +147,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -163,7 +161,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), fixture.activityWithoutLifecycle()),
+      NavEffectOwner(fixture.owner(RESUMED), fixture.activityWithoutLifecycle()).toPlacement(),
       fixture.navState,
     )
 
@@ -177,7 +175,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.owner(RESUMED), hostActivity = null).toPlacement(),
       fixture.navState,
     )
 
@@ -192,7 +190,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), detail.activity),
+      NavEffectOwner(fixture.owner(RESUMED), detail.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -208,7 +206,7 @@ class NavEventSourceTest {
     repeat(2) {
       fixture.eventSource.register(
         fixture.scopes,
-        NavEffectOwner(fixture.owner(RESUMED), home.activity),
+        NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(),
         fixture.navState,
       )
     }
@@ -226,7 +224,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(detail, detail.activity),
+      NavEffectOwner(detail, detail.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -240,7 +238,9 @@ class NavEventSourceTest {
     val owner =
       NavEffectOwner("ListFragment", fixture.owner(RESUMED).lifecycle, hostActivity = null)
 
-    repeat(2) { fixture.eventSource.register(fixture.scopes, owner, fixture.navState) }
+    repeat(2) {
+      fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
+    }
 
     val (first, second) = fixture.events.map { (it as NavEvent.EffectRegistered).effect }
     assertThat(first.activity.name).isEqualTo("the unknown Activity of ListFragment#1")
@@ -260,7 +260,7 @@ class NavEventSourceTest {
     for (name in listOf("ListFragment", "ListFragment", "PickerDialog")) {
       fixture.eventSource.register(
         fixture.scopes,
-        NavEffectOwner(name, fixture.owner(CREATED).lifecycle, home.activity),
+        NavEffectOwner(name, fixture.owner(CREATED).lifecycle, home.activity).toPlacement(),
         fixture.navState,
       )
     }
@@ -278,7 +278,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("PickerDialog", fixture.owner(RESUMED).lifecycle, home.activity),
+      NavEffectOwner("PickerDialog", fixture.owner(RESUMED).lifecycle, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -292,7 +292,9 @@ class NavEventSourceTest {
     val home = fixture.activity(RESUMED)
     val owner = NavEffectOwner("ListFragment", fixture.owner(RESUMED).lifecycle, home.activity)
 
-    repeat(3) { fixture.eventSource.register(fixture.scopes, owner, fixture.navState) }
+    repeat(3) {
+      fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
+    }
 
     val effects = fixture.events.map { (it as NavEvent.EffectRegistered).effect }
     assertThat(effects.map { it.toString() })
@@ -314,7 +316,7 @@ class NavEventSourceTest {
     for (name in listOf("Fragment", "Dialog")) {
       fixture.eventSource.register(
         fixture.scopes,
-        NavEffectOwner(name, lifecycle, home.activity),
+        NavEffectOwner(name, lifecycle, home.activity).toPlacement(),
         fixture.navState,
       )
     }
@@ -332,7 +334,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(secondDetail, secondDetail.activity),
+      NavEffectOwner(secondDetail, secondDetail.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -348,7 +350,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(home, home.activity),
+      NavEffectOwner(home, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -365,7 +367,8 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("DetailActivity", fixture.owner(RESUMED).lifecycle, detail.activity),
+      NavEffectOwner("DetailActivity", fixture.owner(RESUMED).lifecycle, detail.activity)
+        .toPlacement(),
       fixture.navState,
     )
 
@@ -379,14 +382,15 @@ class NavEventSourceTest {
     val fixture = Fixture.create()
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("HomeActivity", fixture.owner(RESUMED).lifecycle, hostActivity = null),
+      NavEffectOwner("HomeActivity", fixture.owner(RESUMED).lifecycle, hostActivity = null)
+        .toPlacement(),
       fixture.navState,
     )
     val home = fixture.activity(RESUMED)
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(home, home.activity),
+      NavEffectOwner(home, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -401,9 +405,9 @@ class NavEventSourceTest {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     val owner = NavEffectOwner("ListFragment", fixture.owner(RESUMED).lifecycle, home.activity)
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)!!.dispose()
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)!!.dispose()
 
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
 
     val event = fixture.events.last() as NavEvent.EffectRegistered
     assertThat(event.effect.toString()).isEqualTo("ListFragment#1 effect 2")
@@ -414,11 +418,13 @@ class NavEventSourceTest {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
     val firstOwner = NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, home.activity)
-    repeat(2) { fixture.eventSource.register(fixture.scopes, firstOwner, fixture.navState) }
+    repeat(2) {
+      fixture.eventSource.register(fixture.scopes, firstOwner.toPlacement(), fixture.navState)
+    }
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, home.activity),
+      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -437,7 +443,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(home, home.activity),
+      NavEffectOwner(home, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -454,7 +460,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(home, home.activity),
+      NavEffectOwner(home, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -475,7 +481,7 @@ class NavEventSourceTest {
     val registration =
       fixture.eventSource.register(
         fixture.scopes,
-        NavEffectOwner("ListFragment", owner.lifecycle, hostActivity = null),
+        NavEffectOwner("ListFragment", owner.lifecycle, hostActivity = null).toPlacement(),
         fixture.navState,
       )
 
@@ -491,7 +497,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(owner, hostActivity = null),
+      NavEffectOwner(owner, hostActivity = null).toPlacement(),
       fixture.navState,
     )
 
@@ -503,13 +509,15 @@ class NavEventSourceTest {
     val fixture = Fixture.create()
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("ListFragment", fixture.owner(DESTROYED).lifecycle, hostActivity = null),
+      NavEffectOwner("ListFragment", fixture.owner(DESTROYED).lifecycle, hostActivity = null)
+        .toPlacement(),
       fixture.navState,
     )
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, hostActivity = null),
+      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, hostActivity = null)
+        .toPlacement(),
       fixture.navState,
     )
 
@@ -522,10 +530,10 @@ class NavEventSourceTest {
     val fixture = Fixture.create()
     val lifecycleOwner = fixture.owner(CREATED)
     val owner = NavEffectOwner("ListFragment", lifecycleOwner.lifecycle, hostActivity = null)
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
     lifecycleOwner.lifecycle.currentState = DESTROYED
 
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
 
     val event = fixture.events.last() as NavEvent.EffectRefused
     assertThat(event.ownerName).isEqualTo("ListFragment#1")
@@ -537,13 +545,13 @@ class NavEventSourceTest {
     val home = fixture.activity(RESUMED)
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(DESTROYED), home.activity),
+      NavEffectOwner(fixture.owner(DESTROYED), home.activity).toPlacement(),
       fixture.navState,
     )
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(STARTED), home.activity),
+      NavEffectOwner(fixture.owner(STARTED), home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -565,7 +573,7 @@ class NavEventSourceTest {
       assertFailsWith<IllegalStateException> {
         fixture.eventSource.register(
           fixture.scopes,
-          NavEffectOwner(owner, hostActivity = null),
+          NavEffectOwner(owner, hostActivity = null).toPlacement(),
           fixture.navState,
         )
       }
@@ -582,7 +590,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, home.activity),
+      NavEffectOwner("ListFragment", fixture.owner(CREATED).lifecycle, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -602,10 +610,10 @@ class NavEventSourceTest {
       .addObserver(any())
     val owner = NavEffectOwner("ListFragment", lifecycle, home.activity)
     assertFailsWith<IllegalStateException> {
-      fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+      fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
     }
 
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
     assertThat(event.effect.ownerName).isEqualTo("ListFragment#1")
@@ -623,12 +631,12 @@ class NavEventSourceTest {
       .whenever(lifecycle)
       .addObserver(any())
     val owner = NavEffectOwner("ListFragment", lifecycle, hostActivity = null)
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
     assertFailsWith<IllegalStateException> {
-      fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+      fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
     }
 
-    fixture.eventSource.register(fixture.scopes, owner, fixture.navState)
+    fixture.eventSource.register(fixture.scopes, owner.toPlacement(), fixture.navState)
 
     val event = fixture.events.last() as NavEvent.EffectRegistered
     assertThat(event.effect.toString()).isEqualTo("ListFragment#1 effect 2")
@@ -642,7 +650,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(STARTED), home.activity),
+      NavEffectOwner(fixture.owner(STARTED), home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -659,7 +667,7 @@ class NavEventSourceTest {
     assertFailsWith<IllegalStateException> {
       fixture.eventSource.register(
         fixture.scopes,
-        NavEffectOwner(owner, home.activity),
+        NavEffectOwner(owner, home.activity).toPlacement(),
         fixture.navState,
       )
     }
@@ -727,7 +735,7 @@ class NavEventSourceTest {
         if (event == ON_CREATE) {
           fixture.eventSource.register(
             fixture.scopes,
-            NavEffectOwner(owner, hostActivity = null),
+            NavEffectOwner(owner, hostActivity = null).toPlacement(),
             fixture.navState,
           )
         }
@@ -1164,7 +1172,7 @@ class NavEventSourceTest {
     home.lifecycle.currentState = DESTROYED
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(home, home.activity),
+      NavEffectOwner(home, home.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -1185,7 +1193,7 @@ class NavEventSourceTest {
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(detail, detail.activity),
+      NavEffectOwner(detail, detail.activity).toPlacement(),
       fixture.navState,
     )
 
@@ -1370,7 +1378,7 @@ class NavEventSourceTest {
       assertFailsWith<IllegalStateException> {
         eventSource.register(
           scopes,
-          NavEffectOwner(name, ownerThatCantBeObserved().lifecycle, activity),
+          NavEffectOwner(name, ownerThatCantBeObserved().lifecycle, activity).toPlacement(),
           navState,
         )
       }
@@ -1395,7 +1403,9 @@ class NavEventSourceTest {
      */
     fun register(owner: LifecycleOwner, activity: Activity?): TestRegistration {
       val registration =
-        checkNotNull(eventSource.register(scopes, NavEffectOwner(owner, activity), navState))
+        checkNotNull(
+          eventSource.register(scopes, NavEffectOwner(owner, activity).toPlacement(), navState),
+        )
       return TestRegistration(registration, (events.last() as NavEvent.EffectRegistered).effect)
     }
 

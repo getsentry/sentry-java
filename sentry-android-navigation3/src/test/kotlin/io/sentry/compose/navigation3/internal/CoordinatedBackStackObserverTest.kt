@@ -24,6 +24,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
+import io.sentry.compose.navigation3.internal.lifecycle.toPlacement
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -37,7 +38,7 @@ class CoordinatedBackStackObserverTest {
   fun `onBackStackChanged() - reports the back stack update to the nav state pipeline before applying it`() {
     val registration = mock<NavEffectRegistration>()
     val pipeline = mock<NavStatePipeline>()
-    whenever(pipeline.register(any(), any(), any(), any())).thenReturn(registration)
+    whenever(pipeline.register(any(), any(), any())).thenReturn(registration)
     val fixture = Fixture(pipeline)
     val observer = fixture.getSut()
     val breadcrumbCountsWhenReported = mutableListOf<Int>()
@@ -506,7 +507,8 @@ class CoordinatedBackStackObserverTest {
     ): ObservedBackStack {
       val observer = CoordinatedBackStackObserver(scopes, pipeline)
       observer.attach(
-        NavEffectOwner(lifecycleOwners.single { it.lifecycle === lifecycle }, hostActivity = null),
+        NavEffectOwner(lifecycleOwners.single { it.lifecycle === lifecycle }, hostActivity = null)
+          .toPlacement(),
       )
       return ObservedBackStack(
         observer = observer,

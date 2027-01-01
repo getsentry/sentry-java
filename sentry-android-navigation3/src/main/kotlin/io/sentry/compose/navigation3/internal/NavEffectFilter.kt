@@ -6,6 +6,7 @@ import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.DefaultNavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
@@ -97,19 +98,17 @@ internal class NavEffectFilter(
   private val ownerKeys = mutableMapOf<NavEffectId, OwnerKey>()
 
   /**
-   * Registers [effectId] as the newest nav effect of [owner]. Must not be called again for
-   * [effectId] until it's been unregistered.
+   * Registers [effectId] as the newest nav effect of the [owner][NavEffectPlacement.owner] in
+   * [placement]. Must not be called again for [effectId] until it's been unregistered.
    */
   fun register(
     effectId: NavEffectId,
-    owner: NavEffectOwner,
+    placement: NavEffectPlacement,
     scopes: IScopes,
-    /** Whether the nav effect is in a dialog window (see [NavStatePipeline.register]). */
-    isInDialogWindow: Boolean,
   ) {
-    val key = OwnerKey(scopes, owner.lifecycle, isInDialogWindow)
+    val key = OwnerKey(scopes, placement.owner.lifecycle, placement.isInDialogWindow)
     ownerKeys[effectId] = key
-    owners.getOrPut(key) { startRecording(scopes, owner, isInDialogWindow) }.add(effectId)
+    owners.getOrPut(key) { startRecording(scopes, placement) }.add(effectId)
   }
 
   /**
@@ -133,14 +132,10 @@ internal class NavEffectFilter(
     }
   }
 
-  private fun startRecording(
-    scopes: IScopes,
-    owner: NavEffectOwner,
-    isInDialogWindow: Boolean,
-  ): OwnerNavEffects {
+  private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): OwnerNavEffects {
     val observer = CoordinatedBackStackObserver(scopes, pipeline)
-    observer.attach(owner, isInDialogWindow)
-    return OwnerNavEffects(owner, observer, decisionLog)
+    observer.attach(placement)
+    return OwnerNavEffects(placement.owner, observer, decisionLog)
   }
 
   /**

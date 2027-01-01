@@ -22,6 +22,7 @@ import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -593,7 +594,11 @@ class NavEffectFilterTest {
       private val id = NavEffectId(type)
 
       init {
-        filter.register(id, owner("HomeActivity", lifecycle), scopes, isInDialogWindow)
+        filter.register(
+          id,
+          NavEffectPlacement(owner("HomeActivity", lifecycle), isInDialogWindow),
+          scopes,
+        )
       }
 
       fun onBackStackChanged(snapshot: BackStackSnapshot<*>) =

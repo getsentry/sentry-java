@@ -52,8 +52,8 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).
  *
- * 3. Call [attach] with the nav effect's [owner][NavEffectOwner] before the first back stack
- *    update.
+ * 3. Call [attach] with the nav effect's [placement][NavEffectPlacement] before the first back
+ *    stack update.
  *
  * 4. Call [onBackStackUpdate] before applying each back stack update.
  *
@@ -80,18 +80,15 @@ internal class NavScopes(
   private val stagedNavState = StagedNavState(delegate, detachFromOwner = ::detach)
 
   /**
-   * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the nav
-   * effect's [owner].
-   *
-   * [isInDialogWindow] must be whether the nav effect is in a dialog window (see
-   * [NavStatePipeline.register]).
+   * Registers this [NavScopes] instance with the [lifecycle][NavEffectOwner.lifecycle] of the
+   * [owner][NavEffectPlacement.owner] in [placement].
    *
    * No-ops if the caller tries to attach more than once or if that lifecycle has already been
    * destroyed.
    */
-  fun attach(owner: NavEffectOwner, isInDialogWindow: Boolean = false) {
+  fun attach(placement: NavEffectPlacement) {
     val currentLifecycle = attachedLifecycle
-    val incomingLifecycle = owner.lifecycle
+    val incomingLifecycle = placement.owner.lifecycle
 
     if (currentLifecycle != null) {
       if (currentLifecycle !== incomingLifecycle) {
@@ -107,7 +104,7 @@ internal class NavScopes(
 
     // register() refuses a destroyed lifecycle and logs the refusal, so this instance stays
     // unattached then.
-    registration = pipeline.register(delegate, owner, stagedNavState, isInDialogWindow) ?: return
+    registration = pipeline.register(delegate, placement, stagedNavState) ?: return
     attachedLifecycle = incomingLifecycle
   }
 

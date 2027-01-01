@@ -44,6 +44,7 @@ import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -935,9 +936,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.owner.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
   @Test
@@ -958,9 +959,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.hostActivity).isSameInstanceAs(composeRule.activity)
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.owner.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
   @Test
@@ -981,9 +982,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.hostActivity).isNull()
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.owner.hostActivity).isNull()
   }
 
   @Test
@@ -1002,9 +1003,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val isInDialogWindow = argumentCaptor<Boolean>()
-    verify(pipeline).register(any(), any(), any(), isInDialogWindow.capture())
-    assertThat(isInDialogWindow.firstValue).isFalse()
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.isInDialogWindow).isFalse()
   }
 
   @Test
@@ -1025,9 +1026,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val isInDialogWindow = argumentCaptor<Boolean>()
-    verify(pipeline).register(any(), any(), any(), isInDialogWindow.capture())
-    assertThat(isInDialogWindow.firstValue).isTrue()
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.isInDialogWindow).isTrue()
   }
 
   @Test
@@ -1048,9 +1049,10 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.lifecycle).isSameInstanceAs(composeRule.activity.lifecycle)
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.owner.lifecycle)
+      .isSameInstanceAs(composeRule.activity.lifecycle)
   }
 
   /**
@@ -1077,9 +1079,9 @@ class NavEffectTest {
     }
     composeRule.waitForIdle()
 
-    val owner = argumentCaptor<NavEffectOwner>()
-    verify(pipeline).register(any(), owner.capture(), any(), any())
-    assertThat(owner.firstValue.name).isEqualTo("NavTestLifecycle")
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture(), any())
+    assertThat(placement.firstValue.owner.name).isEqualTo("NavTestLifecycle")
   }
 
   @Test

@@ -33,7 +33,7 @@ class NavScopesTest {
   fun `attach() - lets the first back stack update publish the nav state`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
 
     navScopes.onBackStackUpdate()
 
@@ -45,9 +45,9 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val lifecycleOwner = fixture.lifecycleOwner()
-    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null).toPlacement())
 
-    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null).toPlacement())
 
     assertThat(lifecycleOwner.lifecycle.observerCount).isEqualTo(1)
     verify(fixture.logger, never()).log(eq(SentryLevel.WARNING), any<String>())
@@ -59,9 +59,9 @@ class NavScopesTest {
     val navScopes = fixture.navScopes()
     val first = fixture.lifecycleOwner()
     val second = fixture.lifecycleOwner()
-    navScopes.attach(NavEffectOwner(first, hostActivity = null))
+    navScopes.attach(NavEffectOwner(first, hostActivity = null).toPlacement())
 
-    navScopes.attach(NavEffectOwner(second, hostActivity = null))
+    navScopes.attach(NavEffectOwner(second, hostActivity = null).toPlacement())
 
     assertThat(first.lifecycle.observerCount).isEqualTo(1)
     assertThat(second.lifecycle.observerCount).isEqualTo(0)
@@ -71,9 +71,9 @@ class NavScopesTest {
   fun `attach() - logs a warning for a second, different lifecycle`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
 
-    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
 
     verify(fixture.logger).log(eq(SentryLevel.WARNING), any<String>())
   }
@@ -84,7 +84,7 @@ class NavScopesTest {
     val navScopes = fixture.navScopes()
     val lifecycleOwner = fixture.lifecycleOwner(Lifecycle.State.DESTROYED)
 
-    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null))
+    navScopes.attach(NavEffectOwner(lifecycleOwner, hostActivity = null).toPlacement())
     navScopes.onBackStackUpdate()
 
     assertThat(fixture.isPublished(navScopes)).isFalse()
@@ -95,10 +95,11 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.DESTROYED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.DESTROYED), hostActivity = null)
+        .toPlacement(),
     )
 
-    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
     navScopes.onBackStackUpdate()
 
     assertThat(fixture.isPublished(navScopes)).isTrue()
@@ -109,12 +110,12 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     val first = fixture.lifecycleOwner(Lifecycle.State.RESUMED)
-    navScopes.attach(NavEffectOwner(first, hostActivity = null))
+    navScopes.attach(NavEffectOwner(first, hostActivity = null).toPlacement())
     navScopes.onBackStackUpdate()
     first.lifecycle.currentState = Lifecycle.State.DESTROYED
     val second = fixture.lifecycleOwner(Lifecycle.State.RESUMED)
 
-    navScopes.attach(NavEffectOwner(second, hostActivity = null))
+    navScopes.attach(NavEffectOwner(second, hostActivity = null).toPlacement())
     navScopes.onBackStackUpdate()
 
     assertThat(second.lifecycle.observerCount).isEqualTo(1)
@@ -136,7 +137,8 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     navScopes.onBackStackUpdate()
 
@@ -150,7 +152,8 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     fixture.scope.screen = "Host"
 
@@ -166,10 +169,10 @@ class NavScopesTest {
   fun `addBreadcrumb() - records breadcrumbs immediately while unpublished`() {
     val fixture = Fixture.create()
     val published = fixture.navScopes()
-    published.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    published.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
     published.onBackStackUpdate()
     val other = fixture.navScopes()
-    other.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    other.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
     check(!fixture.isPublished(other))
     val breadcrumb = Breadcrumb()
     val hint = Hint()
@@ -184,7 +187,8 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     navScopes.onBackStackUpdate()
     navScopes.configureScope { it.screen = "Home" }
@@ -222,7 +226,8 @@ class NavScopesTest {
 
     // Publishing the nav state again would start a nav transaction that's still deferred.
     covered.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     covered.onBackStackUpdate()
     assertThat(fixture.isPublished(covered)).isTrue()
@@ -238,7 +243,8 @@ class NavScopesTest {
     navScopes.dispose()
 
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     navScopes.onBackStackUpdate()
     assertThat(fixture.isPublished(navScopes)).isTrue()
@@ -249,7 +255,7 @@ class NavScopesTest {
   fun `dispose() - starts no nav transaction that's requested afterwards`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
-    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null))
+    navScopes.attach(NavEffectOwner(fixture.lifecycleOwner(), hostActivity = null).toPlacement())
     navScopes.onBackStackUpdate()
 
     navScopes.dispose()
@@ -263,7 +269,8 @@ class NavScopesTest {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes()
     navScopes.attach(
-      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+      NavEffectOwner(fixture.lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null)
+        .toPlacement(),
     )
     navScopes.onBackStackUpdate()
     navScopes.startNavTransaction("/Home")
@@ -385,7 +392,7 @@ class NavScopesTest {
     fun coveredNavScopes(startedRoute: String? = null): NavScopes {
       val covered = navScopes()
       covered.attach(
-        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null).toPlacement(),
       )
       covered.onBackStackUpdate()
       if (startedRoute != null) {
@@ -393,7 +400,7 @@ class NavScopesTest {
       }
       incoming = navScopes()
       incoming.attach(
-        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null),
+        NavEffectOwner(lifecycleOwner(Lifecycle.State.RESUMED), hostActivity = null).toPlacement(),
       )
       incoming.onBackStackUpdate()
       check(!isPublished(covered))

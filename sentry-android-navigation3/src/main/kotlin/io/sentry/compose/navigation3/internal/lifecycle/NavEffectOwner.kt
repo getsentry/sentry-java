@@ -1,9 +1,6 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.View
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -126,28 +123,3 @@ private fun ownerName(
 /** Whether [lifecycle] is this Activity's own. False if this Activity isn't a `LifecycleOwner`. */
 private fun Activity.owns(lifecycle: Lifecycle): Boolean =
   (this as? LifecycleOwner)?.lifecycle === lifecycle
-
-/**
- * Whether the receiver is in a window other than [activity]'s own, e.g., a dialog's. False when
- * either window is unknown.
- */
-internal fun View.isInDialogWindowOf(activity: Activity?): Boolean {
-  // peekDecorView() doesn't create the decor view as getDecorView() would.
-  val activityDecorView = activity?.window?.peekDecorView() ?: return false
-  return isAttachedToWindow && rootView !== activityDecorView
-}
-
-/**
- * The Activity the receiver belongs to, found by unwrapping [ContextWrapper]s (e.g., the
- * `ContextThemeWrapper` of a dialog), or `null` if there is none.
- */
-internal fun Context.findActivity(): Activity? {
-  var context: Context? = this
-  while (context is ContextWrapper) {
-    if (context is Activity) {
-      return context
-    }
-    context = context.baseContext
-  }
-  return null
-}

@@ -250,10 +250,10 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   private val recordingPipeline =
     mock<NavStatePipeline>().also { recordingPipeline ->
       doAnswer {
-          register(it.getArgument(0), it.getArgument(1), it.getArgument(2), it.getArgument(3))
+          register(it.getArgument(0), it.getArgument(1), it.getArgument(2))
         }
         .whenever(recordingPipeline)
-        .register(any(), any(), any(), any())
+        .register(any(), any(), any())
     }
 
   private val filter = NavEffectFilter(recordingPipeline, decisionLog)
@@ -329,22 +329,22 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   }
 
   /**
-   * Registers [owner] with the [pipeline], under the label that the decision log gives the
-   * registration, e.g., `HomeActivity#1 effect`.
+   * Registers a nav effect at [placement] with the [pipeline], under the label that the decision
+   * log gives the registration, e.g., `HomeActivity#1 effect`.
    */
   private fun register(
     scopes: IScopes,
-    owner: NavEffectOwner,
+    placement: NavEffectPlacement,
     navState: IStagedNavState,
-    isInDialogWindow: Boolean,
   ): NavEffectRegistration? {
+    val owner = placement.owner
     val number = (registrationCounts[owner.lifecycle] ?: 0) + 1
     val ownerName = numberedName(owner.name, owner.lifecycle)
     val label = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
 
-    return pipeline
-      .register(scopes, owner, RecordedNavState(label, navState), isInDialogWindow)
-      ?.also { registrationCounts[owner.lifecycle] = number }
+    return pipeline.register(scopes, placement, RecordedNavState(label, navState))?.also {
+      registrationCounts[owner.lifecycle] = number
+    }
   }
 
   /** Something with a lifecycle that a scenario moves through states one step at a time. */
@@ -462,7 +462,8 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val number = (effectCountByType[type] ?: 0) + 1
       effectCountByType[type] = number
       val label = if (number == 1) type.logLabel else "${type.logLabel} $number"
-      return ScenarioNavEffect(type, navEffectOwner(), isInDialogWindow, destination, label)
+      val placement = NavEffectPlacement(navEffectOwner(), isInDialogWindow)
+      return ScenarioNavEffect(type, placement, destination, label)
     }
 
     /**
@@ -559,8 +560,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val effect =
         ScenarioNavEffect(
           type,
-          owner,
-          isInDialogWindow = true,
+          NavEffectPlacement(owner, isInDialogWindow = true),
           destination,
           label = "${type.logLabel} in Dialog",
         )
@@ -635,21 +635,21 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   /** A nav effect, which records the navigation of the content that calls it. */
   inner class ScenarioNavEffect(
     type: NavEffectType,
-    private val owner: NavEffectOwner,
-    private val isInDialogWindow: Boolean,
+    private val placement: NavEffectPlacement,
     private val destination: String,
     /** Tells this nav effect apart from the others in the same content, e.g., `auto 2`. */
     private val label: String,
   ) {
 
     private val id = NavEffectId(type)
+    private val owner = placement.owner
 
     /**
      * Attaches the nav effect and applies its first back stack update, as its first composition
      * does.
      */
     fun attach() {
-      filter.register(id, owner, scopes, isInDialogWindow)
+      filter.register(id, placement, scopes)
       update(destination)
     }
 
