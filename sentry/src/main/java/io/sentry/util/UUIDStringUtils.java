@@ -107,12 +107,6 @@ public final class UUIDStringUtils {
     return new String(uuidChars);
   }
 
-  public static String toSentrySpanIdString(final UUID uuid) {
-
-    final long mostSignificantBits = uuid.getMostSignificantBits();
-    return toSentrySpanIdString(mostSignificantBits);
-  }
-
   public static String toSentrySpanIdString(long mostSignificantBits) {
     final char[] uuidChars = new char[SENTRY_SPAN_UUID_STRING_LENGTH];
 

@@ -64,21 +64,6 @@ class CollectionUtilsTest {
   }
 
   @Test
-  fun `contains returns false for empty arrays`() {
-    assertFalse(CollectionUtils.contains(emptyArray<String>(), ""))
-  }
-
-  @Test
-  fun `contains returns true if element is present`() {
-    assertTrue(CollectionUtils.contains(arrayOf("one", "two", "three"), "two"))
-  }
-
-  @Test
-  fun `contains returns false if element is not present`() {
-    assertFalse(CollectionUtils.contains(arrayOf("one", "two", "three"), "four"))
-  }
-
-  @Test
   fun `reverseListIterator returns empty iterator if list is empty`() {
     val list = CopyOnWriteArrayList<String>()
     val iterator = CollectionUtils.reverseListIterator(list)

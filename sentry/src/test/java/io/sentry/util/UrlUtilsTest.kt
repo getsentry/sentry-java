@@ -72,20 +72,6 @@ class UrlUtilsTest {
   }
 
   @Test
-  fun `returns null for null`() {
-    assertNull(UrlUtils.parseNullable(null))
-  }
-
-  @Test
-  fun `strips user info with user and password from http nullable`() {
-    val urlDetails =
-      UrlUtils.parseNullable("http://user:password@sentry.io?q=1&s=2&token=secret#top")!!
-    assertEquals("http://[Filtered]:[Filtered]@sentry.io", urlDetails.url)
-    assertEquals("q=1&s=2&token=secret", urlDetails.query)
-    assertEquals("top", urlDetails.fragment)
-  }
-
-  @Test
   fun `strips user info with user and password from http`() {
     val urlDetails = UrlUtils.parse("http://user:password@sentry.io?q=1&s=2&token=secret#top")
     assertEquals("http://[Filtered]:[Filtered]@sentry.io", urlDetails.url)
@@ -257,9 +243,9 @@ class UrlUtilsTest {
   @Test
   fun `does not filter email address in path`() {
     val urlDetails =
-      UrlUtils.parseNullable(
+      UrlUtils.parse(
         "https://staging.server.com/api/v4/auth/password/reset/email@example.com",
-      )!!
+      )
     assertEquals(
       "https://staging.server.com/api/v4/auth/password/reset/email@example.com",
       urlDetails.url,
@@ -271,9 +257,9 @@ class UrlUtilsTest {
   @Test
   fun `does not filter email address in path with fragment`() {
     val urlDetails =
-      UrlUtils.parseNullable(
+      UrlUtils.parse(
         "https://staging.server.com/api/v4/auth/password/reset/email@example.com#top",
-      )!!
+      )
     assertEquals(
       "https://staging.server.com/api/v4/auth/password/reset/email@example.com",
       urlDetails.url,
@@ -285,9 +271,9 @@ class UrlUtilsTest {
   @Test
   fun `does not filter email address in path with query and fragment`() {
     val urlDetails =
-      UrlUtils.parseNullable(
+      UrlUtils.parse(
         "https://staging.server.com/api/v4/auth/password/reset/email@example.com?a=b&c=d#top",
-      )!!
+      )
     assertEquals(
       "https://staging.server.com/api/v4/auth/password/reset/email@example.com",
       urlDetails.url,
@@ -298,24 +284,21 @@ class UrlUtilsTest {
 
   @Test
   fun `does not filter email address in query`() {
-    val urlDetails =
-      UrlUtils.parseNullable("https://staging.server.com/?email=someone@example.com")!!
+    val urlDetails = UrlUtils.parse("https://staging.server.com/?email=someone@example.com")
     assertEquals("https://staging.server.com/", urlDetails.url)
     assertEquals("email=someone@example.com", urlDetails.query)
   }
 
   @Test
   fun `does not filter email address in fragment`() {
-    val urlDetails =
-      UrlUtils.parseNullable("https://staging.server.com#email=someone@example.com")!!
+    val urlDetails = UrlUtils.parse("https://staging.server.com#email=someone@example.com")
     assertEquals("https://staging.server.com", urlDetails.url)
     assertEquals("email=someone@example.com", urlDetails.fragment)
   }
 
   @Test
   fun `does not filter email address in fragment with query`() {
-    val urlDetails =
-      UrlUtils.parseNullable("https://staging.server.com?q=a&b=c#email=someone@example.com")!!
+    val urlDetails = UrlUtils.parse("https://staging.server.com?q=a&b=c#email=someone@example.com")
     assertEquals("https://staging.server.com", urlDetails.url)
     assertEquals("q=a&b=c", urlDetails.query)
     assertEquals("email=someone@example.com", urlDetails.fragment)

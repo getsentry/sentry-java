@@ -27,7 +27,6 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Experimental
 public class DistributionIntegration(context: Context) : Integration, IDistributionApi {
 
-  private lateinit var scopes: IScopes
   private lateinit var sentryOptions: SentryOptions
   private val context: Context = context.applicationContext
 
@@ -41,8 +40,7 @@ public class DistributionIntegration(context: Context) : Integration, IDistribut
    * @param options the options
    */
   public override fun register(scopes: IScopes, options: SentryOptions) {
-    // Store scopes and options for use by distribution functionality
-    this.scopes = scopes
+    // Store options for use by distribution functionality
     this.sentryOptions = options
 
     // Initialize HTTP client and response parser
