@@ -4,7 +4,7 @@ This package contains the code that connects each nav effect to the back stack o
 parts that this code combines.
 
 An Activity or Fragment can have several nav effects, e.g., a `SentryNavEffect` that the host app calls and one that the Sentry Android
-Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectRegistry` is the entry point for that, and
+Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectFilter` is the entry point for that, and
 `OwnerNavEffects` decides which one records. Choosing between the nav effects of *different* Activities and Fragments is the job of the
 [`lifecycle` package](lifecycle/README.md).
 
@@ -26,7 +26,7 @@ e.g., those of two `NavDisplay`s side by side, this has the following consequenc
 If a nav effect takes over from one that has a different mapper, and the top entry is unchanged, the screen name and nav transaction keep
 the old mapper's name until the next navigation. The back stack context uses the new mapper's names immediately.
 
-Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectRegistry` handles them separately, so a nav
+Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectFilter` handles them separately, so a nav
 effect in the `Dialog` records alongside one in the content beneath.
 
 If two Navigation 2 destinations each have a nav effect, a predictive back gesture from one to the other composes the destination beneath,

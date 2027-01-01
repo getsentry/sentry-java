@@ -18,9 +18,9 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.NavEffectRegistry
+import io.sentry.compose.navigation3.internal.NavEffectFilter
 import io.sentry.compose.navigation3.internal.NavEffectType
-import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
+import io.sentry.compose.navigation3.internal.defaultNavEffectFilter
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -63,7 +63,7 @@ public object SentryNavAutoInstrumentation {
       entryDecorators = entryDecorators,
       entryProvider = entryProvider,
       scopes = ScopesAdapter.getInstance(),
-      registry = defaultNavEffectRegistry,
+      filter = defaultNavEffectFilter,
     )
 
   @VisibleForTesting
@@ -73,12 +73,12 @@ public object SentryNavAutoInstrumentation {
     entryDecorators: List<NavEntryDecorator<T>>,
     entryProvider: (key: T) -> NavEntry<T>,
     scopes: IScopes,
-    registry: NavEffectRegistry,
+    filter: NavEffectFilter,
   ): List<NavEntry<T>> {
     // Must come before the entries are built, so that the spans of the initial destination are
     // captured in its nav transaction. SentryNavEffect's KDoc asks the same of manual callers.
     if (!LocalIsInInstrumentedNavDisplay.current) {
-      AutoNavEffect(backStack, scopes, registry)
+      AutoNavEffect(backStack, scopes, filter)
     }
 
     val nestingDecorator = remember {
@@ -112,7 +112,7 @@ public object SentryNavAutoInstrumentation {
 private fun <T : Any> AutoNavEffect(
   backStack: List<T>,
   scopes: IScopes,
-  registry: NavEffectRegistry,
+  filter: NavEffectFilter,
 ) {
   val lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner()
   if (lifecycleOwner == null) {
@@ -133,7 +133,7 @@ private fun <T : Any> AutoNavEffect(
     backStackEntryMapper = autoBackStackEntryMapper,
     options = autoNavOptions,
     scopes = scopes,
-    registry = registry,
+    filter = filter,
     lifecycleOwner = lifecycleOwner,
   )
 }

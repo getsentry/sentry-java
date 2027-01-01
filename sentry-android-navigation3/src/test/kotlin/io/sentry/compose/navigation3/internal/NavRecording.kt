@@ -37,7 +37,7 @@ internal class NavRecording {
 
   val scope = Scope(options)
   private val scopes = mock<IScopes>()
-  private val registry = NavEffectRegistry(NavStatePipeline())
+  private val filter = NavEffectFilter(NavStatePipeline())
 
   val breadcrumbs = mutableListOf<Breadcrumb>()
   val transactions = mutableListOf<SentryTracer>()
@@ -77,7 +77,7 @@ internal class NavRecording {
     mapper: BackStackEntryMapper<Any> = BackStackEntryMapper.SerialName,
     options: SentryNavOptions = SentryNavOptions(),
   ) {
-    TestNavEffect(backStack, mapper, options, scopes, registry)
+    TestNavEffect(backStack, mapper, options, scopes, filter)
   }
 
   /** What an auto-instrumented `NavDisplay` calls in place of `rememberDecoratedNavEntries`. */
@@ -92,7 +92,7 @@ internal class NavRecording {
       entryDecorators = entryDecorators,
       entryProvider = entryProvider,
       scopes = scopes,
-      registry = registry,
+      filter = filter,
     )
 
   /**

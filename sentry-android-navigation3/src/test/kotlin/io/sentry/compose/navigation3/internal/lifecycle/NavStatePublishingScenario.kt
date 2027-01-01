@@ -21,8 +21,8 @@ import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.NavEffectFilter
 import io.sentry.compose.navigation3.internal.NavEffectId
-import io.sentry.compose.navigation3.internal.NavEffectRegistry
 import io.sentry.compose.navigation3.internal.NavEffectType
 import io.sentry.compose.navigation3.internal.NavEffectType.MANUAL
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
@@ -256,7 +256,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         .register(any(), any(), any(), any())
     }
 
-  private val registry = NavEffectRegistry(recordingPipeline, decisionLog)
+  private val filter = NavEffectFilter(recordingPipeline, decisionLog)
 
   private val entryMapper = ForwardingBackStackEntryMapper {
     BackStackEntryMapper<String> { SentryBackStackEntry(it) }
@@ -649,7 +649,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * does.
      */
     fun attach() {
-      registry.register(id, scopes, owner, isInDialogWindow)
+      filter.register(id, scopes, owner, isInDialogWindow)
       update(destination)
     }
 
@@ -664,12 +664,12 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     /** Disposes the nav effect, as disposing its composition does. */
     fun dispose() {
-      registry.unregister(id)
+      filter.unregister(id)
     }
 
     /** Applies a back stack update without starting a step. */
     fun update(destination: String) {
-      registry.onBackStackChanged(
+      filter.onBackStackChanged(
         id,
         BackStackSnapshot(listOf(destination), entryMapper, navOptions),
       )

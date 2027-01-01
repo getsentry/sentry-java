@@ -46,7 +46,7 @@ internal class OwnerNavEffects(
   /**
    * Logs the choices between the owner's nav effects.
    *
-   * This class must write one "registry line" when a nav effect is added but ignored, and one when
+   * This class must write one "filter line" when a nav effect is added but ignored, and one when
    * another nav effect takes over. It must not write a line for the only nav effect of an owner.
    *
    * See [NavDecisionLog] for the rules that every line must follow.

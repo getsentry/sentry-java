@@ -8,7 +8,7 @@ import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.NavEffect
 import io.sentry.compose.navigation3.internal.NavEffectType
-import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
+import io.sentry.compose.navigation3.internal.defaultNavEffectFilter
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -94,7 +94,7 @@ public fun <T : Any> SentryNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = scopes,
-    registry = defaultNavEffectRegistry,
+    filter = defaultNavEffectFilter,
     // The View tree's owner is the Activity or Fragment that hosts the composition. The
     // LocalLifecycleOwner may be another one, e.g., that of a Navigation 2 destination, which
     // pauses whenever its NavHost animates a transition, although the user is still in the same

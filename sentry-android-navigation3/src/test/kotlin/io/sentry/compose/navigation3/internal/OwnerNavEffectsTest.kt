@@ -22,7 +22,7 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 
 /**
  * Covers the choice between the nav effects of one owner, and what reaches the owner's
- * [CoordinatedBackStackObserver]. `NavEffectRegistryTest` covers what's recorded as a result.
+ * [CoordinatedBackStackObserver]. `NavEffectFilterTest` covers what's recorded as a result.
  */
 class OwnerNavEffectsTest {
 

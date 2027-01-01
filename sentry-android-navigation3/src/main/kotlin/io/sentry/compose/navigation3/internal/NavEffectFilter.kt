@@ -9,7 +9,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * A registry for every [NavEffect] in the composition, grouped by [NavEffectOwner].
+ * A filter that lets only one [NavEffect] per [NavEffectOwner] record its back stack.
  *
  * **The big picture: Managing access to the globally shared `IScope`**
  *
@@ -17,7 +17,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  * misattributing that state, only one nav effect may write to the `IScope` at a time. We use a
  * two-tiered system to ensure as much:
  *
- * - *Tier 1 filters out all but a single nav effect per owner*: `NavEffectRegistry` creates an
+ * - *Tier 1 filters out all but a single nav effect per owner*: `NavEffectFilter` creates an
  *   [OwnerNavEffects] instance for each `NavEffectOwner`. `OwnerNavEffects` chooses one of the
  *   owner's effects to observe and ignores the others.
  *
@@ -44,7 +44,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *                │                           │
  *                ▼                           ▼              Tier 1:
  * ┌─────────────────────────────────────────────────────┐
- * │                 NavEffectRegistry                   │   Observes one nav
+ * │                  NavEffectFilter                    │   Observes one nav
  * │                                                     │   effect per owner and
  * │  ┌─────────────────────┐ ┌───────────────────────┐  │   ignores the rest
  * │  │   OwnerNavEffects   │ │   OwnerNavEffects     │  │
@@ -85,7 +85,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the main thread.
  */
-internal class NavEffectRegistry(
+internal class NavEffectFilter(
   private val pipeline: NavStatePipeline,
   /** Logs the choices made in tier 1, which the [NavStatePipeline] can't see. */
   private val decisionLog: NavDecisionLog = DefaultNavDecisionLog(),
@@ -154,7 +154,7 @@ internal class NavEffectRegistry(
 }
 
 /**
- * The [NavEffectRegistry] shared by default by all nav effects.
+ * The [NavEffectFilter] shared by default by all nav effects.
  *
  * **Lifetime**
  *
@@ -179,4 +179,4 @@ internal class NavEffectRegistry(
  *   to the new scope the next time it's published, although its client has been closed. Spans then
  *   attach to it, and are lost, until it times out or the next navigation finishes it.
  */
-internal val defaultNavEffectRegistry: NavEffectRegistry = NavEffectRegistry(NavStatePipeline())
+internal val defaultNavEffectFilter: NavEffectFilter = NavEffectFilter(NavStatePipeline())

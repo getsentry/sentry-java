@@ -10,7 +10,7 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 
 /**
- * Does what [SentryNavEffect] does, but with the given [scopes] and [registry] instead of the ones
+ * Does what [SentryNavEffect] does, but with the given [scopes] and [filter] instead of the ones
  * that all nav effects share by default.
  *
  * Must match the implementation of [SentryNavEffect]. `SentryNavEffectTest` covers the original.
@@ -21,7 +21,7 @@ internal fun <T : Any> TestNavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  registry: NavEffectRegistry,
+  filter: NavEffectFilter,
 ) {
   NavEffect(
     type = NavEffectType.MANUAL,
@@ -29,7 +29,7 @@ internal fun <T : Any> TestNavEffect(
     backStackEntryMapper = backStackEntryMapper,
     options = options,
     scopes = scopes,
-    registry = registry,
+    filter = filter,
     // Not the LocalLifecycleOwner, because each Navigation 2 destination provides its own, which
     // pauses whenever navigation animates.
     lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner() ?: LocalLifecycleOwner.current,

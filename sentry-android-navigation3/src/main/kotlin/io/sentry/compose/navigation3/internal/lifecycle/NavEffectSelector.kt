@@ -27,7 +27,7 @@ import androidx.lifecycle.Lifecycle
  * is on or, during a transition, the one they're moving to.
  *
  * For (2), we assume that each `NavEffectOwner` has at most one nav effect. That's a safe
- * assumption thanks to the tier 1 filtering described in the `NavEffectRegistry` KDoc.
+ * assumption thanks to the tier 1 filtering described in the `NavEffectFilter` KDoc.
  */
 @Suppress("TooManyFunctions")
 internal class NavEffectSelector(

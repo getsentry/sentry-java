@@ -10,7 +10,7 @@ In particular, this package:
  - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
  - stages the nav state of every other nav effect until it's selected.
 
-This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectRegistry`
+This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectFilter`
 guarantees that assumption holds.
 
 ## Dependencies
@@ -42,14 +42,14 @@ split screen. In this package's docs, "split screen" refers only to that window 
 observed, and the navigation of the outer one would be lost.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
-`NavEffectRegistry`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
+`NavEffectFilter`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
 In this package's docs, "nav effect" therefore means the nav effect that records for its Activity or Fragment. If another one takes over,
 this package sees no change, because the two share one registration, `NavScopes`, and nav state.
 
 Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `OwnerNavEffects` ignores them if they're
 redundant.
 
-Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectRegistry` handles them separately. A nav effect
+Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectFilter` handles them separately. A nav effect
 in the `Dialog` therefore records alongside one in the content beneath, and `NavEffectSelector` prefers the one in the `Dialog` while it's
 shown.
 
@@ -272,14 +272,14 @@ the kind of instance:
 
 The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
 
-If an Activity or Fragment has several nav effects, `NavEffectRegistry` also logs "registry lines", which say which of them records:
+If an Activity or Fragment has several nav effects, `NavEffectFilter` also logs "filter lines", which say which of them records:
 
 ```
 Nav3 effect: HomeActivity: ignoring auto nav effect
 Nav3 effect: HomeActivity: switching from manual nav effect to auto nav effect
 ```
 
-A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Registry
+A "manual" nav effect is one that the host app calls, and an "auto" nav effect is one that the Sentry Android Gradle Plugin adds. Filter
 lines name the Activity or Fragment without a number.
 
 The indented lines under an event line are "change lines", which say what the publisher did in response:

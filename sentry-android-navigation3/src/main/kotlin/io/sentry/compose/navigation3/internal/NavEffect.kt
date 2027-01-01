@@ -30,7 +30,7 @@ internal fun <T : Any> NavEffect(
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
   scopes: IScopes,
-  registry: NavEffectRegistry,
+  filter: NavEffectFilter,
   /** The `LifecycleOwner` of the nav effect's [owner][NavEffectOwner]. */
   lifecycleOwner: LifecycleOwner,
 ) {
@@ -41,7 +41,7 @@ internal fun <T : Any> NavEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val effectId = remember(scopes, lifecycleOwner.lifecycle, registry) { NavEffectId(type) }
+  val effectId = remember(scopes, lifecycleOwner.lifecycle, filter) { NavEffectId(type) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
@@ -63,8 +63,8 @@ internal fun <T : Any> NavEffect(
         hostActivity = activity,
         isInDialogWindow = isInDialogWindow,
       )
-    registry.register(effectId, scopes, owner, isInDialogWindow)
-    onDispose { registry.unregister(effectId) }
+    filter.register(effectId, scopes, owner, isInDialogWindow)
+    onDispose { filter.unregister(effectId) }
   }
 
   // Intentionally don't remember this copy. Snapshot-backed lists mutate in place, so
@@ -76,7 +76,7 @@ internal fun <T : Any> NavEffect(
   val copy = backStack.toList()
 
   DisposableEffect(effectId, options, BackStackKey(copy)) {
-    registry.onBackStackChanged(effectId, BackStackSnapshot(copy, entryMapper, options))
+    filter.onBackStackChanged(effectId, BackStackSnapshot(copy, entryMapper, options))
     onDispose {}
   }
 }

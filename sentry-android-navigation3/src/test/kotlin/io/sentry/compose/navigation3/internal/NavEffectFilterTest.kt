@@ -29,7 +29,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class NavEffectRegistryTest {
+class NavEffectFilterTest {
 
   private class Entry(val name: String)
 
@@ -107,7 +107,7 @@ class NavEffectRegistryTest {
     auto.onBackStackChanged(snapshot(detail))
 
     assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
-    assertThat(fixture.registryLog).isEmpty()
+    assertThat(fixture.filterLog).isEmpty()
   }
 
   @Test
@@ -466,7 +466,7 @@ class NavEffectRegistryTest {
     effect.onBackStackChanged(snapshot(home))
     effect.unregister()
 
-    assertThat(fixture.registryLog).isEmpty()
+    assertThat(fixture.filterLog).isEmpty()
   }
 
   @Test
@@ -478,7 +478,7 @@ class NavEffectRegistryTest {
     auto.onBackStackChanged(snapshot(home))
     auto.unregister()
 
-    assertThat(fixture.registryLog).containsExactly("HomeActivity: ignoring auto nav effect")
+    assertThat(fixture.filterLog).containsExactly("HomeActivity: ignoring auto nav effect")
   }
 
   @Test
@@ -489,7 +489,7 @@ class NavEffectRegistryTest {
     val manual = fixture.registerManual()
     manual.unregister()
 
-    assertThat(fixture.registryLog)
+    assertThat(fixture.filterLog)
       .containsExactly(
         "HomeActivity: switching from auto nav effect to manual nav effect",
         "HomeActivity: switching from manual nav effect to auto nav effect",
@@ -530,12 +530,12 @@ class NavEffectRegistryTest {
     val transactions = mutableListOf<SentryTracer>()
 
     val pipelineLog = mutableListOf<String>()
-    val registryLog = mutableListOf<String>()
+    val filterLog = mutableListOf<String>()
 
-    val registry =
-      NavEffectRegistry(
+    val filter =
+      NavEffectFilter(
         pipeline = NavStatePipeline(decisionLog = { pipelineLog += it() }),
-        decisionLog = { registryLog += it() },
+        decisionLog = { filterLog += it() },
       )
 
     /** Keeps the owners of the lifecycles alive, because `LifecycleRegistry` holds them weakly. */
@@ -583,7 +583,7 @@ class NavEffectRegistryTest {
       isInDialogWindow: Boolean = false,
     ) = Registered(NavEffectType.AUTO, scopes, lifecycle, isInDialogWindow)
 
-    /** A nav effect registered with the [registry]. */
+    /** A nav effect registered with the [filter]. */
     inner class Registered(
       type: NavEffectType,
       scopes: IScopes,
@@ -593,13 +593,13 @@ class NavEffectRegistryTest {
       private val id = NavEffectId(type)
 
       init {
-        registry.register(id, scopes, owner("HomeActivity", lifecycle), isInDialogWindow)
+        filter.register(id, scopes, owner("HomeActivity", lifecycle), isInDialogWindow)
       }
 
       fun onBackStackChanged(snapshot: BackStackSnapshot<*>) =
-        registry.onBackStackChanged(id, snapshot)
+        filter.onBackStackChanged(id, snapshot)
 
-      fun unregister() = registry.unregister(id)
+      fun unregister() = filter.unregister(id)
     }
 
     fun owner(name: String, lifecycle: Lifecycle) =
