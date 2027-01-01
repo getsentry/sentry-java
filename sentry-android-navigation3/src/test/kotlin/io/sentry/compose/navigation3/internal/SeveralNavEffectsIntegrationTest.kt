@@ -3,6 +3,7 @@ package io.sentry.compose.navigation3.internal
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
@@ -493,6 +495,79 @@ class SeveralNavEffectsIntegrationTest {
     assertThat(recording.recordedScreens).containsExactly("/home", "/picker").inOrder()
     assertThat(recording.scope.transaction).isSameInstanceAs(homeTransaction)
     assertThat(recording.scope.transaction?.isFinished).isFalse()
+  }
+
+  @Test
+  fun `a Dialog opened from another Dialog records until it closes, then the one beneath is restored`() {
+    val isPickerShown = mutableStateOf(true)
+    val isDetailShown = mutableStateOf(false)
+    composeRule.setContent {
+      recording.ManualNavEffect(listOf(Home))
+      if (isPickerShown.value) {
+        Dialog(onDismissRequest = {}) {
+          recording.ManualNavEffect(listOf(Picker))
+          if (isDetailShown.value) {
+            Dialog(onDismissRequest = {}) { recording.ManualNavEffect(listOf(Detail)) }
+          }
+        }
+      }
+    }
+    composeRule.waitForIdle()
+    val homeTransaction = recording.transactions.first()
+    val pickerTransaction = recording.transactions.last()
+
+    composeRule.runOnIdle { isDetailShown.value = true }
+    composeRule.waitForIdle()
+    val screenInUpperDialog = recording.scope.screen
+    composeRule.runOnIdle { isDetailShown.value = false }
+    composeRule.waitForIdle()
+
+    assertThat(screenInUpperDialog).isEqualTo("/detail")
+    assertThat(recording.scope.screen).isEqualTo("/picker")
+    assertThat(recording.scope.transaction).isSameInstanceAs(pickerTransaction)
+    assertThat(pickerTransaction.isFinished).isFalse()
+
+    composeRule.runOnIdle { isPickerShown.value = false }
+    composeRule.waitForIdle()
+
+    assertThat(recording.recordedScreens).containsExactly("/home", "/picker", "/detail").inOrder()
+    assertThat(recording.scope.screen).isEqualTo("/home")
+    assertThat(recording.scope.transaction).isSameInstanceAs(homeTransaction)
+    assertThat(homeTransaction.isFinished).isFalse()
+  }
+
+  @Test
+  fun `a Dialog opened from a ComponentDialog records until it closes, then the one beneath is restored`() {
+    val isDetailShown = mutableStateOf(false)
+    composeRule.setContent { recording.ManualNavEffect(listOf(Home)) }
+    composeRule.runOnIdle {
+      val picker = ComponentDialog(composeRule.activity)
+      picker.setContentView(
+        ComposeView(picker.context).apply {
+          setContent {
+            recording.ManualNavEffect(listOf(Picker))
+            if (isDetailShown.value) {
+              Dialog(onDismissRequest = {}) { recording.ManualNavEffect(listOf(Detail)) }
+            }
+          }
+        },
+      )
+      picker.show()
+    }
+    composeRule.waitForIdle()
+    val pickerTransaction = recording.transactions.last()
+
+    composeRule.runOnIdle { isDetailShown.value = true }
+    composeRule.waitForIdle()
+    val screenInUpperDialog = recording.scope.screen
+    composeRule.runOnIdle { isDetailShown.value = false }
+    composeRule.waitForIdle()
+
+    assertThat(screenInUpperDialog).isEqualTo("/detail")
+    assertThat(recording.recordedScreens).containsExactly("/home", "/picker", "/detail").inOrder()
+    assertThat(recording.scope.screen).isEqualTo("/picker")
+    assertThat(recording.scope.transaction).isSameInstanceAs(pickerTransaction)
+    assertThat(pickerTransaction.isFinished).isFalse()
   }
 
   // endregion

@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal
 
+import android.view.View
 import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
@@ -106,7 +107,7 @@ internal class NavEffectFilter(
     placement: NavEffectPlacement,
     scopes: IScopes,
   ) {
-    val key = OwnerKey(scopes, placement.owner.lifecycle, placement.isInDialogWindow)
+    val key = OwnerKey(scopes, placement.owner.lifecycle, placement.dialogRootView)
     ownerKeys[effectId] = key
     owners.getOrPut(key) { startRecording(scopes, placement) }.add(effectId)
   }
@@ -142,12 +143,15 @@ internal class NavEffectFilter(
    * Identifies the nav effects of which only one is observed.
    *
    * Nav effects of one owner that have different [scopes] have different keys, so one is observed
-   * for each [IScopes]. The same applies to nav effects inside and outside a dialog window.
+   * for each [IScopes]. The same applies to nav effects of one owner that are in different windows,
+   * e.g., those in a Compose `Dialog` and those in the content beneath, so that showing and closing
+   * the `Dialog` doesn't affect the record of the content beneath.
    */
   private data class OwnerKey(
     private val scopes: IScopes,
     private val lifecycle: Lifecycle,
-    private val isInDialogWindow: Boolean,
+    /** See [NavEffectPlacement.dialogRootView]. */
+    private val dialogRootView: View?,
   )
 }
 

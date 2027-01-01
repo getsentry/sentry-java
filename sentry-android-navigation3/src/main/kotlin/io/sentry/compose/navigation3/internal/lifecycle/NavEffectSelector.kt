@@ -26,8 +26,15 @@ import androidx.lifecycle.Lifecycle
  * The idea behind (1) is that the most recently resumed Activity will usually be the one the user
  * is on or, during a transition, the one they're moving to.
  *
- * For (2), we assume that each `NavEffectOwner` has at most one nav effect. That's a safe
+ * For (2), we assume that each `NavEffectOwner` has at most one nav effect per window. That's a safe
  * assumption thanks to the tier 1 filtering described in the `NavEffectFilter` KDoc.
+ *
+ * **Nav effects in dialog windows**
+ *
+ * A single owner can have nav effects in several windows. For example, the nav effects in a Compose
+ * `Dialog` have the same owner as those in the content beneath. Such nav effects share a lifecycle,
+ * so the order in which owners resume can't distinguish them. The selector must therefore prefer a
+ * nav effect in a dialog window to one in the Activity's own window.
  */
 @Suppress("TooManyFunctions")
 internal class NavEffectSelector(

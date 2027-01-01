@@ -126,44 +126,45 @@ class NavEffectOwnerTest {
   }
 
   @Test
-  fun `isInDialogWindowOf() - returns false for a view in the activity's own window`() {
+  fun `findDialogRootView() - returns null for a view in the activity's own window`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val view = View(activity)
     activity.setContentView(FrameLayout(activity).apply { addView(view) })
     shadowOf(Looper.getMainLooper()).idle()
     assertThat(view.isAttachedToWindow).isTrue()
 
-    assertThat(view.isInDialogWindowOf(activity)).isFalse()
+    assertThat(view.findDialogRootView(activity)).isNull()
   }
 
   @Test
-  fun `isInDialogWindowOf() - returns true for a view in a dialog shown by the activity`() {
+  fun `findDialogRootView() - returns the root view of the dialog that displays the view`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-    val view = viewInDialogShownBy(activity)
+    val dialog = Dialog(activity)
+    val view = viewInDialogShownBy(activity, dialog)
 
-    assertThat(view.isInDialogWindowOf(activity)).isTrue()
+    assertThat(view.findDialogRootView(activity)).isSameInstanceAs(dialog.window?.decorView)
   }
 
   @Test
-  fun `isInDialogWindowOf() - returns false for a view that isn't attached to a window`() {
+  fun `findDialogRootView() - returns null for a view that isn't attached to a window`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
 
-    assertThat(View(activity).isInDialogWindowOf(activity)).isFalse()
+    assertThat(View(activity).findDialogRootView(activity)).isNull()
   }
 
   @Test
-  fun `isInDialogWindowOf() - returns false if the activity is unknown`() {
+  fun `findDialogRootView() - returns null if the activity is unknown`() {
     val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
 
-    assertThat(view.isInDialogWindowOf(null)).isFalse()
+    assertThat(view.findDialogRootView(null)).isNull()
   }
 
   @Test
-  fun `isInDialogWindowOf() - returns false while the activity has no decor view`() {
+  fun `findDialogRootView() - returns null while the activity has no decor view`() {
     val activity = Robolectric.buildActivity(Activity::class.java).get()
     val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
 
-    assertThat(view.isInDialogWindowOf(activity)).isFalse()
+    assertThat(view.findDialogRootView(activity)).isNull()
   }
 
   /** An Activity that is a `LifecycleOwner`, as a `ComponentActivity` is. */
@@ -179,10 +180,10 @@ class NavEffectOwnerTest {
     override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
   }
 
-  /** A view attached to the window of a dialog that [activity] shows. */
-  private fun viewInDialogShownBy(activity: Activity): View {
+  /** A view attached to the window of [dialog], which [activity] shows. */
+  private fun viewInDialogShownBy(activity: Activity, dialog: Dialog = Dialog(activity)): View {
     val view = View(activity)
-    Dialog(activity).apply {
+    dialog.apply {
       setContentView(view)
       show()
     }

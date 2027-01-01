@@ -10,24 +10,34 @@ internal class NavEffectPlacement(
   /** The component whose content calls the nav effect. */
   val owner: NavEffectOwner,
   /**
-   * Whether the nav effect is in a window of its own, above the window of the [owner]'s [host
-   * Activity][NavEffectOwner.hostActivity], as the content of a Compose `Dialog` or a
-   * `DialogFragment` is.
+   * The root View of the dialog window that displays the nav effect, or `null` if the nav effect
+   * isn't known to be in a dialog window.
    *
-   * This isn't a property of the [owner], because nav effects inside and outside a Compose `Dialog`
-   * can have the same owner.
+   * A dialog window is a window above that of the [owner]'s [host
+   * Activity][NavEffectOwner.hostActivity], e.g., the window of a Compose `Dialog` or a
+   * `DialogFragment`. Each dialog window has its own root View, so nav effects are in the same
+   * dialog window only if their root Views are the same instance.
+   *
+   * This isn't a property of the [owner], because nav effects in different windows can have the
+   * same owner. For example, the nav effects in a Compose `Dialog` have the same owner as those in
+   * the content beneath, which may itself be in a dialog window.
    */
-  val isInDialogWindow: Boolean,
-)
+  val dialogRootView: View?,
+) {
+
+  /** Whether the nav effect is in a dialog window. */
+  val isInDialogWindow: Boolean
+    get() = dialogRootView != null
+}
 
 /**
- * Whether the receiver is in a window other than [activity]'s own, e.g., a dialog's. False when
- * either window is unknown.
+ * The root View of the receiver's window if that window isn't [activity]'s own, e.g., if it's a
+ * dialog's. `null` if the window is [activity]'s own, or if either window is unknown.
  */
-internal fun View.isInDialogWindowOf(activity: Activity?): Boolean {
+internal fun View.findDialogRootView(activity: Activity?): View? {
   // peekDecorView() doesn't create the decor view as getDecorView() would.
-  val activityDecorView = activity?.window?.peekDecorView() ?: return false
-  return isAttachedToWindow && rootView !== activityDecorView
+  val activityDecorView = activity?.window?.peekDecorView() ?: return null
+  return rootView.takeIf { isAttachedToWindow && it !== activityDecorView }
 }
 
 /**

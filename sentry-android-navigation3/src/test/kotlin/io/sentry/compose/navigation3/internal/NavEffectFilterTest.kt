@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal
 
+import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.State.DESTROYED
 import androidx.lifecycle.Lifecycle.State.RESUMED
@@ -37,6 +38,9 @@ class NavEffectFilterTest {
   private val home = Entry("Home")
   private val detail = Entry("Detail")
   private val settings = Entry("Settings")
+
+  private val dialogRootView = mock<View>()
+  private val upperDialogRootView = mock<View>()
 
   // region observing one nav effect
 
@@ -375,7 +379,7 @@ class NavEffectFilterTest {
     val fixture = Fixture.create()
     val beneath = fixture.registerManual()
     beneath.onBackStackChanged(snapshot(home))
-    val inDialog = fixture.registerManual(isInDialogWindow = true)
+    val inDialog = fixture.registerManual(dialogRootView = dialogRootView)
     inDialog.onBackStackChanged(snapshot(detail))
     val screenWhileDialogIsShown = fixture.scope.screen
 
@@ -392,7 +396,7 @@ class NavEffectFilterTest {
     val fixture = Fixture.create()
     val beneath = fixture.registerManual()
     beneath.onBackStackChanged(snapshot(home))
-    val inDialog = fixture.registerAuto(isInDialogWindow = true)
+    val inDialog = fixture.registerAuto(dialogRootView = dialogRootView)
     inDialog.onBackStackChanged(snapshot(detail))
     val screenWhileDialogIsShown = fixture.scope.screen
 
@@ -405,10 +409,46 @@ class NavEffectFilterTest {
   }
 
   @Test
+  fun `manual nav effects in two Dialogs of one Activity each keep their own record`() {
+    val fixture = Fixture.create()
+    val inDialog = fixture.registerManual(dialogRootView = dialogRootView)
+    inDialog.onBackStackChanged(snapshot(home))
+    val inUpperDialog = fixture.registerManual(dialogRootView = upperDialogRootView)
+    inUpperDialog.onBackStackChanged(snapshot(detail))
+    val screenWhileUpperDialogIsShown = fixture.scope.screen
+
+    inUpperDialog.unregister()
+
+    assertThat(screenWhileUpperDialogIsShown).isEqualTo("/Detail")
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.first())
+    assertThat(fixture.scope.transaction?.isFinished).isFalse()
+  }
+
+  @Test
+  fun `an auto nav effect in a Dialog and the manual one in the Dialog beneath it each keep their own record`() {
+    val fixture = Fixture.create()
+    val manualInDialog = fixture.registerManual(dialogRootView = dialogRootView)
+    manualInDialog.onBackStackChanged(snapshot(home))
+    val autoInUpperDialog = fixture.registerAuto(dialogRootView = upperDialogRootView)
+    autoInUpperDialog.onBackStackChanged(snapshot(detail))
+    val screenWhileUpperDialogIsShown = fixture.scope.screen
+
+    autoInUpperDialog.unregister()
+
+    assertThat(screenWhileUpperDialogIsShown).isEqualTo("/Detail")
+    assertThat(fixture.recordedScreens()).containsExactly("/Home", "/Detail").inOrder()
+    assertThat(fixture.scope.screen).isEqualTo("/Home")
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.transactions.first())
+    assertThat(fixture.scope.transaction?.isFinished).isFalse()
+  }
+
+  @Test
   fun `an auto nav effect is ignored beside a manual one in the same Dialog`() {
     val fixture = Fixture.create()
-    val manual = fixture.registerManual(isInDialogWindow = true)
-    val auto = fixture.registerAuto(isInDialogWindow = true)
+    val manual = fixture.registerManual(dialogRootView = dialogRootView)
+    val auto = fixture.registerAuto(dialogRootView = dialogRootView)
 
     manual.onBackStackChanged(snapshot(home))
     auto.onBackStackChanged(snapshot(detail))
@@ -575,28 +615,28 @@ class NavEffectFilterTest {
 
     fun registerManual(
       lifecycle: Lifecycle = activityLifecycle,
-      isInDialogWindow: Boolean = false,
-    ) = Registered(NavEffectType.MANUAL, scopes, lifecycle, isInDialogWindow)
+      dialogRootView: View? = null,
+    ) = Registered(NavEffectType.MANUAL, scopes, lifecycle, dialogRootView)
 
     fun registerAuto(
       lifecycle: Lifecycle = activityLifecycle,
       scopes: IScopes = this.scopes,
-      isInDialogWindow: Boolean = false,
-    ) = Registered(NavEffectType.AUTO, scopes, lifecycle, isInDialogWindow)
+      dialogRootView: View? = null,
+    ) = Registered(NavEffectType.AUTO, scopes, lifecycle, dialogRootView)
 
     /** A nav effect registered with the [filter]. */
     inner class Registered(
       type: NavEffectType,
       scopes: IScopes,
       lifecycle: Lifecycle,
-      isInDialogWindow: Boolean,
+      dialogRootView: View?,
     ) {
       private val id = NavEffectId(type)
 
       init {
         filter.register(
           id,
-          NavEffectPlacement(owner("HomeActivity", lifecycle), isInDialogWindow),
+          NavEffectPlacement(owner("HomeActivity", lifecycle), dialogRootView),
           scopes,
         )
       }

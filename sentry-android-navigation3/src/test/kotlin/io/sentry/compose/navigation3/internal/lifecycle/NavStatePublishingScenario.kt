@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.app.Application.ActivityLifecycleCallbacks
 import android.os.Build
+import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.DESTROYED
@@ -352,8 +353,11 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     abstract val lifecycle: LifecycleRegistry
 
-    /** Whether this handle's content is in a dialog window above its Activity's own window. */
-    open val isInDialogWindow: Boolean = false
+    /**
+     * The root View of the dialog window that displays this handle's content, or `null` if the
+     * content is in its Activity's own window.
+     */
+    open val dialogRootView: View? = null
 
     /** The Activity that displays this handle's content. */
     abstract val activity: Activity
@@ -462,7 +466,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val number = (effectCountByType[type] ?: 0) + 1
       effectCountByType[type] = number
       val label = if (number == 1) type.logLabel else "${type.logLabel} $number"
-      val placement = NavEffectPlacement(navEffectOwner(), isInDialogWindow)
+      val placement = NavEffectPlacement(navEffectOwner(), dialogRootView)
       return ScenarioNavEffect(type, placement, destination, label)
     }
 
@@ -530,7 +534,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
         callbacks.toList().forEach { it.onActivityDestroyed(activity) }
         fragments
           // Stable, so that the Fragments of each kind stay in creation order.
-          .sortedByDescending { it.isInDialogWindow }
+          .sortedByDescending { it.dialogRootView != null }
           .filter { it.lifecycle.currentState.isAtLeast(CREATED) }
           .forEach { it.lifecycle.currentState = DESTROYED }
         if (isApi29OrAbove) {
@@ -546,7 +550,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     /** Like [fragment], but for a `DialogFragment`, whose content is in a dialog window. */
     fun dialogFragment(name: String): FragmentHandle =
-      FragmentHandle(name, this, isInDialogWindow = true).also { fragments += it }
+      FragmentHandle(name, this, dialogRootView = mock<View>()).also { fragments += it }
 
     /** A Navigation 2 destination named [name] in this Activity's content, INITIALIZED. */
     fun nav2Destination(name: String): Nav2DestinationHandle = Nav2DestinationHandle(name, this)
@@ -560,7 +564,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       val effect =
         ScenarioNavEffect(
           type,
-          NavEffectPlacement(owner, isInDialogWindow = true),
+          NavEffectPlacement(owner, dialogRootView = mock<View>()),
           destination,
           label = "${type.logLabel} in Dialog",
         )
@@ -608,7 +612,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   inner class FragmentHandle(
     name: String,
     host: ActivityHandle,
-    override val isInDialogWindow: Boolean = false,
+    override val dialogRootView: View? = null,
   ) : LifecycleHandle(name) {
 
     /**
