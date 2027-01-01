@@ -63,7 +63,7 @@ internal fun <T : Any> NavEffect(
         hostActivity = activity,
         isInDialogWindow = isInDialogWindow,
       )
-    filter.register(effectId, scopes, owner, isInDialogWindow)
+    filter.register(effectId, owner, scopes, isInDialogWindow)
     onDispose { filter.unregister(effectId) }
   }
 

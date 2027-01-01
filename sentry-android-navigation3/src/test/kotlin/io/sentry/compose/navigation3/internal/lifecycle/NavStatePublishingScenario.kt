@@ -649,7 +649,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      * does.
      */
     fun attach() {
-      filter.register(id, scopes, owner, isInDialogWindow)
+      filter.register(id, owner, scopes, isInDialogWindow)
       update(destination)
     }
 

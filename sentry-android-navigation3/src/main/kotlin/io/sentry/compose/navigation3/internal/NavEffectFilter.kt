@@ -9,7 +9,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * A filter that lets only one [NavEffect] per [NavEffectOwner] record its back stack.
+ * A filter that lets only one [NavEffect] per [NavEffectOwner] record its nav state.
  *
  * **The big picture: Managing access to the globally shared `IScope`**
  *
@@ -73,7 +73,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * **Usage**
  *
- * All nav effects that write to the same `IScope` must use the same instance.
+ * All nav effects that write to the same `IScope` must use the same filter instance.
  *
  * 1. When a nav effect enters the composition, call [register].
  *
@@ -96,35 +96,37 @@ internal class NavEffectFilter(
   /** The owner of each registered nav effect. */
   private val ownerKeys = mutableMapOf<NavEffectId, OwnerKey>()
 
-  /** Registers [effect] as the newest nav effect of [owner]. Must be called once per [effect]. */
+  /**
+   * Registers [effectId] as the newest nav effect of [owner]. Must be called once per [effectId].
+   */
   fun register(
-    effect: NavEffectId,
-    scopes: IScopes,
+    effectId: NavEffectId,
     owner: NavEffectOwner,
+    scopes: IScopes,
     /** Whether the nav effect is in a dialog window (see [NavStatePipeline.register]). */
     isInDialogWindow: Boolean,
   ) {
     val key = OwnerKey(scopes, owner.lifecycle, isInDialogWindow)
-    ownerKeys[effect] = key
-    owners.getOrPut(key) { startRecording(scopes, owner, isInDialogWindow) }.add(effect)
+    ownerKeys[effectId] = key
+    owners.getOrPut(key) { startRecording(scopes, owner, isInDialogWindow) }.add(effectId)
   }
 
   /**
-   * Reports a change to the back stack of [effect], or to the options that apply to it. No-ops if
+   * Reports a change to the back stack of [effectId], or to the options that apply to it. No-ops if
    * the nav effect isn't registered.
    *
    * Callers must not report the same state twice in a row, as doing so may duplicate Sentry data.
    */
-  fun onBackStackChanged(effect: NavEffectId, snapshot: BackStackSnapshot<*>) {
-    owners[ownerKeys[effect]]?.onBackStackChanged(effect, snapshot)
+  fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
+    owners[ownerKeys[effectId]]?.onBackStackChanged(effectId, snapshot)
   }
 
-  /** Removes [effect]. Repeated calls no-op. */
-  fun unregister(effect: NavEffectId) {
-    val key = ownerKeys.remove(effect) ?: return
+  /** Removes [effectId]. Repeated calls no-op. */
+  fun unregister(effectId: NavEffectId) {
+    val key = ownerKeys.remove(effectId) ?: return
     val ownerNavEffects = owners.getValue(key)
 
-    ownerNavEffects.remove(effect)
+    ownerNavEffects.remove(effectId)
     if (ownerNavEffects.isEmpty) {
       owners.remove(key)
     }

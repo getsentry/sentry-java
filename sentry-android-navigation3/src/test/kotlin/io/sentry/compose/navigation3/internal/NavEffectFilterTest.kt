@@ -593,7 +593,7 @@ class NavEffectFilterTest {
       private val id = NavEffectId(type)
 
       init {
-        filter.register(id, scopes, owner("HomeActivity", lifecycle), isInDialogWindow)
+        filter.register(id, owner("HomeActivity", lifecycle), scopes, isInDialogWindow)
       }
 
       fun onBackStackChanged(snapshot: BackStackSnapshot<*>) =
