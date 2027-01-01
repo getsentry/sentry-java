@@ -68,7 +68,7 @@ class NavEffectRegistryTest {
   }
 
   @Test
-  fun `records nothing from a nav effect once a newer one of the same kind records`() {
+  fun `records nothing from a nav effect once a newer one of the same type records`() {
     val fixture = Fixture.create()
     val older = fixture.registerManual()
     val newer = fixture.registerManual()
@@ -204,7 +204,7 @@ class NavEffectRegistryTest {
   // region handovers
 
   @Test
-  fun `a newer nav effect takes over from an older one of the same kind and records its screen`() {
+  fun `a newer nav effect takes over from an older one of the same type and records its screen`() {
     val fixture = Fixture.create()
     val older = fixture.registerManual()
     older.onBackStackChanged(snapshot(home))
@@ -482,7 +482,7 @@ class NavEffectRegistryTest {
   }
 
   @Test
-  fun `logs each handover with the kinds of both nav effects`() {
+  fun `logs each handover with the types of both nav effects`() {
     val fixture = Fixture.create()
     fixture.registerAuto()
 
@@ -575,22 +575,22 @@ class NavEffectRegistryTest {
     fun registerManual(
       lifecycle: Lifecycle = activityLifecycle,
       isInDialogWindow: Boolean = false,
-    ) = Registered(NavEffectKind.MANUAL, scopes, lifecycle, isInDialogWindow)
+    ) = Registered(NavEffectType.MANUAL, scopes, lifecycle, isInDialogWindow)
 
     fun registerAuto(
       lifecycle: Lifecycle = activityLifecycle,
       scopes: IScopes = this.scopes,
       isInDialogWindow: Boolean = false,
-    ) = Registered(NavEffectKind.AUTO, scopes, lifecycle, isInDialogWindow)
+    ) = Registered(NavEffectType.AUTO, scopes, lifecycle, isInDialogWindow)
 
     /** A nav effect registered with the [registry]. */
     inner class Registered(
-      kind: NavEffectKind,
+      type: NavEffectType,
       scopes: IScopes,
       lifecycle: Lifecycle,
       isInDialogWindow: Boolean,
     ) {
-      private val id = NavEffectId(kind)
+      private val id = NavEffectId(type)
 
       init {
         registry.register(id, scopes, owner("HomeActivity", lifecycle), isInDialogWindow)

@@ -10,7 +10,7 @@ Gradle Plugin adds. This package makes sure that only one of them records at a t
 
 ## Limitations of several nav effects
 
-The newest eligible nav effect of an Activity or Fragment records. If nav effects of one kind show different back stacks at the same time,
+The newest eligible nav effect of an Activity or Fragment records. If nav effects of one type show different back stacks at the same time,
 e.g., those of two `NavDisplay`s side by side, this has the following consequences:
 
 - If they enter the composition in one frame, each may record its first screen, although only the newest one records from then on.

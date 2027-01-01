@@ -18,8 +18,8 @@ import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.NavEffectKind
 import io.sentry.compose.navigation3.internal.NavEffectRegistry
+import io.sentry.compose.navigation3.internal.NavEffectType
 import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
 import org.jetbrains.annotations.ApiStatus
 
@@ -128,13 +128,13 @@ private fun <T : Any> AutoNavEffect(
   }
 
   NavEffect(
+    type = NavEffectType.AUTO,
     backStack = backStack,
     backStackEntryMapper = autoBackStackEntryMapper,
     options = autoNavOptions,
     scopes = scopes,
     registry = registry,
     lifecycleOwner = lifecycleOwner,
-    kind = NavEffectKind.AUTO,
   )
 }
 

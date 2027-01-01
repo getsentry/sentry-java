@@ -24,6 +24,7 @@ internal fun <T : Any> TestNavEffect(
   registry: NavEffectRegistry,
 ) {
   NavEffect(
+    type = NavEffectType.MANUAL,
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
@@ -32,6 +33,5 @@ internal fun <T : Any> TestNavEffect(
     // Not the LocalLifecycleOwner, because each Navigation 2 destination provides its own, which
     // pauses whenever navigation animates.
     lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner() ?: LocalLifecycleOwner.current,
-    kind = NavEffectKind.MANUAL,
   )
 }

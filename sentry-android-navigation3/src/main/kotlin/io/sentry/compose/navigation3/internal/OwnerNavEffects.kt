@@ -11,8 +11,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
  *
  * **Which nav effect is observed**
  *
- * The observed nav effect is the newest [manual][NavEffectKind.MANUAL] one or, if the owner has no
- * manual ones, the newest [auto][NavEffectKind.AUTO] one. The choice is made again whenever a nav
+ * The observed nav effect is the newest [manual][NavEffectType.MANUAL] one or, if the owner has no
+ * manual ones, the newest [auto][NavEffectType.AUTO] one. The choice is made again whenever a nav
  * effect is added or removed, so an ignored nav effect may be observed later.
  *
  * Most owners have a single nav effect. Those that have several usually do so for one of these
@@ -59,7 +59,7 @@ internal class OwnerNavEffects(
 
   private val observed: NavEffectId?
     get() =
-      latestSnapshots.keys.lastOrNull { it.kind == NavEffectKind.MANUAL }
+      latestSnapshots.keys.lastOrNull { it.type == NavEffectType.MANUAL }
         ?: latestSnapshots.keys.lastOrNull()
 
   /** Whether every nav effect that was added has been removed. */
@@ -74,7 +74,7 @@ internal class OwnerNavEffects(
     when {
       previouslyObserved == null -> Unit
       observed == effect -> logSwitch(from = previouslyObserved, to = effect)
-      else -> decisionLog.log { "${owner.name}: ignoring ${effect.kind.logLabel} nav effect" }
+      else -> decisionLog.log { "${owner.name}: ignoring ${effect.type.logLabel} nav effect" }
     }
   }
 
@@ -117,17 +117,17 @@ internal class OwnerNavEffects(
 
   private fun logSwitch(from: NavEffectId, to: NavEffectId) {
     decisionLog.log {
-      "${owner.name}: switching from ${from.kind.logLabel} nav effect to " +
-        "${to.kind.logLabel} nav effect"
+      "${owner.name}: switching from ${from.type.logLabel} nav effect to " +
+        "${to.type.logLabel} nav effect"
     }
   }
 }
 
 /** Identifies one nav effect for as long as it's in the composition. */
-internal class NavEffectId(val kind: NavEffectKind)
+internal class NavEffectId(val type: NavEffectType)
 
 /** Whether a nav effect was added by the host app or by the Sentry Android Gradle Plugin. */
-internal enum class NavEffectKind(val logLabel: String) {
+internal enum class NavEffectType(val logLabel: String) {
 
   /** A nav effect automatically added by the Sentry Android Gradle Plugin. */
   AUTO("auto"),

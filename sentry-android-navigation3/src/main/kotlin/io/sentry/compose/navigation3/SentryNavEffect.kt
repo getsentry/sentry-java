@@ -7,7 +7,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.sentry.ScopesAdapter
 import io.sentry.SentryOptions
 import io.sentry.compose.navigation3.internal.NavEffect
-import io.sentry.compose.navigation3.internal.NavEffectKind
+import io.sentry.compose.navigation3.internal.NavEffectType
 import io.sentry.compose.navigation3.internal.defaultNavEffectRegistry
 import org.jetbrains.annotations.ApiStatus
 
@@ -89,6 +89,7 @@ public fun <T : Any> SentryNavEffect(
   val scopes = ScopesAdapter.getInstance()
 
   NavEffect(
+    type = NavEffectType.MANUAL,
     backStack = backStack,
     backStackEntryMapper = backStackEntryMapper,
     options = options,
@@ -99,6 +100,5 @@ public fun <T : Any> SentryNavEffect(
     // pauses whenever its NavHost animates a transition, although the user is still in the same
     // Activity or Fragment.
     lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner() ?: LocalLifecycleOwner.current,
-    kind = NavEffectKind.MANUAL,
   )
 }

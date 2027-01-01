@@ -1,7 +1,7 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
-import io.sentry.compose.navigation3.internal.NavEffectKind.AUTO
-import io.sentry.compose.navigation3.internal.NavEffectKind.MANUAL
+import io.sentry.compose.navigation3.internal.NavEffectType.AUTO
+import io.sentry.compose.navigation3.internal.NavEffectType.MANUAL
 import kotlin.reflect.KClass
 
 // Scenarios in which an Activity or Fragment has several nav effects, or has one that the Sentry

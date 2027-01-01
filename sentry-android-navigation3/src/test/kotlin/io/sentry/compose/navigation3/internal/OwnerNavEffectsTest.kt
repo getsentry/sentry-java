@@ -26,10 +26,10 @@ import org.mockito.kotlin.verifyNoMoreInteractions
  */
 class OwnerNavEffectsTest {
 
-  private val auto = NavEffectId(NavEffectKind.AUTO)
-  private val newerAuto = NavEffectId(NavEffectKind.AUTO)
-  private val manual = NavEffectId(NavEffectKind.MANUAL)
-  private val newerManual = NavEffectId(NavEffectKind.MANUAL)
+  private val auto = NavEffectId(NavEffectType.AUTO)
+  private val newerAuto = NavEffectId(NavEffectType.AUTO)
+  private val manual = NavEffectId(NavEffectType.MANUAL)
+  private val newerManual = NavEffectId(NavEffectType.MANUAL)
 
   private val home = snapshot("Home")
   private val detail = snapshot("Detail")
@@ -277,7 +277,7 @@ class OwnerNavEffectsTest {
   }
 
   @Test
-  fun `logs the switch to a newer nav effect of the same kind`() {
+  fun `logs the switch to a newer nav effect of the same type`() {
     val fixture = Fixture.create(manual)
 
     fixture.ownerNavEffects.add(newerManual)

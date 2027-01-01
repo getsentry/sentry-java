@@ -20,12 +20,12 @@ import io.sentry.compose.navigation3.internal.lifecycle.isInDialogWindowOf
 /**
  * A composable effect that generates Sentry data from a Nav3 back stack.
  *
- * Shared by `SentryNavEffect` and `AutoNavEffect` (see [kind]).
+ * Shared by `SentryNavEffect` and `AutoNavEffect` (see [type]).
  */
-// TODO ADAM: Reorder params.
 @Suppress("LongParameterList")
 @Composable
 internal fun <T : Any> NavEffect(
+  type: NavEffectType,
   backStack: List<T>,
   backStackEntryMapper: BackStackEntryMapper<T>,
   options: SentryNavOptions,
@@ -33,7 +33,6 @@ internal fun <T : Any> NavEffect(
   registry: NavEffectRegistry,
   /** The `LifecycleOwner` of the nav effect's [owner][NavEffectOwner]. */
   lifecycleOwner: LifecycleOwner,
-  kind: NavEffectKind,
 ) {
   val currentBackStackEntryMapper = rememberUpdatedState(backStackEntryMapper)
   val entryMapper = remember {
@@ -42,7 +41,7 @@ internal fun <T : Any> NavEffect(
   val context = LocalContext.current
   val view = LocalView.current
 
-  val effect = remember(scopes, lifecycleOwner.lifecycle, registry) { NavEffectId(kind) }
+  val effect = remember(scopes, lifecycleOwner.lifecycle, registry) { NavEffectId(type) }
 
   // Intentionally don't key on context or view. They're only used to find the Activity and window
   // that display the nav effect, which can't change without the lifecycle changing too, and that
