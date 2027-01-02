@@ -13,6 +13,7 @@
 ### Features
 
 - OkHttp: Add `sentry.kind` `client` to OkHttp HTTP client spans ([#7014](https://github.com/getsentry/sentry-java/pull/7014))
+- Ktor Client: Add `sentry.kind` `client` to Ktor HTTP client spans ([#7026](https://github.com/getsentry/sentry-java/pull/7026))
 
 ### Fixes
 

@@ -20,6 +20,8 @@ import io.sentry.SentryDate
 import io.sentry.SentryIntegrationPackageStorage
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
+import io.sentry.SpanDataConvention
 import io.sentry.SpanStatus
 import io.sentry.clientreport.DiscardReason
 import io.sentry.kotlin.SentryContext
@@ -126,6 +128,7 @@ public val SentryKtorClientPlugin: ClientPlugin<SentryKtorClientPluginConfig> =
       urlDetails.applyToSpan(span)
       if (span != null) {
         span.spanContext.origin = TRACE_ORIGIN
+        span.setData(SpanDataConvention.SENTRY_KIND_KEY, SentrySpanKind.CLIENT)
         request.attributes.put(requestSpanKey, span)
       }
 
