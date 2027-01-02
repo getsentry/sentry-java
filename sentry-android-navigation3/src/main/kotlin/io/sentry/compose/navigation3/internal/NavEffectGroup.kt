@@ -1,6 +1,7 @@
 package io.sentry.compose.navigation3.internal
 
 import androidx.lifecycle.Lifecycle
+import io.sentry.compose.navigation3.internal.backstack.BackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
@@ -44,7 +45,7 @@ internal class NavEffectGroup(
    * Records the back stack of the observed nav effect. All nav effects in the group share it,
    * because it remembers the entry that was recorded last.
    */
-  private val observer: CoordinatedBackStackObserver,
+  private val observer: BackStackObserver,
   /**
    * Logs the choices between the group's nav effects.
    *

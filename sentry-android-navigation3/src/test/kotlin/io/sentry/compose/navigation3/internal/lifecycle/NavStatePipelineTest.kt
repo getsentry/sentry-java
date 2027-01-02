@@ -26,6 +26,7 @@ import io.sentry.TransactionOptions
 import io.sentry.protocol.Contexts
 import kotlin.random.Random
 import kotlin.reflect.KClass
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
@@ -60,7 +61,7 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val registration = fixture.register("home", fixture.activity(CREATED))
 
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
@@ -91,7 +92,7 @@ class NavStatePipelineTest {
     val preloaded = fixture.registerReady("preloaded", pager, fixture.owner(STARTED))
     pager.pause()
 
-    preloaded.onBackStackUpdate()
+    preloaded.updateBackStack {}
 
     assertThat(page.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish page")
@@ -119,7 +120,7 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val registration = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
 
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
     registration.dispose()
 
     assertThat(registration.isPublished).isFalse()
@@ -131,52 +132,43 @@ class NavStatePipelineTest {
   // region reading and writing nav state
 
   @Test
-  fun `configureScope() - publishes nav state written while the nav effect is published`() {
+  fun `updateBackStack() - publishes nav state written while the nav effect is published`() {
     val fixture = Fixture.create()
     val registration = fixture.registerReady("home", fixture.activity(RESUMED))
 
-    registration.configureScope { it.screen = "Home" }
+    registration.updateBackStack { it.screen = "Home" }
 
     assertThat(fixture.scope.screen).isEqualTo("Home")
   }
 
   @Test
-  fun `configureScope() - stages nav state written before the nav effect is published`() {
+  fun `updateBackStack() - publishes the nav effect on its first update before running the callback`() {
     val fixture = Fixture.create()
     val registration = fixture.register("home", fixture.activity(RESUMED))
-    fixture.scope.screen = "Host"
+    var wasPublishedBeforeWriting = false
+    var scopeScreenAfterWriting: String? = null
 
-    registration.configureScope { it.screen = "Home" }
-    assertThat(fixture.scope.screen).isEqualTo("Host")
+    registration.updateBackStack {
+      wasPublishedBeforeWriting = registration.isPublished
+      it.screen = "Home"
+      scopeScreenAfterWriting = fixture.scope.screen
+    }
 
-    registration.onBackStackUpdate()
-    assertThat(fixture.scope.screen).isEqualTo("Home")
+    assertThat(wasPublishedBeforeWriting).isTrue()
+    assertThat(scopeScreenAfterWriting).isEqualTo("Home")
   }
 
   @Test
-  fun `configureScope() - reads the staged nav state while the nav effect isn't published`() {
-    val fixture = Fixture.create()
-    val registration = fixture.register("home", fixture.activity(RESUMED))
-    fixture.scope.screen = "Host"
-    registration.configureScope { it.screen = "Home" }
-
-    var screen: String? = null
-    registration.configureScope { screen = it.screen }
-
-    assertThat(screen).isEqualTo("Home")
-  }
-
-  @Test
-  fun `configureScope() - keeps one nav effect's staged nav state apart from the published nav effect's`() {
+  fun `updateBackStack() - stages nav state written while another nav effect is published`() {
     val fixture = Fixture.create()
     val pager = fixture.activity(RESUMED)
     val pageOwner = fixture.owner(RESUMED)
     val page = fixture.registerReady("page", pager, pageOwner)
     val preloadedOwner = fixture.owner(STARTED)
-    val preloaded = fixture.registerReady("preloaded", pager, preloadedOwner)
-    page.configureScope { it.screen = "Page" }
+    val preloaded = fixture.register("preloaded", pager, preloadedOwner)
+    page.updateBackStack { it.screen = "Page" }
 
-    preloaded.configureScope { it.screen = "Preloaded" }
+    preloaded.updateBackStack { it.screen = "Preloaded" }
     assertThat(fixture.scope.screen).isEqualTo("Page")
 
     pageOwner.lifecycle.currentState = STARTED
@@ -185,7 +177,22 @@ class NavStatePipelineTest {
   }
 
   @Test
-  fun `configureScope() - runs its callback after dispose() but never publishes what it wrote`() {
+  fun `updateBackStack() - reads the staged nav state while the nav effect isn't published`() {
+    val fixture = Fixture.create()
+    val pager = fixture.activity(RESUMED)
+    val page = fixture.registerReady("page", pager, fixture.owner(RESUMED))
+    val preloaded = fixture.register("preloaded", pager, fixture.owner(STARTED))
+    page.updateBackStack { it.screen = "Page" }
+    preloaded.updateBackStack { it.screen = "Preloaded" }
+
+    var screen: String? = null
+    preloaded.updateBackStack { screen = it.screen }
+
+    assertThat(screen).isEqualTo("Preloaded")
+  }
+
+  @Test
+  fun `updateBackStack() - runs its callback after dispose() but never publishes what it wrote`() {
     val fixture = Fixture.create()
     val registration = fixture.registerReady("home", fixture.activity(RESUMED))
     registration.dispose()
@@ -193,7 +200,7 @@ class NavStatePipelineTest {
 
     val screen = registration.writeThenReadScreen("Late")
     registration.startNavTransaction("/Late")
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -201,7 +208,7 @@ class NavStatePipelineTest {
   }
 
   @Test
-  fun `configureScope() - runs its callback after the owner is destroyed but never publishes what it wrote`() {
+  fun `updateBackStack() - runs its callback after the owner is destroyed but never publishes what it wrote`() {
     val fixture = Fixture.create()
     val list = fixture.owner(RESUMED)
     val registration = fixture.registerReady("list", fixture.activity(RESUMED), list)
@@ -210,7 +217,7 @@ class NavStatePipelineTest {
 
     val screen = registration.writeThenReadScreen("Late")
     registration.startNavTransaction("/Late")
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -218,14 +225,14 @@ class NavStatePipelineTest {
   }
 
   @Test
-  fun `configureScope() - runs its callback for an already destroyed owner but never publishes what it wrote`() {
+  fun `updateBackStack() - runs its callback for an already destroyed owner but never publishes what it wrote`() {
     val fixture = Fixture.create()
     val registration = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
     fixture.scope.screen = "Host"
 
     val screen = registration.writeThenReadScreen("Late")
     registration.startNavTransaction("/Late")
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -233,14 +240,27 @@ class NavStatePipelineTest {
   }
 
   @Test
-  fun `configureScope() - doesn't run its callback without a scope`() {
+  fun `updateBackStack() - doesn't run its callback without a scope`() {
     val fixture = Fixture.create()
     val registration = fixture.registerReady("home", fixture.activity(RESUMED))
     var hasRun = false
 
-    fixture.withoutScope { registration.configureScope { hasRun = true } }
+    fixture.withoutScope { registration.updateBackStack { hasRun = true } }
 
     assertThat(hasRun).isFalse()
+  }
+
+  @Test
+  fun `updateBackStack() - reports the back stack update without a scope`() {
+    val fixture = Fixture.create()
+    val home = fixture.activity(RESUMED)
+    val registration = fixture.register("home", home)
+
+    fixture.withoutScope { registration.updateBackStack {} }
+
+    // A nav effect can be published only once it has had a back stack update. This event isn't one.
+    home.pause()
+    assertThat(registration.isPublished).isTrue()
   }
 
   // endregion
@@ -289,7 +309,7 @@ class NavStatePipelineTest {
     val registration =
       fixture.register("list", fixture.activityWithoutLifecycle(), fixture.owner(STARTED))
 
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(registration.isPublished).isTrue()
   }
@@ -299,7 +319,7 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val home = fixture.activityWithoutLifecycle()
     val list = fixture.owner(RESUMED)
-    fixture.register("list", home, list).onBackStackUpdate()
+    fixture.register("list", home, list).updateBackStack {}
 
     fixture.callbacks.single().onActivityPaused(home)
     list.lifecycle.currentState = STARTED
@@ -331,7 +351,7 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val owner = fixture.owner(CREATED)
     val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     owner.lifecycle.currentState = RESUMED
     owner.lifecycle.currentState = CREATED
@@ -350,7 +370,7 @@ class NavStatePipelineTest {
     fixture.activity(RESUMED)
     val owner = fixture.owner(RESUMED)
     val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     owner.lifecycle.currentState = STARTED
 
@@ -367,7 +387,7 @@ class NavStatePipelineTest {
     fixture.activity(RESUMED)
     val owner = fixture.owner(RESUMED)
     val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
     owner.lifecycle.currentState = STARTED
 
     owner.lifecycle.currentState = RESUMED
@@ -383,7 +403,7 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val first = fixture.owner(RESUMED)
     val firstEffect = fixture.registerInUnknownActivity("first", first)
-    firstEffect.onBackStackUpdate()
+    firstEffect.updateBackStack {}
     first.lifecycle.currentState = STARTED
 
     // The registration is the first report of the second nav effect's Activity, which becomes the
@@ -403,7 +423,7 @@ class NavStatePipelineTest {
     // If the stand-in of the unregistered nav effect's Activity still counted as a resumed
     // Activity, the created Activity wouldn't be selected, and its nav effect wouldn't be
     // published.
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
 
     assertThat(registration.isPublished).isTrue()
   }
@@ -417,11 +437,11 @@ class NavStatePipelineTest {
     val fixture = Fixture.create()
     val registration = fixture.register("home", fixture.activity(RESUMED))
 
-    fixture.withoutScope { registration.onBackStackUpdate() }
+    fixture.withoutScope { registration.updateBackStack {} }
     assertThat(registration.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
 
-    registration.onBackStackUpdate()
+    registration.updateBackStack {}
     assertThat(registration.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
@@ -476,7 +496,7 @@ class NavStatePipelineTest {
   fun `dispose() - clears the nav effect's published screen and finishes its nav transaction`() {
     val fixture = Fixture.create()
     val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.configureScope { it.screen = "Home" }
+    registration.updateBackStack { it.screen = "Home" }
     registration.startNavTransaction("/Home")
     val navTransaction = fixture.startedTransaction("/Home")
 
@@ -488,13 +508,36 @@ class NavStatePipelineTest {
   }
 
   @Test
+  fun `dispose() - finishes the nav transaction before the next nav effect's nav data replaces its own`() {
+    val fixture = Fixture.create()
+    val covered = fixture.registerInUnknownActivity("covered", fixture.owner(RESUMED))
+    covered.updateBackStack { it.screen = "Covered" }
+    val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
+    covering.updateBackStack { it.screen = "Covering" }
+    covering.startNavTransaction("/Covering")
+    val navTransaction = fixture.startedTransaction("/Covering")
+    val screensWhenFinished = mutableListOf<String?>()
+    doAnswer {
+        screensWhenFinished += fixture.scope.screen
+        null
+      }
+      .whenever(navTransaction)
+      .finish(any())
+
+    covering.dispose()
+
+    assertThat(screensWhenFinished).containsExactly("Covering")
+    assertThat(fixture.scope.screen).isEqualTo("Covered")
+  }
+
+  @Test
   fun `dispose() - finishes an unpublished nav effect's nav transaction and keeps the published one's bound`() {
     val fixture = Fixture.create()
     val covered = fixture.registerInUnknownActivity("covered", fixture.owner(RESUMED))
-    covered.onBackStackUpdate()
+    covered.updateBackStack {}
     covered.startNavTransaction("/Covered")
     val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
-    covering.onBackStackUpdate()
+    covering.updateBackStack {}
     covering.startNavTransaction("/Covering")
     check(!covered.isPublished)
 
@@ -508,9 +551,9 @@ class NavStatePipelineTest {
   fun `dispose() - discards a nav transaction requested while the nav effect wasn't published`() {
     val fixture = Fixture.create()
     val covered = fixture.registerInUnknownActivity("covered", fixture.owner(RESUMED))
-    covered.onBackStackUpdate()
+    covered.updateBackStack {}
     val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
-    covering.onBackStackUpdate()
+    covering.updateBackStack {}
     covered.startNavTransaction("/Result")
 
     covered.dispose()
@@ -537,10 +580,10 @@ class NavStatePipelineTest {
   fun `dispose() - finishes the nav transaction even if publishing the next nav effect throws`() {
     val fixture = Fixture.create()
     val covered = fixture.registerInUnknownActivity("covered", fixture.owner(RESUMED))
-    covered.onBackStackUpdate()
+    covered.updateBackStack {}
     val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
-    covering.onBackStackUpdate()
-    covered.configureScope { it.screen = "Covered" }
+    covering.updateBackStack {}
+    covered.updateBackStack { it.screen = "Covered" }
     covering.startNavTransaction("/Covering")
     val failure = IllegalStateException("observer failure")
     fixture.scope.options.addScopeObserver(
@@ -555,6 +598,28 @@ class NavStatePipelineTest {
 
     assertThat(fixture.scopeFailures).containsExactly(failure)
     verify(fixture.startedTransaction("/Covering")).finish(SpanStatus.OK)
+  }
+
+  @Test
+  fun `dispose() - unregisters the nav effect even if finishing its nav transaction throws out of configureScope()`() {
+    val fixture = Fixture.create()
+    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
+    registration.startNavTransaction("/Home")
+    val navTransaction = fixture.startedTransaction("/Home")
+    val failure = IllegalStateException("An event processor failed")
+    whenever(navTransaction.finish(any())).thenThrow(failure)
+
+    val thrown =
+      assertFailsWith<IllegalStateException> {
+        fixture.withThrowingLogger { registration.dispose() }
+      }
+
+    assertThat(fixture.scopeFailures).containsExactly(failure)
+    assertThat(thrown).isSameInstanceAs(fixture.loggerFailure)
+    assertThat(registration.isPublished).isFalse()
+    assertThat(fixture.calls)
+      .containsExactly("publish home", "unpublish home", "unregister home")
+      .inOrder()
   }
 
   @Test
@@ -624,7 +689,7 @@ class NavStatePipelineTest {
   /** Writes [value] as the nav effect's screen, and returns the screen read back afterwards. */
   private fun NavEffectRegistration.writeThenReadScreen(value: String): String? {
     var screen: String? = null
-    configureScope {
+    updateBackStack {
       it.screen = value
       screen = it.screen
     }
@@ -632,7 +697,7 @@ class NavStatePipelineTest {
   }
 
   private fun NavEffectRegistration.startNavTransaction(name: String) {
-    configureScope {
+    updateBackStack {
       it.startNavTransaction(NavTransactionRequest(name, newOptions = ::TransactionOptions))
     }
   }
@@ -784,7 +849,7 @@ class NavStatePipelineTest {
           } + unknownActivityOwners.flatMap { ownerMoves(it, RESUMED) },
           registrations(),
           registered.map { effect ->
-            "update the back stack of ${effect.name}" to { effect.onBackStackUpdate() }
+            "update the back stack of ${effect.name}" to { effect.updateBackStack() }
           },
           registered.map { effect -> "dispose ${effect.name}" to { effect.dispose() } },
           // NavScopes can still call a registration that's no longer registered.
@@ -792,7 +857,7 @@ class NavStatePipelineTest {
             listOf(
               "update the back stack of ${effect.name}, which isn't registered" to
                 {
-                  effect.onBackStackUpdate()
+                  effect.updateBackStack()
                 },
               "dispose ${effect.name}, which isn't registered" to { effect.dispose() },
             )
@@ -963,8 +1028,8 @@ class NavStatePipelineTest {
       val isRegistered: Boolean
         get() = !isDisposed && lifecycle.currentState != DESTROYED
 
-      fun onBackStackUpdate() {
-        registration.onBackStackUpdate()
+      fun updateBackStack() {
+        registration.updateBackStack {}
       }
 
       fun dispose() {
@@ -998,7 +1063,12 @@ class NavStatePipelineTest {
 
     val startedTransactions = mutableListOf<ITransaction>()
 
+    /** The exception that `configureScope` throws during [withThrowingLogger]. */
+    val loggerFailure = IllegalStateException("The host app's logger failed")
+
     private var providesScope = true
+
+    private var loggerThrows = false
 
     /**
      * The exceptions that `configureScope` callbacks threw, in order. `Scopes` logs these
@@ -1023,6 +1093,9 @@ class NavStatePipelineTest {
                 (it.arguments[0] as ScopeCallback).run(scope)
               } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
                 scopeFailures += t
+                if (loggerThrows) {
+                  throw loggerFailure
+                }
               }
             }
             null
@@ -1175,7 +1248,7 @@ class NavStatePipelineTest {
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
     ): TestRegistration =
       register(name, NavEffectOwner(owner, activity.activity).toPlacement(), onUnpublish).also {
-        it.onBackStackUpdate()
+        it.updateBackStack {}
       }
 
     /**
@@ -1192,6 +1265,19 @@ class NavStatePipelineTest {
         block()
       } finally {
         providesScope = true
+      }
+    }
+
+    /**
+     * Runs [block] while `configureScope` throws [loggerFailure] if its callback throws, as
+     * `Scopes` does if the host app's logger throws while logging the callback's exception.
+     */
+    fun withThrowingLogger(block: () -> Unit) {
+      loggerThrows = true
+      try {
+        block()
+      } finally {
+        loggerThrows = false
       }
     }
 

@@ -23,10 +23,9 @@ class NavScopesIntegrationTest {
     val fixture = Fixture.create()
     val incumbentOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
     val incumbent = fixture.navScopes(incumbentOwner)
-    incumbent.onBackStackUpdate()
+    incumbent.updateBackStack {}
     val incomingOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
     val incoming = fixture.navScopes(incomingOwner)
-    incoming.onBackStackUpdate()
     val contextBeforeResume = fixture.scope.propagationContext
     val contextsAtSampling = mutableListOf<PropagationContext>()
     fixture.options.setTracesSampler {
@@ -34,7 +33,7 @@ class NavScopesIntegrationTest {
       1.0
     }
 
-    incoming.configureScope {
+    incoming.updateBackStack {
       it.startNavTransaction(
         NavTransactionRequest(
           name = "/Checkout",

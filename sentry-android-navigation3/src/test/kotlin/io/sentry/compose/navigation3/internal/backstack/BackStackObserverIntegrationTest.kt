@@ -1,4 +1,4 @@
-package io.sentry.compose.navigation3.internal
+package io.sentry.compose.navigation3.internal.backstack
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -18,11 +18,9 @@ import io.sentry.TransactionOptions
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
-import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
-import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
-import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration
+import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.toPlacement
 import io.sentry.protocol.TransactionNameSource
@@ -32,32 +30,11 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class CoordinatedBackStackObserverTest {
-
-  @Test
-  fun `onBackStackChanged() - reports the back stack update to the nav state pipeline before applying it`() {
-    val realPipeline = NavStatePipeline()
-    val pipeline = mock<NavStatePipeline>()
-    val fixture = Fixture(pipeline)
-    val breadcrumbCountsWhenReported = mutableListOf<Int>()
-    whenever(pipeline.register(any(), any())).thenAnswer {
-      val registration = realPipeline.register(it.getArgument(0), it.getArgument(1))
-      object : NavEffectRegistration by registration {
-        override fun onBackStackUpdate() {
-          breadcrumbCountsWhenReported += fixture.breadcrumbs.size
-          registration.onBackStackUpdate()
-        }
-      }
-    }
-    val observer = fixture.getSut()
-
-    observer.onBackStackChanged(listOf("Home"))
-
-    // Applying a back stack update records its breadcrumb, whether or not the nav effect is
-    // published.
-    assertThat(breadcrumbCountsWhenReported).containsExactly(0)
-    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/Home")
-  }
+/**
+ * Covers the nav state that reaches the shared scope when several [BackStackObserver]s record
+ * through real [NavScopes] and one [NavStatePipeline], e.g., while the user swipes between pages.
+ */
+class BackStackObserverIntegrationTest {
 
   @Test
   fun `a resumed nav effect doesn't rebind a nav transaction it retired by navigating while unpublished`() {
@@ -465,7 +442,7 @@ class CoordinatedBackStackObserverTest {
 
   /** A back stack whose snapshots all have the same mapper and options. */
   private class ObservedBackStack(
-    private val observer: CoordinatedBackStackObserver,
+    private val observer: BackStackObserver,
     private val entryMapper: ForwardingBackStackEntryMapper<String>,
     private val options: SentryNavOptions,
   ) {
@@ -476,7 +453,9 @@ class CoordinatedBackStackObserverTest {
     fun dispose() = observer.dispose()
   }
 
-  private class Fixture(val pipeline: NavStatePipeline = NavStatePipeline()) {
+  private class Fixture {
+    private val pipeline = NavStatePipeline()
+
     val scope =
       Scope(
         SentryOptions.empty().apply {
@@ -525,7 +504,7 @@ class CoordinatedBackStackObserverTest {
       val owner =
         NavEffectOwner(lifecycleOwners.single { it.lifecycle === lifecycle }, hostActivity = null)
       return ObservedBackStack(
-        observer = CoordinatedBackStackObserver(scopes, pipeline, owner.toPlacement()),
+        observer = BackStackObserver(NavScopes(scopes, pipeline, owner.toPlacement())),
         entryMapper =
           ForwardingBackStackEntryMapper {
             BackStackEntryMapper { SentryBackStackEntry(it, arguments(it)) }

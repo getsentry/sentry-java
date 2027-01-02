@@ -1,10 +1,12 @@
 package io.sentry.compose.navigation3.internal
 
 import io.sentry.IScopes
+import io.sentry.compose.navigation3.internal.backstack.BackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.DefaultNavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
+import io.sentry.compose.navigation3.internal.lifecycle.NavScopes
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
@@ -133,7 +135,7 @@ internal class NavEffectFilter(
   private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): NavEffectGroup =
     NavEffectGroup(
       owner = placement.owner,
-      observer = CoordinatedBackStackObserver(scopes, pipeline, placement),
+      observer = BackStackObserver(NavScopes(scopes, pipeline, placement)),
       decisionLog = decisionLog,
     )
 

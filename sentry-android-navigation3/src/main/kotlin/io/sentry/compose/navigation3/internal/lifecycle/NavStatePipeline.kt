@@ -34,7 +34,7 @@ import io.sentry.IScopes
  *   (every Activity)        lifecycle            (via NavScopes)
  *           │                   │                       │
  *           ▼                   │ ON_RESUME,            │ register(),
- * ┌────────────────────┐        │ ON_PAUSE,             │ onBackStackUpdate(),
+ * ┌────────────────────┐        │ ON_PAUSE,             │ updateBackStack(),
  * │ NavActivityWatcher │        │ ON_DESTROY,           │ dispose()
  * │                    │        │ etc.                  │
  * │  hides API level   │        │                       │
@@ -96,15 +96,16 @@ import io.sentry.IScopes
  * 1. When a placement gets its first nav effect, call [register] with the placement. Keep the
  *    returned [NavEffectRegistration].
  *
- * 2. Before each back stack update of the nav effect that the registration represents, call
- *    [NavEffectRegistration.onBackStackUpdate]. Then write the update's nav state.
+ * 2. For each back stack update of the nav effect that the registration represents, call
+ *    [NavEffectRegistration.updateBackStack], and write the update's nav state in its callback.
  *
  * 3. When the placement no longer has any nav effects, call [NavEffectRegistration.dispose].
  *
  * *Writing nav state:*
  *
  * Callers must not write a nav effect's state directly to the shared `IScope`. Instead, they must
- * write it via [NavEffectRegistration.configureScope], whether or not the nav effect is selected.
+ * write it in the callback of [NavEffectRegistration.updateBackStack], whether or not the nav
+ * effect is selected.
  *
  * *One nav effect per placement:*
  *
@@ -147,7 +148,7 @@ internal class NavStatePipeline(
    * While the nav effect is registered, the nav state written via the registration will be
    * published to the shared [IScope] from [scopes] while the nav effect is selected, and
    * unpublished if another effect is selected. The nav effect can be selected only after the first
-   * call to [NavEffectRegistration.onBackStackUpdate].
+   * call to [NavEffectRegistration.updateBackStack].
    *
    * When the nav effect is unregistered, the pipeline unpublishes its nav state and finishes its
    * nav transaction, if the SDK provides a scope.
@@ -180,22 +181,17 @@ internal class NavStatePipeline(
 internal interface NavEffectRegistration {
 
   /**
-   * Reports a back stack update of the nav effect. Must be called before each back stack update.
-   * No-ops once the registration is over.
-   */
-  fun onBackStackUpdate()
-
-  /**
-   * Runs [callback] with an [INavScope] through which the nav effect's nav state can be read and
-   * written.
+   * Reports a back stack update of the nav effect, and then runs [write], which must write the
+   * update's nav state to the [INavScope] passed to it.
    *
    * Nav state written while the nav effect isn't published is staged, and is published if the nav
    * effect is published later. Once the registration is over, nav state can still be written but
    * will never be published.
    *
-   * No-ops if the SDK doesn't provide a scope (e.g., the SDK is disabled).
+   * If the SDK doesn't provide a scope (e.g., the SDK is disabled), the update is still reported,
+   * but [write] isn't run.
    */
-  fun configureScope(callback: (INavScope) -> Unit)
+  fun updateBackStack(write: (INavScope) -> Unit)
 
   /**
    * Unregisters the nav effect. If the SDK provides a scope, the nav effect's nav state is
@@ -212,16 +208,22 @@ private class StagingNavEffectRegistration(
   private val eventRegistration: NavEventSource.Registration?,
 ) : NavEffectRegistration {
 
-  override fun onBackStackUpdate() {
+  override fun updateBackStack(write: (INavScope) -> Unit) {
+    // Report the update first. A nav effect's first update may publish it, and writes made after
+    // that go directly to the scope.
     eventRegistration?.onBackStackUpdate()
-  }
-
-  override fun configureScope(callback: (INavScope) -> Unit) {
-    scopes.configureScope { scope -> callback(StagingNavScope(scope, navState)) }
+    scopes.configureScope { scope -> write(StagingNavScope(scope, navState)) }
   }
 
   override fun dispose() {
-    eventRegistration?.dispose()
+    // A transaction inherits contexts from the scope when it finishes. Finish it before
+    // unregistering the nav effect, which may publish another nav effect's nav data to the scope.
+    try {
+      scopes.configureScope { scope -> navState.finishNavTransaction(scope) }
+    } finally {
+      // Called even if finishing throws, or the pipeline would leak the nav effect.
+      eventRegistration?.dispose()
+    }
   }
 }
 

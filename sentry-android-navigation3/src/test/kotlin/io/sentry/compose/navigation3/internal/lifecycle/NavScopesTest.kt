@@ -23,18 +23,16 @@ import org.mockito.kotlin.whenever
 
 /**
  * Covers what [NavScopes] does with its nav effect's registration. [NavStatePipelineTest] covers
- * the registration itself, e.g., when the nav state written via `configureScope()` is published.
+ * the registration itself, e.g., when the nav state written via `updateBackStack()` is published.
  */
 class NavScopesTest {
 
   @Test
-  fun `the first back stack update publishes the nav state written since NavScopes was created`() {
+  fun `updateBackStack() - publishes the nav state written for the nav effect's first back stack update`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
-    navScopes.configureScope { it.screen = "Home" }
-    check(fixture.scope.screen == null)
 
-    navScopes.onBackStackUpdate()
+    navScopes.updateBackStack { it.screen = "Home" }
 
     assertThat(fixture.scope.screen).isEqualTo("Home")
   }
@@ -56,8 +54,7 @@ class NavScopesTest {
   fun `dispose() - unpublishes the nav state and finishes the nav transaction`() {
     val fixture = Fixture.create()
     val navScopes = fixture.navScopes
-    navScopes.onBackStackUpdate()
-    navScopes.configureScope {
+    navScopes.updateBackStack {
       it.screen = "Home"
       it.startNavTransaction(NavTransactionRequest("/Home", newOptions = ::TransactionOptions))
     }

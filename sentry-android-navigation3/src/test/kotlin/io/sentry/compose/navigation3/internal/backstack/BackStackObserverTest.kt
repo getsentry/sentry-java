@@ -29,6 +29,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import io.sentry.compose.navigation3.internal.lifecycle.toPlacement
 import io.sentry.protocol.App
 import io.sentry.protocol.TransactionNameSource
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -81,9 +82,6 @@ class BackStackObserverTest {
     val breadcrumbHints = mutableListOf<Hint>()
     val startedTransactions = mutableListOf<SentryTracer>()
 
-    /** The [NavScopes] passed to the observer created by [getSut]. */
-    lateinit var navScopes: NavScopes
-
     init {
       whenever(scopes.options).thenReturn(scope.options)
       whenever(scopes.getSpan()).thenAnswer { scope.span }
@@ -116,10 +114,9 @@ class BackStackObserverTest {
       entryMapper: BackStackEntryMapper<Any> = defaultEntryMapper,
     ): ObservedBackStack {
       scope.options.isEnableScreenTracking = config.enableScreenTracking
-      navScopes = publishedNavScopes()
 
       return ObservedBackStack(
-        observer = BackStackObserver(navScopes),
+        observer = getObserver(),
         entryMapper = ForwardingBackStackEntryMapper { entryMapper },
         options =
           SentryNavOptions {
@@ -132,26 +129,20 @@ class BackStackObserverTest {
     }
 
     /** An observer for tests whose snapshots differ in their mapper or options. */
-    fun getObserver(): BackStackObserver {
-      navScopes = publishedNavScopes()
-      return BackStackObserver(navScopes)
-    }
+    fun getObserver(): BackStackObserver = BackStackObserver(navScopes())
 
     /**
-     * Real [NavScopes] whose nav effect is published for the whole test, so that
-     * [BackStackObserver] writes straight through to [scope].
+     * Real [NavScopes] of the only nav effect. The nav effect is published on its first back stack
+     * update and stays published, so [BackStackObserver] writes straight through to [scope].
      */
-    private fun publishedNavScopes(): NavScopes {
+    private fun navScopes(): NavScopes {
       val owner =
         object : LifecycleOwner {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
       val placement = NavEffectOwner(owner, hostActivity = null).toPlacement()
-      return NavScopes(scopes, NavStatePipeline(), placement).apply {
-        // The only nav effect is published on its first back stack update, and stays published.
-        onBackStackUpdate()
-      }
+      return NavScopes(scopes, NavStatePipeline(), placement)
     }
 
     private companion object {
@@ -735,6 +726,42 @@ class BackStackObserverTest {
   }
 
   @Test
+  fun `onBackStackChanged records a first navigation with no from entry after the back stack was empty`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    val home = HomeScreen()
+    sut.onBackStackChanged(listOf(home))
+    sut.onBackStackChanged(emptyList())
+
+    sut.onBackStackChanged(listOf(home))
+
+    assertThat(fixture.breadcrumbs).hasSize(2)
+    assertThat(fixture.breadcrumbs.last().data).containsExactly("to", "/HomeScreen")
+    assertThat(fixture.startedTransactions).hasSize(2)
+    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.last())
+    assertThat(fixture.scope.screen).isEqualTo("/HomeScreen")
+  }
+
+  @Test
+  fun `onBackStackChanged rethrows a fatal error of the entry mapper although configureScope catches errors`() {
+    val fixture = Fixture()
+    // Scopes logs whatever a configureScope callback throws instead of rethrowing it.
+    doAnswer {
+        runCatching { (it.arguments[0] as ScopeCallback).run(fixture.scope) }
+        null
+      }
+      .whenever(fixture.scopes)
+      .configureScope(any())
+    val fatalError = StackOverflowError()
+    val sut = fixture.getSut(entryMapper = { throw fatalError })
+
+    val thrown =
+      assertFailsWith<StackOverflowError> { sut.onBackStackChanged(listOf(HomeScreen())) }
+
+    assertThat(thrown).isSameInstanceAs(fatalError)
+  }
+
+  @Test
   @Suppress("LongMethod")
   fun `onBackStackChanged records unknown entry names when destination name can't be mapped`() {
     val fixture = Fixture()
@@ -1020,23 +1047,6 @@ class BackStackObserverTest {
     sut.dispose()
 
     assertThat(fixture.scope.screen).isEqualTo("/HostScreen")
-  }
-
-  @Test
-  fun `dispose makes the next back stack update a first navigation with no from entry`() {
-    val fixture = Fixture()
-    val sut = fixture.getSut()
-    val home = HomeScreen()
-    sut.onBackStackChanged(listOf(home))
-
-    sut.dispose()
-    sut.onBackStackChanged(listOf(home))
-
-    assertThat(fixture.breadcrumbs).hasSize(2)
-    assertThat(fixture.breadcrumbs.last().data).containsExactly("to", "/HomeScreen")
-    assertThat(fixture.startedTransactions).hasSize(2)
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransactions.last())
-    assertThat(fixture.scope.screen).isEqualTo("/HomeScreen")
   }
 
   private fun snapshot(

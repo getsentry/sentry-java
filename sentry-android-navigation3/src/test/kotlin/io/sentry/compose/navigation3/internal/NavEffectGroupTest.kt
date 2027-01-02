@@ -8,6 +8,7 @@ import com.google.common.truth.Truth.assertThat
 import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavOptions
+import io.sentry.compose.navigation3.internal.backstack.BackStackObserver
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntryMapper
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
@@ -22,7 +23,7 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 
 /**
  * Covers the choice between the nav effects in a group, and what reaches the group's
- * [CoordinatedBackStackObserver]. `NavEffectFilterTest` covers what's recorded as a result.
+ * [BackStackObserver]. `NavEffectFilterTest` covers what's recorded as a result.
  */
 class NavEffectGroupTest {
 
@@ -327,7 +328,7 @@ class NavEffectGroupTest {
       }
 
     val lifecycle: LifecycleRegistry = lifecycleOwner.lifecycle
-    val observer = mock<CoordinatedBackStackObserver>()
+    val observer = mock<BackStackObserver>()
     val log = mutableListOf<String>()
 
     val navEffectGroup =

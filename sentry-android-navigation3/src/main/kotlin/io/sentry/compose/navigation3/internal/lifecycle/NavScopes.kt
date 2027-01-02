@@ -21,12 +21,11 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *       ↓
  *   NavEffectFilter (chooses between nav effects with equal placements)
  *       ↓
- *   CoordinatedBackStackObserver (wrapper)
- *     ├── BackStackObserver   — computes nav data and requests nav transactions
- *     └── NavScopes           — controls if nav data + txns reach the real scope
- *               │               (see the NavStatePipeline KDoc for more details)
- *               ↓
- *         shared IScope
+ *   BackStackObserver (computes nav data and requests nav transactions)
+ *       ↓
+ *   NavScopes (controls if nav data + txns reach the real scope; see the NavStatePipeline KDoc)
+ *       ↓
+ *   shared IScope
  * ```
  *
  * **Publishing nav data**
@@ -51,7 +50,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  * 2. Pass the same [NavStatePipeline] instance to all `NavScopes` whose effects must be coordinated
  *    (i.e., that target the same `IScope`).
  *
- * 3. Call [onBackStackUpdate] before applying each back stack update.
+ * 3. Call [updateBackStack] for each back stack update, and write its nav state in the callback.
  *
  * 4. Call [dispose] when the effect leaves the composition.
  *
@@ -72,26 +71,15 @@ internal class NavScopes(
   override val options: SentryOptions
     get() = delegate.options
 
-  /**
-   * Announces that a back stack update is about to be applied, so this instance can be published if
-   * the user is on its nav effect.
-   *
-   * Must be called before each update.
-   */
-  fun onBackStackUpdate() {
-    registration.onBackStackUpdate()
-  }
-
-  override fun configureScope(callback: (INavScope) -> Unit) {
-    registration.configureScope(callback)
+  override fun updateBackStack(write: (INavScope) -> Unit) {
+    registration.updateBackStack(write)
   }
 
   override fun addBreadcrumb(breadcrumb: Breadcrumb, hint: Hint) {
     delegate.addBreadcrumb(breadcrumb, hint)
   }
 
-  /** Ends this instance's [registration]. See [NavEffectRegistration.dispose]. */
-  fun dispose() {
+  override fun dispose() {
     registration.dispose()
   }
 }
@@ -108,13 +96,20 @@ internal sealed interface INavScopes {
   val options: SentryOptions
 
   /**
-   * Runs [callback] with the current [INavScope].
+   * Reports a back stack update, and then runs [write], which must write the update's nav state to
+   * the [INavScope] passed to it.
    *
-   * No-ops if the SDK doesn't provide a scope (e.g., the SDK is disabled).
+   * [write] isn't run if the SDK doesn't provide a scope (e.g., the SDK is disabled).
    */
-  fun configureScope(callback: (INavScope) -> Unit)
+  fun updateBackStack(write: (INavScope) -> Unit)
 
   fun addBreadcrumb(breadcrumb: Breadcrumb, hint: Hint)
+
+  /**
+   * Removes the nav state written via [updateBackStack] from the scope, and finishes the nav
+   * transaction. Nav state written afterwards never reaches the scope. Repeated calls no-op.
+   */
+  fun dispose()
 }
 
 /**

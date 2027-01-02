@@ -55,7 +55,10 @@ import java.lang.ref.WeakReference
  * [dispose] (e.g., via invocation from an `*Effect` or another form of thread confinement).
  */
 @Suppress("TooManyFunctions")
-internal class BackStackObserver(private val scopes: INavScopes) {
+internal class BackStackObserver(
+  /** Receives the nav state recorded by this observer, which disposes it in [dispose]. */
+  private val scopes: INavScopes,
+) {
 
   private val navBreadcrumbs = NavBreadcrumbs(scopes)
   private val navScreen = NavScreen()
@@ -109,17 +112,17 @@ internal class BackStackObserver(private val scopes: INavScopes) {
    */
   internal fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
     val change = prepareChange(snapshot)
-    scopes.configureScope { scope -> applyChange(scope, change) }
+    scopes.updateBackStack { scope -> applyChange(scope, change) }
   }
 
   /**
-   * Clears the nav state this observer recorded.
+   * Disposes [scopes], which clears the nav state recorded by this observer.
    *
    * Call it when observation ends so that no stale screen, nav context, or nav transaction outlives
-   * it.
+   * it. This instance must not be used afterwards.
    */
   internal fun dispose() {
-    scopes.configureScope { scope -> tearDown(scope) }
+    scopes.dispose()
   }
 
   private fun prepareChange(snapshot: BackStackSnapshot<*>): PreparedChange {
@@ -220,7 +223,10 @@ internal class BackStackObserver(private val scopes: INavScopes) {
   }
 
   private fun handleEmptyBackStack(scope: INavScope) {
-    tearDown(scope)
+    scope.finishNavTransaction()
+    navContext.clear(scope)
+    navScreen.clear(scope)
+    clearPreviousTop()
   }
 
   private val BackStackData.areNavigationTransactionsEnabled: Boolean
@@ -247,22 +253,15 @@ internal class BackStackObserver(private val scopes: INavScopes) {
       options = scopes.options,
     )
   }
-
-  private fun tearDown(scope: INavScope) {
-    scope.finishNavTransaction()
-    navContext.clear(scope)
-    navScreen.clear(scope)
-    clearPreviousTop()
-  }
 }
 
 /**
  * A model for applying one back stack update.
  *
- * Lets us separate change preparation from its application so that the [INavScopes.configureScope]
+ * Lets us separate change preparation from its application so that the [INavScopes.updateBackStack]
  * callback in charge of application can use already-computed navigation state. Otherwise, any
- * exceptions thrown during state computation would be swallowed by `configureScope`'s over-broad
- * `catch` clause.
+ * exceptions thrown during state computation would be swallowed by the over-broad `catch` clause of
+ * `IScopes.configureScope`, in which the callback runs.
  */
 private sealed interface PreparedChange {
 
