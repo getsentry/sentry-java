@@ -89,7 +89,9 @@ internal class NavScopes(
  *
  * Protects against accidental misuse of what would otherwise be a partially-implemented `IScopes`
  * interface. New operations against the underlying `IScopes` instance must be added here.
- * Operations not directly delegable to `IScopes` should ***not*** be added.
+ * Operations not directly delegable to `IScopes` should ***not*** be added. The exceptions are
+ * [updateBackStack] and [dispose], which depend on the nav effect's registration with the
+ * [NavStatePipeline] and so have no `IScopes` equivalent.
  */
 internal sealed interface INavScopes {
 

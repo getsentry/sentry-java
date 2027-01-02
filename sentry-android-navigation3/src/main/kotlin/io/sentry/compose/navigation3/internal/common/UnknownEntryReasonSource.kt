@@ -10,13 +10,13 @@ import io.sentry.compose.navigation3.internal.contract.UnknownEntryReason
  *
  * This interface lets us:
  *
- * 1. hide the notion of [UnknownEntryReason]s from our public `BackStackMapper.map()` API, and at
- *    the same time
+ * 1. hide the notion of [UnknownEntryReason]s from our public `BackStackEntryMapper.map()` API, and
+ *    at the same time
  *
- * 2. allow host app implementations of `BackStackMapper.map()` to delegate to our built-in
- *    `BackStackMapper`s.
+ * 2. allow host app implementations of `BackStackEntryMapper.map()` to delegate to our built-in
+ *    `BackStackEntryMapper`s.
  *
- * In particular, we don't want to lose the `UnknownEntryReason`s out built-in mappers produce under
+ * In particular, we don't want to lose the `UnknownEntryReason`s our built-in mappers produce under
  * (2), so rather than passing an `UnknownEntryReason` through the custom mapper explicitly (and
  * violating (1)), this interface lets us ask for the reason after the fact.
  *

@@ -267,10 +267,10 @@ Errors found:
 
 ### Changing the decision log's lines
 
-The golden tests and the device check both compare the lines in `NavDecisionLog`, so a change to what `NavEffectSelector` or
-`NavStatePublisher` logs is a change in behavior, even if no nav state is published differently. The `NavDecisionLog` KDoc states
-the rules that every line must follow, and the KDoc of `NavEffectSelector` and of `NavStatePublisher` states the rules for the lines
-that each class writes. To change the lines:
+The golden tests and the device check both compare the lines in `NavDecisionLog`, so a change to what `NavEffectGroup`,
+`NavEffectSelector`, or `NavStatePublisher` logs is a change in behavior, even if no nav state is published differently. The
+`NavDecisionLog` KDoc states the rules that every line must follow, and the KDoc of each of those classes states the rules for the lines
+that the class writes. To change the lines:
 
 1. Regenerate the golden files with the command in [Golden tests](#golden-tests).
 

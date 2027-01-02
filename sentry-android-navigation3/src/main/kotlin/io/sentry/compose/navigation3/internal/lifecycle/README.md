@@ -12,8 +12,8 @@ In particular, this package:
 
 ## Dependencies
 
-This package may ***not*** depend on any other `io.sentry.compose.navigation3` package, Compose, or `androidx.navigation3`. It may use
-Android framework and AndroidX Lifecycle APIs directly.
+This package may depend only on the `contract` package among `io.sentry.compose.navigation3` packages. It may ***not*** depend on Compose or
+`androidx.navigation3`. It may use Android framework and AndroidX Lifecycle APIs directly.
 
 ## Limitations
 
@@ -25,7 +25,7 @@ Concretely, a host app can safely use more than one `SentryNavEffect` only if:
 1. each nav effect is called in the same composable as the `NavDisplay` it observes;
 2. no nav effect is called from inside a `NavDisplay`, e.g., from a nav entry, scene, or entry decorator†;
 3. each Activity or Fragment calls at most one nav effect from its own content (sibling Fragments may each have their own effect, but
-   not alongside one in the Activity hosting them); and
+   not alongside one in the Activity hosting them);
 4. the user can interact with only one of those Activities or Fragments at a time; and
 5. each Fragment that calls a nav effect is kept from being resumed while it's hidden with `FragmentTransaction.hide()`. The host app must
    do so with `FragmentTransaction.setMaxLifecycle()`, because `hide()` doesn't change a Fragment's lifecycle.
@@ -46,9 +46,8 @@ this package sees no change, because the two share one registration, `NavScopes`
 Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `NavEffectGroup` ignores them if they're
 redundant.
 
-Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectFilter` handles them separately. A nav effect
-in the `Dialog` therefore records alongside one in the content beneath, and `NavEffectSelector` prefers the one in the `Dialog` while it's
-shown.
+Nav effects in a Compose `Dialog` have the same owner as the content beneath but a different `NavEffectPlacement`. A nav effect in the
+`Dialog` therefore records alongside one in the content beneath, and `NavEffectSelector` prefers the one in the `Dialog` while it's shown.
 
 ## Publishing
 
@@ -73,7 +72,7 @@ Android to the scope.
 Within an Activity, the selector selects the nav effect that resumed last, preferring one in an overlay window, i.e., a window above the
 Activity's own, such as a dialog's. Several nav effects may get their first back stack update before their Activity resumes, e.g., those of
 a visible and a hidden Fragment in an Activity recreated in split screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming.
-Until one of them resumes, the one updated last is selected, which may be the hidden one. The golden transcript
+Until one of them resumes, the one that got its first update last is selected, which may be the hidden one. The golden transcript
 `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
 
 Publishing a nav effect sets its nav data in the scope. If the scope's "transaction slot", which holds its one bound transaction, is free,
@@ -271,7 +270,7 @@ the kind of instance:
 
 The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
 
-If an Activity or Fragment has several nav effects in one window, `NavEffectFilter` also logs "filter lines", which say which of them
+If an Activity or Fragment has several nav effects in one window, `NavEffectGroup` also logs "filter lines", which say which of them
 records:
 
 ```

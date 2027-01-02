@@ -50,8 +50,8 @@ internal fun <T : Any> NavEffect(
   // new ContextThemeWrapper on every recomposition), and registering again for those changes would
   // needlessly finish the nav transaction.
   //
-  // Don't key on options either. Registering again for new options would let an older nav effect of
-  // the same owner take over for a moment, and would make this one the newest.
+  // Don't key on options either. Registering again for new options would let an older nav effect
+  // with the same placement take over for a moment, and would make this one the newest.
   DisposableEffect(effectId) {
     // A host app may replace LocalContext with a context that belongs to no Activity, e.g., one
     // returned by createConfigurationContext(). The view keeps the context it was created with,

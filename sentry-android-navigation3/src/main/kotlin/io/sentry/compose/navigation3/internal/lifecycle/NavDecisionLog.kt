@@ -10,7 +10,7 @@ import io.sentry.util.ExceptionUtils
  *
  * In particular, we log:
  *
- * - which nav effect records, if several belong to the same Activity or Fragment;
+ * - which nav effect records, if several have the same [placement][NavEffectPlacement];
  * - each event that [NavEffectSelector] handles;
  * - the nav effect the selector chooses; and
  * - the changes [NavStatePublisher] makes to the globally shared `IScope` as the selected nav

@@ -183,8 +183,8 @@ internal class NavEffectFilter(
  *
  * **Choosing the observed effect**
  *
- * The group observes the [manual][NavEffectType.MANUAL] nav effect most recently passed to [add]
- * (aka, the "newest effect") or, if it has no manual ones, its newest [auto][NavEffectType.AUTO]
+ * The group observes its newest [manual][NavEffectType.MANUAL] nav effect, i.e., the one most
+ * recently passed to [add]. If it has no manual effects, the group observes the newest [auto][NavEffectType.AUTO]
  * effect. All other effects are ignored.
  *
  * The group re-chooses on each call to [add] or [remove], so an ignored nav effect may be observed

@@ -29,7 +29,8 @@ With no GOLDEN, runs every check in CHECKS. Exits with 1 if any check fails.
 A check starts its scenario's first Activity in a new process of the app, takes the scenario's steps, and
 compares these lines:
 
-- From the golden file: the event lines and change lines of the transcript for the device's API level.
+- From the golden file: the event lines, filter lines, and change lines of the transcript for the
+  device's API level.
 
 - From the device: the `Nav3 effect: ` lines that the app's process has logged.
 
@@ -43,8 +44,9 @@ The script records each result in RECORD, which NavStatePublishingDeviceChecksTe
 files:
 
 - When a check passes, the script adds or replaces the line for the golden file and the device's API level.
-  The line holds the date and the SHA-256 hash of the event lines and change lines of the golden file's
-  transcript for that API level, as the golden file has them, each followed by a line feed, in UTF-8.
+  The line contains the date and the SHA-256 hash of the event lines, filter lines, and change lines of the
+  golden file's transcript for that API level, as the golden file has them, each followed by a line feed, in
+  UTF-8.
 
 - When the device's lines differ from the golden transcript, the script removes that line.
 
@@ -720,7 +722,7 @@ def transcript_hash(lines):
 
 
 def golden_lines(golden, api):
-    """The event lines and change lines of the transcript for [api] in [golden], as a device logs them."""
+    """The event, filter, and change lines of the transcript for [api] in [golden], as a device logs them."""
     logged = []
     for line in transcript(golden, api):
         if line.startswith(EVENT_LINE_PREFIX):
@@ -769,7 +771,7 @@ RECORD_HEADER = """\
 # Don't edit a line by hand. A line may be deleted.
 #
 # Columns, separated by tabs: golden file, API level of the device, date of the pass, and SHA-256 hash of the
-# transcript's event lines and change lines.
+# transcript's event lines, filter lines, and change lines.
 """
 
 

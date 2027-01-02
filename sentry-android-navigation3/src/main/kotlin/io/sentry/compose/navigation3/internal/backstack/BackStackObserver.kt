@@ -34,8 +34,8 @@ import java.lang.ref.WeakReference
  *
  * **Top of the stack == the current screen**
  *
- * This class treats top of the back stack as the current navigation destination and visible screen.
- * It knows nothing about composite Scenes or multi-pane destinations.
+ * This class treats the top of the back stack as the current navigation destination and visible
+ * screen. It knows nothing about composite Scenes or multi-pane destinations.
  *
  * **Entry identity determines whether the top has changed**
  *

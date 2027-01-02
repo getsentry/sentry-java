@@ -10,8 +10,7 @@ nav effects of the same Activity or Fragment:
 
 1. If the `NavDisplay` is in an entry of another instrumented `NavDisplay`, it gets no auto nav effect. The outermost one records.
 2. If the host app manually calls `SentryNavEffect` in the same Activity or Fragment, that nav effect records instead. Nav effects in a
-   Compose `Dialog` have the same owner as the content beneath, but `NavEffectFilter` handles them separately, so the two don't affect
-   each other.
+   Compose `Dialog` have the same owner as the content beneath but a different `NavEffectPlacement`, so the two don't affect each other.
 3. Otherwise, the auto nav effect that was added last records.
 
 The entry point applies rule 1. `NavEffectGroup` applies the other two.

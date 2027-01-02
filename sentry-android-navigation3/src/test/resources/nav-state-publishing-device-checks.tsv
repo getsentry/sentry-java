@@ -3,7 +3,7 @@
 # Don't edit a line by hand. A line may be deleted.
 #
 # Columns, separated by tabs: golden file, API level of the device, date of the pass, and SHA-256 hash of the
-# transcript's event lines and change lines.
+# transcript's event lines, filter lines, and change lines.
 activity-over-activity	28	2026-12-27	715b77141e0a68bd8bdbaddd111bed1297d61eb504f22dec34f917d0e675775b
 activity-over-activity	37	2026-12-27	715b77141e0a68bd8bdbaddd111bed1297d61eb504f22dec34f917d0e675775b
 activity-recreated	28	2026-12-27	595817feb18f1eddd22da8b3005a0bd04c6fa20c830640ccbba894b5de194f88
