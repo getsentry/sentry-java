@@ -81,3 +81,12 @@ internal fun <T : Any> NavEffect(
     onDispose {}
   }
 }
+
+internal enum class NavEffectType(val logLabel: String) {
+
+  /** A nav effect automatically added by the Sentry Android Gradle Plugin. */
+  AUTO("auto"),
+
+  /** A nav effect manually added by the host app. */
+  MANUAL("manual"),
+}
