@@ -121,6 +121,16 @@ internal class NavEffectFilter(
     val key = GroupKey(scopes, placement)
     groupKeys[effectId] = key
     groups.getOrPut(key) { startRecording(scopes, placement) }.add(effectId)
+
+    // Unlike classes in the `NavStatePipeline` whose registration methods return an object that can
+    // be written to and disposed, this method doesn't return anything; instead NavEffectFilter's
+    // methods require callers always to pass a NavEffectId to identify the registration of
+    // interest.
+    //
+    // Using an ID is advantageous because the filter's client is a Composable that registers the
+    // nav effect in one `DisposableEffect` and reports its back stack updates in another. Both need
+    // a value that identifies the nav effect, and a NavEffectId can be created during composition
+    // before either of them runs.
   }
 
   /**
