@@ -28,6 +28,7 @@ import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.SentryNanotimeDate
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SentryTraceHeader
 import io.sentry.SentryTracer
 import io.sentry.SpanDataConvention
@@ -573,6 +574,7 @@ class SentryKtorClientPluginTest {
     assertEquals("http.client", httpClientSpan.operation)
     assertEquals("GET $url", httpClientSpan.description)
     assertEquals("auto.http.ktor-client", httpClientSpan.spanContext.origin)
+    assertEquals(SentrySpanKind.CLIENT, httpClientSpan.getData(SpanDataConvention.SENTRY_KIND_KEY))
     assertEquals(SpanStatus.OK, httpClientSpan.status)
     assertTrue(httpClientSpan.isFinished)
   }
