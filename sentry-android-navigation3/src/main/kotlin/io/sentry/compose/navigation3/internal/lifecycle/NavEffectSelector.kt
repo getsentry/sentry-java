@@ -26,15 +26,24 @@ import androidx.lifecycle.Lifecycle
  * The idea behind (1) is that the most recently resumed Activity will usually be the one the user
  * is on or, during a transition, the one they're moving to.
  *
- * For (2), we assume that each `NavEffectOwner` has at most one nav effect per window. That's a safe
- * assumption thanks to the tier 1 filtering described in the `NavEffectFilter` KDoc.
+ * For (2), we assume that each `NavEffectOwner` has at most one nav effect per window. That's a
+ * safe assumption thanks to the tier 1 filtering described in the `NavEffectFilter` KDoc.
  *
- * **Nav effects in dialog windows**
+ * **An edge case: Dialog windows**
  *
- * A single owner can have nav effects in several windows. For example, the nav effects in a Compose
- * `Dialog` have the same owner as those in the content beneath. Such nav effects share a lifecycle,
- * so the order in which owners resume can't distinguish them. The selector must therefore prefer a
- * nav effect in a dialog window to one in the Activity's own window.
+ * An Activity's content can be in several windows: the Activity's own, and one above it for each
+ * open dialog, e.g., a `DialogFragment` or a Compose `Dialog`. Lifecycle events reflect the order
+ * in which nav effect owners resume, but they don't tell us which window is currently on top. The
+ * two usually agree because a dialog normally opens after the content beneath it. But they can
+ * disagree if, for example:
+ *
+ * - the content beneath a Compose `Dialog` is replaced while the `Dialog` is open; or
+ *
+ * - a `DialogFragment` is restored after a configuration change, and its content composes before
+ *   that of the Fragment beneath.
+ *
+ * In such cases, the nav effect in the dialog window is the one the user is on. The selector's
+ * policy therefore prefers it to a nav effect in the Activity's own window.
  */
 @Suppress("TooManyFunctions")
 internal class NavEffectSelector(

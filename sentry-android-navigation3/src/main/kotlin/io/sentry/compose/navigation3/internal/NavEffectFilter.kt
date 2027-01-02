@@ -11,7 +11,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * A filter that lets only one [NavEffect] per [NavEffectOwner] record its nav state.
+ * A filter that lets only one [NavEffect] per [NavEffectOwner] and window record its nav state.
  *
  * **The big picture: Managing access to the globally shared `IScope`**
  *
@@ -19,9 +19,9 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  * misattributing that state, only one nav effect may write to the `IScope` at a time. We use a
  * two-tiered system to ensure as much:
  *
- * - *Tier 1 filters out all but a single nav effect per owner*: `NavEffectFilter` creates an
- *   [OwnerNavEffects] instance for each `NavEffectOwner`. `OwnerNavEffects` chooses one of the
- *   owner's effects to observe and ignores the others.
+ * - *Tier 1 filters out all but a single nav effect per owner and window*: `NavEffectFilter`
+ *   creates an [OwnerNavEffects] instance for each `NavEffectOwner` and window. `OwnerNavEffects`
+ *   chooses one of the owner's nav effects in that window to observe and ignores the others.
  *
  * - *Tier 2 selects the resumed tier 1 owner and publishes the state of its effect*: Each of the
  *   observed effects from tier 1 is registered with the [NavStatePipeline]. The pipeline selects

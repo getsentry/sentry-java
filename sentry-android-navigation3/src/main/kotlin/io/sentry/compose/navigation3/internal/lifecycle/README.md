@@ -10,8 +10,8 @@ In particular, this package:
  - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
  - stages the nav state of every other nav effect until it's selected.
 
-This package assumes that each Activity or Fragment in a host app has at most one nav effect. Upstream code in `NavEffectFilter`
-guarantees that assumption holds.
+This package assumes that each Activity or Fragment in a host app has at most one nav effect in each window. Upstream code in
+`NavEffectFilter` guarantees that assumption holds.
 
 ## Dependencies
 
