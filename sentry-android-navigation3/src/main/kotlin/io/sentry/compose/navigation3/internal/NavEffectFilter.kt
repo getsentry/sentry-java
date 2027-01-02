@@ -94,14 +94,24 @@ internal class NavEffectFilter(
   private val decisionLog: NavDecisionLog = DefaultNavDecisionLog(),
 ) {
 
-  private val groups = mutableMapOf<GroupKey, NavEffectGroup>()
+  /**
+   * The [group][NavEffectGroup] of each placement + [IScopes] that has a registered nav effect.
+   *
+   * Must not contain empty groups.
+   */
+  private val groups: MutableMap<GroupKey, NavEffectGroup> = mutableMapOf()
 
-  /** The [GroupKey] of each registered nav effect, by the nav effect's ID. */
-  private val groupKeys = mutableMapOf<NavEffectId, GroupKey>()
+  /** The [GroupKey] of each registered nav effect. */
+  private val groupKeys: MutableMap<NavEffectId, GroupKey> = mutableMapOf()
 
   /**
-   * Registers [effectId] as the newest nav effect with [placement]. Must not be called again for
-   * [effectId] until it's been unregistered.
+   * Registers the nav effect identified by [effectId] with the given [placement].
+   *
+   * Nav effects must be registered in the order in which they enter the composition. If several
+   * have the same [placement] and [scopes], the order helps decide which one is observed. See
+   * [NavEffectGroup].
+   *
+   * Must not be called again for [effectId] until that effect has been [unregistered][unregister].
    */
   fun register(
     effectId: NavEffectId,
@@ -155,8 +165,11 @@ internal class NavEffectFilter(
 
 /**
  * A group of nav effects that have the same [placement][NavEffectPlacement]. One of them is
- * observed and the others are ignored. The observed nav effect is the only one that records nav
- * state.
+ * observed and the others are ignored.
+ *
+ * Only the observed nav effect's back stack is *recorded*, i.e., passed to the group's
+ * [BackStackObserver], which derives breadcrumbs and nav state (e.g., the screen name and the nav
+ * transaction) from it.
  *
  * **Choosing the observed effect**
  *
@@ -278,9 +291,14 @@ internal class NavEffectGroup(
   }
 
   /**
-   * Records an update of the specified [effect][effectId]'s back stack.
+   * Reports an update of the specified [effect][effectId]'s back stack.
    *
-   * No-ops if [effectId] hasn't been [added][add].
+   * - If the effect is observed, [snapshot] is recorded immediately.
+   *
+   * - If the effect is ignored, [snapshot] is only stored. It will be recorded if the effect is
+   *   observed later, unless a newer snapshot has replaced it by then.
+   *
+   * No-ops if [effectId] isn't a group member.
    */
   fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
     if (effectId !in latestSnapshots) {
@@ -331,7 +349,12 @@ internal class NavEffectGroup(
   }
 }
 
-/** Identifies one nav effect for as long as it's in the composition. */
+/**
+ * Uniquely identifies one registered nav effect.
+ *
+ * Equality relies on instance identity, i.e., the default `equals()` method. This class must
+ * therefore not override `equals()` or become a `data class`.
+ */
 internal class NavEffectId(val type: NavEffectType)
 
 /**
