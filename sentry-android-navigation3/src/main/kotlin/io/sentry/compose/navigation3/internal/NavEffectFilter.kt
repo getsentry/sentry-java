@@ -92,7 +92,7 @@ internal class NavEffectFilter(
 
   private val groups = mutableMapOf<GroupKey, NavEffectGroup>()
 
-  /** The key of each registered nav effect's group. */
+  /** The [GroupKey] of each registered nav effect, by the nav effect's ID. */
   private val groupKeys = mutableMapOf<NavEffectId, GroupKey>()
 
   /**

@@ -8,7 +8,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 
 /**
  * A group of nav effects that have equal [placements][NavEffectPlacement]. One of them is observed,
- * and the others are ignored. Only the back stack of the observed nav effect is recorded.
+ * and the others are ignored. The observed nav effect is the only one that records nav state.
  *
  * **Which nav effect is observed**
  *
@@ -128,7 +128,6 @@ internal class NavEffectGroup(
 /** Identifies one nav effect for as long as it's in the composition. */
 internal class NavEffectId(val type: NavEffectType)
 
-/** Whether a nav effect was added by the host app or by the Sentry Android Gradle Plugin. */
 internal enum class NavEffectType(val logLabel: String) {
 
   /** A nav effect automatically added by the Sentry Android Gradle Plugin. */
