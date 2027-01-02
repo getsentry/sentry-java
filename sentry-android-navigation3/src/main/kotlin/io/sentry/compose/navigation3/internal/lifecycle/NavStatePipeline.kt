@@ -6,8 +6,8 @@ import io.sentry.IScope
 import io.sentry.IScopes
 
 /**
- * A pipeline that selects which of the nav effects observed by `NavEffectFilter` may publish its
- * state to the Android SDK's globally shared [IScope]. At most one may do so at a time.
+ * A pipeline that lets at most one of the nav effects registered with it publish its state to the
+ * Android SDK's globally shared [IScope] at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
@@ -15,23 +15,11 @@ import io.sentry.IScopes
  *
  * See the "Usage" section below for details about how to register signals with the pipeline.
  *
- * **The pipeline's role**
- *
- * The pipeline is the second of two tiers that coordinate the `NavEffect`s in a host app:
- *
- * 1. `NavEffectFilter` chooses one nav effect to observe for each [placement][NavEffectPlacement].
- *    It ignores any other nav effects that have the same placement.
- *
- * 2. The pipeline selects one of the observed nav effects and publishes its state.
- *
- * The pipeline isn't told about the nav effects ignored by the filter. See the `NavEffectFilter`
- * KDoc for an overview of both tiers.
- *
  * **The pipeline in detail**
  *
- * Each observed nav effect writes to a [NavScopes] instance as if it were the only nav effect in
- * the host app's process. In reality, several nav effects might be observed at the same time, e.g.,
- * one in each of two Activities during a transition.
+ * Each registered nav effect writes to a [NavScopes] instance as if it were the only nav effect in
+ * the host app's process. In reality, several nav effects might be registered at the same time,
+ * e.g., one in each of two Activities during a transition.
  *
  * `NavScopes` is responsible for ensuring that those nav effects don't interfere with one another.
  * It relies on the pipeline for the rules that decide which nav effect can publish and when.
@@ -97,22 +85,28 @@ import io.sentry.IScopes
  *
  * - the lifecycle callbacks of every Activity in the host app.
  *
- * The pipeline can't detect when a placement gets its first nav effect, when the back stack of the
- * observed nav effect changes, or when the placement's last nav effect is removed, so those signals
- * must be wired up manually:
+ * The pipeline can't detect when a [placement][NavEffectPlacement] gets its first nav effect, when
+ * a nav effect's back stack changes, or when a placement no longer has any nav effects, so those
+ * signals must be wired up manually:
  *
- * 1. When a placement gets its first nav effect, call [register] with the
- *    [placement][NavEffectPlacement] and its [nav state][StagedNavState]. Keep the returned
- *    [NavEffectRegistration].
+ * 1. When a placement gets its first nav effect, call [register] with the placement and the nav
+ *    effect's [nav state][StagedNavState]. Keep the returned [NavEffectRegistration].
  *
- * 2. Before each back stack update of the observed nav effect, call
+ * 2. Before each back stack update of the nav effect that the registration represents, call
  *    [NavEffectRegistration.onBackStackUpdate]. Then write the update's nav data to the nav state.
  *
- * 3. When the placement's last nav effect leaves the composition, call
- *    [NavEffectRegistration.dispose].
+ * 3. When the placement no longer has any nav effects, call [NavEffectRegistration.dispose].
  *
- * If a different nav effect with the same placement becomes the observed one between steps 1 and 3,
- * it must use the existing registration and nav state.
+ * **One nav effect per placement**
+ *
+ * The pipeline selects between nav effects that have different placements. It can't tell which of
+ * several nav effects with the same placement the user is on, because they share a lifecycle and a
+ * window. Callers must therefore choose between those themselves:
+ *
+ * - A placement must have at most one registration per [IScopes] at a time.
+ *
+ * - Each registration must represent exactly one nav effect at a time. If a different nav effect
+ *   with the same placement takes over, it must use the existing registration and nav state.
  *
  * **Thread safety**
  *
@@ -129,11 +123,14 @@ internal class NavStatePipeline(
   private val publisher = NavStatePublisher(decisionLog)
 
   /**
-   * Registers the nav effect observed at [placement] with the pipeline until the returned
+   * Registers the nav effect displayed at [placement] with the pipeline until the returned
    * registration is [disposed][NavEffectRegistration.dispose] or the
    * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is destroyed.
    *
    * Returns `null` if the owner's lifecycle has already been destroyed.
+   *
+   * [placement] must not already be registered with the same [scopes]. See the "One nav effect per
+   * placement" section in the class KDoc.
    *
    * See the "Usage" section in the class KDoc for instructions about keeping `navState` up-to-date
    * during registration.

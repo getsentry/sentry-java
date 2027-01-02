@@ -628,6 +628,9 @@ class NavStatePipelineTest {
     private fun registrations(): List<Pair<String, () -> Unit>> {
       val registrations = mutableListOf<Pair<String, () -> Unit>>()
       activities.forEach { activity ->
+        // This step may register a nav effect whose placement is already registered, which callers
+        // of NavStatePipeline.register() must not do. The steps include it to check that at most
+        // one nav state is published at a time even if a caller breaks that rule.
         registrations +=
           "register a nav effect owned by ${activity.label}" to
             {
