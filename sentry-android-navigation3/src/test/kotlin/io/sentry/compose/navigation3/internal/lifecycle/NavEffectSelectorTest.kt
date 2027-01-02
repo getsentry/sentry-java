@@ -581,6 +581,32 @@ class NavEffectSelectorTest {
   }
 
   @Test
+  fun `a nav effect in an overlay window isn't selected until its first back stack update`() {
+    selector.onActivityResumed(home)
+    val beneath = registerReadyNavEffect(home)
+    val inOverlayWindow = TrackedNavEffect("owner", home, isInOverlayWindow = true)
+    selector.onEffectRegistered(inOverlayWindow)
+    selector.onEffectLifecycleResumed(inOverlayWindow)
+    assertThat(selector.selectedEffect).isSameInstanceAs(beneath)
+
+    selector.onBackStackUpdated(inOverlayWindow)
+
+    assertThat(selector.selectedEffect).isSameInstanceAs(inOverlayWindow)
+  }
+
+  @Test
+  fun `of two nav effects in different overlay windows, the one that resumed last is selected`() {
+    selector.onActivityResumed(home)
+    val first = registerReadyNavEffect(home, isInOverlayWindow = true, isLifecycleResumed = false)
+    val second = registerReadyNavEffect(home, isInOverlayWindow = true)
+    assertThat(selector.selectedEffect).isSameInstanceAs(second)
+
+    selector.onEffectLifecycleResumed(first)
+
+    assertThat(selector.selectedEffect).isSameInstanceAs(first)
+  }
+
+  @Test
   fun `a nav effect beneath an overlay window is selected once the overlay window's nav effect pauses`() {
     selector.onActivityResumed(home)
     val inOverlayWindow = registerReadyNavEffect(home, isInOverlayWindow = true)

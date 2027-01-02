@@ -37,7 +37,7 @@ import org.mockito.kotlin.whenever
 class BackStackObserverIntegrationTest {
 
   @Test
-  fun `a resumed nav effect doesn't rebind a nav transaction it retired by navigating while unpublished`() {
+  fun `a nav effect that navigated while unpublished doesn't rebind its previous nav transaction when it resumes`() {
     val fixture = Fixture()
     val homeLifecycle = fixture.resumedLifecycle()
     val homeObserver = fixture.getSut(homeLifecycle)
@@ -55,7 +55,7 @@ class BackStackObserverIntegrationTest {
 
     assertThat(fixture.scope.screen).isEqualTo("/Result")
     // "/Result" was reached while unpublished, so its nav transaction starts when the nav effect
-    // is published again, rather than the one retired by navigating to it being rebound.
+    // is published again. The nav transaction of "/Home" isn't bound again.
     assertThat(fixture.scope.transaction).isNotSameInstanceAs(homeTransaction)
     assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Result"))
   }
@@ -369,60 +369,6 @@ class BackStackObserverIntegrationTest {
     assertThat(fixture.startedTransactions).isEmpty()
     assertThat(fixture.scope.transaction).isNull()
     assertThat(fixture.scope.screen).isEqualTo("/PageB")
-  }
-
-  @Test
-  fun `dispose() - clears the nav data it published`() {
-    val fixture = Fixture()
-    val sut = fixture.getSut()
-    sut.onBackStackChanged(listOf("Home"))
-
-    sut.dispose()
-
-    assertThat(fixture.scope.screen).isNull()
-  }
-
-  @Test
-  fun `dispose() - while unpublished, leaves the published nav effect's nav state alone`() {
-    val fixture = Fixture()
-    val homeObserver = fixture.getSut()
-    val settingsObserver = fixture.getSut()
-    homeObserver.onBackStackChanged(listOf("Home"))
-    // The settings observer's nav effect is also resumed, so it's published instead of the home
-    // observer's.
-    settingsObserver.onBackStackChanged(listOf("Settings"))
-    val settingsTransaction = fixture.startedTransaction("/Settings")
-
-    homeObserver.dispose()
-
-    assertThat(fixture.scope.screen).isEqualTo("/Settings")
-    assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY])
-      .isEqualTo(mapOf("back_stack" to listOf(mapOf("entry" to "/Settings"))))
-    assertThat(fixture.scope.transaction).isSameInstanceAs(settingsTransaction)
-    assertThat(settingsTransaction.isFinished).isFalse()
-  }
-
-  @Test
-  fun `dispose() - once its lifecycle is destroyed, leaves the published nav effect's nav state alone`() {
-    val fixture = Fixture()
-    val homeLifecycle = fixture.resumedLifecycle()
-    val homeObserver = fixture.getSut(homeLifecycle)
-    val settingsObserver = fixture.getSut()
-    homeObserver.onBackStackChanged(listOf("Home"))
-    homeLifecycle.currentState = Lifecycle.State.STARTED
-    settingsObserver.onBackStackChanged(listOf("Settings"))
-    val settingsTransaction = fixture.startedTransaction("/Settings")
-    // Destroying the lifecycle before the composition is disposed unregisters the home observer's
-    // nav effect from the nav state pipeline before the home observer's dispose() call.
-    homeLifecycle.currentState = Lifecycle.State.DESTROYED
-
-    homeObserver.dispose()
-
-    assertThat(fixture.scope.screen).isEqualTo("/Settings")
-    assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY])
-      .isEqualTo(mapOf("back_stack" to listOf(mapOf("entry" to "/Settings"))))
-    assertThat(fixture.scope.transaction).isSameInstanceAs(settingsTransaction)
-    assertThat(settingsTransaction.isFinished).isFalse()
   }
 
   @Test

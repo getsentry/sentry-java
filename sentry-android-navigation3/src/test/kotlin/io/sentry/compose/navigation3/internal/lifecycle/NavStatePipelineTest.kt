@@ -23,6 +23,7 @@ import io.sentry.SentryOptions
 import io.sentry.SpanStatus
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.protocol.Contexts
 import kotlin.random.Random
 import kotlin.reflect.KClass
@@ -81,8 +82,8 @@ class NavStatePipelineTest {
   }
 
   /**
-   * `NavScopes` relies on this: publishing starts the nav transaction deferred until then, which
-   * must not coincide with a back stack update that starts one of its own.
+   * [NavStateWriter.updateBackStack] relies on this: publishing starts the nav transaction deferred
+   * until then, which must not coincide with a back stack update that starts one of its own.
    */
   @Test
   fun `a later back stack update doesn't publish a nav effect that isn't selected`() {
@@ -531,20 +532,54 @@ class NavStatePipelineTest {
   }
 
   @Test
-  fun `dispose() - finishes an unpublished nav effect's nav transaction and keeps the published one's bound`() {
+  fun `dispose() - finishes an unpublished nav effect's nav transaction and leaves the published nav state alone`() {
     val fixture = Fixture.create()
     val covered = fixture.registerInUnknownActivity("covered", fixture.owner(RESUMED))
-    covered.updateBackStack {}
+    covered.updateBackStack { it.screen = "Covered" }
     covered.startNavTransaction("/Covered")
     val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
-    covering.updateBackStack {}
+    val coveringContext = mapOf("route" to "Covering")
+    covering.updateBackStack {
+      it.screen = "Covering"
+      it.setNavigationContext(coveringContext)
+    }
     covering.startNavTransaction("/Covering")
     check(!covered.isPublished)
 
     covered.dispose()
 
     verify(fixture.startedTransaction("/Covered")).finish(SpanStatus.OK)
-    assertThat(fixture.scope.transaction).isSameInstanceAs(fixture.startedTransaction("/Covering"))
+    val coveringTransaction = fixture.startedTransaction("/Covering")
+    verify(coveringTransaction, never()).finish(any())
+    assertThat(fixture.scope.transaction).isSameInstanceAs(coveringTransaction)
+    assertThat(fixture.scope.screen).isEqualTo("Covering")
+    assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(coveringContext)
+  }
+
+  @Test
+  fun `dispose() - leaves the published nav state alone once the owner's lifecycle is destroyed`() {
+    val fixture = Fixture.create()
+    val coveredOwner = fixture.owner(RESUMED)
+    val covered = fixture.registerInUnknownActivity("covered", coveredOwner)
+    covered.updateBackStack { it.screen = "Covered" }
+    covered.startNavTransaction("/Covered")
+    val covering = fixture.registerInUnknownActivity("covering", fixture.owner(RESUMED))
+    val coveringContext = mapOf("route" to "Covering")
+    covering.updateBackStack {
+      it.screen = "Covering"
+      it.setNavigationContext(coveringContext)
+    }
+    covering.startNavTransaction("/Covering")
+    // Unregisters the covered nav effect before dispose() is called.
+    coveredOwner.lifecycle.currentState = DESTROYED
+
+    covered.dispose()
+
+    val coveringTransaction = fixture.startedTransaction("/Covering")
+    verify(coveringTransaction, never()).finish(any())
+    assertThat(fixture.scope.transaction).isSameInstanceAs(coveringTransaction)
+    assertThat(fixture.scope.screen).isEqualTo("Covering")
+    assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(coveringContext)
   }
 
   @Test

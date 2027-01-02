@@ -79,7 +79,6 @@ class BackStackObserverTest {
     val scope = Scope(createOptions(logger))
     val scopes = mock<IScopes>()
     val breadcrumbs = mutableListOf<Breadcrumb>()
-    val breadcrumbHints = mutableListOf<Hint>()
     val startedTransactions = mutableListOf<SentryTracer>()
 
     init {
@@ -102,7 +101,6 @@ class BackStackObserverTest {
         .startTransaction(any<TransactionContext>(), any<TransactionOptions>())
       doAnswer {
           breadcrumbs += it.arguments[0] as Breadcrumb
-          breadcrumbHints += it.arguments[1] as Hint
           null
         }
         .whenever(scopes)
@@ -726,6 +724,18 @@ class BackStackObserverTest {
   }
 
   @Test
+  fun `onBackStackChanged keeps a screen name set by the host app when the back stack becomes empty`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    sut.onBackStackChanged(listOf(HomeScreen()))
+    fixture.scope.screen = "/HostScreen"
+
+    sut.onBackStackChanged(emptyList())
+
+    assertThat(fixture.scope.screen).isEqualTo("/HostScreen")
+  }
+
+  @Test
   fun `onBackStackChanged records a first navigation with no from entry after the back stack was empty`() {
     val fixture = Fixture()
     val sut = fixture.getSut()
@@ -880,32 +890,6 @@ class BackStackObserverTest {
   }
 
   @Test
-  fun `dispose finishes the active nav transaction and unbinds it from the scope`() {
-    val fixture = Fixture()
-    val sut = fixture.getSut()
-    sut.onBackStackChanged(listOf(HomeScreen()))
-    val transaction = fixture.startedTransactions.single()
-
-    sut.dispose()
-
-    assertThat(transaction.isFinished).isTrue()
-    assertThat(fixture.scope.transaction).isNull()
-  }
-
-  @Test
-  fun `dispose clears the screen name and back stack context it recorded`() {
-    val fixture = Fixture()
-    val sut = fixture.getSut()
-    sut.onBackStackChanged(listOf(HomeScreen(), ProfileScreen("123")))
-
-    sut.dispose()
-
-    assertThat(fixture.scope.screen).isNull()
-    assertThat(fixture.scope.contexts.app?.viewNames).isNull()
-    assertThat(fixture.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
-  }
-
-  @Test
   fun `onBackStackChanged keeps the current screen's record when only the snapshot's mapper changes`() {
     val fixture = Fixture()
     val observer = fixture.getObserver()
@@ -1035,6 +1019,32 @@ class BackStackObserverTest {
 
     assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/HomeScreen")
     assertThat(fixture.scope.screen).isEqualTo("/CartScreen")
+  }
+
+  @Test
+  fun `dispose finishes the active nav transaction and unbinds it from the scope`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    sut.onBackStackChanged(listOf(HomeScreen()))
+    val transaction = fixture.startedTransactions.single()
+
+    sut.dispose()
+
+    assertThat(transaction.isFinished).isTrue()
+    assertThat(fixture.scope.transaction).isNull()
+  }
+
+  @Test
+  fun `dispose clears the screen name and back stack context it recorded`() {
+    val fixture = Fixture()
+    val sut = fixture.getSut()
+    sut.onBackStackChanged(listOf(HomeScreen(), ProfileScreen("123")))
+
+    sut.dispose()
+
+    assertThat(fixture.scope.screen).isNull()
+    assertThat(fixture.scope.contexts.app?.viewNames).isNull()
+    assertThat(fixture.scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
   }
 
   @Test

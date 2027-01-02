@@ -1,10 +1,12 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import com.google.common.truth.Truth.assertThat
+import io.sentry.IScope
 import io.sentry.IScopes
 import io.sentry.ITransaction
 import io.sentry.NoOpTransaction
 import io.sentry.Scope
+import io.sentry.ScopeCallback
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
@@ -14,6 +16,7 @@ import io.sentry.protocol.Contexts
 import io.sentry.protocol.TransactionNameSource
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -150,6 +153,57 @@ class NavTransactionRequestTest {
   }
 
   @Test
+  fun `start() - excludes the scope's nav context from the finishing transaction if the request has none`() {
+    val fixture = Fixture.create(scope = scope)
+    val request = fixture.request(contexts = emptyMap())
+    scope.setContexts(NAVIGATION_CONTEXT_KEY, navigationContext)
+
+    val transaction = request.start(fixture.scopes, scope)!!
+    fixture.runFinishedCallback(transaction)
+
+    // An empty value of its own keeps the transaction from inheriting the scope's nav context.
+    assertThat(transaction.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(emptyMap<String, Any>())
+    assertThat(scope.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(navigationContext)
+  }
+
+  @Test
+  fun `start() - sets no nav context on the finishing transaction if neither the request nor the scope has one`() {
+    val fixture = Fixture.create(scope = scope)
+    val request = fixture.request(contexts = emptyMap())
+
+    val transaction = request.start(fixture.scopes, scope)!!
+    fixture.runFinishedCallback(transaction)
+
+    assertThat(transaction.contexts.containsKey(NAVIGATION_CONTEXT_KEY)).isFalse()
+  }
+
+  @Test
+  fun `start() - keeps a nav context that the host app set on the transaction when the transaction finishes`() {
+    val fixture = Fixture.create(scope = scope)
+    val request = fixture.request(contexts = emptyMap())
+    scope.setContexts(NAVIGATION_CONTEXT_KEY, navigationContext)
+    val hostContext = mapOf("route" to "Host")
+
+    val transaction = request.start(fixture.scopes, scope)!!
+    transaction.setContext(NAVIGATION_CONTEXT_KEY, hostContext)
+    fixture.runFinishedCallback(transaction)
+
+    assertThat(transaction.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(hostContext)
+  }
+
+  @Test
+  fun `start() - keeps the request's nav context on the transaction when the transaction finishes`() {
+    val fixture = Fixture.create(scope = scope)
+    val request = fixture.request(contexts = mapOf(NAVIGATION_CONTEXT_KEY to navigationContext))
+    scope.setContexts(NAVIGATION_CONTEXT_KEY, mapOf("route" to "Later"))
+
+    val transaction = request.start(fixture.scopes, scope)!!
+    fixture.runFinishedCallback(transaction)
+
+    assertThat(transaction.contexts[NAVIGATION_CONTEXT_KEY]).isEqualTo(navigationContext)
+  }
+
+  @Test
   fun `start() - sets the view names on a copy of the scope's app context`() {
     val fixture = Fixture.create()
     val scopeApp =
@@ -236,7 +290,7 @@ class NavTransactionRequestTest {
     verify(noOpTransaction, never()).setData(any(), any())
   }
 
-  private class Fixture private constructor() {
+  private class Fixture private constructor(scope: IScope?) {
     /** Whether [scopes] declines to start transactions, returning a no-op transaction instead. */
     var declinesTransactions = false
 
@@ -255,11 +309,30 @@ class NavTransactionRequestTest {
               startedOptions += it.arguments[1] as TransactionOptions
               val contexts = Contexts()
               mock<ITransaction>()
-                .also { transaction -> whenever(transaction.contexts).thenReturn(contexts) }
+                .also { transaction ->
+                  whenever(transaction.contexts).thenReturn(contexts)
+                  doAnswer { call -> contexts.put(call.getArgument(0), call.getArgument<Any>(1)) }
+                    .whenever(transaction)
+                    .setContext(any(), any())
+                }
                 .also(startedTransactions::add)
             }
           }
+        if (scope != null) {
+          doAnswer { (it.arguments[0] as ScopeCallback).run(scope) }
+            .whenever(scopes)
+            .configureScope(any())
+        }
       }
+
+    /**
+     * Calls the finished callback in the options that [transaction] was started with, if there is
+     * one, as a transaction does while it's finishing.
+     */
+    fun runFinishedCallback(transaction: ITransaction) {
+      val options = startedOptions[startedTransactions.indexOf(transaction)]
+      options.transactionFinishedCallback?.execute(transaction)
+    }
 
     fun request(
       newOptions: () -> TransactionOptions = ::TransactionOptions,
@@ -276,8 +349,9 @@ class NavTransactionRequestTest {
       )
 
     companion object {
-      fun create(declinesTransactions: Boolean = false): Fixture =
-        Fixture().also { it.declinesTransactions = declinesTransactions }
+      /** [scope] is the scope that `configureScope()` passes to its callback, if any. */
+      fun create(declinesTransactions: Boolean = false, scope: IScope? = null): Fixture =
+        Fixture(scope).also { it.declinesTransactions = declinesTransactions }
     }
   }
 }

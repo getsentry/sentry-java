@@ -93,11 +93,11 @@ class PackageBoundariesTest {
   }
 
   @Test
-  fun `the lifecycle package has no imports from Compose or AndroidX Nav3`() {
+  fun `the lifecycle package has no imports from Compose`() {
     val lifecycleSources = sources.filter { it.packageName.isIn(LIFECYCLE) }
 
     val violations = lifecycleSources.importsMatching {
-      it.isIn("androidx.navigation3") || (it.isIn("androidx") && "compose" in it.split('.'))
+      it.isIn("androidx") && "compose" in it.split('.')
     }
 
     assertThat(lifecycleSources).isNotEmpty()

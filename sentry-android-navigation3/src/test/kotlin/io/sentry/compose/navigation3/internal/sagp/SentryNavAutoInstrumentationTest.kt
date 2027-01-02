@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.window.Dialog
@@ -20,6 +21,8 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import io.sentry.ILogger
+import io.sentry.SentryLevel
 import io.sentry.compose.navigation3.internal.NavRecording
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,6 +32,10 @@ import org.junit.Test
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
@@ -212,7 +219,7 @@ class SentryNavAutoInstrumentationTest {
   // region owner
 
   @Test
-  fun `belongs to the View tree's lifecycle owner rather than to the LocalLifecycleOwner`() {
+  fun `an auto nav effect belongs to the View tree's LifecycleOwner, not to the LocalLifecycleOwner`() {
     val entryOwner = TestOwner()
     composeRule.setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides entryOwner) {
@@ -232,11 +239,11 @@ class SentryNavAutoInstrumentationTest {
   }
 
   @Test
-  fun `without a View tree lifecycle owner, records nothing but still returns the entries`() {
+  fun `without a View tree LifecycleOwner, records nothing but still returns the entries`() {
     lateinit var entries: List<NavEntry<Any>>
 
     composeRule.setContent {
-      // A View that isn't attached to a hierarchy has no View tree lifecycle owner.
+      // A View that isn't attached to a hierarchy has no View tree LifecycleOwner.
       CompositionLocalProvider(LocalView provides View(LocalView.current.context)) {
         entries =
           recording.rememberAutoNavEntries(listOf(Home)) { NavEntry(it, contentKey = "home") {} }
@@ -248,6 +255,30 @@ class SentryNavAutoInstrumentationTest {
     assertThat(recording.breadcrumbs).isEmpty()
     assertThat(recording.transactions).isEmpty()
     assertThat(recording.scope.screen).isNull()
+  }
+
+  @Test
+  fun `without a View tree LifecycleOwner, logs once that the NavDisplay is skipped`() {
+    val logger = mock<ILogger>()
+    recording.options.isDebug = true
+    recording.options.setLogger(logger)
+    val backStack = mutableStateListOf<Any>(Home)
+    composeRule.setContent {
+      val view = LocalView.current
+      CompositionLocalProvider(LocalView provides remember { View(view.context) }) {
+        recording.InstrumentedNavDisplay(backStack)
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { backStack += Profile("1") }
+    composeRule.waitForIdle()
+
+    verify(logger)
+      .log(
+        eq(SentryLevel.DEBUG),
+        argThat<String> { startsWith("Nav3 auto-instrumentation skipped a NavDisplay") },
+      )
   }
 
   // endregion

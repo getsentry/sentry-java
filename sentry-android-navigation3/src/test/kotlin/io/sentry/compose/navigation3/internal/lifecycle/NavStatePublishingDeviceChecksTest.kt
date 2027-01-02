@@ -117,8 +117,8 @@ class NavStatePublishingDeviceChecksTest {
     /**
      * The hash that the script records for the transcript that the golden file named
      * [goldenFileName] holds for [apiLevel]: the SHA-256 hash, in hexadecimal, of the transcript's
-     * event lines and change lines, as the golden file has them, each followed by a line feed, in
-     * UTF-8.
+     * event lines, filter lines, and change lines, as the golden file has them, each followed by a
+     * line feed, in UTF-8.
      */
     fun hashOfTranscript(goldenFileName: String, apiLevel: Int): String {
       val transcript = goldenTranscripts(goldenFileName).single { apiLevel in it.apiLevels }

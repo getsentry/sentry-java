@@ -2,10 +2,13 @@ package io.sentry.compose.navigation3
 
 import android.app.Application
 import android.content.ComponentName
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -50,17 +53,7 @@ class SentryNavEffectTest {
   val sdkRule =
     object : ExternalResource() {
       override fun before() {
-        initForTest(
-          {
-            it.dsn = "http://key@localhost/proj"
-            it.setTracesSampleRate(1.0)
-            it.idleTimeout = null
-            it.deadlineTimeout = 0
-            it.setTransportFactory { _, _ -> NoOpTransport.getInstance() }
-            it.setBeforeBreadcrumb { breadcrumb, _ -> breadcrumb.also(breadcrumbs::add) }
-          },
-          true,
-        )
+        initSdk()
       }
 
       override fun after() {
@@ -105,6 +98,7 @@ class SentryNavEffectTest {
     val customMapper = BackStackEntryMapper<String> { SentryBackStackEntry("custom-$it") }
     val destination = TestOwner()
     composeRule.setContent {
+      // Navigation 2 provides a LocalLifecycleOwner to each destination, but not a View tree owner.
       CompositionLocalProvider(LocalLifecycleOwner provides destination) {
         SentryNavEffect(backStack, customMapper)
         AutoInstrumentedNavDisplay(backStack)
@@ -138,14 +132,68 @@ class SentryNavEffectTest {
     assertThat(navigationDestinations()).containsExactly("/Home", "/Picker").inOrder()
   }
 
+  @Test
+  fun `a SentryNavEffect without a View tree LifecycleOwner belongs to its LocalLifecycleOwner`() {
+    val owner = TestOwner()
+    composeRule.setContent {
+      val view = LocalView.current
+      CompositionLocalProvider(
+        LocalLifecycleOwner provides owner,
+        // A View that isn't attached to a hierarchy has no View tree LifecycleOwner.
+        LocalView provides remember { View(view.context) },
+      ) {
+        SentryNavEffect(listOf("Home"), mapper)
+      }
+    }
+    composeRule.waitForIdle()
+    val transactionNameBefore = currentTransactionName()
+
+    // The destruction of a nav effect's owner unbinds its nav transaction.
+    composeRule.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
+
+    assertThat(transactionNameBefore).isEqualTo("/Home")
+    assertThat(currentTransactionName()).isNull()
+  }
+
+  @Test
+  fun `a SentryNavEffect records navigation after the SDK is closed and initialized again`() {
+    val backStack = mutableStateListOf("Home")
+    composeRule.setContent { SentryNavEffect(backStack, mapper) }
+    composeRule.waitForIdle()
+
+    Sentry.close()
+    initSdk()
+    composeRule.runOnIdle { backStack += "Profile" }
+    composeRule.waitForIdle()
+
+    assertThat(navigationDestinations()).containsExactly("/Home", "/Profile").inOrder()
+    assertThat(currentTransactionName()).isEqualTo("/Profile")
+  }
+
   private val mapper = BackStackEntryMapper<String> { SentryBackStackEntry(it) }
 
-  /** What a `NavDisplay(backStack = ...)` redirected by the Gradle plugin calls. */
+  /**
+   * The call that an auto-instrumented `NavDisplay` makes instead of `rememberDecoratedNavEntries`.
+   */
   @Composable
   private fun AutoInstrumentedNavDisplay(backStack: List<String>) {
     SentryNavAutoInstrumentation.rememberSentryDecoratedNavEntries(
       backStack = backStack,
       entryProvider = { key -> NavEntry(key) {} },
+    )
+  }
+
+  private fun initSdk() {
+    initForTest(
+      {
+        it.dsn = "http://key@localhost/proj"
+        it.setTracesSampleRate(1.0)
+        it.idleTimeout = null
+        it.deadlineTimeout = 0
+        it.setTransportFactory { _, _ -> NoOpTransport.getInstance() }
+        it.setBeforeBreadcrumb { breadcrumb, _ -> breadcrumb.also(breadcrumbs::add) }
+      },
+      true,
     )
   }
 
@@ -159,7 +207,7 @@ class SentryNavEffectTest {
   }
 
   private class TestOwner : LifecycleOwner {
-    override val lifecycle: Lifecycle =
+    override val lifecycle =
       LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
   }
 }

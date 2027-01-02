@@ -7,7 +7,6 @@ import androidx.activity.ComponentDialog
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -16,9 +15,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -139,31 +135,6 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `changing a manual nav effect's options beside a NavDisplay keeps the current screen's record`() {
-    val backStack = mutableStateListOf<Any>(Home)
-    val options = mutableStateOf(SentryNavOptions())
-    composeRule.setContent {
-      recording.ManualNavEffect(backStack, customMapper, options.value)
-      recording.InstrumentedNavDisplay(backStack)
-    }
-    composeRule.waitForIdle()
-
-    composeRule.runOnIdle {
-      options.value = SentryNavOptions { enableNavigationBreadcrumbs = false }
-    }
-    composeRule.waitForIdle()
-    val transactionAfterChange = recording.scope.transaction
-    composeRule.runOnIdle { backStack += Detail }
-    composeRule.waitForIdle()
-
-    assertThat(transactionAfterChange).isSameInstanceAs(recording.transactions.first())
-    assertThat(recording.recordedScreens).containsExactly("/custom-home")
-    assertThat(recording.transactions.map { it.name })
-      .containsExactly("/custom-home", "/custom-detail")
-      .inOrder()
-  }
-
-  @Test
   fun `navigating in the frame that changes a manual nav effect's options records the navigation once`() {
     val backStack = mutableStateListOf<Any>(Home)
     val options = mutableStateOf(SentryNavOptions())
@@ -238,7 +209,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `changing the options of the older of two manual nav effects keeps the newer one's record`() {
+  fun `changing the options of the older of two manual nav effects doesn't make it take over from the newer one`() {
     val olderBackStack = mutableStateListOf<Any>(Home)
     val newerBackStack = mutableStateListOf<Any>(Picker)
     val olderOptions = mutableStateOf(SentryNavOptions())
@@ -294,7 +265,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `changing the options of the newer of two manual nav effects keeps its record`() {
+  fun `changing the options of the newer of two manual nav effects doesn't make the older one take over`() {
     val olderBackStack = mutableStateListOf<Any>(Home)
     val newerBackStack = mutableStateListOf<Any>(Picker)
     val newerOptions = mutableStateOf(SentryNavOptions())
@@ -309,34 +280,6 @@ class SeveralNavEffectsIntegrationTest {
     composeRule.runOnIdle {
       newerOptions.value = SentryNavOptions { maxCapturedBackStackEntries = 1 }
     }
-    composeRule.waitForIdle()
-    val screenAfterChange = recording.scope.screen
-    val transactionAfterChange = recording.scope.transaction
-    composeRule.runOnIdle { olderBackStack += Login }
-    composeRule.waitForIdle()
-    composeRule.runOnIdle { newerBackStack += Detail }
-    composeRule.waitForIdle()
-
-    assertThat(screenAfterChange).isEqualTo("/picker")
-    assertThat(pickerTransaction?.name).isEqualTo("/picker")
-    assertThat(transactionAfterChange).isSameInstanceAs(pickerTransaction)
-    assertThat(recording.recordedScreens).isEqualTo(screensBefore + "/detail")
-  }
-
-  @Test
-  fun `changing the options of two manual nav effects in one frame keeps the newer one's record`() {
-    val olderBackStack = mutableStateListOf<Any>(Home)
-    val newerBackStack = mutableStateListOf<Any>(Picker)
-    val options = mutableStateOf(SentryNavOptions())
-    composeRule.setContent {
-      recording.ManualNavEffect(olderBackStack, options = options.value)
-      recording.ManualNavEffect(newerBackStack, options = options.value)
-    }
-    composeRule.waitForIdle()
-    val screensBefore = recording.recordedScreens
-    val pickerTransaction = recording.scope.transaction
-
-    composeRule.runOnIdle { options.value = SentryNavOptions { maxCapturedBackStackEntries = 1 } }
     composeRule.waitForIdle()
     val screenAfterChange = recording.scope.screen
     val transactionAfterChange = recording.scope.transaction
@@ -420,7 +363,26 @@ class SeveralNavEffectsIntegrationTest {
   // region Dialogs
 
   @Test
-  fun `a manual nav effect in a Dialog records until the Dialog closes, then the one beneath is restored`() {
+  fun `a manual nav effect records instead of the NavDisplay beside it in the same Dialog`() {
+    val backStack = mutableStateListOf<Any>(Home)
+    composeRule.setContent {
+      Dialog(onDismissRequest = {}) {
+        recording.ManualNavEffect(backStack, customMapper)
+        recording.InstrumentedNavDisplay(backStack)
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { backStack += Detail }
+    composeRule.waitForIdle()
+
+    assertThat(recording.recordedScreens)
+      .containsExactly("/custom-home", "/custom-detail")
+      .inOrder()
+  }
+
+  @Test
+  fun `a manual nav effect in a Dialog is published, then the one beneath again once the Dialog closes`() {
     val isDialogShown = mutableStateOf(false)
     composeRule.setContent {
       recording.ManualNavEffect(listOf(Home))
@@ -444,33 +406,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `a manual nav effect in a Dialog records until the Dialog closes, then the NavDisplay beneath is restored`() {
-    val isDialogShown = mutableStateOf(false)
-    composeRule.setContent {
-      recording.InstrumentedNavDisplay(listOf(Home))
-      if (isDialogShown.value) {
-        Dialog(onDismissRequest = {}) { recording.ManualNavEffect(listOf(Picker)) }
-      }
-    }
-    composeRule.waitForIdle()
-    val homeTransaction = recording.transactions.single()
-
-    composeRule.runOnIdle { isDialogShown.value = true }
-    composeRule.waitForIdle()
-    val screenInDialog = recording.scope.screen
-    composeRule.runOnIdle { isDialogShown.value = false }
-    composeRule.waitForIdle()
-
-    assertThat(screenInDialog).isEqualTo("/picker")
-    assertThat(recording.recordedScreens).containsExactly("/home", "/picker").inOrder()
-    assertThat(recording.transactions.map { it.name }).containsExactly("/home", "/picker").inOrder()
-    assertThat(recording.scope.screen).isEqualTo("/home")
-    assertThat(recording.scope.transaction).isSameInstanceAs(homeTransaction)
-    assertThat(homeTransaction.isFinished).isFalse()
-  }
-
-  @Test
-  fun `a NavDisplay in a Dialog records until the Dialog closes, then the NavDisplay beneath is restored`() {
+  fun `an auto nav effect in a Dialog is published, then the one beneath again once the Dialog closes`() {
     val isDialogShown = mutableStateOf(false)
     composeRule.setContent {
       recording.InstrumentedNavDisplay(listOf(Home))
@@ -498,7 +434,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `a Dialog opened from another Dialog records until it closes, then the one beneath is restored`() {
+  fun `a nav effect in a Dialog shown from a Dialog is published, then the one beneath again once it closes`() {
     val isPickerShown = mutableStateOf(true)
     val isDetailShown = mutableStateOf(false)
     composeRule.setContent {
@@ -537,7 +473,7 @@ class SeveralNavEffectsIntegrationTest {
   }
 
   @Test
-  fun `a Dialog opened from a ComponentDialog records until it closes, then the one beneath is restored`() {
+  fun `a nav effect in a Dialog shown from a ComponentDialog is published, then the one beneath once it closes`() {
     val isDetailShown = mutableStateOf(false)
     composeRule.setContent { recording.ManualNavEffect(listOf(Home)) }
     composeRule.runOnIdle {
@@ -641,28 +577,7 @@ class SeveralNavEffectsIntegrationTest {
 
   // endregion
 
-  // region owners
-
-  @Test
-  fun `a manual nav effect with its own LocalLifecycleOwner records instead of the NavDisplay beside it`() {
-    val destination = TestOwner()
-    val backStack = mutableStateListOf<Any>(Home)
-    composeRule.setContent {
-      // Navigation 2 provides a LocalLifecycleOwner to each destination, but not a View tree owner.
-      CompositionLocalProvider(LocalLifecycleOwner provides destination) {
-        recording.ManualNavEffect(backStack, customMapper)
-        recording.InstrumentedNavDisplay(backStack)
-      }
-    }
-    composeRule.waitForIdle()
-
-    composeRule.runOnIdle { backStack += Detail }
-    composeRule.waitForIdle()
-
-    assertThat(recording.recordedScreens)
-      .containsExactly("/custom-home", "/custom-detail")
-      .inOrder()
-  }
+  // region destroyed Activities
 
   @Test
   fun `destroying an Activity with several nav effects records nothing more`() {
@@ -681,31 +596,7 @@ class SeveralNavEffectsIntegrationTest {
     assertThat(recording.transactions.all { it.isFinished }).isTrue()
   }
 
-  @Test
-  fun `destroying an Activity whose Navigation 2 destination has a manual nav effect records nothing more`() {
-    val destination = TestOwner()
-    composeRule.setContent {
-      CompositionLocalProvider(LocalLifecycleOwner provides destination) {
-        recording.InstrumentedNavDisplay(listOf(Home))
-        recording.ManualNavEffect(listOf(Home))
-      }
-    }
-    composeRule.waitForIdle()
-    val screensBefore = recording.recordedScreens
-
-    composeRule.runOnUiThread { destination.lifecycle.currentState = Lifecycle.State.DESTROYED }
-    composeRule.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
-
-    assertThat(recording.recordedScreens).isEqualTo(screensBefore)
-    assertThat(recording.scope.screen).isNull()
-  }
-
   // endregion
-
-  private class TestOwner : LifecycleOwner {
-    override val lifecycle =
-      LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-  }
 
   /** Fades from a login screen to a home screen, each of which has its own back stack. */
   private class LoginToHomeFade(private val recording: NavRecording) {

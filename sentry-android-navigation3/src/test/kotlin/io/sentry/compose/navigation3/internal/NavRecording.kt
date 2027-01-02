@@ -26,7 +26,7 @@ import org.mockito.kotlin.whenever
 /** Composes manual and auto nav effects that share SDK state, and holds what they record. */
 internal class NavRecording {
 
-  private val options =
+  val options =
     SentryOptions().apply {
       dsn = "http://key@localhost/proj"
       setTracesSampleRate(1.0)
@@ -80,7 +80,9 @@ internal class NavRecording {
     TestNavEffect(backStack, mapper, options, scopes, filter)
   }
 
-  /** What an auto-instrumented `NavDisplay` calls in place of `rememberDecoratedNavEntries`. */
+  /**
+   * The call that an auto-instrumented `NavDisplay` makes instead of `rememberDecoratedNavEntries`.
+   */
   @Composable
   fun rememberAutoNavEntries(
     backStack: List<Any>,

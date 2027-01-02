@@ -2,8 +2,11 @@ package io.sentry.compose.navigation3.internal
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
+import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -11,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -1032,49 +1036,28 @@ class NavEffectTest {
     assertThat(placement.firstValue.isInOverlayWindow).isTrue()
   }
 
-  @Test
-  fun `an effect registers with the lifecycle of its View tree's owner, not of its LocalLifecycleOwner`() {
-    val fixture = Fixture()
-    val pipeline = mockPipeline()
-
-    composeRule.setContent {
-      CompositionLocalProvider(LocalLifecycleOwner provides NavTestLifecycle()) {
-        TestNavEffect(
-          backStack = listOf<Any>(HomeRoute()),
-          backStackEntryMapper = defaultEntryMapper,
-          options = SentryNavOptions(),
-          scopes = fixture.scopes,
-          filter = NavEffectFilter(pipeline),
-        )
-      }
-    }
-    composeRule.waitForIdle()
-
-    val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture())
-    assertThat(placement.firstValue.owner.lifecycle)
-      .isSameInstanceAs(composeRule.activity.lifecycle)
-  }
-
   /**
    * [NavEffectOwner]'s secondary constructor names an owner in an unknown Activity after the class
    * of the owner's `LifecycleOwner`. The name therefore shows that the effect creates its owner
-   * with that constructor, and from the `LocalLifecycleOwner` itself, not from another owner of the
-   * same lifecycle.
+   * with that constructor, and from the given `LifecycleOwner` itself, not from another owner of
+   * the same lifecycle.
    */
   @Test
-  fun `an effect without a View tree owner registers with its LocalLifecycleOwner`() {
+  fun `an effect registers with the LifecycleOwner passed to it`() {
     val fixture = Fixture()
     val pipeline = mockPipeline()
+    val lifecycleOwner = NavTestLifecycle()
 
     composeRule.setContent {
       WithoutHostActivity(NavTestLifecycle()) {
-        TestNavEffect(
+        NavEffect(
+          type = NavEffectType.MANUAL,
           backStack = listOf<Any>(HomeRoute()),
           backStackEntryMapper = defaultEntryMapper,
           options = SentryNavOptions(),
           scopes = fixture.scopes,
           filter = NavEffectFilter(pipeline),
+          lifecycleOwner = lifecycleOwner,
         )
       }
     }
@@ -1082,7 +1065,100 @@ class NavEffectTest {
 
     val placement = argumentCaptor<NavEffectPlacement>()
     verify(pipeline).register(any(), placement.capture())
+    assertThat(placement.firstValue.owner.lifecycle).isSameInstanceAs(lifecycleOwner.lifecycle)
     assertThat(placement.firstValue.owner.name).isEqualTo("NavTestLifecycle")
+  }
+
+  @Test
+  fun `an effect in a View-based dialog registers with the dialog as its owner, in an overlay window`() {
+    val fixture = Fixture()
+    val pipeline = mockPipeline()
+
+    val dialog = composeRule.runOnUiThread {
+      ComponentDialog(composeRule.activity).apply {
+        setContentView(
+          ComposeView(context).apply {
+            setContent {
+              TestNavEffect(
+                backStack = listOf<Any>(HomeRoute()),
+                backStackEntryMapper = defaultEntryMapper,
+                options = SentryNavOptions(),
+                scopes = fixture.scopes,
+                filter = NavEffectFilter(pipeline),
+              )
+            }
+          },
+        )
+        show()
+      }
+    }
+    composeRule.waitForIdle()
+
+    val placement = argumentCaptor<NavEffectPlacement>()
+    verify(pipeline).register(any(), placement.capture())
+    assertThat(placement.firstValue.owner.lifecycle).isSameInstanceAs(dialog.lifecycle)
+    assertThat(placement.firstValue.owner.hostActivity).isSameInstanceAs(composeRule.activity)
+    assertThat(placement.firstValue.owner.name).isEqualTo("Dialog")
+    assertThat(placement.firstValue.isInOverlayWindow).isTrue()
+  }
+
+  @Test
+  fun `changing LocalContext doesn't register the effect again`() {
+    val fixture = Fixture()
+    val pipeline = mockPipeline()
+    val filter = NavEffectFilter(pipeline)
+    val context = mutableStateOf<Context>(ContextThemeWrapper(composeRule.activity, 0))
+    val composedContexts = mutableSetOf<Context>()
+
+    composeRule.setContent {
+      CompositionLocalProvider(LocalContext provides context.value) {
+        composedContexts += LocalContext.current
+        TestNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          filter = filter,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { context.value = ContextThemeWrapper(composeRule.activity, 0) }
+    composeRule.waitForIdle()
+
+    assertThat(composedContexts).hasSize(2)
+    verify(pipeline).register(any(), any())
+  }
+
+  @Test
+  fun `changing LocalView doesn't register the effect again`() {
+    val fixture = Fixture()
+    val pipeline = mockPipeline()
+    val filter = NavEffectFilter(pipeline)
+    // Neither View has a View tree LifecycleOwner, so the effect's LifecycleOwner doesn't change.
+    val view = mutableStateOf(View(composeRule.activity))
+    val composedViews = mutableSetOf<View>()
+
+    composeRule.setContent {
+      CompositionLocalProvider(LocalView provides view.value) {
+        composedViews += LocalView.current
+        TestNavEffect(
+          backStack = listOf<Any>(HomeRoute()),
+          backStackEntryMapper = defaultEntryMapper,
+          options = SentryNavOptions(),
+          scopes = fixture.scopes,
+          filter = filter,
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { view.value = View(composeRule.activity) }
+    composeRule.waitForIdle()
+
+    assertThat(composedViews).hasSize(2)
+    verify(pipeline).register(any(), any())
   }
 
   @Test
@@ -1301,7 +1377,7 @@ class NavEffectTest {
   }
 
   @Test
-  fun `replacing lifecycle owner disposes the old session and observes the new owner`() {
+  fun `replacing the lifecycle owner finishes the nav transaction and registers the effect with the new owner`() {
     val fixture = NavTestFixture()
     val originalOwner = NavTestLifecycle(Lifecycle.State.RESUMED)
     val replacementOwner = NavTestLifecycle()
@@ -1334,6 +1410,32 @@ class NavEffectTest {
       replacementOwner.resume()
       assertThat(fixture.scope.screen).isEqualTo("/Home")
     }
+  }
+
+  @Test
+  fun `replacing the scopes finishes the nav transaction and records the current screen in the new scopes`() {
+    val original = Fixture()
+    val replacement = Fixture()
+    val scopes = mutableStateOf(original.scopes)
+    composeRule.setContent {
+      TestNavEffect(
+        backStack = listOf<Any>(HomeRoute()),
+        backStackEntryMapper = defaultEntryMapper,
+        options = SentryNavOptions(),
+        scopes = scopes.value,
+        filter = original.filter,
+      )
+    }
+    composeRule.waitForIdle()
+
+    composeRule.runOnIdle { scopes.value = replacement.scopes }
+    composeRule.waitForIdle()
+
+    assertThat(original.transactions.single().isFinished).isTrue()
+    assertThat(original.scope.screen).isNull()
+    assertThat(replacement.breadcrumbs.single().data["to"]).isEqualTo("/HomeRoute")
+    assertThat(replacement.scope.transaction?.name).isEqualTo("/HomeRoute")
+    assertThat(replacement.scope.screen).isEqualTo("/HomeRoute")
   }
 
   /**

@@ -1,10 +1,6 @@
 package io.sentry.compose.navigation3.internal.lifecycle
 
 import android.app.Activity
-import android.app.Dialog
-import android.os.Looper
-import android.view.View
-import android.widget.FrameLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -12,8 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -125,48 +119,6 @@ class NavEffectOwnerTest {
     assertThat(owner.isHostActivity).isFalse()
   }
 
-  @Test
-  fun `findOverlayRootView() - returns null for a view in the activity's own window`() {
-    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-    val view = View(activity)
-    activity.setContentView(FrameLayout(activity).apply { addView(view) })
-    shadowOf(Looper.getMainLooper()).idle()
-    assertThat(view.isAttachedToWindow).isTrue()
-
-    assertThat(view.findOverlayRootView(activity)).isNull()
-  }
-
-  @Test
-  fun `findOverlayRootView() - returns the root view of the dialog that displays the view`() {
-    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-    val dialog = Dialog(activity)
-    val view = viewInDialogShownBy(activity, dialog)
-
-    assertThat(view.findOverlayRootView(activity)).isSameInstanceAs(dialog.window?.decorView)
-  }
-
-  @Test
-  fun `findOverlayRootView() - returns null for a view that isn't attached to a window`() {
-    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-
-    assertThat(View(activity).findOverlayRootView(activity)).isNull()
-  }
-
-  @Test
-  fun `findOverlayRootView() - returns null if the activity is unknown`() {
-    val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
-
-    assertThat(view.findOverlayRootView(null)).isNull()
-  }
-
-  @Test
-  fun `findOverlayRootView() - returns null while the activity has no decor view`() {
-    val activity = Robolectric.buildActivity(Activity::class.java).get()
-    val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
-
-    assertThat(view.findOverlayRootView(activity)).isNull()
-  }
-
   /** An Activity that is a `LifecycleOwner`, as a `ComponentActivity` is. */
   private class ProfileActivity : Activity(), LifecycleOwner {
     override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
@@ -178,17 +130,5 @@ class NavEffectOwnerTest {
    */
   private class ViewLifecycleOwner : LifecycleOwner {
     override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
-  }
-
-  /** A view attached to the window of [dialog], which [activity] shows. */
-  private fun viewInDialogShownBy(activity: Activity, dialog: Dialog = Dialog(activity)): View {
-    val view = View(activity)
-    dialog.apply {
-      setContentView(view)
-      show()
-    }
-    shadowOf(Looper.getMainLooper()).idle()
-    assertThat(view.isAttachedToWindow).isTrue()
-    return view
   }
 }

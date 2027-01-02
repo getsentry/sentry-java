@@ -86,7 +86,7 @@ class Nav2BackGestureIntegrationTest {
   }
 
   @Test
-  fun `cancelling a back gesture records the previewed destination, then the current one again`() {
+  fun `canceling a back gesture records the previewed destination, then the current one again`() {
     showShop()
     navigateToCart()
     val screensBefore = recording.recordedScreens
@@ -126,7 +126,7 @@ class Nav2BackGestureIntegrationTest {
   }
 
   @Test
-  fun `completing a back gesture keeps the record that began when it previewed the destination`() {
+  fun `completing a back gesture doesn't record the previewed destination again`() {
     showShop()
     navigateToCart()
 

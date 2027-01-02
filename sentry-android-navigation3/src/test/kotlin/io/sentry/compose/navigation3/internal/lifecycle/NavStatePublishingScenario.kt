@@ -51,13 +51,13 @@ internal class GoldenScenario(
 ) {
 
   /**
-   * Runs the scenario's [steps] against a new [NavStatePipeline] and checks the transcript against
-   * the golden file.
+   * Runs the scenario's [steps] against a new [NavEffectFilter] and [NavStatePipeline], and checks
+   * the transcript against the golden file.
    *
    * The transcript lists each step (`▶`). Under each step, it lists the lines that the step wrote
-   * to the [NavDecisionLog]: each event line (`saw`), followed by the event's change lines,
-   * indented. If the step changed which nav effects are published, the transcript then lists the
-   * nav effects that are published after the step (`=>`).
+   * to the [NavDecisionLog]: each filter line (`saw`), and each event line (`saw`), followed by the
+   * event's change lines, indented. If the step changed which nav effects are published, the
+   * transcript then lists the nav effects that are published after the step (`=>`).
    *
    * A step names each Activity and Fragment without a number, as the scenario does. Every other
    * line numbers them, as the [NavDecisionLog] does.
@@ -145,7 +145,7 @@ private const val BELOW_API_29_HEADING = "## Below API 29"
 
 private const val API_29_HEADING = "## API 29+"
 
-/** The text that a transcript puts before an event line of the [NavDecisionLog]. */
+/** The text that a transcript puts before an event line or filter line of the [NavDecisionLog]. */
 internal const val TRANSCRIPT_EVENT_LINE_PREFIX = "    saw "
 
 /**
@@ -189,7 +189,8 @@ private const val API_LEVEL_BELOW_29 = Build.VERSION_CODES.P
 private val API_LEVELS = listOf(API_LEVEL_BELOW_29, Build.VERSION_CODES.Q)
 
 /**
- * A sequence of Activity, Fragment, and nav effect events run against a [NavStatePipeline].
+ * A sequence of Activity, Fragment, and nav effect events run against a [NavEffectFilter] and its
+ * [NavStatePipeline].
  *
  * Each step fires one event: a lifecycle move of an Activity or Fragment, or an action of a nav
  * effect. Steps don't fire other events on their own (e.g., pausing an Activity doesn't pause its
@@ -390,9 +391,6 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
      */
     open val overlayRootView: View? = null
 
-    /** The Activity that displays this handle's content. */
-    abstract val activity: Activity
-
     /** This handle, as the owner of the `NavEffect`s that its content calls. */
     abstract fun navEffectOwner(): NavEffectOwner
 
@@ -518,7 +516,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
   inner class ActivityHandle(type: KClass<out ScenarioActivity>) :
     LifecycleHandle(type.java.simpleName) {
 
-    override val activity: ScenarioActivity = Mockito.mock(type.java)
+    val activity: ScenarioActivity = Mockito.mock(type.java)
 
     override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(activity)
 
@@ -630,8 +628,6 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(backStackEntry)
 
-    override val activity: Activity = host.activity
-
     override val viewTreeHandle: LifecycleHandle
       get() = host
 
@@ -657,7 +653,7 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
 
     override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(viewLifecycleOwner)
 
-    override val activity: Activity = host.activity
+    private val activity: Activity = host.activity
 
     /**
      * An owner named after this Fragment, e.g., `PickerDialog`, so that a transcript tells the

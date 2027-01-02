@@ -12,8 +12,8 @@ import org.junit.Test
  * the method's name, and its descriptor must never change.
  *
  * The owner, name, and descriptor are the same literals the plugin uses, not class or method
- * references, so that moving, renaming, or re-signing the method fails here rather than with
- * `NoClassDefFoundError` or `NoSuchMethodError` in apps.
+ * references, so that moving the method, renaming it, or changing its signature fails here rather
+ * than with `NoClassDefFoundError` or `NoSuchMethodError` in apps.
  */
 class SentryNavAutoInstrumentationSignatureTest {
 
@@ -28,7 +28,7 @@ class SentryNavAutoInstrumentationSignatureTest {
       "Landroidx/compose/runtime/Composer;II)Ljava/util/List;"
 
   @Test
-  fun `the redirect target exists under its frozen owner, name, and descriptor and is public static`() {
+  fun `the entry point has the owner, name, and descriptor that the plugin calls, and is public and static`() {
     val method = declaredMethod(redirectOwner, redirectName, redirectedDescriptor)
 
     assertThat(Modifier.isPublic(method.modifiers)).isTrue()
@@ -36,7 +36,7 @@ class SentryNavAutoInstrumentationSignatureTest {
   }
 
   @Test
-  fun `navigation3's rememberDecoratedNavEntries, whose calls are redirected, has the frozen descriptor`() {
+  fun `navigation3's rememberDecoratedNavEntries has the descriptor of the calls that the plugin redirects`() {
     val original =
       declaredMethod(
         "androidx.navigation3.runtime.DecoratedNavEntriesKt",

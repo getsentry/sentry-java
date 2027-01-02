@@ -1,5 +1,6 @@
 package io.sentry.compose.navigation3.internal
 
+import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.DESTROYED
 import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.LifecycleOwner
@@ -128,7 +129,7 @@ class NavEffectGroupTest {
   // region removing a nav effect
 
   @Test
-  fun `removing the observed nav effect passes the latest back stack of the next one to the observer`() {
+  fun `removing the observed nav effect passes the latest back stack of the newly observed one to the observer`() {
     val fixture = Fixture.create(auto, manual)
     fixture.navEffectGroup.onBackStackChanged(manual, home)
     fixture.navEffectGroup.onBackStackChanged(auto, settings)
@@ -144,7 +145,24 @@ class NavEffectGroupTest {
   }
 
   @Test
-  fun `passes later back stack changes of the next nav effect to the observer once the observed one is removed`() {
+  fun `removing the observed nav effect passes a back stack that was recorded before to the observer again`() {
+    val fixture = Fixture.create(manual)
+    fixture.navEffectGroup.onBackStackChanged(manual, home)
+    fixture.navEffectGroup.add(newerManual)
+    fixture.navEffectGroup.onBackStackChanged(newerManual, detail)
+
+    fixture.navEffectGroup.remove(newerManual)
+
+    inOrder(fixture.observer) {
+      verify(fixture.observer).onBackStackChanged(home)
+      verify(fixture.observer).onBackStackChanged(detail)
+      verify(fixture.observer).onBackStackChanged(home)
+    }
+    verifyNoMoreInteractions(fixture.observer)
+  }
+
+  @Test
+  fun `once the observed nav effect is removed, passes back stack changes of the newly observed one to the observer`() {
     val fixture = Fixture.create(auto, manual)
 
     fixture.navEffectGroup.remove(manual)
@@ -155,7 +173,7 @@ class NavEffectGroupTest {
   }
 
   @Test
-  fun `removing the observed nav effect passes nothing to the observer if the next one has reported no back stack`() {
+  fun `removing the observed nav effect passes nothing to the observer if the others have reported no back stack`() {
     val fixture = Fixture.create(auto, manual)
     fixture.navEffectGroup.onBackStackChanged(manual, home)
 
@@ -201,7 +219,7 @@ class NavEffectGroupTest {
   }
 
   @Test
-  fun `removing a nav effect from a group that has never had one doesn't dispose the observer`() {
+  fun `removing a nav effect that was never added doesn't dispose the observer`() {
     val fixture = Fixture.create()
 
     fixture.navEffectGroup.remove(manual)
@@ -223,7 +241,18 @@ class NavEffectGroupTest {
 
   // endregion
 
-  // region destroyed owners
+  // region stopped and destroyed owners
+
+  @Test
+  fun `removing the observed nav effect of a stopped owner passes the newly observed one's back stack on`() {
+    val fixture = Fixture.create(auto, manual)
+    fixture.navEffectGroup.onBackStackChanged(auto, home)
+    fixture.lifecycle.currentState = CREATED
+
+    fixture.navEffectGroup.remove(manual)
+
+    verify(fixture.observer).onBackStackChanged(home)
+  }
 
   @Test
   fun `removing the observed nav effect of a destroyed owner passes nothing to the observer`() {
@@ -320,7 +349,7 @@ class NavEffectGroupTest {
   }
 
   @Test
-  fun `logs the switch to the next nav effect when the observed one is removed`() {
+  fun `logs the switch to the newly observed nav effect when the observed one is removed`() {
     val fixture = Fixture.create(auto, manual)
     fixture.log.clear()
 
