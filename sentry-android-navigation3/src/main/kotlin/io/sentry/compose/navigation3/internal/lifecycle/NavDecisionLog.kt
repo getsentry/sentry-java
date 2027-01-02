@@ -43,9 +43,9 @@ import io.sentry.util.ExceptionUtils
  *
  * **Permitted writers**
  *
- * Only [NavEffectSelector], [NavStatePublisher], and `OwnerNavEffects` may write `line`s.
+ * Only [NavEffectSelector], [NavStatePublisher], and `NavEffectGroup` may write `line`s.
  * [NavEffectSelector] may only write "event lines", [NavStatePublisher] may only write "change
- * lines", and `OwnerNavEffects` may only write "filter lines". The KDoc of each class defines its
+ * lines", and `NavEffectGroup` may only write "filter lines". The KDoc of each class defines its
  * kind of line and states the rules for it.
  *
  * **Prohibited content**

@@ -4,9 +4,9 @@ This package contains the code that connects each nav effect to the back stack o
 parts that this code combines.
 
 An Activity or Fragment can have several nav effects, e.g., a `SentryNavEffect` that the host app calls and one that the Sentry Android
-Gradle Plugin adds. This package makes sure that only one of them records at a time. `NavEffectFilter` is the entry point for that, and
-`OwnerNavEffects` decides which one records. Choosing between the nav effects of *different* Activities and Fragments is the job of the
-[`lifecycle` package](lifecycle/README.md).
+Gradle Plugin adds. This package makes sure that only one of those in the same window records at a time. `NavEffectFilter` is the entry
+point for that, and `NavEffectGroup` decides which one records. Choosing between the nav effects of *different* Activities and Fragments is
+the job of the [`lifecycle` package](lifecycle/README.md).
 
 ## Limitations of several nav effects
 

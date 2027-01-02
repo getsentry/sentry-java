@@ -5,7 +5,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.View
 
-/** The place in the host app where a `NavEffect` is displayed. */
+/**
+ * The place in the host app where a `NavEffect` is displayed: a window, and the component whose
+ * content calls the nav effect there.
+ *
+ * Two placements are equal if their [owners][owner] have the same lifecycle, and their
+ * [dialogRootView]s are the same instance or both `null`. Several nav effects can have equal
+ * placements, e.g., if an Activity calls two nav effects from its own content.
+ */
 internal class NavEffectPlacement(
   /** The component whose content calls the nav effect. */
   val owner: NavEffectOwner,
@@ -28,6 +35,16 @@ internal class NavEffectPlacement(
   /** Whether the nav effect is in a dialog window. */
   val isInDialogWindow: Boolean
     get() = dialogRootView != null
+
+  // Compare the owners' lifecycles rather than the owners, because each nav effect is given its own
+  // NavEffectOwner instance, even if it has the same owner as another nav effect.
+  override fun equals(other: Any?): Boolean =
+    other is NavEffectPlacement &&
+      owner.lifecycle === other.owner.lifecycle &&
+      dialogRootView === other.dialogRootView
+
+  override fun hashCode(): Int =
+    31 * System.identityHashCode(owner.lifecycle) + System.identityHashCode(dialogRootView)
 }
 
 /**

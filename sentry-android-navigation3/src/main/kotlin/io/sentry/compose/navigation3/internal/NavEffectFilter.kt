@@ -1,17 +1,14 @@
 package io.sentry.compose.navigation3.internal
 
-import android.view.View
-import androidx.lifecycle.Lifecycle
 import io.sentry.IScopes
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.DefaultNavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
-import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 
 /**
- * A filter that lets only one [NavEffect] per [NavEffectOwner] and window record its nav state.
+ * A filter that lets only one [NavEffect] per [NavEffectPlacement] record its nav state.
  *
  * **The big picture: Managing access to the globally shared `IScope`**
  *
@@ -19,20 +16,20 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  * misattributing that state, only one nav effect may write to the `IScope` at a time. We use a
  * two-tiered system to ensure as much:
  *
- * - *Tier 1 filters out all but a single nav effect per owner and window*: `NavEffectFilter`
- *   creates an [OwnerNavEffects] instance for each `NavEffectOwner` and window. `OwnerNavEffects`
- *   chooses one of the owner's nav effects in that window to observe and ignores the others.
+ * - *Tier 1 filters out all but a single nav effect per placement*: `NavEffectFilter` creates a
+ *   [NavEffectGroup] for each `NavEffectPlacement`. The `NavEffectGroup` chooses one of the nav
+ *   effects that have that placement to observe and ignores the others.
  *
- * - *Tier 2 selects the resumed tier 1 owner and publishes the state of its effect*: Each of the
- *   observed effects from tier 1 is registered with the [NavStatePipeline]. The pipeline selects
- *   one of those effects based (roughly) on which owner is currently in a resumed state. The
- *   pipeline publishes the selected effect's nav state to the shared `IScope`. (The selected effect
- *   changes as owners enter and leave resumed state.)
+ * - *Tier 2 selects one of the observed effects and publishes its state*: Each of the observed
+ *   effects from tier 1 is registered with the [NavStatePipeline]. The pipeline selects one of
+ *   those effects based (roughly) on which owner is currently in a resumed state. The pipeline
+ *   publishes the selected effect's nav state to the shared `IScope`. (The selected effect changes
+ *   as owners enter and leave resumed state.)
  *
  * Here's an overview:
  * ```text
  * ┌────────────────────────────┐ ┌─────────────────────────┐
- * │    Nav effect owner #1     │ │   Nav effect owner #2   │
+ * │  Nav effect placement #1   │ │ Nav effect placement #2 │
  * │    (e.g., HomeActivity)    │ │ (e.g., ProductActivity) │
  * │                            │ │                         │
  * │ Nav effect A  Nav effect B │ │      Nav effect C       │
@@ -47,9 +44,9 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *                ▼                           ▼              Tier 1:
  * ┌─────────────────────────────────────────────────────┐
  * │                  NavEffectFilter                    │   Observes one nav
- * │                                                     │   effect per owner and
- * │  ┌─────────────────────┐ ┌───────────────────────┐  │   ignores the rest
- * │  │   OwnerNavEffects   │ │   OwnerNavEffects     │  │
+ * │                                                     │   effect per placement
+ * │  ┌─────────────────────┐ ┌───────────────────────┐  │   and ignores the rest
+ * │  │   NavEffectGroup    │ │    NavEffectGroup     │  │
  * │  │  (for HomeActivity) │ │ (for ProductActivity) │  │
  * │  │                     │ │                       │  │
  * │  │ observes nav effect │ │  observes nav effect  │  │
@@ -65,11 +62,11 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *                           │
  *                           ▼               Tier 2:
  *                 ┌──────────────────┐
- *                 │ NavStatePipeline │      Selects (roughly) the resumed owner
- *                 └─────────┬────────┘      from tier 1; publishes the nav state
- *                           │               from that owner's observed effect to
- *                           ▼               the shared IScope; updates published
- *                      shared IScope        state as owners resume and un-resume
+ *                 │ NavStatePipeline │      Selects (roughly) the effect whose
+ *                 └─────────┬────────┘      owner resumed last; publishes its nav
+ *                           │               state to the shared IScope; updates
+ *                           ▼               the published state as owners
+ *                      shared IScope        resume and un-resume
  *
  * ```
  *
@@ -93,23 +90,23 @@ internal class NavEffectFilter(
   private val decisionLog: NavDecisionLog = DefaultNavDecisionLog(),
 ) {
 
-  private val owners = mutableMapOf<OwnerKey, OwnerNavEffects>()
+  private val groups = mutableMapOf<GroupKey, NavEffectGroup>()
 
-  /** The owner of each registered nav effect. */
-  private val ownerKeys = mutableMapOf<NavEffectId, OwnerKey>()
+  /** The key of each registered nav effect's group. */
+  private val groupKeys = mutableMapOf<NavEffectId, GroupKey>()
 
   /**
-   * Registers [effectId] as the newest nav effect of the [owner][NavEffectPlacement.owner] in
-   * [placement]. Must not be called again for [effectId] until it's been unregistered.
+   * Registers [effectId] as the newest nav effect with [placement]. Must not be called again for
+   * [effectId] until it's been unregistered.
    */
   fun register(
     effectId: NavEffectId,
     placement: NavEffectPlacement,
     scopes: IScopes,
   ) {
-    val key = OwnerKey(scopes, placement.owner.lifecycle, placement.dialogRootView)
-    ownerKeys[effectId] = key
-    owners.getOrPut(key) { startRecording(scopes, placement) }.add(effectId)
+    val key = GroupKey(scopes, placement)
+    groupKeys[effectId] = key
+    groups.getOrPut(key) { startRecording(scopes, placement) }.add(effectId)
   }
 
   /**
@@ -119,39 +116,35 @@ internal class NavEffectFilter(
    * Callers must not report the same state twice in a row, as doing so may duplicate Sentry data.
    */
   fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
-    owners[ownerKeys[effectId]]?.onBackStackChanged(effectId, snapshot)
+    groups[groupKeys[effectId]]?.onBackStackChanged(effectId, snapshot)
   }
 
   /** Removes [effectId]. Repeated calls no-op. */
   fun unregister(effectId: NavEffectId) {
-    val key = ownerKeys.remove(effectId) ?: return
-    val ownerNavEffects = owners.getValue(key)
+    val key = groupKeys.remove(effectId) ?: return
+    val group = groups.getValue(key)
 
-    ownerNavEffects.remove(effectId)
-    if (ownerNavEffects.isEmpty) {
-      owners.remove(key)
+    group.remove(effectId)
+    if (group.isEmpty) {
+      groups.remove(key)
     }
   }
 
-  private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): OwnerNavEffects {
+  private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): NavEffectGroup {
     val observer = CoordinatedBackStackObserver(scopes, pipeline)
     observer.attach(placement)
-    return OwnerNavEffects(placement.owner, observer, decisionLog)
+    return NavEffectGroup(placement.owner, observer, decisionLog)
   }
 
   /**
-   * Identifies the nav effects of which only one is observed.
+   * Identifies a [NavEffectGroup].
    *
-   * Nav effects of one owner that have different [scopes] have different keys, so one is observed
-   * for each [IScopes]. The same applies to nav effects of one owner that are in different windows,
-   * e.g., those in a Compose `Dialog` and those in the content beneath, so that showing and closing
-   * the `Dialog` doesn't affect the record of the content beneath.
+   * Nav effects that have equal placements but different [scopes] are in different groups, so one
+   * is observed for each [IScopes].
    */
-  private data class OwnerKey(
+  private data class GroupKey(
     private val scopes: IScopes,
-    private val lifecycle: Lifecycle,
-    /** See [NavEffectPlacement.dialogRootView]. */
-    private val dialogRootView: View?,
+    private val placement: NavEffectPlacement,
   )
 }
 

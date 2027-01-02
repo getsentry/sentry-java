@@ -21,7 +21,7 @@ import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
  *       ↓ calls
  *   NavEffect
  *       ↓
- *   NavEffectFilter (chooses between nav effects with the same owner)
+ *   NavEffectFilter (chooses between nav effects with equal placements)
  *       ↓
  *   CoordinatedBackStackObserver (wrapper)
  *     ├── BackStackObserver   — computes nav data and requests nav transactions

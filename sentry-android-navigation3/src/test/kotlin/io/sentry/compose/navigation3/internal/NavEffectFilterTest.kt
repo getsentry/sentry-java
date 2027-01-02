@@ -354,7 +354,7 @@ class NavEffectFilterTest {
   }
 
   @Test
-  fun `the nav state pipeline sees one nav effect for an owner throughout its handovers`() {
+  fun `the nav state pipeline sees one nav effect for a group throughout its handovers`() {
     val fixture = Fixture.create()
     val auto = fixture.registerAuto()
     auto.onBackStackChanged(snapshot(home))
@@ -372,7 +372,7 @@ class NavEffectFilterTest {
 
   // endregion
 
-  // region nav effects of one Activity that record separately
+  // region nav effects in Dialogs
 
   @Test
   fun `a manual nav effect in a Dialog and the one beneath it each keep their own record`() {

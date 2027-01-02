@@ -10,9 +10,6 @@ In particular, this package:
  - publishes that nav effect's nav state to the shared `IScope` (and unpublishes any stale state);
  - stages the nav state of every other nav effect until it's selected.
 
-This package assumes that each Activity or Fragment in a host app has at most one nav effect in each window. Upstream code in
-`NavEffectFilter` guarantees that assumption holds.
-
 ## Dependencies
 
 This package may ***not*** depend on any other `io.sentry.compose.navigation3` package, Compose, or `androidx.navigation3`. It may use
@@ -43,10 +40,10 @@ observed, and the navigation of the outer one would be lost.
 
 If an Activity or Fragment breaks condition 3, only one of its nav effects records, and the navigation of the others is lost.
 `NavEffectFilter`, in the [`internal` package](../README.md), chooses that nav effect before this package sees any of them.
-In this package's docs, "nav effect" therefore means the nav effect that records for its Activity or Fragment. If another one takes over,
+In this package's docs, "nav effect" therefore means the nav effect that records for its `NavEffectPlacement`. If another one takes over,
 this package sees no change, because the two share one registration, `NavScopes`, and nav state.
 
-Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `OwnerNavEffects` ignores them if they're
+Condition 3 doesn't apply to the nav effects that the Sentry Android Gradle Plugin adds. `NavEffectGroup` ignores them if they're
 redundant.
 
 Nav effects in a Compose `Dialog` have the same owner as the content beneath, but `NavEffectFilter` handles them separately. A nav effect
@@ -272,7 +269,8 @@ the kind of instance:
 
 The golden tests name their Fragments themselves, e.g., `PickerDialog`, so a device names a Fragment differently from its golden transcript.
 
-If an Activity or Fragment has several nav effects, `NavEffectFilter` also logs "filter lines", which say which of them records:
+If an Activity or Fragment has several nav effects in one window, `NavEffectFilter` also logs "filter lines", which say which of them
+records:
 
 ```
 Nav3 effect: HomeActivity: ignoring auto nav effect

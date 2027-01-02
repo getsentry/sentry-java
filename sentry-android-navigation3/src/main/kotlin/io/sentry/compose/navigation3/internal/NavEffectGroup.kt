@@ -4,18 +4,19 @@ import androidx.lifecycle.Lifecycle
 import io.sentry.compose.navigation3.internal.backstack.BackStackSnapshot
 import io.sentry.compose.navigation3.internal.lifecycle.NavDecisionLog
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 
 /**
- * The nav effects of one [NavEffectOwner], of which one is observed and the others are ignored.
- * Only the back stack of the observed nav effect is recorded.
+ * A group of nav effects that have equal [placements][NavEffectPlacement]. One of them is observed,
+ * and the others are ignored. Only the back stack of the observed nav effect is recorded.
  *
  * **Which nav effect is observed**
  *
- * The observed nav effect is the newest [manual][NavEffectType.MANUAL] one or, if the owner has no
+ * The observed nav effect is the newest [manual][NavEffectType.MANUAL] one or, if the group has no
  * manual ones, the newest [auto][NavEffectType.AUTO] one. The choice is made again whenever a nav
  * effect is added or removed, so an ignored nav effect may be observed later.
  *
- * Most owners have a single nav effect. Those that have several usually do so for one of these
+ * Most groups have a single nav effect. Those that have several usually do so for one of these
  * reasons:
  *
  * 1. The host app calls `SentryNavEffect` and also uses the auto-instrumentation of the Sentry
@@ -27,8 +28,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
  *    with the main flow) and animates the change, so that both nav effects are briefly in the
  *    composition. The newer nav effect belongs to the screen that the user is moving to.
  *
- * An owner that permanently shows several `NavDisplay`s with different back stacks, e.g., side by
- * side, isn't supported. The navigation of the ignored nav effects is lost.
+ * Permanently showing several `NavDisplay`s with different back stacks in one placement, e.g., side
+ * by side, isn't supported. The navigation of the ignored nav effects is lost.
  *
  * **When another nav effect takes over**
  *
@@ -36,18 +37,19 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
  * that back stack is the entry that was recorded last, the current screen must not be recorded
  * again.
  */
-internal class OwnerNavEffects(
+internal class NavEffectGroup(
+  /** The owner that all nav effects in the group have in common. */
   private val owner: NavEffectOwner,
   /**
-   * Records the back stack of the observed nav effect. All nav effects of the owner share it,
+   * Records the back stack of the observed nav effect. All nav effects in the group share it,
    * because it remembers the entry that was recorded last.
    */
   private val observer: CoordinatedBackStackObserver,
   /**
-   * Logs the choices between the owner's nav effects.
+   * Logs the choices between the group's nav effects.
    *
    * This class must write one "filter line" when a nav effect is added but ignored, and one when
-   * another nav effect takes over. It must not write a line for the only nav effect of an owner.
+   * another nav effect takes over. It must not write a line for the only nav effect in a group.
    *
    * See [NavDecisionLog] for the rules that every line must follow.
    */
@@ -66,7 +68,7 @@ internal class OwnerNavEffects(
   val isEmpty: Boolean
     get() = latestSnapshots.isEmpty()
 
-  /** Adds [effectId] as the owner's newest nav effect. */
+  /** Adds [effectId] as the group's newest nav effect. */
   fun add(effectId: NavEffectId) {
     val previouslyObserved = observed
     latestSnapshots[effectId] = null

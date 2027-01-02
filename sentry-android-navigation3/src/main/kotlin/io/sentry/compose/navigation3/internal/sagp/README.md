@@ -14,7 +14,7 @@ nav effects of the same Activity or Fragment:
    each other.
 3. Otherwise, the auto nav effect that was added last records.
 
-The entry point applies rule 1. `OwnerNavEffects` applies the other two.
+The entry point applies rule 1. `NavEffectGroup` applies the other two.
 
 Don't document the entry point, here or elsewhere, as the call that records a `NavDisplay`. Later entry points may instrument other calls
 for the same `NavDisplay`, e.g., to support `NavDisplay(entries = ...)`, and take over that job.

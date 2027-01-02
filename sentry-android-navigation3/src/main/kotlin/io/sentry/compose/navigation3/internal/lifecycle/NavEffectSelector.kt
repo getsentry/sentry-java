@@ -26,9 +26,6 @@ import androidx.lifecycle.Lifecycle
  * The idea behind (1) is that the most recently resumed Activity will usually be the one the user
  * is on or, during a transition, the one they're moving to.
  *
- * For (2), we assume that each `NavEffectOwner` has at most one nav effect per window. That's a
- * safe assumption thanks to the tier 1 filtering described in the `NavEffectFilter` KDoc.
- *
  * **An edge case: Dialog windows**
  *
  * An Activity's content can be in several windows: the Activity's own, and one above it for each

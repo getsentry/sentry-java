@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Checks what's recorded for an Activity whose content has several nav effects, as Compose composes
- * and disposes them. `OwnerNavEffectsTest` covers the rules that choose between the nav effects.
+ * and disposes them. `NavEffectGroupTest` covers the rules that choose between the nav effects.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [30])
@@ -190,7 +190,7 @@ class SeveralNavEffectsIntegrationTest {
   // region several manual nav effects
 
   @Test
-  fun `only the last of two manual nav effects in an Activity records navigation`() {
+  fun `only the last of two manual nav effects in one window records navigation`() {
     val firstBackStack = mutableStateListOf<Any>(Home)
     val lastBackStack = mutableStateListOf<Any>(Picker)
     composeRule.setContent {
