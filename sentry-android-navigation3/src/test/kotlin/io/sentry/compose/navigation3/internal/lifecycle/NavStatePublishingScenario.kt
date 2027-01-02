@@ -344,17 +344,17 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
    * Registers a nav effect at [placement] with the [pipeline], under the label that the decision
    * log gives the registration, e.g., `HomeActivity#1 effect`.
    */
-  private fun register(scopes: IScopes, placement: NavEffectPlacement): NavEffectRegistration {
+  private fun register(scopes: IScopes, placement: NavEffectPlacement): NavStateWriter {
     val owner = placement.owner
     val number = (registrationCounts[owner.lifecycle] ?: 0) + 1
     val ownerName = numberedName(owner.name, owner.lifecycle)
     lastRegisteredLabel = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
 
-    val registration = pipeline.register(scopes, placement)
+    val writer = pipeline.register(scopes, placement)
     if (owner.lifecycle.currentState != DESTROYED) {
       registrationCounts[owner.lifecycle] = number
     }
-    return registration
+    return writer
   }
 
   /**

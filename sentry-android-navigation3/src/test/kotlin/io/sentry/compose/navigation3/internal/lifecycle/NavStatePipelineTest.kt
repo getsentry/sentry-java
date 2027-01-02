@@ -43,8 +43,8 @@ import org.mockito.kotlin.whenever
  * kind of signal reaches [NavEffectSelector] and then [NavStatePublisher], along with the nav
  * effect selected after the event, and what the nav state pipeline does when an Activity's
  * callbacks are late or missing, when there's no scope, and when a nav state throws. Also covers
- * the [NavEffectRegistration] returned by [NavStatePipeline.register], through which a nav effect's
- * nav state is read and written.
+ * the [NavStateWriter] returned by [NavStatePipeline.register], through which a nav effect's nav
+ * state is read and written.
  *
  * Each stage's own suite covers what that stage decides, and this suite doesn't repeat it:
  * [NavEventSourceTest] covers the event that each signal is converted into, [NavEffectSelectorTest]
@@ -59,11 +59,11 @@ class NavStatePipelineTest {
   @Test
   fun `a nav effect in a created activity is published on its first back stack update`() {
     val fixture = Fixture.create()
-    val registration = fixture.register("home", fixture.activity(CREATED))
+    val writer = fixture.register("home", fixture.activity(CREATED))
 
-    registration.updateBackStack {}
+    writer.updateBackStack {}
 
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -71,12 +71,12 @@ class NavStatePipelineTest {
   fun `a nav effect isn't published before its first back stack update`() {
     val fixture = Fixture.create()
     val home = fixture.activity(CREATED)
-    val registration = fixture.register("home", home)
+    val writer = fixture.register("home", home)
 
     home.start()
     home.resume()
 
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
   }
 
@@ -118,12 +118,12 @@ class NavStatePipelineTest {
   @Test
   fun `a nav effect whose owner is already destroyed on registration is never published or unregistered`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
+    val writer = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
 
-    registration.updateBackStack {}
-    registration.dispose()
+    writer.updateBackStack {}
+    writer.dispose()
 
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
   }
 
@@ -134,9 +134,9 @@ class NavStatePipelineTest {
   @Test
   fun `updateBackStack() - publishes nav state written while the nav effect is published`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
 
-    registration.updateBackStack { it.screen = "Home" }
+    writer.updateBackStack { it.screen = "Home" }
 
     assertThat(fixture.scope.screen).isEqualTo("Home")
   }
@@ -144,12 +144,12 @@ class NavStatePipelineTest {
   @Test
   fun `updateBackStack() - publishes the nav effect on its first update before running the callback`() {
     val fixture = Fixture.create()
-    val registration = fixture.register("home", fixture.activity(RESUMED))
+    val writer = fixture.register("home", fixture.activity(RESUMED))
     var wasPublishedBeforeWriting = false
     var scopeScreenAfterWriting: String? = null
 
-    registration.updateBackStack {
-      wasPublishedBeforeWriting = registration.isPublished
+    writer.updateBackStack {
+      wasPublishedBeforeWriting = writer.isPublished
       it.screen = "Home"
       scopeScreenAfterWriting = fixture.scope.screen
     }
@@ -194,13 +194,13 @@ class NavStatePipelineTest {
   @Test
   fun `updateBackStack() - runs its callback after dispose() but never publishes what it wrote`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.dispose()
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
+    writer.dispose()
     fixture.scope.screen = "Host"
 
-    val screen = registration.writeThenReadScreen("Late")
-    registration.startNavTransaction("/Late")
-    registration.updateBackStack {}
+    val screen = writer.writeThenReadScreen("Late")
+    writer.startNavTransaction("/Late")
+    writer.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -211,13 +211,13 @@ class NavStatePipelineTest {
   fun `updateBackStack() - runs its callback after the owner is destroyed but never publishes what it wrote`() {
     val fixture = Fixture.create()
     val list = fixture.owner(RESUMED)
-    val registration = fixture.registerReady("list", fixture.activity(RESUMED), list)
+    val writer = fixture.registerReady("list", fixture.activity(RESUMED), list)
     list.lifecycle.currentState = DESTROYED
     fixture.scope.screen = "Host"
 
-    val screen = registration.writeThenReadScreen("Late")
-    registration.startNavTransaction("/Late")
-    registration.updateBackStack {}
+    val screen = writer.writeThenReadScreen("Late")
+    writer.startNavTransaction("/Late")
+    writer.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -227,12 +227,12 @@ class NavStatePipelineTest {
   @Test
   fun `updateBackStack() - runs its callback for an already destroyed owner but never publishes what it wrote`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
+    val writer = fixture.registerInUnknownActivity("effect", fixture.owner(DESTROYED))
     fixture.scope.screen = "Host"
 
-    val screen = registration.writeThenReadScreen("Late")
-    registration.startNavTransaction("/Late")
-    registration.updateBackStack {}
+    val screen = writer.writeThenReadScreen("Late")
+    writer.startNavTransaction("/Late")
+    writer.updateBackStack {}
 
     assertThat(screen).isEqualTo("Late")
     assertThat(fixture.scope.screen).isEqualTo("Host")
@@ -242,10 +242,10 @@ class NavStatePipelineTest {
   @Test
   fun `updateBackStack() - doesn't run its callback without a scope`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
     var hasRun = false
 
-    fixture.withoutScope { registration.updateBackStack { hasRun = true } }
+    fixture.withoutScope { writer.updateBackStack { hasRun = true } }
 
     assertThat(hasRun).isFalse()
   }
@@ -254,13 +254,13 @@ class NavStatePipelineTest {
   fun `updateBackStack() - reports the back stack update without a scope`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
-    val registration = fixture.register("home", home)
+    val writer = fixture.register("home", home)
 
-    fixture.withoutScope { registration.updateBackStack {} }
+    fixture.withoutScope { writer.updateBackStack {} }
 
     // A nav effect can be published only once it has had a back stack update. This event isn't one.
     home.pause()
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
   }
 
   // endregion
@@ -306,12 +306,12 @@ class NavStatePipelineTest {
   @Test
   fun `a nav effect in an activity that isn't a LifecycleOwner is published on its first back stack update`() {
     val fixture = Fixture.create()
-    val registration =
+    val writer =
       fixture.register("list", fixture.activityWithoutLifecycle(), fixture.owner(STARTED))
 
-    registration.updateBackStack {}
+    writer.updateBackStack {}
 
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
   }
 
   @Test
@@ -350,14 +350,14 @@ class NavStatePipelineTest {
   fun `a nav effect in an unknown activity stays published while it pauses and resumes`() {
     val fixture = Fixture.create()
     val owner = fixture.owner(CREATED)
-    val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.updateBackStack {}
+    val writer = fixture.registerInUnknownActivity("effect", owner)
+    writer.updateBackStack {}
 
     owner.lifecycle.currentState = RESUMED
     owner.lifecycle.currentState = CREATED
     owner.lifecycle.currentState = RESUMED
 
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish effect")
   }
 
@@ -369,12 +369,12 @@ class NavStatePipelineTest {
     fixture.register("settings", fixture.activity(CREATED))
     fixture.activity(RESUMED)
     val owner = fixture.owner(RESUMED)
-    val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.updateBackStack {}
+    val writer = fixture.registerInUnknownActivity("effect", owner)
+    writer.updateBackStack {}
 
     owner.lifecycle.currentState = STARTED
 
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls).containsExactly("publish effect", "unpublish effect").inOrder()
   }
 
@@ -386,13 +386,13 @@ class NavStatePipelineTest {
     fixture.register("settings", fixture.activity(CREATED))
     fixture.activity(RESUMED)
     val owner = fixture.owner(RESUMED)
-    val registration = fixture.registerInUnknownActivity("effect", owner)
-    registration.updateBackStack {}
+    val writer = fixture.registerInUnknownActivity("effect", owner)
+    writer.updateBackStack {}
     owner.lifecycle.currentState = STARTED
 
     owner.lifecycle.currentState = RESUMED
 
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
     assertThat(fixture.calls)
       .containsExactly("publish effect", "unpublish effect", "publish effect")
       .inOrder()
@@ -418,14 +418,14 @@ class NavStatePipelineTest {
   fun `a nav effect in a created activity is published after a resumed one in an unknown activity is unregistered`() {
     val fixture = Fixture.create()
     fixture.registerInUnknownActivity("unregistered", fixture.owner(RESUMED)).dispose()
-    val registration = fixture.register("home", fixture.activity(CREATED))
+    val writer = fixture.register("home", fixture.activity(CREATED))
 
     // If the stand-in of the unregistered nav effect's Activity still counted as a resumed
     // Activity, the created Activity wouldn't be selected, and its nav effect wouldn't be
     // published.
-    registration.updateBackStack {}
+    writer.updateBackStack {}
 
-    assertThat(registration.isPublished).isTrue()
+    assertThat(writer.isPublished).isTrue()
   }
 
   // endregion
@@ -435,14 +435,14 @@ class NavStatePipelineTest {
   @Test
   fun `a nav effect selected while there's no scope is published on the next event with a scope`() {
     val fixture = Fixture.create()
-    val registration = fixture.register("home", fixture.activity(RESUMED))
+    val writer = fixture.register("home", fixture.activity(RESUMED))
 
-    fixture.withoutScope { registration.updateBackStack {} }
-    assertThat(registration.isPublished).isFalse()
+    fixture.withoutScope { writer.updateBackStack {} }
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls).isEmpty()
 
-    registration.updateBackStack {}
-    assertThat(registration.isPublished).isTrue()
+    writer.updateBackStack {}
+    assertThat(writer.isPublished).isTrue()
     assertThat(fixture.calls).containsExactly("publish home")
   }
 
@@ -453,11 +453,11 @@ class NavStatePipelineTest {
   @Test
   fun `dispose() - unpublishes the nav effect, then calls onUnregistered on its nav state`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
 
-    registration.dispose()
+    writer.dispose()
 
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "unregister home")
       .inOrder()
@@ -468,11 +468,11 @@ class NavStatePipelineTest {
   fun `a nav effect whose lifecycle is destroyed is unpublished, then onUnregistered is called on its nav state`() {
     val fixture = Fixture.create()
     val list = fixture.owner(RESUMED)
-    val registration = fixture.registerReady("list", fixture.activity(RESUMED), list)
+    val writer = fixture.registerReady("list", fixture.activity(RESUMED), list)
 
     list.lifecycle.currentState = DESTROYED
 
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish list", "unpublish list", "unregister list")
       .inOrder()
@@ -483,10 +483,10 @@ class NavStatePipelineTest {
   fun `dispose() - calls onUnregistered on a nav effect's nav state even if unpublishing it throws`() {
     val fixture = Fixture.create()
     val failure = IllegalStateException("unpublish failed")
-    val registration =
+    val writer =
       fixture.registerReady("home", fixture.activity(RESUMED), onUnpublish = { throw failure })
 
-    registration.dispose()
+    writer.dispose()
 
     assertThat(fixture.scopeFailures).containsExactly(failure)
     assertThat(fixture.unregistered).containsExactly("home" to fixture.scope)
@@ -495,12 +495,12 @@ class NavStatePipelineTest {
   @Test
   fun `dispose() - clears the nav effect's published screen and finishes its nav transaction`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.updateBackStack { it.screen = "Home" }
-    registration.startNavTransaction("/Home")
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
+    writer.updateBackStack { it.screen = "Home" }
+    writer.startNavTransaction("/Home")
     val navTransaction = fixture.startedTransaction("/Home")
 
-    registration.dispose()
+    writer.dispose()
 
     assertThat(fixture.scope.screen).isNull()
     verify(navTransaction).finish(SpanStatus.OK)
@@ -567,11 +567,11 @@ class NavStatePipelineTest {
   @Test
   fun `dispose() - doesn't finish the nav transaction without a scope`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.startNavTransaction("/Home")
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
+    writer.startNavTransaction("/Home")
     val navTransaction = fixture.startedTransaction("/Home")
 
-    fixture.withoutScope { registration.dispose() }
+    fixture.withoutScope { writer.dispose() }
 
     verify(navTransaction, never()).finish(any())
   }
@@ -603,20 +603,20 @@ class NavStatePipelineTest {
   @Test
   fun `dispose() - unregisters the nav effect even if finishing its nav transaction throws out of configureScope()`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.startNavTransaction("/Home")
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
+    writer.startNavTransaction("/Home")
     val navTransaction = fixture.startedTransaction("/Home")
     val failure = IllegalStateException("An event processor failed")
     whenever(navTransaction.finish(any())).thenThrow(failure)
 
     val thrown =
       assertFailsWith<IllegalStateException> {
-        fixture.withThrowingLogger { registration.dispose() }
+        fixture.withThrowingLogger { writer.dispose() }
       }
 
     assertThat(fixture.scopeFailures).containsExactly(failure)
     assertThat(thrown).isSameInstanceAs(fixture.loggerFailure)
-    assertThat(registration.isPublished).isFalse()
+    assertThat(writer.isPublished).isFalse()
     assertThat(fixture.calls)
       .containsExactly("publish home", "unpublish home", "unregister home")
       .inOrder()
@@ -625,11 +625,11 @@ class NavStatePipelineTest {
   @Test
   fun `dispose() - does nothing on a repeated call`() {
     val fixture = Fixture.create()
-    val registration = fixture.registerReady("home", fixture.activity(RESUMED))
-    registration.dispose()
+    val writer = fixture.registerReady("home", fixture.activity(RESUMED))
+    writer.dispose()
     fixture.calls.clear()
 
-    registration.dispose()
+    writer.dispose()
 
     assertThat(fixture.calls).isEmpty()
   }
@@ -687,7 +687,7 @@ class NavStatePipelineTest {
   }
 
   /** Writes [value] as the nav effect's screen, and returns the screen read back afterwards. */
-  private fun NavEffectRegistration.writeThenReadScreen(value: String): String? {
+  private fun NavStateWriter.writeThenReadScreen(value: String): String? {
     var screen: String? = null
     updateBackStack {
       it.screen = value
@@ -696,7 +696,7 @@ class NavStatePipelineTest {
     return screen
   }
 
-  private fun NavEffectRegistration.startNavTransaction(name: String) {
+  private fun NavStateWriter.startNavTransaction(name: String) {
     updateBackStack {
       it.startNavTransaction(NavTransactionRequest(name, newOptions = ::TransactionOptions))
     }
@@ -774,7 +774,7 @@ class NavStatePipelineTest {
    * A host app that takes a random step, chosen by [seed], each time [step] is called. A step moves
    * an Activity or a Fragment to an adjacent lifecycle state, registers a nav effect with
    * [fixture]'s pipeline, reports a back stack update of a nav effect, or disposes a nav effect's
-   * registration.
+   * [NavStateWriter].
    *
    * Activities move only as Android moves them, and a Fragment's lifecycle never goes past its
    * Activity's. Within those limits, the steps come in any order. They also cover nav effects in
@@ -811,13 +811,13 @@ class NavStatePipelineTest {
 
     /** The nav states of every nav effect passed to `register()`, registered or not. */
     val navStates: List<StagedNavState>
-      get() = effects.map { it.registration.navState }
+      get() = effects.map { it.writer.navState }
 
     /**
      * The nav states of the nav effects that are registered and whose lifecycle isn't destroyed.
      */
     val registeredNavStates: List<StagedNavState>
-      get() = effects.filter { it.isRegistered }.map { it.registration.navState }
+      get() = effects.filter { it.isRegistered }.map { it.writer.navState }
 
     fun step() {
       val (description, action) = availableActionKinds().random(random).random(random)
@@ -852,7 +852,7 @@ class NavStatePipelineTest {
             "update the back stack of ${effect.name}" to { effect.updateBackStack() }
           },
           registered.map { effect -> "dispose ${effect.name}" to { effect.dispose() } },
-          // NavScopes can still call a registration that's no longer registered.
+          // NavScopes can still call a writer whose registration is over.
           unregistered.flatMap { effect ->
             listOf(
               "update the back stack of ${effect.name}, which isn't registered" to
@@ -1003,7 +1003,7 @@ class NavStatePipelineTest {
     private fun register(label: String, activity: Activity?, owner: LifecycleOwner) {
       val name = "$label#${effects.size + 1}"
       val unpublishThrows = random.nextInt(5) == 0
-      val registration =
+      val writer =
         fixture.register(
           name,
           NavEffectOwner(owner, activity).toPlacement(isInOverlayWindow = random.nextInt(4) == 0),
@@ -1011,7 +1011,7 @@ class NavStatePipelineTest {
             check(!unpublishThrows) { "A scope observer failed while $name was unpublished" }
           },
         )
-      effects += Effect(name, registration, owner.lifecycle)
+      effects += Effect(name, writer, owner.lifecycle)
     }
 
     /** A value with the [label] it has in the steps. */
@@ -1019,7 +1019,7 @@ class NavStatePipelineTest {
 
     private class Effect(
       val name: String,
-      val registration: Fixture.TestRegistration,
+      val writer: Fixture.TestNavStateWriter,
       private val lifecycle: Lifecycle,
     ) {
 
@@ -1029,12 +1029,12 @@ class NavStatePipelineTest {
         get() = !isDisposed && lifecycle.currentState != DESTROYED
 
       fun updateBackStack() {
-        registration.updateBackStack {}
+        writer.updateBackStack {}
       }
 
       fun dispose() {
         isDisposed = true
-        registration.dispose()
+        writer.dispose()
       }
     }
 
@@ -1160,11 +1160,11 @@ class NavStatePipelineTest {
     fun activityWithoutLifecycle(): Activity =
       mock<Activity>().also { whenever(it.application).thenReturn(application) }
 
-    /** A nav effect's registration, with the nav state created for it. */
-    class TestRegistration(
-      registration: NavEffectRegistration,
+    /** A nav effect's [NavStateWriter], with the nav state created for the nav effect. */
+    class TestNavStateWriter(
+      writer: NavStateWriter,
       val navState: StagedNavState,
-    ) : NavEffectRegistration by registration {
+    ) : NavStateWriter by writer {
 
       val isPublished: Boolean
         get() = navState.isPublished
@@ -1179,13 +1179,13 @@ class NavStatePipelineTest {
       name: String,
       placement: NavEffectPlacement,
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
-    ): TestRegistration {
+    ): TestNavStateWriter {
       lateinit var navState: StagedNavState
       createNavState = { scopes ->
         recordedNavState(name, scopes, onUnpublish).also { navState = it }
       }
-      val registration = pipeline.register(scopes, placement)
-      return TestRegistration(registration, navState)
+      val writer = pipeline.register(scopes, placement)
+      return TestNavStateWriter(writer, navState)
     }
 
     /** A real nav state that also records the calls made to it. */
@@ -1231,13 +1231,13 @@ class NavStatePipelineTest {
       name: String,
       activity: TestActivity,
       owner: LifecycleOwner = activity,
-    ): TestRegistration = register(name, activity.activity, owner)
+    ): TestNavStateWriter = register(name, activity.activity, owner)
 
     /**
      * Registers a nav effect of [owner], a Fragment in [activity], without a back stack update.
      * [calls] and [unregistered] name the nav effect [name].
      */
-    fun register(name: String, activity: Activity, owner: LifecycleOwner): TestRegistration =
+    fun register(name: String, activity: Activity, owner: LifecycleOwner): TestNavStateWriter =
       register(name, NavEffectOwner(owner, activity).toPlacement())
 
     /** Like [register], followed by the nav effect's first back stack update. */
@@ -1246,7 +1246,7 @@ class NavStatePipelineTest {
       activity: TestActivity,
       owner: LifecycleOwner = activity,
       onUnpublish: () -> Unit = { calls += "unpublish $name" },
-    ): TestRegistration =
+    ): TestNavStateWriter =
       register(name, NavEffectOwner(owner, activity.activity).toPlacement(), onUnpublish).also {
         it.updateBackStack {}
       }
@@ -1255,7 +1255,7 @@ class NavStatePipelineTest {
      * Registers a nav effect of [owner], whose Activity is unknown, without a back stack update.
      * [calls] and [unregistered] name the nav effect [name].
      */
-    fun registerInUnknownActivity(name: String, owner: LifecycleOwner): TestRegistration =
+    fun registerInUnknownActivity(name: String, owner: LifecycleOwner): TestNavStateWriter =
       register(name, NavEffectOwner(owner, hostActivity = null).toPlacement())
 
     /** Runs [block] while `configureScope` skips its callbacks, e.g., as if the SDK is closed. */

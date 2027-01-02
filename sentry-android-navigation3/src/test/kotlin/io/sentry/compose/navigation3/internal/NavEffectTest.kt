@@ -45,8 +45,8 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
-import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
+import io.sentry.compose.navigation3.internal.lifecycle.NavStateWriter
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -1354,11 +1354,11 @@ class NavEffectTest {
     )
   }
 
-  /** A pipeline that only returns a registration, for tests of what an effect passes to it. */
+  /** A pipeline that only returns a [NavStateWriter], for tests of what an effect passes to it. */
   private fun mockPipeline(): NavStatePipeline =
     mock<NavStatePipeline>().also {
-      val registration = mock<NavEffectRegistration>()
-      whenever(it.register(any(), any())).thenReturn(registration)
+      val writer = mock<NavStateWriter>()
+      whenever(it.register(any(), any())).thenReturn(writer)
     }
 
   /** Turns off every data collection option. */

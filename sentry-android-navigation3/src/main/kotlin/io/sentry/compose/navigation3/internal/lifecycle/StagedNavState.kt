@@ -17,8 +17,8 @@ import java.util.concurrent.TimeUnit
  * Android SDK's globally shared [IScope].
  *
  * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged
- * state. The other methods are called via the nav effect's [NavEffectRegistration] to read and
- * write its nav data.
+ * state. The other methods are called via the nav effect's [NavStateWriter] to read and write its
+ * nav data.
  *
  * **Thread safety**
  *

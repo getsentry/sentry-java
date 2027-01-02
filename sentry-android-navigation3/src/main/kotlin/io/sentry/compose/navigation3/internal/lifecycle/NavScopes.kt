@@ -66,13 +66,13 @@ internal class NavScopes(
   placement: NavEffectPlacement,
 ) : INavScopes {
 
-  private val registration = pipeline.register(delegate, placement)
+  private val writer = pipeline.register(delegate, placement)
 
   override val options: SentryOptions
     get() = delegate.options
 
   override fun updateBackStack(write: (INavScope) -> Unit) {
-    registration.updateBackStack(write)
+    writer.updateBackStack(write)
   }
 
   override fun addBreadcrumb(breadcrumb: Breadcrumb, hint: Hint) {
@@ -80,7 +80,7 @@ internal class NavScopes(
   }
 
   override fun dispose() {
-    registration.dispose()
+    writer.dispose()
   }
 }
 

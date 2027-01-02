@@ -94,18 +94,19 @@ import io.sentry.IScopes
  * signals must be wired up manually:
  *
  * 1. When a placement gets its first nav effect, call [register] with the placement. Keep the
- *    returned [NavEffectRegistration].
+ *    returned [NavStateWriter] until the registration ends.
  *
  * 2. For each back stack update of the nav effect that the registration represents, call
- *    [NavEffectRegistration.updateBackStack], and write the update's nav state in its callback.
+ *    [NavStateWriter.updateBackStack], and write the update's nav state in its callback.
  *
- * 3. When the placement no longer has any nav effects, call [NavEffectRegistration.dispose].
+ * 3. When the placement no longer has any nav effects, call [NavStateWriter.dispose], which ends
+ *    the registration.
  *
  * *Writing nav state:*
  *
  * Callers must not write a nav effect's state directly to the shared `IScope`. Instead, they must
- * write it in the callback of [NavEffectRegistration.updateBackStack], whether or not the nav
- * effect is selected.
+ * write it in the callback of [NavStateWriter.updateBackStack], whether or not the nav effect is
+ * selected.
  *
  * *One nav effect per placement:*
  *
@@ -116,7 +117,7 @@ import io.sentry.IScopes
  * - A placement must have at most one registration per [IScopes] at a time.
  *
  * - Each registration must represent exactly one nav effect at a time. If a different nav effect
- *   with the same placement takes over, it must use the existing registration.
+ *   with the same placement takes over, it must use the existing registration's `NavStateWriter`.
  *
  * **Thread safety**
  *
@@ -135,20 +136,20 @@ internal class NavStatePipeline(
   private val publisher = NavStatePublisher(decisionLog)
 
   /**
-   * Registers the nav effect displayed at [placement] with the pipeline until the returned
-   * registration is [disposed][NavEffectRegistration.dispose] or the
-   * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is destroyed. If that lifecycle
-   * has already been destroyed, the returned registration will already be over.
+   * Registers the nav effect displayed at [placement] with the pipeline until the returned writer
+   * is [disposed][NavStateWriter.dispose] or the [lifecycle][NavEffectOwner.lifecycle] of the nav
+   * effect's owner is destroyed. If that lifecycle has already been destroyed, the registration
+   * will be over by the time this method returns.
    *
    * [placement] must not already be registered with the same [scopes]. See the "One nav effect per
    * placement" section in the class KDoc.
    *
    * **Registration lifetime**
    *
-   * While the nav effect is registered, the nav state written via the registration will be
+   * While the nav effect is registered, the nav state written via the returned writer will be
    * published to the shared [IScope] from [scopes] while the nav effect is selected, and
    * unpublished if another effect is selected. The nav effect can be selected only after the first
-   * call to [NavEffectRegistration.updateBackStack].
+   * call to [NavStateWriter.updateBackStack].
    *
    * When the nav effect is unregistered, the pipeline unpublishes its nav state and finishes its
    * nav transaction, if the SDK provides a scope.
@@ -156,9 +157,9 @@ internal class NavStatePipeline(
    * See the "Usage" section in the class KDoc for instructions about keeping the nav state
    * up-to-date during registration.
    */
-  fun register(scopes: IScopes, placement: NavEffectPlacement): NavEffectRegistration {
+  fun register(scopes: IScopes, placement: NavEffectPlacement): NavStateWriter {
     val navState = createNavState(scopes)
-    return StagingNavEffectRegistration(
+    return StagingNavStateWriter(
       scopes = scopes,
       navState = navState,
       eventRegistration = eventSource.register(scopes, placement, navState),
@@ -174,11 +175,13 @@ internal class NavStatePipeline(
 }
 
 /**
- * A `NavEffect`'s registration with a [NavStatePipeline], from the call that registered the nav
- * effect until the registration is [disposed][dispose] or the [lifecycle][NavEffectOwner.lifecycle]
- * of the nav effect's owner is destroyed.
+ * Writes the nav state of a nav effect that's been [registered][NavStatePipeline.register] with a
+ * [NavStatePipeline].
+ *
+ * The registration lasts until this writer is [disposed][dispose] or the
+ * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is destroyed.
  */
-internal interface NavEffectRegistration {
+internal interface NavStateWriter {
 
   /**
    * Reports a back stack update of the nav effect, and then runs [write], which must write the
@@ -200,13 +203,13 @@ internal interface NavEffectRegistration {
   fun dispose()
 }
 
-/** A [NavEffectRegistration] that reads and writes [navState]. */
-private class StagingNavEffectRegistration(
+/** A [NavStateWriter] that writes to [navState]. */
+private class StagingNavStateWriter(
   private val scopes: IScopes,
   private val navState: StagedNavState,
   /** `null` if the lifecycle of the nav effect's owner was already destroyed on registration. */
   private val eventRegistration: NavEventSource.Registration?,
-) : NavEffectRegistration {
+) : NavStateWriter {
 
   override fun updateBackStack(write: (INavScope) -> Unit) {
     // Report the update first. A nav effect's first update may publish it, and writes made after
