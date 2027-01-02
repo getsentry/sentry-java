@@ -17,6 +17,7 @@ import io.sentry.ScopeCallback
 import io.sentry.ScopeType
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SentryTraceHeader
 import io.sentry.SentryTracer
 import io.sentry.SpanDataConvention
@@ -204,6 +205,7 @@ class SentryFeignClientTest {
     assertEquals("GET ${fixture.server.url("/status/200")}", httpClientSpan.description)
     assertEquals(201, httpClientSpan.data[SpanDataConvention.HTTP_STATUS_CODE_KEY])
     assertEquals("GET", httpClientSpan.data[SpanDataConvention.HTTP_METHOD_KEY])
+    assertEquals(SentrySpanKind.CLIENT, httpClientSpan.data[SpanDataConvention.SENTRY_KIND_KEY])
     assertEquals(SpanStatus.OK, httpClientSpan.status)
     assertEquals("auto.http.openfeign", httpClientSpan.spanContext.origin)
     assertTrue(httpClientSpan.isFinished)

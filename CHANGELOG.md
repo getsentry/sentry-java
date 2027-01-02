@@ -13,6 +13,7 @@
 ### Features
 
 - OkHttp: Add `sentry.kind` `client` to OkHttp HTTP client spans ([#7014](https://github.com/getsentry/sentry-java/pull/7014))
+- OpenFeign: Add `sentry.kind` `client` to OpenFeign HTTP client spans ([#7024](https://github.com/getsentry/sentry-java/pull/7024))
 
 ### Fixes
 
