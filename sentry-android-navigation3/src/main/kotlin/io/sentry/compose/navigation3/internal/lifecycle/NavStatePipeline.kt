@@ -5,10 +5,9 @@ import androidx.annotation.VisibleForTesting
 import io.sentry.IScope
 import io.sentry.IScopes
 
-// TODO ADAM: Update language to indicate that the NavEffects mentioned in this class's KDoc are the filtered set of effects.
 /**
- * A pipeline that lets us ensure at most one `NavEffect` can publish its state to the Android SDK's
- * globally shared [IScope] at a time.
+ * A pipeline that selects which of the nav effects observed by `NavEffectFilter` may publish its
+ * state to the Android SDK's globally shared [IScope]. At most one may do so at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
@@ -16,15 +15,26 @@ import io.sentry.IScopes
  *
  * See the "Usage" section below for details about how to register signals with the pipeline.
  *
+ * **The pipeline's role**
+ *
+ * The pipeline is the second of two tiers that coordinate the `NavEffect`s in a host app:
+ *
+ * 1. `NavEffectFilter` chooses one nav effect to observe for each [placement][NavEffectPlacement].
+ *    It ignores any other nav effects that have the same placement.
+ *
+ * 2. The pipeline selects one of the observed nav effects and publishes its state.
+ *
+ * The pipeline isn't told about the nav effects ignored by the filter. See the `NavEffectFilter`
+ * KDoc for an overview of both tiers.
+ *
  * **The pipeline in detail**
  *
- * Each `NavEffect` writes to its own [NavScopes] instance as if it were the only `NavEffect` in the
- * host app's process. In reality, a host app might have multiple `NavEffect`s active at the same
- * time, e.g., one in each of two Activities during a transition.
+ * Each observed nav effect writes to a [NavScopes] instance as if it were the only nav effect in
+ * the host app's process. In reality, several nav effects might be observed at the same time, e.g.,
+ * one in each of two Activities during a transition.
  *
- * `NavScopes` is responsible for ensuring that simultaneously active `NavEffect`s don't interfere
- * with one another. The nav state pipeline implements the actual coordinating logic, including the
- * rules for deciding which nav effect can publish and when.
+ * `NavScopes` is responsible for ensuring that those nav effects don't interfere with one another.
+ * It relies on the pipeline for the rules that decide which nav effect can publish and when.
  *
  * **Stages**
  *
@@ -87,17 +97,22 @@ import io.sentry.IScopes
  *
  * - the lifecycle callbacks of every Activity in the host app.
  *
- * Each `NavEffect` is the only entity that knows when it starts, when its back stack changes, and
- * when it stops, so those signals must be wired up manually:
+ * The pipeline can't detect when a placement gets its first nav effect, when the back stack of the
+ * observed nav effect changes, or when the placement's last nav effect is removed, so those signals
+ * must be wired up manually:
  *
- * 1. When a `NavEffect` enters the composition, call [register] with the nav effect's
+ * 1. When a placement gets its first nav effect, call [register] with the
  *    [placement][NavEffectPlacement] and its [nav state][StagedNavState]. Keep the returned
  *    [NavEffectRegistration].
  *
- * 2. Before each back stack update, call [NavEffectRegistration.onBackStackUpdate]. Then write the
- *    update's nav data to the nav state.
+ * 2. Before each back stack update of the observed nav effect, call
+ *    [NavEffectRegistration.onBackStackUpdate]. Then write the update's nav data to the nav state.
  *
- * 3. When the `NavEffect` leaves the composition, call [NavEffectRegistration.dispose].
+ * 3. When the placement's last nav effect leaves the composition, call
+ *    [NavEffectRegistration.dispose].
+ *
+ * If a different nav effect with the same placement becomes the observed one between steps 1 and 3,
+ * it must use the existing registration and nav state.
  *
  * **Thread safety**
  *
@@ -114,7 +129,7 @@ internal class NavStatePipeline(
   private val publisher = NavStatePublisher(decisionLog)
 
   /**
-   * Registers the `NavEffect` displayed at [placement] with the pipeline until the returned
+   * Registers the nav effect observed at [placement] with the pipeline until the returned
    * registration is [disposed][NavEffectRegistration.dispose] or the
    * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is destroyed.
    *
