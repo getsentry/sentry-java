@@ -89,15 +89,15 @@ internal constructor(
    *
    * @param lifecycleOwner The `LifecycleOwner` of the owner's content. For a Fragment, this is the
    *   `LifecycleOwner` of the Fragment's view.
-   * @param isInDialogWindow Whether the nav effect that the info is created for is in a dialog
+   * @param isInOverlayWindow Whether the nav effect that the info is created for is in an overlay
    *   window. Only used to derive the [name].
    */
   constructor(
     lifecycleOwner: LifecycleOwner,
     hostActivity: Activity?,
-    isInDialogWindow: Boolean = false,
+    isInOverlayWindow: Boolean = false,
   ) : this(
-    name = ownerName(lifecycleOwner, hostActivity, isInDialogWindow),
+    name = ownerName(lifecycleOwner, hostActivity, isInOverlayWindow),
     lifecycle = lifecycleOwner.lifecycle,
     hostActivity = hostActivity,
   )
@@ -107,14 +107,14 @@ internal constructor(
 private fun ownerName(
   lifecycleOwner: LifecycleOwner,
   hostActivity: Activity?,
-  isInDialogWindow: Boolean,
+  isInOverlayWindow: Boolean,
 ): String =
   when {
     hostActivity == null -> lifecycleOwner.debugName
     hostActivity.owns(lifecycleOwner.lifecycle) -> hostActivity.debugName
     // The LifecycleOwner of a Fragment's content is the Fragment's view LifecycleOwner, whose
     // class doesn't identify the Fragment.
-    isInDialogWindow -> "Dialog"
+    isInOverlayWindow -> "Dialog"
     // Assumed to be a Fragment, although a host app can also set another View tree owner. Loss of
     // fidelity is limited to the debug log and our golden tests.
     else -> "Fragment"

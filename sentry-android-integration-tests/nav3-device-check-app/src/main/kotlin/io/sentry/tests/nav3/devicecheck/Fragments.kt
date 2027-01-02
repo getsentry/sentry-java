@@ -63,7 +63,7 @@ class PlainPage : Fragment() {
 /**
  * The golden scenarios' `PickerDialog`.
  *
- * A full-screen `DialogFragment` whose view has a nav effect, in a dialog window above its
+ * A full-screen `DialogFragment` whose view has a nav effect, in an overlay window above its
  * Activity's window.
  */
 class PickerDialog : DialogFragment() {

@@ -551,60 +551,61 @@ class NavEffectSelectorTest {
 
   // endregion
 
-  // region a nav effect in a dialog window
+  // region a nav effect in an overlay window
 
   @Test
-  fun `a nav effect in a dialog window outranks one that resumes later beneath it`() {
+  fun `a nav effect in an overlay window outranks one that resumes later beneath it`() {
     selector.onActivityResumed(home)
-    val dialog = registerReadyNavEffect(home, isInDialogWindow = true)
+    val inOverlayWindow = registerReadyNavEffect(home, isInOverlayWindow = true)
     val beneath = registerReadyNavEffect(home, isLifecycleResumed = false)
 
     selector.onEffectLifecycleResumed(beneath)
 
-    assertThat(selector.selectedEffect).isSameInstanceAs(dialog)
+    assertThat(selector.selectedEffect).isSameInstanceAs(inOverlayWindow)
   }
 
   @Test
-  fun `a nav effect in a dialog window outranks one beneath it if both are updated before their activity resumes`() {
+  fun `a nav effect in an overlay window outranks one beneath it if both are updated before their activity resumes`() {
     selector.onActivityCreated(home)
-    val dialog = registerReadyNavEffect(home, isInDialogWindow = true, isLifecycleResumed = false)
+    val inOverlayWindow =
+      registerReadyNavEffect(home, isInOverlayWindow = true, isLifecycleResumed = false)
     val beneath = registerReadyNavEffect(home, isLifecycleResumed = false)
-    assertThat(selector.selectedEffect).isSameInstanceAs(dialog)
+    assertThat(selector.selectedEffect).isSameInstanceAs(inOverlayWindow)
 
     selector.onActivityResumed(home)
     selector.onEffectLifecycleResumed(beneath)
-    assertThat(selector.selectedEffect).isSameInstanceAs(dialog)
+    assertThat(selector.selectedEffect).isSameInstanceAs(inOverlayWindow)
 
-    selector.onEffectLifecycleResumed(dialog)
-    assertThat(selector.selectedEffect).isSameInstanceAs(dialog)
+    selector.onEffectLifecycleResumed(inOverlayWindow)
+    assertThat(selector.selectedEffect).isSameInstanceAs(inOverlayWindow)
   }
 
   @Test
-  fun `a nav effect beneath a dialog window is selected once the dialog's nav effect pauses`() {
+  fun `a nav effect beneath an overlay window is selected once the overlay window's nav effect pauses`() {
     selector.onActivityResumed(home)
-    val dialog = registerReadyNavEffect(home, isInDialogWindow = true)
+    val inOverlayWindow = registerReadyNavEffect(home, isInOverlayWindow = true)
     val beneath = registerReadyNavEffect(home)
 
-    selector.onEffectLifecyclePaused(dialog)
+    selector.onEffectLifecyclePaused(inOverlayWindow)
 
     assertThat(selector.selectedEffect).isSameInstanceAs(beneath)
   }
 
   @Test
-  fun `a nav effect beneath a dialog window is selected once the dialog's nav effect is unregistered`() {
+  fun `a nav effect beneath an overlay window is selected once the overlay window's nav effect is unregistered`() {
     selector.onActivityResumed(home)
-    val dialog = registerReadyNavEffect(home, isInDialogWindow = true)
+    val inOverlayWindow = registerReadyNavEffect(home, isInOverlayWindow = true)
     val beneath = registerReadyNavEffect(home)
 
-    selector.onEffectUnregistered(dialog)
+    selector.onEffectUnregistered(inOverlayWindow)
 
     assertThat(selector.selectedEffect).isSameInstanceAs(beneath)
   }
 
   @Test
-  fun `a nav effect in another activity is selected over one in a dialog window`() {
+  fun `a nav effect in another activity is selected over one in an overlay window`() {
     selector.onActivityResumed(home)
-    registerReadyNavEffect(home, isInDialogWindow = true)
+    registerReadyNavEffect(home, isInOverlayWindow = true)
     selector.onActivityResumed(detail)
 
     val detailEffect = registerReadyNavEffect(detail)
@@ -780,10 +781,10 @@ class NavEffectSelectorTest {
   private fun registerReadyNavEffect(
     activity: TrackedActivity,
     ownerName: String = "owner",
-    isInDialogWindow: Boolean = false,
+    isInOverlayWindow: Boolean = false,
     isLifecycleResumed: Boolean = true,
   ): TrackedNavEffect =
-    TrackedNavEffect(ownerName, activity, isInDialogWindow = isInDialogWindow).also {
+    TrackedNavEffect(ownerName, activity, isInOverlayWindow = isInOverlayWindow).also {
       selector.onEffectRegistered(it)
       if (isLifecycleResumed) {
         selector.onEffectLifecycleResumed(it)
@@ -875,7 +876,7 @@ class NavEffectSelectorTest {
             } else {
               randomActivity()
             },
-          isInDialogWindow = random.nextInt(4) == 0,
+          isInOverlayWindow = random.nextInt(4) == 0,
         )
       registeredEffects += effect
       if (isActivityUnknown) {

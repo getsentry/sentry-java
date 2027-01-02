@@ -26,20 +26,20 @@ import androidx.lifecycle.Lifecycle
  * The idea behind (1) is that the most recently resumed Activity will usually be the one the user
  * is on or, during a transition, the one they're moving to.
  *
- * **An edge case: Dialog windows**
+ * **An edge case: Overlay windows**
  *
- * An Activity's content can be in several windows: the Activity's own, and one above it for each
- * open dialog, e.g., a `DialogFragment` or a Compose `Dialog`. Lifecycle events reflect the order
- * in which nav effect owners resume, but they don't tell us which window is currently on top. The
- * two usually agree because a dialog normally opens after the content beneath it. But they can
- * disagree if, for example:
+ * An Activity's content can be in several windows: the Activity's own, and any overlay windows
+ * above it, e.g., those of a `DialogFragment` or a Compose `Dialog`. Lifecycle events reflect the
+ * order in which nav effect owners resume, but they don't tell us which window is currently on top.
+ * The two usually agree because an overlay window normally opens after the content beneath it. But
+ * they can disagree if, for example:
  *
  * - the content beneath a Compose `Dialog` is replaced while the `Dialog` is open; or
  *
  * - a `DialogFragment` is restored after a configuration change, and its content composes before
  *   that of the Fragment beneath.
  *
- * In such cases, the nav effect in the dialog window is the one the user is on. The selector's
+ * In such cases, the nav effect in the overlay window is the one the user is on. The selector's
  * policy therefore prefers it to a nav effect in the Activity's own window.
  */
 @Suppress("TooManyFunctions")
@@ -289,7 +289,7 @@ internal class NavEffectSelector(
   /**
    * Of [activity]'s [current][RegisteredNavEffect.isCurrent] nav effects, the one with the latest
    * [arrival][RegisteredNavEffect.arrival], or, if none has an arrival, the latest
-   * [provisional arrival][RegisteredNavEffect.provisionalArrival]. If any of them are in a dialog
+   * [provisional arrival][RegisteredNavEffect.provisionalArrival]. If any of them are in an overlay
    * window, only those are considered.
    *
    * `null` if [activity] has no current nav effect.
@@ -299,7 +299,7 @@ internal class NavEffectSelector(
       .filter { it.activity === activity && it.isCurrent }
       // compareBy orders null (i.e., no arrival) before every arrival.
       .maxWithOrNull(
-        compareBy({ it.effect.isInDialogWindow }, { it.arrival }, { it.provisionalArrival }),
+        compareBy({ it.effect.isInOverlayWindow }, { it.arrival }, { it.provisionalArrival }),
       )
       ?.effect
 

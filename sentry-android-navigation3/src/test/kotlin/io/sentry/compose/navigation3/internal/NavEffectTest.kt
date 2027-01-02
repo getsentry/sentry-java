@@ -988,7 +988,7 @@ class NavEffectTest {
   }
 
   @Test
-  fun `an effect in its activity's window registers as not in a dialog window`() {
+  fun `an effect in its activity's window registers as not in an overlay window`() {
     val fixture = Fixture()
     val pipeline = mock<NavStatePipeline>()
 
@@ -1005,11 +1005,11 @@ class NavEffectTest {
 
     val placement = argumentCaptor<NavEffectPlacement>()
     verify(pipeline).register(any(), placement.capture(), any())
-    assertThat(placement.firstValue.isInDialogWindow).isFalse()
+    assertThat(placement.firstValue.isInOverlayWindow).isFalse()
   }
 
   @Test
-  fun `an effect in a dialog's window registers as in a dialog window`() {
+  fun `an effect in a dialog's window registers as in an overlay window`() {
     val fixture = Fixture()
     val pipeline = mock<NavStatePipeline>()
 
@@ -1028,7 +1028,7 @@ class NavEffectTest {
 
     val placement = argumentCaptor<NavEffectPlacement>()
     verify(pipeline).register(any(), placement.capture(), any())
-    assertThat(placement.firstValue.isInDialogWindow).isTrue()
+    assertThat(placement.firstValue.isInOverlayWindow).isTrue()
   }
 
   @Test

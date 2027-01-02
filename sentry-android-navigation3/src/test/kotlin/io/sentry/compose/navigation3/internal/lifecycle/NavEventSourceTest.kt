@@ -75,33 +75,33 @@ class NavEventSourceTest {
   }
 
   @Test
-  fun `register() - reports a nav effect in a dialog window as in a dialog window`() {
+  fun `register() - reports a nav effect in an overlay window as in an overlay window`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInDialogWindow = true),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInOverlayWindow = true),
       fixture.navState,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
-    assertThat(event.effect.isInDialogWindow).isTrue()
+    assertThat(event.effect.isInOverlayWindow).isTrue()
   }
 
   @Test
-  fun `register() - reports a nav effect that isn't in a dialog window as not in a dialog window`() {
+  fun `register() - reports a nav effect that isn't in an overlay window as not in an overlay window`() {
     val fixture = Fixture.create()
     val home = fixture.activity(RESUMED)
 
     fixture.eventSource.register(
       fixture.scopes,
-      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInDialogWindow = false),
+      NavEffectOwner(fixture.owner(RESUMED), home.activity).toPlacement(isInOverlayWindow = false),
       fixture.navState,
     )
 
     val event = fixture.events.single() as NavEvent.EffectRegistered
-    assertThat(event.effect.isInDialogWindow).isFalse()
+    assertThat(event.effect.isInOverlayWindow).isFalse()
   }
 
   // endregion

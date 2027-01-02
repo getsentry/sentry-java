@@ -5,10 +5,10 @@ import androidx.annotation.VisibleForTesting
 import io.sentry.IScope
 import io.sentry.IScopes
 
+// TODO ADAM: Update language to indicate that the NavEffects mentioned in this class's KDoc are the filtered set of effects.
 /**
- * // TODO ADAM: Update language to indicate that these are the filtered set of effects. A pipeline
- * that lets us ensure at most one `NavEffect` can publish its state to the Android SDK's globally
- * shared [IScope] at a time.
+ * A pipeline that lets us ensure at most one `NavEffect` can publish its state to the Android SDK's
+ * globally shared [IScope] at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
@@ -211,8 +211,8 @@ internal class TrackedNavEffect(
    * In the [NavDecisionLog], each stand-in's name begins with [UNKNOWN_ACTIVITY_PREFIX].
    */
   val activity: TrackedActivity,
-  /** Whether the nav effect is in a dialog window, above the [activity]'s own window. */
-  val isInDialogWindow: Boolean = false,
+  /** Whether the nav effect is in an overlay window, above the [activity]'s own window. */
+  val isInOverlayWindow: Boolean = false,
   /**
    * The nav effect's number among all nav effects that its owner has had, in registration order,
    * starting from 1.

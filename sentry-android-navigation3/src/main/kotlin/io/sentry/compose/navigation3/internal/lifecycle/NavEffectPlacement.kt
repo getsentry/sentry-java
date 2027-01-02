@@ -8,7 +8,7 @@ import android.view.View
 /**
  * The place in the host app where a `NavEffect` is displayed.
  *
- * Consists of an [owner] and, if the nav effect is in a dialog window, a [dialogRootView] that
+ * Consists of an [owner] and, if the nav effect is in an overlay window, an [overlayRootView] that
  * distinguishes that window from the owner's other windows. Combined, those let us define what it
  * means for two nav effects to be in the same place.
  *
@@ -28,47 +28,50 @@ internal class NavEffectPlacement(
   /** The component whose content calls the nav effect. */
   val owner: NavEffectOwner,
   /**
-   * The root View of the dialog window that displays the nav effect, or `null` if the nav effect
-   * isn't known to be in a dialog window.
+   * The root View of the overlay window that displays the nav effect, or `null` if the nav effect
+   * isn't known to be in an overlay window.
+   *
+   * An overlay window is any window above the [host Activity][NavEffectOwner.hostActivity]'s own,
+   * e.g., that of a `DialogFragment` or a Compose `Dialog` or `Popup`.
    *
    * **Disambiguates placements when owners have several windows**
    *
-   * An Activity's content can be in several windows: the Activity's own, and one above it for each
-   * open dialog, e.g., a `DialogFragment` or a Compose `Dialog`.
+   * An Activity's content can be in several windows: the Activity's own, and any overlay windows
+   * above it.
    *
    * An effect's [owner] is often enough to tell us which window the effect is in. For example, a
    * DialogFragment has its own window and is an owner in its own right. But that isn't the case for
    * Compose components that open their own windows, like `Dialog`, `Popup` or `ModalBottomSheet`.
    * Their nav effects have the same owner as the effects in the content beneath.
    *
-   * This `dialogRootView` lets us treat nav effects in those `Dialog`, etc. windows as separate
-   * placement. For example, if an Activity shows a `Dialog`, `dialogRootView` will be the
+   * This `overlayRootView` lets us treat nav effects in those `Dialog`, etc. windows as separate
+   * placements. For example, if an Activity shows a `Dialog`, `overlayRootView` will be the
    * `Dialog`'s root View for a nav effect in the `Dialog`, but `null` for a nav effect in the
    * Activity's own window.
    */
-  val dialogRootView: View?,
+  val overlayRootView: View?,
 ) {
 
-  /** Whether the nav effect is in a dialog window. */
-  val isInDialogWindow: Boolean
-    get() = dialogRootView != null
+  /** Whether the nav effect is in an overlay window. */
+  val isInOverlayWindow: Boolean
+    get() = overlayRootView != null
 
   // Compare the owners' lifecycles rather than the owners, because each nav effect is given its own
   // NavEffectOwner instance, even if it has the same owner as another nav effect.
   override fun equals(other: Any?): Boolean =
     other is NavEffectPlacement &&
       owner.lifecycle === other.owner.lifecycle &&
-      dialogRootView === other.dialogRootView
+      overlayRootView === other.overlayRootView
 
   override fun hashCode(): Int =
-    31 * System.identityHashCode(owner.lifecycle) + System.identityHashCode(dialogRootView)
+    31 * System.identityHashCode(owner.lifecycle) + System.identityHashCode(overlayRootView)
 }
 
 /**
  * The root View of the receiver's window if that window isn't [activity]'s own, e.g., if it's a
  * dialog's. `null` if the window is [activity]'s own, or if either window is unknown.
  */
-internal fun View.findDialogRootView(activity: Activity?): View? {
+internal fun View.findOverlayRootView(activity: Activity?): View? {
   // peekDecorView() doesn't create the decor view as getDecorView() would.
   val activityDecorView = activity?.window?.peekDecorView() ?: return null
   return rootView.takeIf { isAttachedToWindow && it !== activityDecorView }

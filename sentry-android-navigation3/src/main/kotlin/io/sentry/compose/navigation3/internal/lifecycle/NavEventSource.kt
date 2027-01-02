@@ -124,7 +124,7 @@ internal class NavEventSource(
       TrackedNavEffect(
         ownerName = numberedOwner.name,
         activity = trackedActivity,
-        isInDialogWindow = placement.isInDialogWindow,
+        isInOverlayWindow = placement.isInOverlayWindow,
         numberInOwner = numberedOwner.effectCount + 1,
       )
 

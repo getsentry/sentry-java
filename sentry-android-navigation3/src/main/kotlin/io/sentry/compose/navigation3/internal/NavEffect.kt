@@ -16,7 +16,7 @@ import io.sentry.compose.navigation3.internal.backstack.ForwardingBackStackEntry
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 import io.sentry.compose.navigation3.internal.lifecycle.findActivity
-import io.sentry.compose.navigation3.internal.lifecycle.findDialogRootView
+import io.sentry.compose.navigation3.internal.lifecycle.findOverlayRootView
 
 /**
  * A composable effect that generates Sentry data from a Nav3 back stack.
@@ -57,14 +57,14 @@ internal fun <T : Any> NavEffect(
     // returned by createConfigurationContext(). The view keeps the context it was created with,
     // which normally belongs to the Activity that displays the view.
     val activity = context.findActivity() ?: view.context.findActivity()
-    val dialogRootView = view.findDialogRootView(activity)
+    val overlayRootView = view.findOverlayRootView(activity)
     val owner =
       NavEffectOwner(
         lifecycleOwner = lifecycleOwner,
         hostActivity = activity,
-        isInDialogWindow = dialogRootView != null,
+        isInOverlayWindow = overlayRootView != null,
       )
-    filter.register(effectId, NavEffectPlacement(owner, dialogRootView), scopes)
+    filter.register(effectId, NavEffectPlacement(owner, overlayRootView), scopes)
     onDispose { filter.unregister(effectId) }
   }
 

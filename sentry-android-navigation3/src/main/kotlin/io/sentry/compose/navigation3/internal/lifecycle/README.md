@@ -70,10 +70,11 @@ selects the Activity the user is taken to be in, the "selected Activity". The se
 while the app is in the background, until another Activity is created or resumed. The `NavStatePipeline` KDoc describes how events flow from
 Android to the scope.
 
-Within an Activity, the selector selects the nav effect that resumed last, preferring one in a dialog window. Several nav effects may get
-their first back stack update before their Activity resumes, e.g., those of a visible and a hidden Fragment in an Activity recreated in
-split screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming. Until one of them resumes, the one updated last is
-selected, which may be the hidden one. The golden transcript `hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
+Within an Activity, the selector selects the nav effect that resumed last, preferring one in an overlay window, i.e., a window above the
+Activity's own, such as a dialog's. Several nav effects may get their first back stack update before their Activity resumes, e.g., those of
+a visible and a hidden Fragment in an Activity recreated in split screen, where `setMaxLifecycle()` keeps the hidden Fragment from resuming.
+Until one of them resumes, the one updated last is selected, which may be the hidden one. The golden transcript
+`hidden-fragment-restored-in-preserved-window.txt` shows this sequence.
 
 Publishing a nav effect sets its nav data in the scope. If the scope's "transaction slot", which holds its one bound transaction, is free,
 publishing also binds the nav effect's nav transaction, or starts one for the nav effect's current destination. Unpublishing clears the nav
@@ -261,8 +262,9 @@ effect is registered, so it doesn't number an Activity without a nav effect that
 the kind of instance:
 
 - An Activity is named after its class.
-- A Fragment is named `Dialog` if its content is in a dialog window, as a `DialogFragment`'s is, or `Fragment` otherwise, e.g., `Dialog#1`.
-  A Fragment's content gets the Fragment's view `LifecycleOwner`, whose class, `FragmentViewLifecycleOwner`, doesn't identify the Fragment.
+- A Fragment is named `Dialog` if its content is in an overlay window, as a `DialogFragment`'s is, or `Fragment` otherwise, e.g.,
+  `Dialog#1`. A Fragment's content gets the Fragment's view `LifecycleOwner`, whose class, `FragmentViewLifecycleOwner`, doesn't identify
+  the Fragment.
 - An owner whose Activity is unknown is named after its `LifecycleOwner`'s class. R8 may rename that class in a minified build, so the owner
   may show up as, e.g., `a#1`. Activity names survive R8, because the build keeps every Activity declared in the manifest.
   If such an owner is itself an Activity, and the pipeline later finds that Activity, the Activity gets a second number.

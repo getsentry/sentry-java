@@ -16,24 +16,24 @@ class NavEffectPlacementTest {
   private val lifecycle = mock<Lifecycle>()
   private val otherLifecycle = mock<Lifecycle>()
 
-  private val dialogRootView = mock<View>()
-  private val otherDialogRootView = mock<View>()
+  private val overlayRootView = mock<View>()
+  private val otherOverlayRootView = mock<View>()
 
   // region equal placements
 
   @Test
-  fun `placements outside dialog windows are equal if their owners have the same lifecycle`() {
-    val placement = NavEffectPlacement(owner(lifecycle), dialogRootView = null)
-    val other = NavEffectPlacement(owner(lifecycle), dialogRootView = null)
+  fun `placements outside overlay windows are equal if their owners have the same lifecycle`() {
+    val placement = NavEffectPlacement(owner(lifecycle), overlayRootView = null)
+    val other = NavEffectPlacement(owner(lifecycle), overlayRootView = null)
 
     assertThat(placement).isEqualTo(other)
     assertThat(placement.hashCode()).isEqualTo(other.hashCode())
   }
 
   @Test
-  fun `placements in the same dialog window are equal if their owners have the same lifecycle`() {
-    val placement = NavEffectPlacement(owner(lifecycle), dialogRootView)
-    val other = NavEffectPlacement(owner(lifecycle), dialogRootView)
+  fun `placements in the same overlay window are equal if their owners have the same lifecycle`() {
+    val placement = NavEffectPlacement(owner(lifecycle), overlayRootView)
+    val other = NavEffectPlacement(owner(lifecycle), overlayRootView)
 
     assertThat(placement).isEqualTo(other)
     assertThat(placement.hashCode()).isEqualTo(other.hashCode())
@@ -44,12 +44,12 @@ class NavEffectPlacementTest {
     val placement =
       NavEffectPlacement(
         NavEffectOwner("HomeActivity", lifecycle, hostActivity = mock<Activity>()),
-        dialogRootView,
+        overlayRootView,
       )
     val other =
       NavEffectPlacement(
         NavEffectOwner("Dialog", lifecycle, hostActivity = null),
-        dialogRootView,
+        overlayRootView,
       )
 
     assertThat(placement).isEqualTo(other)
@@ -61,34 +61,34 @@ class NavEffectPlacementTest {
   // region unequal placements
 
   @Test
-  fun `placements outside dialog windows aren't equal if their owners have different lifecycles`() {
-    val placement = NavEffectPlacement(owner(lifecycle), dialogRootView = null)
-    val other = NavEffectPlacement(owner(otherLifecycle), dialogRootView = null)
+  fun `placements outside overlay windows aren't equal if their owners have different lifecycles`() {
+    val placement = NavEffectPlacement(owner(lifecycle), overlayRootView = null)
+    val other = NavEffectPlacement(owner(otherLifecycle), overlayRootView = null)
 
     assertThat(placement).isNotEqualTo(other)
   }
 
   @Test
-  fun `placements in the same dialog window aren't equal if their owners have different lifecycles`() {
-    val placement = NavEffectPlacement(owner(lifecycle), dialogRootView)
-    val other = NavEffectPlacement(owner(otherLifecycle), dialogRootView)
+  fun `placements in the same overlay window aren't equal if their owners have different lifecycles`() {
+    val placement = NavEffectPlacement(owner(lifecycle), overlayRootView)
+    val other = NavEffectPlacement(owner(otherLifecycle), overlayRootView)
 
     assertThat(placement).isNotEqualTo(other)
   }
 
   @Test
-  fun `a placement in a dialog window isn't equal to one of the same owner outside dialog windows`() {
-    val inDialogWindow = NavEffectPlacement(owner(lifecycle), dialogRootView)
-    val outsideDialogWindows = NavEffectPlacement(owner(lifecycle), dialogRootView = null)
+  fun `a placement in an overlay window isn't equal to one of the same owner outside overlay windows`() {
+    val inOverlayWindow = NavEffectPlacement(owner(lifecycle), overlayRootView)
+    val outsideOverlayWindows = NavEffectPlacement(owner(lifecycle), overlayRootView = null)
 
-    assertThat(inDialogWindow).isNotEqualTo(outsideDialogWindows)
-    assertThat(outsideDialogWindows).isNotEqualTo(inDialogWindow)
+    assertThat(inOverlayWindow).isNotEqualTo(outsideOverlayWindows)
+    assertThat(outsideOverlayWindows).isNotEqualTo(inOverlayWindow)
   }
 
   @Test
-  fun `placements of the same owner in different dialog windows aren't equal`() {
-    val placement = NavEffectPlacement(owner(lifecycle), dialogRootView)
-    val other = NavEffectPlacement(owner(lifecycle), otherDialogRootView)
+  fun `placements of the same owner in different overlay windows aren't equal`() {
+    val placement = NavEffectPlacement(owner(lifecycle), overlayRootView)
+    val other = NavEffectPlacement(owner(lifecycle), otherOverlayRootView)
 
     assertThat(placement).isNotEqualTo(other)
   }

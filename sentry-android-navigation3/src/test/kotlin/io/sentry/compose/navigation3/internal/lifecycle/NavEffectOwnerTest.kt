@@ -39,8 +39,8 @@ class NavEffectOwnerTest {
   }
 
   @Test
-  fun `an owner that is the activity is named after the activity's class, even in a dialog window`() {
-    val owner = NavEffectOwner(profileActivity, profileActivity, isInDialogWindow = true)
+  fun `an owner that is the activity is named after the activity's class, even in an overlay window`() {
+    val owner = NavEffectOwner(profileActivity, profileActivity, isInOverlayWindow = true)
 
     assertThat(owner.name).isEqualTo("ProfileActivity")
   }
@@ -65,8 +65,8 @@ class NavEffectOwnerTest {
   }
 
   @Test
-  fun `an owner that isn't the activity and is in a dialog window is named Dialog`() {
-    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInDialogWindow = true)
+  fun `an owner that isn't the activity and is in an overlay window is named Dialog`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, profileActivity, isInOverlayWindow = true)
 
     assertThat(owner.name).isEqualTo("Dialog")
   }
@@ -79,8 +79,8 @@ class NavEffectOwnerTest {
   }
 
   @Test
-  fun `an owner whose activity is unknown is named after its LifecycleOwner's class, even in a dialog window`() {
-    val owner = NavEffectOwner(viewLifecycleOwner, hostActivity = null, isInDialogWindow = true)
+  fun `an owner whose activity is unknown is named after its LifecycleOwner's class, even in an overlay window`() {
+    val owner = NavEffectOwner(viewLifecycleOwner, hostActivity = null, isInOverlayWindow = true)
 
     assertThat(owner.name).isEqualTo("ViewLifecycleOwner")
   }
@@ -126,45 +126,45 @@ class NavEffectOwnerTest {
   }
 
   @Test
-  fun `findDialogRootView() - returns null for a view in the activity's own window`() {
+  fun `findOverlayRootView() - returns null for a view in the activity's own window`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val view = View(activity)
     activity.setContentView(FrameLayout(activity).apply { addView(view) })
     shadowOf(Looper.getMainLooper()).idle()
     assertThat(view.isAttachedToWindow).isTrue()
 
-    assertThat(view.findDialogRootView(activity)).isNull()
+    assertThat(view.findOverlayRootView(activity)).isNull()
   }
 
   @Test
-  fun `findDialogRootView() - returns the root view of the dialog that displays the view`() {
+  fun `findOverlayRootView() - returns the root view of the dialog that displays the view`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val dialog = Dialog(activity)
     val view = viewInDialogShownBy(activity, dialog)
 
-    assertThat(view.findDialogRootView(activity)).isSameInstanceAs(dialog.window?.decorView)
+    assertThat(view.findOverlayRootView(activity)).isSameInstanceAs(dialog.window?.decorView)
   }
 
   @Test
-  fun `findDialogRootView() - returns null for a view that isn't attached to a window`() {
+  fun `findOverlayRootView() - returns null for a view that isn't attached to a window`() {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
 
-    assertThat(View(activity).findDialogRootView(activity)).isNull()
+    assertThat(View(activity).findOverlayRootView(activity)).isNull()
   }
 
   @Test
-  fun `findDialogRootView() - returns null if the activity is unknown`() {
+  fun `findOverlayRootView() - returns null if the activity is unknown`() {
     val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
 
-    assertThat(view.findDialogRootView(null)).isNull()
+    assertThat(view.findOverlayRootView(null)).isNull()
   }
 
   @Test
-  fun `findDialogRootView() - returns null while the activity has no decor view`() {
+  fun `findOverlayRootView() - returns null while the activity has no decor view`() {
     val activity = Robolectric.buildActivity(Activity::class.java).get()
     val view = viewInDialogShownBy(Robolectric.buildActivity(Activity::class.java).setup().get())
 
-    assertThat(view.findDialogRootView(activity)).isNull()
+    assertThat(view.findOverlayRootView(activity)).isNull()
   }
 
   /** An Activity that is a `LifecycleOwner`, as a `ComponentActivity` is. */
