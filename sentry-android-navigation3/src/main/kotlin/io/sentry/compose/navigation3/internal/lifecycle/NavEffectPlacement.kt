@@ -10,7 +10,7 @@ import android.view.View
  *
  * Consists of an [owner] and, if the nav effect is in an overlay window, an [overlayRootView] that
  * distinguishes that window from the owner's other windows. Combined, those let us define what it
- * means for two nav effects to be in the same place.
+ * means for two nav effects to be in the same (or a different) place.
  *
  * **Purpose and limitations**
  *

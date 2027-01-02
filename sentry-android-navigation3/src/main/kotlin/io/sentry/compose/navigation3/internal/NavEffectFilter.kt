@@ -20,7 +20,7 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * - *Tier 1 filters out all but a single nav effect per placement*: `NavEffectFilter` creates a
  *   [NavEffectGroup] for each `NavEffectPlacement`. The `NavEffectGroup` chooses one of the nav
- *   effects that have that placement to observe and ignores the others.
+ *   effects in that placement to observe and ignores the others.
  *
  * - *Tier 2 selects one of the observed effects and publishes its state*: Each of the observed
  *   effects from tier 1 is registered with the [NavStatePipeline]. The pipeline selects one of

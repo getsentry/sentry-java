@@ -8,75 +8,125 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
 
 /**
- * A group of nav effects that have equal [placements][NavEffectPlacement]. One of them is observed,
- * and the others are ignored. The observed nav effect is the only one that records nav state.
+ * A group of nav effects that have the same [placement][NavEffectPlacement]. One of them is
+ * observed and the others are ignored. The observed nav effect is the only one that records nav
+ * state.
  *
- * **Which nav effect is observed**
+ * **Choosing the observed effect**
  *
- * The observed nav effect is the newest [manual][NavEffectType.MANUAL] one or, if the group has no
- * manual ones, the newest [auto][NavEffectType.AUTO] one. The choice is made again whenever a nav
- * effect is added or removed, so an ignored nav effect may be observed later.
+ * The group observes the [manual][NavEffectType.MANUAL] nav effect most recently passed to [add]
+ * (aka, the "newest effect") or, if it has no manual ones, its newest [auto][NavEffectType.AUTO]
+ * effect. All other effects are ignored.
  *
- * Most groups have a single nav effect. Those that have several usually do so for one of these
- * reasons:
+ * The group re-chooses on each call to [add] or [remove], so an ignored nav effect may be observed
+ * later.
  *
- * 1. The host app calls `SentryNavEffect` and also uses the auto-instrumentation of the Sentry
- *    Android Gradle Plugin. Both nav effects have the same back stack, so ignoring the auto one
- *    loses nothing, and observing the manual one respects the mapper and options that the host app
- *    chose.
+ * **Changing the observed effect**
  *
- * 2. The host app replaces one `NavDisplay` and its nav effect with another (e.g., a login flow
+ * When the observed nav effect changes, the user may or may not have moved to another nav
+ * destination:
+ *
+ * - If the top entry of the newly-observed effect's back stack is the entry that the group recorded
+ *   last, the user is on the same screen and the group must not record a navigation event. E.g., a
+ *   manual nav effect leaves the composition and the auto nav effect one for the same `NavDisplay`
+ *   is observed.
+ *
+ * - If the top entry differs from what was last recorded, the user has moved and the group must
+ *   record a navigation event. E.g., the nav effect of a main flow replaces that of a login flow.
+ *
+ * **Policy rationale**
+ *
+ * Most groups have a single nav effect. Those that have several usually do so for one of the
+ * following reasons, each of which helps explain the rationale for the policy described above:
+ *
+ * 1. The host app explicitly calls `SentryNavEffect` but also uses Nav3 auto-instrumentation via
+ *    the Sentry Android Gradle Plugin. Both nav effects will have the same back stack, so ignoring
+ *    the auto effect doesn't result in our losing any nav data, and observing the manual effect
+ *    respects the host app's `BackStackEntryMapper` and `SentryNavOptions`.
+ *
+ * 2. The host app replaces one `NavDisplay` and its `NavEffect` with another (e.g., a login flow
  *    with the main flow) and animates the change, so that both nav effects are briefly in the
  *    composition. The newer nav effect belongs to the screen that the user is moving to.
  *
- * Permanently showing several `NavDisplay`s with different back stacks in one placement, e.g., side
- * by side, isn't supported. The navigation of the ignored nav effects is lost.
+ * Permanently showing several `NavDisplay`s with different back stacks in one placement isn't
+ * supported, e.g., side by side nav displays.
  *
- * **When another nav effect takes over**
+ * **Usage**
  *
- * Recording continues from the latest back stack of the nav effect that takes over. If the top of
- * that back stack is the entry that was recorded last, the current screen must not be recorded
- * again.
+ * Use one instance of this class for all nav effects that have the same placement and share the
+ * same `IScopes` instance:
+ *
+ * 1. When a nav effect enters the composition, call [add].
+ *
+ * 2. Pass each update of its back stack to [onBackStackChanged], whether or not the nav effect is
+ *    observed. The group records only the updates of the observed nav effect, but it needs the
+ *    latest back stack of each of the others in case that nav effect is observed later.
+ *
+ * 3. When the nav effect leaves the composition, call [remove]. If the group [is empty][isEmpty]
+ *    afterward, discard it. A nav effect added later must go in a new group.
+ *
+ * **Thread safety**
+ *
+ * This class is ***not*** thread-safe. All callers must confine their access to the main thread.
  */
 internal class NavEffectGroup(
-  /** The owner that all nav effects in the group have in common. */
+  /** The owner that all nav effects in this group have in common. */
   private val owner: NavEffectOwner,
   /**
-   * Records the back stack of the observed nav effect. All nav effects in the group share it,
-   * because it remembers the entry that was recorded last.
+   * Records the back stack of the observed nav effect.
+   *
+   * Shared by all nav effects in this group because the observer remembers the back stack entry
+   * that was last recorded.
    */
   private val observer: BackStackObserver,
   /**
-   * Logs the choices between the group's nav effects.
+   * Logs the observation-vs-filtering choices between the group's nav effects.
    *
    * This class must write one "filter line" when a nav effect is added but ignored, and one when
    * another nav effect takes over. It must not write a line for the only nav effect in a group.
    *
-   * See [NavDecisionLog] for the rules that every line must follow.
+   * See [NavDecisionLog] for the rules that every logged line must follow.
    */
   private val decisionLog: NavDecisionLog,
 ) {
 
-  /** Each nav effect's latest back stack, if it has reported one, from oldest to newest. */
-  private val latestSnapshots = linkedMapOf<NavEffectId, BackStackSnapshot<*>?>()
-
-  private val observed: NavEffectId?
+  /**
+   * The ID of the nav effect that's currently being observed.
+   *
+   * `null` if this group [is empty][isEmpty].
+   */
+  private val observedEffectId: NavEffectId?
     get() =
       latestSnapshots.keys.lastOrNull { it.type == NavEffectType.MANUAL }
         ?: latestSnapshots.keys.lastOrNull()
 
-  /** Whether every nav effect that was added has been removed. */
+  /**
+   * A snapshot of each nav effect's latest back stack, provided it reported one.
+   *
+   * Entries are listed from oldest to newest.
+   */
+  private val latestSnapshots: LinkedHashMap<NavEffectId, BackStackSnapshot<*>?> = linkedMapOf()
+
+  /**
+   * Returns `true` if every nav effect that was [added][add] has been [removed][remove], or if none
+   * were added to begin with.
+   */
   val isEmpty: Boolean
     get() = latestSnapshots.isEmpty()
 
-  /** Adds [effectId] as the group's newest nav effect. */
+  /**
+   * Adds the nav effect identified by [effectId] to the group as its newest member.
+   *
+   * **Note**: [effectId] must not already be a group member. Adding it again discards its last
+   * snapshot and doesn't make it the newest nav effect. To make it the newest, [remove] it first.
+   */
   fun add(effectId: NavEffectId) {
-    val previouslyObserved = observed
+    val previouslyObservedId = observedEffectId
     latestSnapshots[effectId] = null
 
     when {
-      previouslyObserved == null -> Unit
-      observed == effectId -> logSwitch(from = previouslyObserved, to = effectId)
+      previouslyObservedId == null -> Unit
+      observedEffectId == effectId -> logSwitch(from = previouslyObservedId, to = effectId)
       else -> decisionLog.log { "${owner.name}: ignoring ${effectId.type.logLabel} nav effect" }
     }
   }
@@ -87,7 +137,7 @@ internal class NavEffectGroup(
    */
   fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
     latestSnapshots[effectId] = snapshot
-    if (effectId == observed) {
+    if (effectId == observedEffectId) {
       observer.onBackStackChanged(snapshot)
     }
   }
@@ -97,10 +147,10 @@ internal class NavEffectGroup(
    * removed, and this instance must not be used afterwards.
    */
   fun remove(effectId: NavEffectId) {
-    val wasObserved = effectId == observed
+    val wasObserved = effectId == observedEffectId
     latestSnapshots.remove(effectId)
 
-    val newlyObserved = observed
+    val newlyObserved = observedEffectId
     when {
       newlyObserved == null -> observer.dispose()
       wasObserved -> {
