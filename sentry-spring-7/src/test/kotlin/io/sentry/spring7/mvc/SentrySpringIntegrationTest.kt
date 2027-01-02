@@ -4,6 +4,7 @@ import io.sentry.IScopes
 import io.sentry.ITransportFactory
 import io.sentry.Sentry
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SpanDataConvention
 import io.sentry.SpanStatus
 import io.sentry.checkEvent
@@ -379,6 +380,8 @@ class SentrySpringIntegrationTest {
             assertThat(span.description)
               .isEqualTo("GET http://[Filtered]:[Filtered]@localhost:$port/hello")
             assertThat(span.data?.get(SpanDataConvention.HTTP_STATUS_CODE_KEY)).isEqualTo(200)
+            assertThat(span.data?.get(SpanDataConvention.SENTRY_KIND_KEY))
+              .isEqualTo(SentrySpanKind.CLIENT)
             assertThat(span.status).isEqualTo(SpanStatus.OK)
           },
           anyOrNull(),

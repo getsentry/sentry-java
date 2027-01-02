@@ -10,6 +10,7 @@ import io.sentry.Breadcrumb;
 import io.sentry.Hint;
 import io.sentry.IScopes;
 import io.sentry.ISpan;
+import io.sentry.SentrySpanKind;
 import io.sentry.SpanDataConvention;
 import io.sentry.SpanOptions;
 import io.sentry.SpanStatus;
@@ -61,6 +62,7 @@ public class SentrySpanClientHttpRequestInterceptor implements ClientHttpRequest
       urlDetails.applyToSpan(span);
       span.setDescription(methodName + " " + urlDetails.getUrlOrFallback());
       span.setData(SpanDataConvention.HTTP_METHOD_KEY, methodName.toUpperCase(Locale.ROOT));
+      span.setData(SpanDataConvention.SENTRY_KIND_KEY, SentrySpanKind.CLIENT);
 
       maybeAddTracingHeaders(request, span);
 
