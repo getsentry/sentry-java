@@ -1412,8 +1412,10 @@ class NavEventSourceTest {
     /**
      * A nav effect's registration, with the [effect] reported by its [NavEvent.EffectRegistered].
      */
-    class TestRegistration(registration: NavEffectRegistration, val effect: TrackedNavEffect) :
-      NavEffectRegistration by registration
+    class TestRegistration(
+      registration: NavEventSource.Registration,
+      val effect: TrackedNavEffect,
+    ) : NavEventSource.Registration by registration
 
     companion object {
       /** [onEvent] is called with each event after the event has been added to [events]. */

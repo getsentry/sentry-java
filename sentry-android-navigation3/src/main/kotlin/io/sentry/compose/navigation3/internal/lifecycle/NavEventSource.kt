@@ -93,8 +93,8 @@ internal class NavEventSource(
    *
    * Registration emits an initial [NavEvent.EffectRegistered] with the provided [navState] and
    * [scopes]. Subsequent events for the effect are emitted until the returned registration is
-   * [disposed][NavEffectRegistration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle]
-   * is destroyed.
+   * [disposed][Registration.dispose] or the owner's [lifecycle][NavEffectOwner.lifecycle] is
+   * destroyed.
    *
    * If the owner's lifecycle has already been destroyed, registration emits a single
    * [NavEvent.EffectRefused] and returns `null`.
@@ -103,7 +103,7 @@ internal class NavEventSource(
     scopes: IScopes,
     placement: NavEffectPlacement,
     navState: IStagedNavState,
-  ): NavEffectRegistration? {
+  ): Registration? {
     val owner = placement.owner
     val lifecycle = owner.lifecycle
     val activity = owner.hostActivity
@@ -131,7 +131,7 @@ internal class NavEventSource(
     // addObserver() may throw. Record and report the nav effect only once addObserver() has
     // returned, so that a failed registration doesn't count the nav effect or its Activity as
     // reported, and sends no event for a nav effect whose lifecycle won't be observed.
-    val registration = LifecycleNavEffectRegistration(effect, lifecycle, activity)
+    val registration = LifecycleRegistration(effect, lifecycle, activity)
     lifecycle.addObserver(registration)
     registration.isObserving = true
 
@@ -196,14 +196,14 @@ internal class NavEventSource(
   }
 
   /**
-   * A [NavEffectRegistration] that reports the provided [effect]'s lifecycle events until this
-   * registration is [disposed][dispose].
+   * A [Registration] that reports the provided [effect]'s lifecycle events until this registration
+   * is [disposed][dispose].
    */
-  private inner class LifecycleNavEffectRegistration(
+  private inner class LifecycleRegistration(
     private val effect: TrackedNavEffect,
     private val lifecycle: Lifecycle,
     activity: Activity?,
-  ) : NavEffectRegistration, LifecycleEventObserver {
+  ) : Registration, LifecycleEventObserver {
 
     /**
      * Set once `addObserver()` returns. A lifecycle in the middle of a dispatch replays its earlier
@@ -287,20 +287,21 @@ internal class NavEventSource(
       }
     }
   }
-}
-
-/**
- * A `NavEffect`'s registration, from the call that registered the nav effect until the registration
- * is [disposed][dispose] or the [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner is
- * destroyed.
- */
-internal interface NavEffectRegistration {
 
   /**
-   * Reports a back stack update of the nav effect. Must be called before each back stack update.
+   * A nav effect's registration with this source, from the call that registered the nav effect
+   * until the registration is [disposed][dispose] or the [lifecycle][NavEffectOwner.lifecycle] of
+   * the nav effect's owner is destroyed.
    */
-  fun onBackStackUpdate()
+  interface Registration {
 
-  /** Unregisters the nav effect. Repeated calls no-op. */
-  fun dispose()
+    /**
+     * Reports a back stack update of the nav effect. Must be called before each back stack update.
+     * No-ops once the registration is over.
+     */
+    fun onBackStackUpdate()
+
+    /** Unregisters the nav effect. Repeated calls no-op. */
+    fun dispose()
+  }
 }

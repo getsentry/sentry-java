@@ -22,12 +22,10 @@ class NavScopesIntegrationTest {
   fun `a deferred nav transaction is sampled after the propagation context rotates`() {
     val fixture = Fixture.create()
     val incumbentOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
-    val incumbent = fixture.navScopes()
-    incumbent.attach(NavEffectOwner(incumbentOwner, hostActivity = null).toPlacement())
+    val incumbent = fixture.navScopes(incumbentOwner)
     incumbent.onBackStackUpdate()
     val incomingOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
-    val incoming = fixture.navScopes()
-    incoming.attach(NavEffectOwner(incomingOwner, hostActivity = null).toPlacement())
+    val incoming = fixture.navScopes(incomingOwner)
     incoming.onBackStackUpdate()
     val contextBeforeResume = fixture.scope.propagationContext
     val contextsAtSampling = mutableListOf<PropagationContext>()
@@ -79,7 +77,8 @@ class NavScopesIntegrationTest {
       scopes.bindClient(client)
     }
 
-    fun navScopes(): NavScopes = NavScopes(scopes, pipeline)
+    fun navScopes(owner: LifecycleOwner): NavScopes =
+      NavScopes(scopes, pipeline, NavEffectOwner(owner, hostActivity = null).toPlacement())
 
     companion object {
       fun create(): Fixture = Fixture()

@@ -147,8 +147,8 @@ class BackStackObserverTest {
           override val lifecycle =
             LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
-      return NavScopes(scopes, NavStatePipeline()).apply {
-        attach(NavEffectOwner(owner, hostActivity = null).toPlacement())
+      val placement = NavEffectOwner(owner, hostActivity = null).toPlacement()
+      return NavScopes(scopes, NavStatePipeline(), placement).apply {
         // The only nav effect is published on its first back stack update, and stays published.
         onBackStackUpdate()
       }

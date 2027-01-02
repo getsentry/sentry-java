@@ -17,21 +17,15 @@ import java.util.concurrent.TimeUnit
  * Android SDK's globally shared [IScope].
  *
  * [NavStatePublisher] calls the [IStagedNavState] methods to publish and unpublish the staged
- * state. The other methods are called via [NavScopes] to read and write the nav effect's nav data.
+ * state. The other methods are called via the nav effect's [NavEffectRegistration] to read and
+ * write its nav data.
  *
  * **Thread safety**
  *
  * This class is ***not*** thread-safe. All callers must confine their access to the same thread.
  */
 @Suppress("TooManyFunctions")
-internal class StagedNavState(
-  scopes: IScopes,
-  /**
-   * Detaches the nav effect from its owner. Called when the nav effect is unregistered, e.g.,
-   * because its lifecycle was destroyed.
-   */
-  private val detachFromOwner: () -> Unit,
-) : IStagedNavState {
+internal class StagedNavState(scopes: IScopes) : IStagedNavState {
 
   private val data = StagedNavData()
   private val transaction = StagedNavTransaction(scopes, scopes.options.monotonicTicker)
@@ -63,7 +57,6 @@ internal class StagedNavState(
   }
 
   override fun onUnregistered(scope: IScope?) {
-    detachFromOwner()
     isPublished = false
 
     if (scope != null) {
@@ -131,11 +124,6 @@ internal class StagedNavState(
 
   fun finishNavTransaction(scope: IScope) {
     transaction.finish(scope)
-  }
-
-  /** Drops the nav transaction without finishing it, e.g., when the effect is disposed. */
-  fun forgetNavTransaction() {
-    transaction.forget()
   }
 }
 

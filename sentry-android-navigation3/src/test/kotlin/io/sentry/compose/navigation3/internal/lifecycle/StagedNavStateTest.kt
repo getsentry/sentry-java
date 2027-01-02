@@ -232,13 +232,12 @@ class StagedNavStateTest {
   }
 
   @Test
-  fun `onUnregistered() - detaches from the owner and marks the nav state unpublished`() {
+  fun `onUnregistered() - marks the nav state unpublished`() {
     val fixture = Fixture.create(isPublished = true)
     val stagedNavState = fixture.stagedNavState
 
     stagedNavState.onUnregistered(fixture.scope)
 
-    assertThat(fixture.detachCount).isEqualTo(1)
     assertThat(stagedNavState.isPublished).isFalse()
   }
 
@@ -256,13 +255,12 @@ class StagedNavStateTest {
   }
 
   @Test
-  fun `onUnregistered() - detaches from the owner and marks the nav state unpublished without a scope`() {
+  fun `onUnregistered() - marks the nav state unpublished without a scope`() {
     val fixture = Fixture.create(isPublished = true)
     val stagedNavState = fixture.stagedNavState
 
     stagedNavState.onUnregistered(null)
 
-    assertThat(fixture.detachCount).isEqualTo(1)
     assertThat(stagedNavState.isPublished).isFalse()
   }
 
@@ -539,20 +537,6 @@ class StagedNavStateTest {
     verify(otherTransaction, never()).finish(any())
   }
 
-  @Test
-  fun `forgetNavTransaction() - forgets the nav transaction without finishing or unbinding it`() {
-    val fixture = Fixture.create(isPublished = true)
-    val stagedNavState = fixture.stagedNavState
-    stagedNavState.startNavTransaction(fixture.scope, "/Home")
-    val started = fixture.startedTransaction("/Home")
-
-    stagedNavState.forgetNavTransaction()
-
-    stagedNavState.finishNavTransaction(fixture.scope)
-    verify(started, never()).finish(any())
-    assertThat(fixture.scope.transaction).isSameInstanceAs(started)
-  }
-
   private fun StagedNavState.startNavTransaction(scope: IScope, name: String) {
     startNavTransaction(scope, navTransactionRequest(name))
   }
@@ -575,9 +559,6 @@ class StagedNavStateTest {
     /** Whether a scope observer throws when the scope's contexts change, e.g., its screen. */
     var contextsObserverThrows = false
 
-    /** The number of times [stagedNavState] has called its `detachFromOwner` callback. */
-    var detachCount = 0
-
     val scopes =
       mock<IScopes>().also { scopes ->
         whenever(scopes.options).thenReturn(SentryOptions())
@@ -598,7 +579,7 @@ class StagedNavStateTest {
           }
       }
 
-    val stagedNavState = StagedNavState(scopes, detachFromOwner = { detachCount++ })
+    val stagedNavState = StagedNavState(scopes)
 
     init {
       scope.options.addScopeObserver(
@@ -621,7 +602,7 @@ class StagedNavStateTest {
      * for it, and returns the transaction.
      */
     fun startAnotherNavEffectsNavTransaction(): ITransaction {
-      val other = StagedNavState(scopes, detachFromOwner = {})
+      val other = StagedNavState(scopes)
       other.publishTo(scope)
       other.startNavTransaction(scope, navTransactionRequest("/Other"))
       return startedTransaction("/Other")

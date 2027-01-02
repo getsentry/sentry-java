@@ -130,11 +130,12 @@ internal class NavEffectFilter(
     }
   }
 
-  private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): NavEffectGroup {
-    val observer = CoordinatedBackStackObserver(scopes, pipeline)
-    observer.attach(placement)
-    return NavEffectGroup(placement.owner, observer, decisionLog)
-  }
+  private fun startRecording(scopes: IScopes, placement: NavEffectPlacement): NavEffectGroup =
+    NavEffectGroup(
+      owner = placement.owner,
+      observer = CoordinatedBackStackObserver(scopes, pipeline, placement),
+      decisionLog = decisionLog,
+    )
 
   /**
    * Identifies a [NavEffectGroup].

@@ -45,6 +45,7 @@ import io.sentry.compose.navigation3.SentryNavEffect
 import io.sentry.compose.navigation3.SentryNavOptions
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectOwner
 import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
+import io.sentry.compose.navigation3.internal.lifecycle.NavEffectRegistration
 import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -919,7 +920,7 @@ class NavEffectTest {
   @Test
   fun `an effect whose LocalContext belongs to an activity registers in that activity`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       // The view belongs to no Activity, so only LocalContext can provide one.
@@ -937,14 +938,14 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.owner.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
   @Test
   fun `an effect whose LocalContext belongs to no activity registers in its view's activity`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       CompositionLocalProvider(LocalContext provides LocalContext.current.applicationContext) {
@@ -960,14 +961,14 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.owner.hostActivity).isSameInstanceAs(composeRule.activity)
   }
 
   @Test
   fun `an effect whose LocalContext and view belong to no activity registers in an unknown activity`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       WithoutHostActivity(NavTestLifecycle()) {
@@ -983,14 +984,14 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.owner.hostActivity).isNull()
   }
 
   @Test
   fun `an effect in its activity's window registers as not in an overlay window`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       TestNavEffect(
@@ -1004,14 +1005,14 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.isInOverlayWindow).isFalse()
   }
 
   @Test
   fun `an effect in a dialog's window registers as in an overlay window`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       Dialog(onDismissRequest = {}) {
@@ -1027,14 +1028,14 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.isInOverlayWindow).isTrue()
   }
 
   @Test
   fun `an effect registers with the lifecycle of its View tree's owner, not of its LocalLifecycleOwner`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides NavTestLifecycle()) {
@@ -1050,7 +1051,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.owner.lifecycle)
       .isSameInstanceAs(composeRule.activity.lifecycle)
   }
@@ -1064,7 +1065,7 @@ class NavEffectTest {
   @Test
   fun `an effect without a View tree owner registers with its LocalLifecycleOwner`() {
     val fixture = Fixture()
-    val pipeline = mock<NavStatePipeline>()
+    val pipeline = mockPipeline()
 
     composeRule.setContent {
       WithoutHostActivity(NavTestLifecycle()) {
@@ -1080,7 +1081,7 @@ class NavEffectTest {
     composeRule.waitForIdle()
 
     val placement = argumentCaptor<NavEffectPlacement>()
-    verify(pipeline).register(any(), placement.capture(), any())
+    verify(pipeline).register(any(), placement.capture())
     assertThat(placement.firstValue.owner.name).isEqualTo("NavTestLifecycle")
   }
 
@@ -1352,6 +1353,13 @@ class NavEffectTest {
       content = content,
     )
   }
+
+  /** A pipeline that only returns a registration, for tests of what an effect passes to it. */
+  private fun mockPipeline(): NavStatePipeline =
+    mock<NavStatePipeline>().also {
+      val registration = mock<NavEffectRegistration>()
+      whenever(it.register(any(), any())).thenReturn(registration)
+    }
 
   /** Turns off every data collection option. */
   private fun dataCollectionOff(): DataCollection =

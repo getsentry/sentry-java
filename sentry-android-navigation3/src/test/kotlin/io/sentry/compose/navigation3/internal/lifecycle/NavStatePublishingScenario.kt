@@ -34,6 +34,7 @@ import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 
 /** A scenario whose transcript the golden file named [name] holds. */
@@ -245,19 +246,22 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
       }
   }
 
-  private val pipeline = NavStatePipeline(decisionLog = decisionLog, apiLevel = apiLevel)
+  private val pipeline =
+    NavStatePipeline(
+      decisionLog = decisionLog,
+      apiLevel = apiLevel,
+      createNavState = ::createRecordedNavState,
+    )
 
-  /** Passes each registration to [pipeline], with a nav state that also updates [published]. */
-  private val recordingPipeline =
-    mock<NavStatePipeline>().also { recordingPipeline ->
-      doAnswer {
-          register(it.getArgument(0), it.getArgument(1), it.getArgument(2))
-        }
-        .whenever(recordingPipeline)
-        .register(any(), any(), any())
+  /** Passes each registration to [pipeline] via [register], which labels the nav effect. */
+  private val labelingPipeline =
+    mock<NavStatePipeline>().also { labelingPipeline ->
+      doAnswer { register(it.getArgument(0), it.getArgument(1)) }
+        .whenever(labelingPipeline)
+        .register(any(), any())
     }
 
-  private val filter = NavEffectFilter(recordingPipeline, decisionLog)
+  private val filter = NavEffectFilter(labelingPipeline, decisionLog)
 
   private val entryMapper = ForwardingBackStackEntryMapper {
     BackStackEntryMapper<String> { SentryBackStackEntry(it) }
@@ -280,8 +284,15 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
    */
   private val instancesByName = mutableMapOf<String, MutableSet<Lifecycle>>()
 
-  /** The number of registrations so far of each owner, by the owner's lifecycle. */
+  /**
+   * The number of registrations so far of each owner, by the owner's lifecycle. Leaves out those
+   * refused because the owner was already destroyed.
+   */
   private val registrationCounts = mutableMapOf<Lifecycle, Int>()
+
+  /** The label of the nav effect most recently passed to [register]. */
+  private lateinit var lastRegisteredLabel: String
+
   private var lastState = describeState()
 
   init {
@@ -333,18 +344,38 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
    * Registers a nav effect at [placement] with the [pipeline], under the label that the decision
    * log gives the registration, e.g., `HomeActivity#1 effect`.
    */
-  private fun register(
-    scopes: IScopes,
-    placement: NavEffectPlacement,
-    navState: IStagedNavState,
-  ): NavEffectRegistration? {
+  private fun register(scopes: IScopes, placement: NavEffectPlacement): NavEffectRegistration {
     val owner = placement.owner
     val number = (registrationCounts[owner.lifecycle] ?: 0) + 1
     val ownerName = numberedName(owner.name, owner.lifecycle)
-    val label = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
+    lastRegisteredLabel = if (number == 1) "$ownerName effect" else "$ownerName effect $number"
 
-    return pipeline.register(scopes, placement, RecordedNavState(label, navState))?.also {
+    val registration = pipeline.register(scopes, placement)
+    if (owner.lifecycle.currentState != DESTROYED) {
       registrationCounts[owner.lifecycle] = number
+    }
+    return registration
+  }
+
+  /**
+   * Creates the nav state of the nav effect that [register] is registering. The nav state also
+   * updates [published] whenever it's published or unpublished.
+   */
+  private fun createRecordedNavState(scopes: IScopes): StagedNavState {
+    val label = lastRegisteredLabel
+    return spy(StagedNavState(scopes)).also { navState ->
+      doAnswer {
+          published += label
+          it.callRealMethod()
+        }
+        .whenever(navState)
+        .publishTo(any())
+      doAnswer {
+          published -= label
+          it.callRealMethod()
+        }
+        .whenever(navState)
+        .unpublishFrom(any())
     }
   }
 
@@ -680,23 +711,6 @@ internal class NavStatePublishingScenario(private val apiLevel: Int) {
     }
 
     override fun toString(): String = label
-  }
-
-  /** Passes each call to [delegate], and tracks which nav effects' nav state is published. */
-  private inner class RecordedNavState(
-    private val label: String,
-    private val delegate: IStagedNavState,
-  ) : IStagedNavState by delegate {
-
-    override fun publishTo(scope: IScope) {
-      published += label
-      delegate.publishTo(scope)
-    }
-
-    override fun unpublishFrom(scope: IScope) {
-      published -= label
-      delegate.unpublishFrom(scope)
-    }
   }
 }
 

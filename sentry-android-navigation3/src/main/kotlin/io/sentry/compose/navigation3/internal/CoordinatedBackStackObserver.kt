@@ -20,7 +20,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  *
  * **Usage**
  *
- * Call [attach] before the first [onBackStackChanged], and call [dispose] when observation ends.
+ * Creating an instance registers the observed nav effect with the [NavStatePipeline]. Call
+ * [dispose] when observation ends.
  *
  * Instances targeting the same [IScope] must be created with the same [NavStatePipeline].
  *
@@ -31,14 +32,15 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavStatePipeline
  * [lifecycle][NavEffectOwner.lifecycle] of the nav effect's owner, and the Android framework
  * invokes those callbacks from the main thread.
  */
-internal class CoordinatedBackStackObserver(scopes: IScopes, pipeline: NavStatePipeline) {
+internal class CoordinatedBackStackObserver(
+  scopes: IScopes,
+  pipeline: NavStatePipeline,
+  /** The placement of the nav effects whose back stacks this instance observes. */
+  placement: NavEffectPlacement,
+) {
 
-  private val navScopes = NavScopes(scopes, pipeline)
+  private val navScopes = NavScopes(scopes, pipeline, placement)
   private val observer = BackStackObserver(navScopes)
-
-  fun attach(placement: NavEffectPlacement) {
-    navScopes.attach(placement)
-  }
 
   fun onBackStackChanged(snapshot: BackStackSnapshot<*>) {
     navScopes.onBackStackUpdate()

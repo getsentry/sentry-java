@@ -36,18 +36,20 @@ class CoordinatedBackStackObserverTest {
 
   @Test
   fun `onBackStackChanged() - reports the back stack update to the nav state pipeline before applying it`() {
-    val registration = mock<NavEffectRegistration>()
+    val realPipeline = NavStatePipeline()
     val pipeline = mock<NavStatePipeline>()
-    whenever(pipeline.register(any(), any(), any())).thenReturn(registration)
     val fixture = Fixture(pipeline)
-    val observer = fixture.getSut()
     val breadcrumbCountsWhenReported = mutableListOf<Int>()
-    doAnswer {
-        breadcrumbCountsWhenReported += fixture.breadcrumbs.size
-        null
+    whenever(pipeline.register(any(), any())).thenAnswer {
+      val registration = realPipeline.register(it.getArgument(0), it.getArgument(1))
+      object : NavEffectRegistration by registration {
+        override fun onBackStackUpdate() {
+          breadcrumbCountsWhenReported += fixture.breadcrumbs.size
+          registration.onBackStackUpdate()
+        }
       }
-      .whenever(registration)
-      .onBackStackUpdate()
+    }
+    val observer = fixture.getSut()
 
     observer.onBackStackChanged(listOf("Home"))
 
@@ -446,6 +448,21 @@ class CoordinatedBackStackObserverTest {
     assertThat(settingsTransaction.isFinished).isFalse()
   }
 
+  @Test
+  fun `a nav effect whose owner is already destroyed records its breadcrumb but publishes no nav state`() {
+    val fixture = Fixture()
+    val destroyedLifecycle = fixture.resumedLifecycle()
+    destroyedLifecycle.currentState = Lifecycle.State.DESTROYED
+    val observer = fixture.getSut(destroyedLifecycle)
+
+    observer.onBackStackChanged(listOf("Home"))
+
+    assertThat(fixture.breadcrumbs.map { it.data["to"] }).containsExactly("/Home")
+    assertThat(fixture.scope.screen).isNull()
+    assertThat(fixture.scope.contexts[NAVIGATION_CONTEXT_KEY]).isNull()
+    assertThat(fixture.startedTransactions).isEmpty()
+  }
+
   /** A back stack whose snapshots all have the same mapper and options. */
   private class ObservedBackStack(
     private val observer: CoordinatedBackStackObserver,
@@ -505,13 +522,10 @@ class CoordinatedBackStackObserverTest {
       options: SentryNavOptions = SentryNavOptions(),
       arguments: (String) -> Map<String, Any?>? = { null },
     ): ObservedBackStack {
-      val observer = CoordinatedBackStackObserver(scopes, pipeline)
-      observer.attach(
+      val owner =
         NavEffectOwner(lifecycleOwners.single { it.lifecycle === lifecycle }, hostActivity = null)
-          .toPlacement(),
-      )
       return ObservedBackStack(
-        observer = observer,
+        observer = CoordinatedBackStackObserver(scopes, pipeline, owner.toPlacement()),
         entryMapper =
           ForwardingBackStackEntryMapper {
             BackStackEntryMapper { SentryBackStackEntry(it, arguments(it)) }
@@ -523,7 +537,7 @@ class CoordinatedBackStackObserverTest {
     /**
      * Owners of the lifecycles created by [resumedLifecycle]. `LifecycleRegistry` holds its owner
      * weakly and throws once it's collected, so the fixture keeps them alive for the test. [getSut]
-     * attaches its observer to the owner of the lifecycle passed to it.
+     * creates its observer for the owner of the lifecycle passed to it.
      */
     private val lifecycleOwners = mutableListOf<LifecycleOwner>()
 
