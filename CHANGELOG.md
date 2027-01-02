@@ -18,6 +18,7 @@
 ### Fixes
 
 - Nav3: Stop attributing events and transactions to a `SentryNavEffect` whose Activity can neither be found from its `LocalContext` nor its `LocalView` once the user moves to another Activity ([#6952](https://github.com/getsentry/sentry-java/pull/6952))
+- Nav3: Stop sending another screen's back stack with the navigation transaction of a `SentryNavEffect` whose options disable back stack capture, if the user moves to that screen before the transaction finishes ([#TBD](https://github.com/getsentry/sentry-java/pull/TBD))
 
 ## 8.69.1
 

@@ -6,6 +6,7 @@ import io.sentry.ITransaction
 import io.sentry.SentryOptions
 import io.sentry.TransactionContext
 import io.sentry.TransactionOptions
+import io.sentry.compose.navigation3.internal.contract.NAVIGATION_CONTEXT_KEY
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_OP
 import io.sentry.compose.navigation3.internal.contract.NAVIGATION_TRANSACTION_ORIGIN
 import io.sentry.protocol.App
@@ -28,7 +29,13 @@ internal class NavTransactionRequest(
   private val newOptions: () -> TransactionOptions,
   /** Data set on each transaction started from this request. See [ITransaction.setData]. */
   private val data: Map<String, Any> = emptyMap(),
-  /** Contexts set on each transaction started from this request. See [ITransaction.setContext]. */
+  /**
+   * Contexts set on each transaction started from this request. See [ITransaction.setContext].
+   *
+   * If they don't include a [nav context][NAVIGATION_CONTEXT_KEY], e.g., because the nav effect's
+   * options disable back stack capture, a transaction won't inherit one from the scope when it
+   * finishes.
+   */
   private val contexts: Map<String, Any> = emptyMap(),
   /**
    * The view names to set on the app context of each transaction started from this request, or
@@ -74,11 +81,15 @@ internal class NavTransactionRequest(
    * because the SDK is disabled or ignores the transaction's origin).
    */
   fun start(scopes: IScopes, publishingScope: IScope): ITransaction? {
+    val options = newOptions()
+    if (NAVIGATION_CONTEXT_KEY !in contexts) {
+      options.setTransactionFinishedCallback { it.excludeNavContextOf(scopes) }
+    }
     val transaction =
       scopes
         .startTransaction(
           TransactionContext(name, TransactionNameSource.ROUTE, NAVIGATION_OP),
-          newOptions(),
+          options,
         )
         .takeUnless { it.isNoOp } ?: return null
 
@@ -88,6 +99,27 @@ internal class NavTransactionRequest(
       transaction.contexts.setApp(publishingScope.appCopy().apply { this.viewNames = it })
     }
     return transaction
+  }
+
+  /**
+   * Keeps the receiver from inheriting the nav context in the scope of [scopes], if there is one.
+   * Leaves the receiver's own nav context alone, e.g., if the host app has set one. Must be called
+   * while the receiver is finishing.
+   *
+   * A transaction that finishes inherits each context in the scope for which it has no value of its
+   * own. By then, the nav context in the scope may be that of another nav effect, or of a later
+   * destination. An empty value is the only way to prevent that, because a transaction can't have a
+   * `null` context.
+   */
+  private fun ITransaction.excludeNavContextOf(scopes: IScopes) {
+    if (this.contexts.containsKey(NAVIGATION_CONTEXT_KEY)) {
+      return
+    }
+    scopes.configureScope { scope ->
+      if (scope.contexts.containsKey(NAVIGATION_CONTEXT_KEY)) {
+        setContext(NAVIGATION_CONTEXT_KEY, emptyMap<String, Any>())
+      }
+    }
   }
 
   /**
