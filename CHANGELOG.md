@@ -13,7 +13,7 @@
 ### Features
 
 - OkHttp: Add `sentry.kind` `client` to OkHttp HTTP client spans ([#7014](https://github.com/getsentry/sentry-java/pull/7014))
-- Spring: Add `sentry.kind` `client` to RestTemplate, RestClient and WebClient HTTP client spans ([#PR_NUMBER](https://github.com/getsentry/sentry-java/pull/PR_NUMBER))
+- Spring: Add `sentry.kind` `client` to RestTemplate, RestClient and WebClient HTTP client spans ([#7025](https://github.com/getsentry/sentry-java/pull/7025))
 
 ### Fixes
 
