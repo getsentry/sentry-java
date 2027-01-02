@@ -6,10 +6,16 @@ import io.sentry.ScopeCallback
 import io.sentry.ScopeType
 import io.sentry.Sentry
 import io.sentry.SentryOptions
+import io.sentry.SentrySpanKind
 import io.sentry.SentryTraceHeader
+import io.sentry.SentryTracer
+import io.sentry.SpanDataConvention
+import io.sentry.TracesSamplingDecision
+import io.sentry.TransactionContext
 import io.sentry.W3CTraceparentHeader
 import java.net.URI
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.runner.RunWith
@@ -19,6 +25,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.http.client.ClientHttpRequestExecution
 import org.springframework.http.client.ClientHttpResponse
 import org.springframework.mock.http.client.MockClientHttpRequest
@@ -79,5 +86,26 @@ class SentrySpanClientHttpRequestInterceptorTest {
 
     assertNotNull(fixture.request.headers.get(SentryTraceHeader.SENTRY_TRACE_HEADER))
     assertNull(fixture.request.headers.get(W3CTraceparentHeader.TRACEPARENT_HEADER))
+  }
+
+  @Test
+  fun `creates http client span with sentry kind client`() {
+    val transaction =
+      SentryTracer(
+        TransactionContext("aTransaction", "op", TracesSamplingDecision(true)),
+        fixture.scopes,
+      )
+    whenever(fixture.scopes.span).thenReturn(transaction)
+    val response = mock<ClientHttpResponse>()
+    whenever(response.statusCode).thenReturn(HttpStatus.OK)
+    whenever(fixture.requestExecution.execute(any(), any())).thenReturn(response)
+    val sut = fixture.create {}
+
+    sut.intercept(fixture.request, fixture.body, fixture.requestExecution)
+
+    val span = transaction.spans.first()
+    assertEquals("http.client", span.operation)
+    assertEquals("GET", span.getData(SpanDataConvention.HTTP_METHOD_KEY))
+    assertEquals(SentrySpanKind.CLIENT, span.getData(SpanDataConvention.SENTRY_KIND_KEY))
   }
 }
