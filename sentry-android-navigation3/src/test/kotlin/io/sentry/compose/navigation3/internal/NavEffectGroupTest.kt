@@ -96,6 +96,17 @@ class NavEffectGroupTest {
     verifyNoMoreInteractions(fixture.observer)
   }
 
+  @Test
+  fun `a back stack change of a nav effect that was never added passes nothing to the observer`() {
+    val fixture = Fixture.create(auto)
+
+    fixture.navEffectGroup.onBackStackChanged(manual, home)
+    fixture.navEffectGroup.onBackStackChanged(auto, detail)
+
+    verify(fixture.observer).onBackStackChanged(detail)
+    verifyNoMoreInteractions(fixture.observer)
+  }
+
   // endregion
 
   // region adding a nav effect
@@ -187,6 +198,27 @@ class NavEffectGroupTest {
     fixture.navEffectGroup.remove(auto)
 
     verify(fixture.observer).dispose()
+  }
+
+  @Test
+  fun `removing a nav effect from a group that has never had one doesn't dispose the observer`() {
+    val fixture = Fixture.create()
+
+    fixture.navEffectGroup.remove(manual)
+
+    verify(fixture.observer, never()).dispose()
+  }
+
+  @Test
+  fun `a back stack change of a removed nav effect doesn't add it to the group again`() {
+    val fixture = Fixture.create(manual, auto)
+    fixture.navEffectGroup.remove(auto)
+
+    fixture.navEffectGroup.onBackStackChanged(auto, home)
+    fixture.navEffectGroup.remove(manual)
+
+    assertThat(fixture.navEffectGroup.isEmpty).isTrue()
+    verify(fixture.observer, never()).onBackStackChanged(any())
   }
 
   // endregion

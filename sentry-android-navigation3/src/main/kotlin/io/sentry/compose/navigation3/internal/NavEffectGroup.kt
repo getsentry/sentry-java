@@ -28,8 +28,8 @@ import io.sentry.compose.navigation3.internal.lifecycle.NavEffectPlacement
  *
  * - If the top entry of the newly-observed effect's back stack is the entry that the group recorded
  *   last, the user is on the same screen and the group must not record a navigation event. E.g., a
- *   manual nav effect leaves the composition and the auto nav effect one for the same `NavDisplay`
- *   is observed.
+ *   manual nav effect leaves the composition and the auto nav effect for the same `NavDisplay` is
+ *   observed.
  *
  * - If the top entry differs from what was last recorded, the user has moved and the group must
  *   record a navigation event. E.g., the nav effect of a main flow replaces that of a login flow.
@@ -118,7 +118,7 @@ internal class NavEffectGroup(
    * Adds the nav effect identified by [effectId] to the group as its newest member.
    *
    * **Note**: [effectId] must not already be a group member. Adding it again discards its last
-   * snapshot and doesn't make it the newest nav effect. To make it the newest, [remove] it first.
+   * snapshot and doesn't make it the newest nav effect.
    */
   fun add(effectId: NavEffectId) {
     val previouslyObservedId = observedEffectId
@@ -132,10 +132,15 @@ internal class NavEffectGroup(
   }
 
   /**
-   * Reports the latest back stack of [effectId], which must have been added. Records [snapshot] if
-   * [effectId] is observed.
+   * Reports an update of the back stack of the nav effect identified by [effectId]. Records
+   * [snapshot] if that nav effect is observed.
+   *
+   * No-ops if [effectId] isn't a group member.
    */
   fun onBackStackChanged(effectId: NavEffectId, snapshot: BackStackSnapshot<*>) {
+    if (effectId !in latestSnapshots) {
+      return
+    }
     latestSnapshots[effectId] = snapshot
     if (effectId == observedEffectId) {
       observer.onBackStackChanged(snapshot)
@@ -143,10 +148,15 @@ internal class NavEffectGroup(
   }
 
   /**
-   * Removes [effectId], which must have been added. Recording ends when the last nav effect is
-   * removed, and this instance must not be used afterwards.
+   * Removes the nav effect identified by [effectId]. Recording ends when the last group member is
+   * removed, and this instance must not be used afterward.
+   *
+   * No-ops if [effectId] isn't a group member.
    */
   fun remove(effectId: NavEffectId) {
+    if (effectId !in latestSnapshots) {
+      return
+    }
     val wasObserved = effectId == observedEffectId
     latestSnapshots.remove(effectId)
 
