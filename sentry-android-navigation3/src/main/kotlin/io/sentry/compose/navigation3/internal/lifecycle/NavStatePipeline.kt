@@ -6,20 +6,21 @@ import io.sentry.IScope
 import io.sentry.IScopes
 
 /**
- * A pipeline that lets at most one of the nav effects registered with it publish its state to the
- * Android SDK's globally shared [IScope] at a time.
+ * A pipeline that lets at most one of the nav effects [registered][register] with it publish its
+ * state to the Android SDK's globally shared [IScope] at a time.
  *
  * The pipeline converts relevant signals into [NavEvent]s and interprets them in order to select a
  * single nav effect for publication. It then updates that selection as new events arrive.
  * Unselected nav effects must stage their state until they're selected.
  *
- * See the "Usage" section below for details about how to register signals with the pipeline.
+ * See the "Usage" section below for details about how to register signals with the pipeline and how
+ * to properly stage state.
  *
  * **The pipeline in detail**
  *
- * Each registered nav effect writes to a [NavScopes] instance as if it were the only nav effect in
- * the host app's process. In reality, several nav effects might be registered at the same time,
- * e.g., one in each of two Activities during a transition.
+ * Each `NavEffect` writes to a [NavScopes] instance as if it were the only nav effect in the host
+ * app's process. In reality, several effects might be active at the same time, e.g., one in each of
+ * two Activities during a transition.
  *
  * `NavScopes` is responsible for ensuring that those nav effects don't interfere with one another.
  * It relies on the pipeline for the rules that decide which nav effect can publish and when.
@@ -79,6 +80,8 @@ import io.sentry.IScopes
  *
  * **Usage**
  *
+ * *Registration:*
+ *
  * The pipeline collects two kinds of signal automatically:
  *
  * - the lifecycle events of the nav effect's [owner][NavEffectOwner]; and
@@ -97,7 +100,15 @@ import io.sentry.IScopes
  *
  * 3. When the placement no longer has any nav effects, call [NavEffectRegistration.dispose].
  *
- * **One nav effect per placement**
+ * *Staging state:*
+ *
+ * Registrants must not write a nav effect's state directly to the Android SDK's shared `IScope`.
+ * Instead, they must pass an [IStagedNavState] to [register] and write any nav state to it.
+ *
+ * The pipeline wil instruct that `IStagedNavState` object when to publish to / unpublish from the
+ * `IScope`.
+ *
+ * *One nav effect per placement:*
  *
  * The pipeline selects between nav effects that have different placements. It can't tell which of
  * several nav effects with the same placement the user is on, because they share a lifecycle and a
@@ -129,11 +140,8 @@ internal class NavStatePipeline(
    *
    * Returns `null` if the owner's lifecycle has already been destroyed.
    *
-   * [placement] must not already be registered with the same [scopes]. See the "One nav effect per
+   * **Note**: [placement] must not already be registered with the same [scopes]. See the "One nav effect per
    * placement" section in the class KDoc.
-   *
-   * See the "Usage" section in the class KDoc for instructions about keeping `navState` up-to-date
-   * during registration.
    *
    * **Registration lifetime**
    *
@@ -144,6 +152,9 @@ internal class NavStatePipeline(
    *
    * When the nav effect is unregistered, the pipeline unpublishes [navState], and then calls
    * [IStagedNavState.onUnregistered] on it, even if unpublishing throws.
+   *
+   * See the "Usage" section in the class KDoc for instructions about keeping `navState` up-to-date
+   * during registration.
    */
   fun register(
     scopes: IScopes,
